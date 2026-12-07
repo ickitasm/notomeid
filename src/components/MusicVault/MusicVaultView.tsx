@@ -23,6 +23,8 @@ import {
   Users,
   Music,
   ChevronDown,
+  BarChart3,
+  FolderSync,
 } from 'lucide-react';
 import { MusicTrack } from '../../types';
 import { translations, Language } from '../../lib/translations';
@@ -37,6 +39,8 @@ import {
 } from '../../lib/musicUtils';
 import { MusicTrackModal } from './MusicTrackModal';
 import { ConfirmDeleteModal } from '../Common/ConfirmDeleteModal';
+import { FloatingActionCluster } from '../Common/FloatingActionCluster';
+import { KpiSummaryDialog } from '../Common/KpiSummaryDialog';
 
 interface MusicVaultViewProps {
   tracks: MusicTrack[];
@@ -113,8 +117,31 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
 
   const [importSummary, setImportSummary] = useState<MusicBatchImportSummary | null>(null);
   const [isImporting, setIsImporting] = useState(false);
+  const [isKpiOpen, setIsKpiOpen] = useState(false);
+  const [isBackupMenuOpen, setIsBackupMenuOpen] = useState(false);
 
   const csvInputRef = useRef<HTMLInputElement>(null);
+  const backupMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isBackupMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (backupMenuRef.current && !backupMenuRef.current.contains(e.target as Node)) {
+        setIsBackupMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsBackupMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [isBackupMenuOpen]);
 
   // Reset pagination whenever filters/search/sort change
   useEffect(() => {
@@ -307,7 +334,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6 pb-36 md:pb-24 animate-fade-in">
       {/* Hidden Multi-CSV Input */}
       <input
         ref={csvInputRef}
@@ -317,63 +344,6 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
         onChange={handleCsvUpload}
         className="hidden"
       />
-
-      {/* Header & Action Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 border-b border-[#E5DDD2] dark:border-[#2D2722]">
-        <div className="space-y-1.5 max-w-2xl">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-wider text-[#C85A32]">
-            <Disc3 className="w-3.5 h-3.5" />
-            <span>{t.tag}</span>
-          </div>
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B241E] dark:text-[#EFE9E2] tracking-tight">
-            {t.title}
-          </h1>
-          <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
-            {t.subtitle}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => csvInputRef.current?.click()}
-            disabled={isImporting}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] text-xs sm:text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] inline-flex items-center gap-2 transition-colors cursor-pointer"
-          >
-            <Upload className="w-4 h-4 text-[#C85A32]" />
-            <span>{t.importCsvBtn}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleDownloadBackup('json')}
-            disabled={tracks.length === 0}
-            className="min-h-[44px] px-3 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] disabled:opacity-50 text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <FileJson className="w-4 h-4 text-[#8C6D4F]" />
-            <span>{t.exportJsonBtn}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleDownloadBackup('csv')}
-            disabled={tracks.length === 0}
-            className="min-h-[44px] px-3 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] disabled:opacity-50 text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <FileSpreadsheet className="w-4 h-4 text-[#5B7A58]" />
-            <span>{t.exportCsvBtn}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleOpenAdd}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-[#C85A32] hover:bg-[#B24E29] active:scale-95 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-xs transition-all cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{t.addTrackBtn}</span>
-          </button>
-        </div>
-      </div>
 
       {/* Dismissible Exportify Multi-CSV Import Summary */}
       {importSummary && (
@@ -417,54 +387,11 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
         </div>
       )}
 
-      {/* 4-Card Compact KPI Strip */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-        <div className="p-4 rounded-2xl bg-[#FFFDF9] dark:bg-[#1C1815] border border-[#E4DCDB] dark:border-[#352F2B] shadow-2xs">
-          <div className="flex items-center justify-between text-xs text-[#7B6F63] dark:text-[#9F9184] mb-1">
-            <span>{t.kpiTotalTracks}</span>
-            <Music className="w-4 h-4 text-[#C85A32]" />
-          </div>
-          <div className="font-serif text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2] tabular-nums">
-            {tracks.length}
-          </div>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-[#FFFDF9] dark:bg-[#1C1815] border border-[#E4DCDB] dark:border-[#352F2B] shadow-2xs">
-          <div className="flex items-center justify-between text-xs text-[#7B6F63] dark:text-[#9F9184] mb-1">
-            <span>{t.kpiTotalArtists}</span>
-            <Users className="w-4 h-4 text-[#8C6D4F]" />
-          </div>
-          <div className="font-serif text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2] tabular-nums">
-            {totalArtists}
-          </div>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-[#FFFDF9] dark:bg-[#1C1815] border border-[#E4DCDB] dark:border-[#352F2B] shadow-2xs">
-          <div className="flex items-center justify-between text-xs text-[#7B6F63] dark:text-[#9F9184] mb-1">
-            <span>{t.kpiTotalPlaylists}</span>
-            <ListMusic className="w-4 h-4 text-[#5B7A58]" />
-          </div>
-          <div className="font-serif text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2] tabular-nums">
-            {allPlaylists.length}
-          </div>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-[#FFFDF9] dark:bg-[#1C1815] border border-[#E4DCDB] dark:border-[#352F2B] shadow-2xs">
-          <div className="flex items-center justify-between text-xs text-[#7B6F63] dark:text-[#9F9184] mb-1">
-            <span>{t.kpiPinnedTracks}</span>
-            <Pin className="w-4 h-4 text-[#C85A32]" />
-          </div>
-          <div className="font-serif text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2] tabular-nums">
-            {pinnedCount}
-          </div>
-        </div>
-      </div>
-
-      {/* Filter & Instant Search Controls */}
+      {/* Filter, Instant Search & Consolidated Import/Backup Menu */}
       <div className="p-3.5 sm:p-4 rounded-2xl bg-[#FFFDF9] dark:bg-[#1C1815] border border-[#E4DCDB] dark:border-[#352F2B] space-y-3">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
-          {/* Search Input */}
-          <div className="md:col-span-5 relative">
+        {/* Top Row: Search + Consolidated Import/Backup Dropdown (right-0 aligned) */}
+        <div className="flex items-center gap-2.5">
+          <div className="relative flex-1 min-w-0">
             <Search className="w-4 h-4 text-[#8F8275] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -485,8 +412,79 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
             )}
           </div>
 
+          {/* Consolidated Import / Backup Dropdown */}
+          <div ref={backupMenuRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsBackupMenuOpen((v) => !v)}
+              aria-expanded={isBackupMenuOpen}
+              aria-haspopup="menu"
+              className="min-h-[44px] px-3 sm:px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] text-xs sm:text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] inline-flex items-center gap-1.5 sm:gap-2 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <FolderSync className="w-4 h-4 text-[#C85A32] shrink-0" />
+              <span>{t.importBackupMenuBtn}</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 text-[#7B6F63] transition-transform duration-150 ${
+                  isBackupMenuOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {isBackupMenuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-2xl border border-[#E4DCDB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] p-1.5 shadow-2xl z-40 space-y-1 animate-in fade-in duration-150"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsBackupMenuOpen(false);
+                    csvInputRef.current?.click();
+                  }}
+                  disabled={isImporting}
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] text-xs sm:text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] flex items-center gap-2.5 text-left transition-colors cursor-pointer"
+                >
+                  <Upload className="w-4 h-4 text-[#C85A32] shrink-0" />
+                  <span>{t.importCsvBtn}</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsBackupMenuOpen(false);
+                    handleDownloadBackup('json');
+                  }}
+                  disabled={tracks.length === 0}
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] disabled:opacity-45 text-xs sm:text-sm font-medium text-[#594E44] dark:text-[#C5B8AA] flex items-center gap-2.5 text-left transition-colors cursor-pointer"
+                >
+                  <FileJson className="w-4 h-4 text-[#8C6D4F] shrink-0" />
+                  <span>{t.exportJsonBtn}</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsBackupMenuOpen(false);
+                    handleDownloadBackup('csv');
+                  }}
+                  disabled={tracks.length === 0}
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] disabled:opacity-45 text-xs sm:text-sm font-medium text-[#594E44] dark:text-[#C5B8AA] flex items-center gap-2.5 text-left transition-colors cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-4 h-4 text-[#5B7A58] shrink-0" />
+                  <span>{t.exportCsvBtn}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Second Row: Playlist, Mood & Sort Selectors */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           {/* Playlist Filter */}
-          <div className="md:col-span-3">
+          <div>
             <select
               value={selectedPlaylist}
               onChange={(e) => setSelectedPlaylist(e.target.value)}
@@ -503,7 +501,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
           </div>
 
           {/* Mood Filter */}
-          <div className="md:col-span-2">
+          <div>
             <select
               value={selectedMood}
               onChange={(e) => setSelectedMood(e.target.value)}
@@ -520,7 +518,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
           </div>
 
           {/* Sort Selector */}
-          <div className="md:col-span-2">
+          <div>
             <select
               value={sortBy}
               onChange={(e) =>
@@ -824,6 +822,68 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
         }
         description={t.deleteConfirmDesc}
         language={language}
+      />
+
+      {/* Minimalist KPI Summary Dialog */}
+      <KpiSummaryDialog
+        isOpen={isKpiOpen}
+        onClose={() => setIsKpiOpen(false)}
+        title={t.kpiTitle}
+        icon={<BarChart3 className="w-4.5 h-4.5 text-[#C85A32]" />}
+        maxWidthClass="max-w-xl"
+        closeLabel={t.cancelBtn}
+      >
+        <div className="grid grid-cols-2 gap-3.5">
+          <div className="p-4 rounded-2xl bg-[#FAF7F2] dark:bg-[#221D19] border border-[#E4DCDB] dark:border-[#352F2B]">
+            <div className="flex items-center justify-between text-xs text-[#7B6F63] dark:text-[#9F9184] mb-1">
+              <span>{t.kpiTotalTracks}</span>
+              <Music className="w-4 h-4 text-[#C85A32]" />
+            </div>
+            <div className="font-serif text-2xl sm:text-3xl font-bold text-[#2B241E] dark:text-[#EFE9E2] font-mono tabular-nums">
+              {tracks.length}
+            </div>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-[#FAF7F2] dark:bg-[#221D19] border border-[#E4DCDB] dark:border-[#352F2B]">
+            <div className="flex items-center justify-between text-xs text-[#7B6F63] dark:text-[#9F9184] mb-1">
+              <span>{t.kpiTotalArtists}</span>
+              <Users className="w-4 h-4 text-[#8C6D4F]" />
+            </div>
+            <div className="font-serif text-2xl sm:text-3xl font-bold text-[#2B241E] dark:text-[#EFE9E2] font-mono tabular-nums">
+              {totalArtists}
+            </div>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-[#FAF7F2] dark:bg-[#221D19] border border-[#E4DCDB] dark:border-[#352F2B]">
+            <div className="flex items-center justify-between text-xs text-[#7B6F63] dark:text-[#9F9184] mb-1">
+              <span>{t.kpiTotalPlaylists}</span>
+              <ListMusic className="w-4 h-4 text-[#5B7A58]" />
+            </div>
+            <div className="font-serif text-2xl sm:text-3xl font-bold text-[#5B7A58] font-mono tabular-nums">
+              {allPlaylists.length}
+            </div>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-[#FAF7F2] dark:bg-[#221D19] border border-[#E4DCDB] dark:border-[#352F2B]">
+            <div className="flex items-center justify-between text-xs text-[#7B6F63] dark:text-[#9F9184] mb-1">
+              <span>{t.kpiPinnedTracks}</span>
+              <Pin className="w-4 h-4 text-[#C85A32]" />
+            </div>
+            <div className="font-serif text-2xl sm:text-3xl font-bold text-[#C85A32] font-mono tabular-nums">
+              {pinnedCount}
+            </div>
+          </div>
+        </div>
+      </KpiSummaryDialog>
+
+      {/* Bottom-Right Dual FAB Stack */}
+      <FloatingActionCluster
+        primaryLabel={t.addTrackBtn}
+        primaryIcon={<Disc3 className="w-6 h-6" />}
+        onPrimaryClick={handleOpenAdd}
+        primaryAccentClass="bg-[#C85A32] hover:bg-[#B24E29]"
+        kpiLabel={t.kpiBtnLabel}
+        onKpiClick={() => setIsKpiOpen(true)}
       />
     </div>
   );

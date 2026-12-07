@@ -7,23 +7,23 @@ import React, { useState, useMemo } from 'react';
 import {
   Film,
   Tv,
-  Plus,
   Search,
   Star,
-  CheckCircle2,
   Clock,
   Calendar as CalendarIcon,
   ChevronDown,
   Play,
   Edit2,
   Trash2,
-  Bookmark,
-  X,
+  BarChart3,
 } from 'lucide-react';
 import { MediaItem, MediaType, MediaStatus } from '../../types';
 import { MiniCalendar, CalendarHighlight } from '../MiniCalendar';
 import { MediaModal } from './MediaModal';
 import { ConfirmDeleteModal } from '../Common/ConfirmDeleteModal';
+import { FloatingActionCluster } from '../Common/FloatingActionCluster';
+import { KpiSummaryDialog } from '../Common/KpiSummaryDialog';
+import { AdaptiveModalShell } from '../Common/AdaptiveModalShell';
 import { translations, Language } from '../../lib/translations';
 
 interface MediaViewProps {
@@ -54,6 +54,7 @@ export const MediaView: React.FC<MediaViewProps> = ({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<MediaItem | null>(null);
   const [itemToDelete, setItemToDelete] = useState<MediaItem | null>(null);
+  const [isKpiOpen, setIsKpiOpen] = useState(false);
 
   // Quick duration tracker state
   const [durationItem, setDurationItem] = useState<MediaItem | null>(null);
@@ -162,57 +163,7 @@ export const MediaView: React.FC<MediaViewProps> = ({
   };
 
   return (
-    <div className="space-y-8">
-      {/* Editorial Header */}
-      <div className="pb-6 border-b border-[#E4DCDB] dark:border-[#352F2B]">
-        <div>
-          <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-[#2B241E] dark:text-[#EFE9E2] leading-tight">
-            <span className="block">Catat</span>
-            <span className="block text-[#C85A32] dark:text-[#E07A52]">Film,</span>
-            <span className="block">Serial.</span>
-          </h1>
-          <p className="text-sm sm:text-base text-[#7B6F63] dark:text-[#9F9184] mt-2.5 max-w-2xl leading-relaxed">
-            {t.subtitle}
-          </p>
-        </div>
-      </div>
-
-      {/* KPI Stats Strip */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 sm:gap-5">
-        <div className="p-4 sm:p-5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
-          <div className="text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
-            {t.totalLib}
-          </div>
-          <div className="mt-1.5 font-serif text-2xl sm:text-3xl font-bold text-[#2B241E] dark:text-[#EFE9E2] font-mono tabular-nums">
-            {stats.total}
-          </div>
-        </div>
-        <div className="p-4 sm:p-5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
-          <div className="text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
-            {t.currentlyWatching}
-          </div>
-          <div className="mt-1.5 font-serif text-2xl sm:text-3xl font-bold text-[#C85A32] font-mono tabular-nums">
-            {stats.watching}
-          </div>
-        </div>
-        <div className="p-4 sm:p-5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
-          <div className="text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
-            {t.episodesLogged}
-          </div>
-          <div className="mt-1.5 font-serif text-2xl sm:text-3xl font-bold text-[#5B7A58] font-mono tabular-nums">
-            {stats.totalEpisodes}
-          </div>
-        </div>
-        <div className="p-4 sm:p-5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
-          <div className="text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
-            {t.completed}
-          </div>
-          <div className="mt-1.5 font-serif text-2xl sm:text-3xl font-bold text-[#2B241E] dark:text-[#EFE9E2] font-mono tabular-nums">
-            {stats.completed}
-          </div>
-        </div>
-      </div>
-
+    <div className="space-y-6 pb-36 md:pb-24">
       {/* Main Content Area: Full-Width Toolbar + Collapsible Calendar Panel + 1-4 Col Grid */}
       <div className="space-y-6">
         {/* Filter Bar, Search & Collapsible Calendar Trigger */}
@@ -647,127 +598,160 @@ export const MediaView: React.FC<MediaViewProps> = ({
         language={language}
       />
 
-      {/* Quick Duration Entry Modal */}
-      {durationItem && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-xs">
-          <div className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#1C1815] p-5 sm:p-6 text-[#2D2823] dark:text-[#EAE3DA] shadow-2xl space-y-4">
-            <div className="w-10 h-1 rounded-full bg-[#DED4C7] dark:bg-[#3A332C] mx-auto mb-1 sm:hidden" />
-            <div className="flex items-center justify-between pb-2 border-b border-[#E4DCDB] dark:border-[#352F2B]">
-              <div className="flex items-center gap-2 min-w-0">
-                <Clock className="w-4 h-4 text-[#C85A32] shrink-0" />
-                <h3 className="font-serif text-sm sm:text-base font-bold truncate">
-                  {language === 'id' ? 'Catatan Durasi Sekilas' : 'Quick Duration Stamp'}
-                </h3>
-              </div>
+      {/* Quick Duration Entry Modal (Standardized AdaptiveModalShell) */}
+      <AdaptiveModalShell
+        isOpen={Boolean(durationItem)}
+        onClose={() => setDurationItem(null)}
+        title={language === 'id' ? 'Catatan Durasi Sekilas' : 'Quick Duration Stamp'}
+        subtitle={durationItem?.title}
+        icon={
+          <div className="w-9 h-9 rounded-xl bg-[#C85A32]/15 text-[#C85A32] flex items-center justify-center">
+            <Clock className="w-4.5 h-4.5" />
+          </div>
+        }
+        maxWidthClass="md:max-w-lg"
+        closeLabel={language === 'id' ? 'Tutup' : 'Close'}
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleSaveDuration();
+        }}
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            {durationItem?.durationNotes && (
               <button
                 type="button"
-                onClick={() => setDurationItem(null)}
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl hover:bg-[#EFE8DD] dark:hover:bg-[#2A2420] text-[#7B6F63] cursor-pointer"
+                onClick={handleClearDuration}
+                className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer mr-auto"
               >
-                <X className="w-4 h-4" />
+                {language === 'id' ? 'Hapus' : 'Clear'}
               </button>
-            </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setDurationItem(null)}
+              className="min-h-[44px] px-4 py-1.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-medium hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] transition-colors cursor-pointer"
+            >
+              {language === 'id' ? 'Batal' : 'Cancel'}
+            </button>
+            <button
+              type="submit"
+              className="min-h-[44px] px-5 py-1.5 rounded-xl bg-[#C85A32] text-white text-xs sm:text-sm font-semibold hover:bg-[#B34B25] transition-colors cursor-pointer active:scale-95"
+            >
+              {language === 'id' ? 'Simpan' : 'Save'}
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
+            {language === 'id'
+              ? 'Catat durasi total atau posisi tonton terakhir Anda (jam, menit, detik).'
+              : 'Record total duration or your last watch timestamp (hours, mins, secs).'}
+          </p>
 
+          <div className="grid grid-cols-3 gap-2.5 text-center">
             <div>
-              <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] truncate font-medium">
-                {durationItem.title}
-              </p>
-              <p className="text-[11px] text-[#8F8275] mt-0.5">
-                {language === 'id'
-                  ? 'Catat durasi total atau posisi tonton terakhir Anda (jam, menit, detik).'
-                  : 'Record total duration or your last watch timestamp (hours, mins, secs).'}
-              </p>
+              <label className="block text-[11px] font-mono text-[#7B6F63] dark:text-[#9F9184] mb-1.5">
+                {language === 'id' ? 'Jam' : 'Hours'}
+              </label>
+              <input
+                type="number"
+                min="0"
+                max="99"
+                placeholder="0"
+                value={durHours}
+                onChange={(e) => setDurHours(e.target.value)}
+                className="w-full min-h-[44px] px-2 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-center text-sm font-semibold focus:outline-hidden focus:border-[#C85A32]"
+              />
             </div>
-
-            {/* Inputs: Jam, Menit, Detik */}
-            <div className="grid grid-cols-3 gap-2.5 text-center">
-              <div>
-                <label className="block text-[11px] font-mono text-[#7B6F63] dark:text-[#9F9184] mb-1">
-                  {language === 'id' ? 'Jam' : 'Hours'}
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max="99"
-                  placeholder="0"
-                  value={durHours}
-                  onChange={(e) => setDurHours(e.target.value)}
-                  className="w-full px-2 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-center text-sm font-semibold focus:outline-hidden focus:border-[#C85A32]"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-mono text-[#7B6F63] dark:text-[#9F9184] mb-1">
-                  {language === 'id' ? 'Menit' : 'Mins'}
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max="59"
-                  placeholder="0"
-                  value={durMinutes}
-                  onChange={(e) => setDurMinutes(e.target.value)}
-                  className="w-full px-2 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-center text-sm font-semibold focus:outline-hidden focus:border-[#C85A32]"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-mono text-[#7B6F63] dark:text-[#9F9184] mb-1">
-                  {language === 'id' ? 'Detik' : 'Secs'}
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max="59"
-                  placeholder="0"
-                  value={durSeconds}
-                  onChange={(e) => setDurSeconds(e.target.value)}
-                  className="w-full px-2 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-center text-sm font-semibold focus:outline-hidden focus:border-[#C85A32]"
-                />
-              </div>
+            <div>
+              <label className="block text-[11px] font-mono text-[#7B6F63] dark:text-[#9F9184] mb-1.5">
+                {language === 'id' ? 'Menit' : 'Mins'}
+              </label>
+              <input
+                type="number"
+                min="0"
+                max="59"
+                placeholder="0"
+                value={durMinutes}
+                onChange={(e) => setDurMinutes(e.target.value)}
+                className="w-full min-h-[44px] px-2 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-center text-sm font-semibold focus:outline-hidden focus:border-[#C85A32]"
+              />
             </div>
-
-            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#E4DCDB] dark:border-[#352F2B]">
-              {durationItem.durationNotes && (
-                <button
-                  type="button"
-                  onClick={handleClearDuration}
-                  className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer mr-auto"
-                >
-                  {language === 'id' ? 'Hapus' : 'Clear'}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setDurationItem(null)}
-                className="min-h-[44px] px-4 py-1.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] text-xs font-medium hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] transition-colors cursor-pointer"
-              >
-                {language === 'id' ? 'Batal' : 'Cancel'}
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveDuration}
-                className="min-h-[44px] px-5 py-1.5 rounded-xl bg-[#C85A32] text-white text-xs font-semibold hover:bg-[#B34B25] transition-colors cursor-pointer"
-              >
-                {language === 'id' ? 'Simpan' : 'Save'}
-              </button>
+            <div>
+              <label className="block text-[11px] font-mono text-[#7B6F63] dark:text-[#9F9184] mb-1.5">
+                {language === 'id' ? 'Detik' : 'Secs'}
+              </label>
+              <input
+                type="number"
+                min="0"
+                max="59"
+                placeholder="0"
+                value={durSeconds}
+                onChange={(e) => setDurSeconds(e.target.value)}
+                className="w-full min-h-[44px] px-2 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-center text-sm font-semibold focus:outline-hidden focus:border-[#C85A32]"
+              />
             </div>
           </div>
         </div>
-      )}
+      </AdaptiveModalShell>
 
-      {/* Floating Action Button (FAB) - stays fixed on scroll */}
-      <button
-        type="button"
-        onClick={() => {
+      {/* Minimalist KPI Summary Dialog */}
+      <KpiSummaryDialog
+        isOpen={isKpiOpen}
+        onClose={() => setIsKpiOpen(false)}
+        title={t.kpiTitle}
+        icon={<BarChart3 className="w-4.5 h-4.5 text-[#C85A32]" />}
+        closeLabel={language === 'id' ? 'Tutup' : 'Close'}
+      >
+        <div className="grid grid-cols-2 gap-3.5">
+          <div className="p-4 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19]">
+            <div className="text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+              {t.totalLib}
+            </div>
+            <div className="mt-1.5 font-serif text-2xl sm:text-3xl font-bold text-[#2B241E] dark:text-[#EFE9E2] font-mono tabular-nums">
+              {stats.total}
+            </div>
+          </div>
+          <div className="p-4 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19]">
+            <div className="text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+              {t.currentlyWatching}
+            </div>
+            <div className="mt-1.5 font-serif text-2xl sm:text-3xl font-bold text-[#C85A32] font-mono tabular-nums">
+              {stats.watching}
+            </div>
+          </div>
+          <div className="p-4 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19]">
+            <div className="text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+              {t.episodesLogged}
+            </div>
+            <div className="mt-1.5 font-serif text-2xl sm:text-3xl font-bold text-[#5B7A58] font-mono tabular-nums">
+              {stats.totalEpisodes}
+            </div>
+          </div>
+          <div className="p-4 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19]">
+            <div className="text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+              {t.completed}
+            </div>
+            <div className="mt-1.5 font-serif text-2xl sm:text-3xl font-bold text-[#2B241E] dark:text-[#EFE9E2] font-mono tabular-nums">
+              {stats.completed}
+            </div>
+          </div>
+        </div>
+      </KpiSummaryDialog>
+
+      {/* Bottom-Right Dual FAB Stack */}
+      <FloatingActionCluster
+        primaryLabel={t.addBtn}
+        primaryIcon={<Film className="w-6 h-6 transition-transform group-hover:rotate-12" />}
+        onPrimaryClick={() => {
           setEditingItem(null);
           setIsModalOpen(true);
         }}
-        aria-label={t.addBtn || 'Tambah Film/Serial'}
-        title={t.addBtn || 'Tambah Film/Serial'}
-        className="fixed bottom-24 right-5 sm:bottom-8 sm:right-8 z-30 w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#C85A32] hover:bg-[#B34B25] text-white shadow-2xl hover:scale-105 active:scale-95 transition-all flex items-center justify-center cursor-pointer border-2 border-white/20 dark:border-white/10 group focus-visible:outline-hidden"
-      >
-        <Film className="w-6 h-6 sm:w-7 sm:h-7 transition-transform group-hover:rotate-12" />
-        <span className="sr-only">{t.addBtn}</span>
-      </button>
+        primaryAccentClass="bg-[#C85A32] hover:bg-[#B34B25]"
+        kpiLabel={t.kpiBtnLabel}
+        onKpiClick={() => setIsKpiOpen(true)}
+      />
     </div>
   );
 };

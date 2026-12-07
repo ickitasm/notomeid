@@ -99,6 +99,8 @@ export const translations = {
       watchBtn: 'Nonton',
       toggleCalendarShow: 'Buka Kalender',
       toggleCalendarHide: 'Tutup Kalender',
+      kpiTitle: 'Statistik Tontonan',
+      kpiBtnLabel: 'Lihat Statistik Media',
     },
     // Nutrition View
     nutrition: {
@@ -141,6 +143,8 @@ export const translations = {
       nutritionCalendarSub: 'Pilih tanggal untuk melihat riwayat makanan & target kalori',
       onTargetLegend: 'Sesuai Target Kalori',
       exceededLegend: 'Melebihi Target Kalori',
+      kpiTitle: 'Ringkasan Nutrisi & Biometrik',
+      kpiBtnLabel: 'Lihat Ringkasan & Berat Badan',
     },
     // Pet View
     pets: {
@@ -170,6 +174,17 @@ export const translations = {
       noAppointments: 'Tidak ada janji temu atau vaksinasi pada tanggal ini.',
       preventiveTip: 'Tips Kesehatan Preventif',
       preventiveTipDesc: 'Pemeriksaan antibodi tahunan dan pencegahan parasit bulanan menjaga hewan tetap bugar. Jadwalkan pembersihan karang gigi secara berkala.',
+      kpiTitle: 'Ringkasan Status Peliharaan',
+      kpiBtnLabel: 'Lihat Status & Pengingat Hewan',
+      kpiTotalPets: 'Hewan Terdaftar',
+      kpiActiveMeds: 'Obat Aktif',
+      kpiTotalRecords: 'Rekam Medis',
+      kpiUpcomingDue: 'Jadwal Mendatang',
+      speedDialTitle: 'Menu Tambah Cepat',
+      speedDialRecord: 'Rekam Medis',
+      speedDialMed: 'Obat / Suplemen',
+      speedDialPet: 'Profil Hewan Baru',
+      noRemindersText: 'Tidak ada jadwal booster atau kontrol mendesak.',
     },
     // Calendar View
     calendar: {
@@ -194,6 +209,11 @@ export const translations = {
       petLegend: 'Vaksinasi & Pemeriksaan Hewan',
       personalLegend: 'Jadwal Personal & Kebiasaan',
       upcomingAgenda: 'Agenda Mendatang',
+      kpiTitle: 'Ringkasan Agenda Kalender',
+      kpiBtnLabel: 'Lihat Ringkasan Agenda',
+      kpiTotalEvents: 'Total Agenda',
+      kpiUpcomingEvents: 'Agenda Mendatang',
+      kpiSelectedDateEvents: 'Pada Tanggal Dipilih',
     },
     // Notifications
     notifications: {
@@ -313,6 +333,12 @@ export const translations = {
       footnoteMissing: 'Penjelasan untuk catatan kaki ini belum ditambahkan.',
       updatedLabel: 'Diperbarui',
       emptyReadContent: 'Catatan ini belum memiliki isi teks.',
+      kpiTitle: 'Statistik Catatan',
+      kpiBtnLabel: 'Lihat Statistik Catatan',
+      kpiTotalNotes: 'Total Catatan',
+      kpiPinnedNotes: 'Catatan Terpin',
+      kpiTotalFootnotes: 'Total Footnote',
+      kpiTotalWords: 'Total Kata',
     },
     // Dream Catcher View
     dreams: {
@@ -360,6 +386,8 @@ export const translations = {
       modalSave: 'Simpan Mimpi',
       modalCancel: 'Batal',
       deleteConfirm: 'Hapus rekaman mimpi ini dari jurnal?',
+      kpiTitle: 'Statistik & Tren Mimpi',
+      kpiBtnLabel: 'Lihat Statistik Mimpi',
     },
     // Music Vault View
     music: {
@@ -435,6 +463,9 @@ export const translations = {
       deleteConfirmDesc: 'Lagu beserta catatan memori dan kutipan lirik pribadinya akan dihapus permanen.',
       durationMissing: 'Durasi -',
       noCoverLabel: 'Tanpa Cover',
+      importBackupMenuBtn: 'Impor / Cadangan',
+      kpiTitle: 'Statistik Music Vault',
+      kpiBtnLabel: 'Lihat Statistik Musik',
     },
   },
   en: {
@@ -527,6 +558,8 @@ export const translations = {
       watchBtn: 'Watch',
       toggleCalendarShow: 'Show Calendar',
       toggleCalendarHide: 'Hide Calendar',
+      kpiTitle: 'Watchlist & Media Stats',
+      kpiBtnLabel: 'View Media Stats',
     },
     nutrition: {
       tag: 'Metabolic & Nutritional Journal',
@@ -568,6 +601,8 @@ export const translations = {
       nutritionCalendarSub: 'Select any date to view historical meals & calorie targets',
       onTargetLegend: 'On Target Calorie Goal',
       exceededLegend: 'Exceeded Calorie Target',
+      kpiTitle: 'Daily Nutrition & Biometrics',
+      kpiBtnLabel: 'View Nutrition Summary',
     },
     pets: {
       tag: 'Veterinary & Care Ledger',
@@ -596,6 +631,17 @@ export const translations = {
       noAppointments: 'No medical appointments or booster deadlines on this date.',
       preventiveTip: 'Preventive Health Tip',
       preventiveTipDesc: 'Annual booster titers and monthly heartworm prophylaxis keep your pet protected while minimizing medication over-exposure. Check with your vet annually for dental scaling.',
+      kpiTitle: 'Pet Health Summary',
+      kpiBtnLabel: 'View Pet Status & Reminders',
+      kpiTotalPets: 'Registered Pets',
+      kpiActiveMeds: 'Active Meds',
+      kpiTotalRecords: 'Medical Records',
+      kpiUpcomingDue: 'Upcoming Reminders',
+      speedDialTitle: 'Quick Add Menu',
+      speedDialRecord: 'Medical Record',
+      speedDialMed: 'Medication / Supplement',
+      speedDialPet: 'New Pet Profile',
+      noRemindersText: 'No urgent vaccination or checkup reminders.',
     },
     calendar: {
       tag: 'Integrated Schedule & Chronology',
@@ -619,6 +665,11 @@ export const translations = {
       petLegend: 'Pet Boosters & Vet Exams',
       personalLegend: 'Personal Life Schedule',
       upcomingAgenda: 'Upcoming Life Agenda',
+      kpiTitle: 'Calendar Agenda Summary',
+      kpiBtnLabel: 'View Agenda Summary',
+      kpiTotalEvents: 'Total Events',
+      kpiUpcomingEvents: 'Upcoming Events',
+      kpiSelectedDateEvents: 'Selected Date',
     },
     notifications: {
       upcomingReminders: 'Upcoming Reminders',
@@ -736,6 +787,12 @@ export const translations = {
       footnoteMissing: 'No details added for this footnote yet.',
       updatedLabel: 'Updated',
       emptyReadContent: 'This note has no body text yet.',
+      kpiTitle: 'Notes Statistics',
+      kpiBtnLabel: 'View Notes Stats',
+      kpiTotalNotes: 'Total Notes',
+      kpiPinnedNotes: 'Pinned Notes',
+      kpiTotalFootnotes: 'Total Footnotes',
+      kpiTotalWords: 'Total Words',
     },
     // Dream Catcher View
     dreams: {
@@ -783,6 +840,8 @@ export const translations = {
       modalSave: 'Save Dream',
       modalCancel: 'Cancel',
       deleteConfirm: 'Delete this dream entry from your journal?',
+      kpiTitle: 'Dream Analytics & KPI',
+      kpiBtnLabel: 'View Dream Analytics',
     },
     // Music Vault View
     music: {
@@ -858,6 +917,9 @@ export const translations = {
       deleteConfirmDesc: 'This track along with its personal memory notes and lyrics will be permanently deleted.',
       durationMissing: 'Duration -',
       noCoverLabel: 'No Cover',
+      importBackupMenuBtn: 'Import / Backup',
+      kpiTitle: 'Music Vault Stats',
+      kpiBtnLabel: 'View Music Stats',
     },
   },
 };

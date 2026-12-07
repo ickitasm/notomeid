@@ -6,13 +6,11 @@
 import React, { useState, useMemo } from 'react';
 import {
   Calendar as CalendarIcon,
+  CalendarPlus,
+  BarChart3,
   ChevronLeft,
   ChevronRight,
   Plus,
-  Film,
-  Utensils,
-  HeartPulse,
-  Tag,
   Clock,
   Trash2,
   Edit2,
@@ -27,6 +25,8 @@ import {
 } from '../../types';
 import { EventModal } from './EventModal';
 import { ConfirmDeleteModal } from '../Common/ConfirmDeleteModal';
+import { FloatingActionCluster } from '../Common/FloatingActionCluster';
+import { KpiSummaryDialog } from '../Common/KpiSummaryDialog';
 import { translations, Language } from '../../lib/translations';
 
 interface MasterCalendarViewProps {
@@ -59,6 +59,7 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null);
   const [eventToDelete, setEventToDelete] = useState<CalendarEvent | null>(null);
+  const [isKpiOpen, setIsKpiOpen] = useState(false);
 
   const handleOpenAddEvent = () => {
     setEditingEvent(null);
@@ -260,32 +261,25 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
     }
   };
 
+  const calendarStats = useMemo(() => {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const upcoming = allEvents.filter((e) => e.date >= todayStr).length;
+    const byCategory = {
+      media: allEvents.filter((e) => e.category === 'media').length,
+      nutrition: allEvents.filter((e) => e.category === 'nutrition').length,
+      pet: allEvents.filter((e) => e.category === 'pet').length,
+      personal: allEvents.filter((e) => e.category === 'personal').length,
+    };
+    return {
+      total: allEvents.length,
+      upcoming,
+      selectedCount: selectedDateEvents.length,
+      byCategory,
+    };
+  }, [allEvents, selectedDateEvents]);
+
   return (
-    <div className="space-y-8">
-      {/* Editorial Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 pb-6 border-b border-[#E4DCDB] dark:border-[#352F2B]">
-        <div>
-          <div className="text-xs uppercase tracking-widest font-mono text-[#C4933F] font-semibold mb-1.5">
-            {t.tag}
-          </div>
-          <h1 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-[#2B241E] dark:text-[#EFE9E2]">
-            {t.title}
-          </h1>
-          <p className="text-sm sm:text-base text-[#7B6F63] dark:text-[#9F9184] mt-1.5 max-w-2xl leading-relaxed">
-            {t.subtitle}
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleOpenAddEvent}
-          className="flex items-center gap-2 px-5 py-3 rounded-xl bg-[#C4933F] text-white text-xs sm:text-sm font-semibold hover:bg-[#AE7F30] transition-all shadow-sm whitespace-nowrap self-start md:self-auto cursor-pointer active:scale-95"
-        >
-          <Plus className="w-4.5 h-4.5" />
-          <span>{t.addEventBtn}</span>
-        </button>
-      </div>
-
+    <div className="space-y-6 pb-36 md:pb-24">
       {/* Control Toolbar */}
       <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3.5 p-3 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs">
         {/* Category Filters */}
@@ -699,6 +693,77 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
         }
         confirmText={language === 'id' ? 'Hapus Agenda' : 'Delete Event'}
         cancelText={language === 'id' ? 'Batal' : 'Cancel'}
+      />
+
+      {/* Minimalist KPI Summary Dialog */}
+      <KpiSummaryDialog
+        isOpen={isKpiOpen}
+        onClose={() => setIsKpiOpen(false)}
+        title={t.kpiTitle}
+        subtitle={`${monthNames[currentMonth]} ${currentYear}`}
+        icon={<BarChart3 className="w-4.5 h-4.5 text-[#C4933F]" />}
+        closeLabel={language === 'id' ? 'Tutup' : 'Close'}
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="p-3.5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19]">
+              <div className="text-[11px] font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+                {t.kpiTotalEvents}
+              </div>
+              <div className="mt-1 font-serif text-xl sm:text-2xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
+                {calendarStats.total}
+              </div>
+            </div>
+            <div className="p-3.5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19]">
+              <div className="text-[11px] font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+                {t.kpiUpcomingEvents}
+              </div>
+              <div className="mt-1 font-serif text-xl sm:text-2xl font-bold font-mono tabular-nums text-[#C4933F]">
+                {calendarStats.upcoming}
+              </div>
+            </div>
+            <div className="p-3.5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19]">
+              <div className="text-[11px] font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+                {t.kpiSelectedDateEvents}
+              </div>
+              <div className="mt-1 font-serif text-xl sm:text-2xl font-bold font-mono tabular-nums text-[#5B7A58]">
+                {calendarStats.selectedCount}
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19] p-4 space-y-2.5 text-xs sm:text-sm">
+            {[
+              { label: t.mediaCategory, count: calendarStats.byCategory.media, color: '#C85A32' },
+              { label: t.nutritionCategory, count: calendarStats.byCategory.nutrition, color: '#5B7A58' },
+              { label: t.petCategory, count: calendarStats.byCategory.pet, color: '#A86438' },
+              { label: t.personalCategory, count: calendarStats.byCategory.personal, color: '#C4933F' },
+            ].map((row) => (
+              <div key={row.label} className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5 text-[#594E44] dark:text-[#C5B8AA]">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: row.color }}
+                  />
+                  <span>{row.label}</span>
+                </div>
+                <span className="font-mono font-bold tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
+                  {row.count}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </KpiSummaryDialog>
+
+      {/* Bottom-Right Dual FAB Stack */}
+      <FloatingActionCluster
+        primaryLabel={t.addEventBtn}
+        primaryIcon={<CalendarPlus className="w-6 h-6" />}
+        onPrimaryClick={handleOpenAddEvent}
+        primaryAccentClass="bg-[#C4933F] hover:bg-[#AE7F30]"
+        kpiLabel={t.kpiBtnLabel}
+        onKpiClick={() => setIsKpiOpen(true)}
       />
     </div>
   );

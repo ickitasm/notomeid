@@ -4,12 +4,14 @@
  */
 
 import React, { useState, useMemo } from 'react';
-import { Plus, Search, MoonStar, Sparkles, AlertCircle, RefreshCw } from 'lucide-react';
+import { Search, MoonStar, Sparkles, AlertCircle, RefreshCw, BarChart3 } from 'lucide-react';
 import { DreamLog } from '../../types';
 import { DreamCard } from './DreamCard';
 import { DreamModal } from './DreamModal';
 import { DreamKpiDashboard } from './DreamKpiDashboard';
 import { ConfirmDeleteModal } from '../Common/ConfirmDeleteModal';
+import { FloatingActionCluster } from '../Common/FloatingActionCluster';
+import { KpiSummaryDialog } from '../Common/KpiSummaryDialog';
 import { translations, Language } from '../../lib/translations';
 
 interface DreamCatcherViewProps {
@@ -34,6 +36,7 @@ export const DreamCatcherView: React.FC<DreamCatcherViewProps> = ({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingDream, setEditingDream] = useState<DreamLog | null>(null);
   const [dreamToDelete, setDreamToDelete] = useState<DreamLog | null>(null);
+  const [isKpiOpen, setIsKpiOpen] = useState(false);
 
   // Filter dreams based on search & mode
   const filteredDreams = useMemo(() => {
@@ -76,40 +79,9 @@ export const DreamCatcherView: React.FC<DreamCatcherViewProps> = ({
   };
 
   return (
-    <div className="space-y-6 sm:space-y-8 animate-fade-in">
-      {/* Editorial Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 pb-6 border-b border-[#E5DDD2] dark:border-[#2D2722]">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-mono font-semibold text-[#6366F1] mb-1.5">
-            <MoonStar className="w-4 h-4" />
-            <span>{t.tag}</span>
-            <span className="text-[#A09384]">·</span>
-            <span className="text-[#8F8275]">{dreams.length} Jurnal</span>
-          </div>
-          <h2 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-[#2B241E] dark:text-[#EFE9E2]">
-            {t.title}
-          </h2>
-          <p className="text-sm sm:text-base text-[#7B6F63] dark:text-[#9F9184] mt-1.5 max-w-2xl leading-relaxed">
-            {t.subtitle}
-          </p>
-        </div>
-
-        {/* Primary Action Button */}
-        <button
-          type="button"
-          onClick={handleOpenAdd}
-          className="flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] text-white font-semibold text-xs sm:text-sm shadow-sm transition-all active:scale-95 touch-manipulation cursor-pointer shrink-0"
-        >
-          <Plus className="w-4.5 h-4.5" />
-          <span>{t.addBtn}</span>
-        </button>
-      </div>
-
-      {/* KPI Analytics Dashboard */}
-      <DreamKpiDashboard dreams={dreams} language={language} />
-
+    <div className="space-y-6 pb-36 md:pb-24 animate-fade-in">
       {/* Toolbar: Search & Segmented Filter Modes */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3.5 pt-2">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3.5">
         {/* Search */}
         <div className="relative flex-1 max-w-md">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8F8275]" />
@@ -255,6 +227,28 @@ export const DreamCatcherView: React.FC<DreamCatcherViewProps> = ({
         }
         confirmText={language === 'id' ? 'Hapus Mimpi' : 'Delete Dream'}
         cancelText={language === 'id' ? 'Batal' : 'Cancel'}
+      />
+
+      {/* Minimalist KPI Summary Dialog */}
+      <KpiSummaryDialog
+        isOpen={isKpiOpen}
+        onClose={() => setIsKpiOpen(false)}
+        title={t.kpiTitle}
+        icon={<BarChart3 className="w-4.5 h-4.5 text-[#6366F1]" />}
+        maxWidthClass="max-w-2xl"
+        closeLabel={t.modalCancel}
+      >
+        <DreamKpiDashboard dreams={dreams} language={language} />
+      </KpiSummaryDialog>
+
+      {/* Bottom-Right Dual FAB Stack */}
+      <FloatingActionCluster
+        primaryLabel={t.addBtn}
+        primaryIcon={<MoonStar className="w-6 h-6" />}
+        onPrimaryClick={handleOpenAdd}
+        primaryAccentClass="bg-[#6366F1] hover:bg-[#4F46E5]"
+        kpiLabel={t.kpiBtnLabel}
+        onKpiClick={() => setIsKpiOpen(true)}
       />
     </div>
   );

@@ -18,12 +18,15 @@ import {
   AlertCircle,
   CheckCircle2,
   Edit2,
+  BarChart3,
 } from 'lucide-react';
 import { DailyNutritionLog, MealItem, MealType } from '../../types';
 import { MiniCalendar, CalendarHighlight } from '../MiniCalendar';
 import { MealModal } from './MealModal';
 import { NutritionCharts } from './NutritionCharts';
 import { ConfirmDeleteModal } from '../Common/ConfirmDeleteModal';
+import { FloatingActionCluster } from '../Common/FloatingActionCluster';
+import { KpiSummaryDialog } from '../Common/KpiSummaryDialog';
 import { translations, Language } from '../../lib/translations';
 
 interface NutritionViewProps {
@@ -59,6 +62,7 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
   const [editingMeal, setEditingMeal] = useState<{ date: string; meal: MealItem } | null>(null);
   const [weightInputValue, setWeightInputValue] = useState('');
   const [mealToDelete, setMealToDelete] = useState<{ date: string; meal: MealItem } | null>(null);
+  const [isKpiOpen, setIsKpiOpen] = useState(false);
 
   // Active day's data
   const currentLog = useMemo(() => getLogForDate(selectedDate), [getLogForDate, selectedDate]);
@@ -137,28 +141,15 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
   };
 
   return (
-    <div className="space-y-8">
-      {/* Editorial Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 pb-6 border-b border-[#E4DCDB] dark:border-[#352F2B]">
-        <div>
-          <div className="text-xs uppercase tracking-widest font-mono text-[#5B7A58] font-semibold mb-1.5">
-            {t.tag}
-          </div>
-          <h1 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-[#2B241E] dark:text-[#EFE9E2]">
-            {t.title}
-          </h1>
-          <p className="text-sm sm:text-base text-[#7B6F63] dark:text-[#9F9184] mt-1.5 max-w-2xl leading-relaxed">
-            {t.subtitle}
-          </p>
-        </div>
-
-        {/* Date Selector Navigation */}
-        <div className="flex items-center gap-2.5 self-start md:self-auto bg-[#FFFDF9] dark:bg-[#1C1815] p-2 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] shadow-xs">
+    <div className="space-y-6 pb-36 md:pb-24">
+      {/* Slim Top Date Selector Bar (No Page Title/Subtitle) */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="w-full sm:w-auto flex items-center justify-between sm:justify-start gap-2 bg-[#FFFDF9] dark:bg-[#1C1815] p-2 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] shadow-xs">
           <button
             type="button"
             onClick={() => stepDate(-1)}
             aria-label="Previous day"
-            className="p-2 rounded-xl hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#6F645A] dark:text-[#A89C90] transition-colors cursor-pointer"
+            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#6F645A] dark:text-[#A89C90] transition-colors cursor-pointer"
           >
             <ChevronLeft className="w-4.5 h-4.5" />
           </button>
@@ -177,7 +168,7 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
             type="button"
             onClick={() => stepDate(1)}
             aria-label="Next day"
-            className="p-2 rounded-xl hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#6F645A] dark:text-[#A89C90] transition-colors cursor-pointer"
+            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#6F645A] dark:text-[#A89C90] transition-colors cursor-pointer"
           >
             <ChevronRight className="w-4.5 h-4.5" />
           </button>
@@ -191,161 +182,6 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
               {t.jumpToday}
             </button>
           )}
-        </div>
-      </div>
-
-      {/* 4 Primary Metric Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-        {/* 1. Daily Calories */}
-        <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 flex flex-col justify-between shadow-xs">
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs sm:text-sm font-semibold text-[#7B6F63] dark:text-[#9F9184]">
-                {t.caloriesConsumed}
-              </span>
-              <Flame className="w-4.5 h-4.5 text-[#C85A32]" />
-            </div>
-            <div className="mt-2.5 flex items-baseline gap-2">
-              <span className="font-serif text-3xl sm:text-4xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
-                {currentLog.caloriesConsumed}
-              </span>
-              <span className="text-xs sm:text-sm font-mono text-[#7B6F63] dark:text-[#9F9184]">
-                / {currentLog.calorieGoal || calorieGoal} kcal
-              </span>
-            </div>
-            {/* Progress bar */}
-            <div className="w-full h-2 bg-[#EAE2D8] dark:bg-[#2E2823] rounded-full mt-3.5 overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all duration-300 ${
-                  caloriePercent > 105 ? 'bg-[#D9822B]' : 'bg-[#5B7A58]'
-                }`}
-                style={{ width: `${Math.min(caloriePercent, 100)}%` }}
-              />
-            </div>
-          </div>
-          <div className="mt-4 pt-2.5 border-t border-[#EAE2D8] dark:border-[#2E2823] text-xs text-[#7B6F63] dark:text-[#9F9184]">
-            {remainingCalories >= 0 ? (
-              <span><strong className="text-[#5B7A58]">{remainingCalories} kcal</strong> {t.budgetRemaining}</span>
-            ) : (
-              <span><strong className="text-[#D9822B]">{Math.abs(remainingCalories)} kcal</strong> {t.overBudget}</span>
-            )}
-          </div>
-        </div>
-
-        {/* 2. Sugar Intake */}
-        <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 flex flex-col justify-between shadow-xs">
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs sm:text-sm font-semibold text-[#7B6F63] dark:text-[#9F9184]">
-                {t.sugarIntake}
-              </span>
-              <Candy className="w-4.5 h-4.5 text-[#D9822B]" />
-            </div>
-            <div className="mt-2.5 flex items-baseline gap-2">
-              <span className="font-serif text-3xl sm:text-4xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
-                {currentLog.sugarGrams}
-              </span>
-              <span className="text-xs sm:text-sm font-mono text-[#7B6F63] dark:text-[#9F9184]">
-                / {currentLog.sugarLimitGrams || sugarLimit}g {t.limit}
-              </span>
-            </div>
-            {/* Sugar bar */}
-            <div className="w-full h-2 bg-[#EAE2D8] dark:bg-[#2E2823] rounded-full mt-3.5 overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all duration-300 ${
-                  isSugarSpike ? 'bg-[#C85A32]' : 'bg-[#D9822B]'
-                }`}
-                style={{ width: `${Math.min(sugarPercent, 100)}%` }}
-              />
-            </div>
-          </div>
-          <div className="mt-4 pt-2.5 border-t border-[#EAE2D8] dark:border-[#2E2823] flex items-center justify-between text-xs">
-            {isSugarSpike ? (
-              <span className="text-[#C85A32] font-semibold flex items-center gap-1.5">
-                <AlertCircle className="w-3.5 h-3.5" /> {t.sugarSpikeAlert}
-              </span>
-            ) : (
-              <span className="text-[#5B7A58] font-medium flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5" /> {t.sugarWithinGuideline}
-              </span>
-            )}
-            <span className="font-mono text-xs text-[#7B6F63] font-semibold">{sugarPercent}%</span>
-          </div>
-        </div>
-
-        {/* 3. Weight Tracking */}
-        <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 flex flex-col justify-between shadow-xs">
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs sm:text-sm font-semibold text-[#7B6F63] dark:text-[#9F9184]">
-                {t.dailyWeight}
-              </span>
-              <Scale className="w-4.5 h-4.5 text-[#8C6D4F]" />
-            </div>
-            <div className="mt-2.5 flex items-baseline gap-2">
-              <span className="font-serif text-3xl sm:text-4xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
-                {currentLog.weightKg ? currentLog.weightKg.toFixed(1) : '—'}
-              </span>
-              <span className="text-xs sm:text-sm font-mono text-[#7B6F63] dark:text-[#9F9184]">kg</span>
-            </div>
-          </div>
-
-          <form onSubmit={handleSaveWeight} className="mt-4 pt-2.5 border-t border-[#EAE2D8] dark:border-[#2E2823] flex items-center gap-2">
-            <input
-              type="number"
-              step="0.1"
-              min="30"
-              max="250"
-              placeholder={currentLog.weightKg ? `${currentLog.weightKg} kg` : t.logWeightPlaceholder}
-              value={weightInputValue}
-              onChange={(e) => setWeightInputValue(e.target.value)}
-              className="w-full px-3 py-1.5 text-xs sm:text-sm rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums focus:outline-hidden focus:border-[#8C6D4F]"
-            />
-            <button
-              type="submit"
-              className="px-3 py-1.5 rounded-xl bg-[#8C6D4F] text-white text-xs sm:text-sm font-medium hover:bg-[#785C42] shrink-0 whitespace-nowrap transition-colors cursor-pointer active:scale-95"
-            >
-              {t.saveWeight}
-            </button>
-          </form>
-        </div>
-
-        {/* 4. Water Hydration */}
-        <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 flex flex-col justify-between shadow-xs">
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs sm:text-sm font-semibold text-[#7B6F63] dark:text-[#9F9184]">
-                {t.waterIntake}
-              </span>
-              <Droplets className="w-4.5 h-4.5 text-cyan-600 dark:text-cyan-400" />
-            </div>
-            <div className="mt-2.5 flex items-baseline gap-2">
-              <span className="font-serif text-3xl sm:text-4xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
-                {currentLog.waterMl}
-              </span>
-              <span className="text-xs sm:text-sm font-mono text-[#7B6F63] dark:text-[#9F9184]">
-                / {t.waterTarget}
-              </span>
-            </div>
-            <div className="w-full h-2 bg-[#EAE2D8] dark:bg-[#2E2823] rounded-full mt-3.5 overflow-hidden">
-              <div
-                className="h-full bg-cyan-600 dark:bg-cyan-500 rounded-full transition-all duration-300"
-                style={{ width: `${Math.min(Math.round((currentLog.waterMl / 2500) * 100), 100)}%` }}
-              />
-            </div>
-          </div>
-          <div className="mt-4 pt-2.5 border-t border-[#EAE2D8] dark:border-[#2E2823] flex items-center justify-between">
-            <span className="text-xs text-[#7B6F63] font-mono tabular-nums">
-              ~{(currentLog.waterMl / 250).toFixed(1)} {t.glasses}
-            </span>
-            <button
-              type="button"
-              onClick={() => onUpdateWater(selectedDate, 250)}
-              className="px-2.5 py-1 rounded-lg bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800 text-xs font-semibold hover:bg-cyan-100 transition-colors whitespace-nowrap cursor-pointer active:scale-95"
-            >
-              {t.addWater}
-            </button>
-          </div>
         </div>
       </div>
 
@@ -439,14 +275,6 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
             <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
               {t.foodLogTitle} ({selectedDate})
             </h3>
-            <button
-              type="button"
-              onClick={() => handleOpenAddMeal('breakfast')}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B7A58] text-white text-xs sm:text-sm font-semibold hover:bg-[#4D674A] transition-all shadow-xs whitespace-nowrap shrink-0 cursor-pointer active:scale-95"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{t.logMealBtn}</span>
-            </button>
           </div>
 
           {currentLog.meals.length === 0 ? (
@@ -612,6 +440,179 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
         }
         confirmText={language === 'id' ? 'Hapus Makanan' : 'Delete Meal'}
         cancelText={language === 'id' ? 'Batal' : 'Cancel'}
+      />
+
+      {/* Minimalist KPI Summary Dialog (Calories, Sugar, Weight Input, +250ml Water) */}
+      <KpiSummaryDialog
+        isOpen={isKpiOpen}
+        onClose={() => setIsKpiOpen(false)}
+        title={t.kpiTitle}
+        subtitle={selectedDate}
+        icon={<BarChart3 className="w-4.5 h-4.5 text-[#5B7A58]" />}
+        maxWidthClass="max-w-2xl"
+        closeLabel={language === 'id' ? 'Tutup' : 'Close'}
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+          {/* 1. Daily Calories */}
+          <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19] p-4 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+                  {t.caloriesConsumed}
+                </span>
+                <Flame className="w-4 h-4 text-[#C85A32]" />
+              </div>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="font-serif text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
+                  {currentLog.caloriesConsumed}
+                </span>
+                <span className="text-xs font-mono text-[#7B6F63] dark:text-[#9F9184]">
+                  / {currentLog.calorieGoal || calorieGoal} kcal
+                </span>
+              </div>
+              <div className="w-full h-2 bg-[#EAE2D8] dark:bg-[#2E2823] rounded-full mt-3 overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    caloriePercent > 105 ? 'bg-[#D9822B]' : 'bg-[#5B7A58]'
+                  }`}
+                  style={{ width: `${Math.min(caloriePercent, 100)}%` }}
+                />
+              </div>
+            </div>
+            <div className="mt-3 pt-2.5 border-t border-[#EAE2D8] dark:border-[#2E2823] text-xs text-[#7B6F63] dark:text-[#9F9184]">
+              {remainingCalories >= 0 ? (
+                <span><strong className="text-[#5B7A58]">{remainingCalories} kcal</strong> {t.budgetRemaining}</span>
+              ) : (
+                <span><strong className="text-[#D9822B]">{Math.abs(remainingCalories)} kcal</strong> {t.overBudget}</span>
+              )}
+            </div>
+          </div>
+
+          {/* 2. Sugar Intake */}
+          <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19] p-4 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+                  {t.sugarIntake}
+                </span>
+                <Candy className="w-4 h-4 text-[#D9822B]" />
+              </div>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="font-serif text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
+                  {currentLog.sugarGrams}
+                </span>
+                <span className="text-xs font-mono text-[#7B6F63] dark:text-[#9F9184]">
+                  / {currentLog.sugarLimitGrams || sugarLimit}g {t.limit}
+                </span>
+              </div>
+              <div className="w-full h-2 bg-[#EAE2D8] dark:bg-[#2E2823] rounded-full mt-3 overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    isSugarSpike ? 'bg-[#C85A32]' : 'bg-[#D9822B]'
+                  }`}
+                  style={{ width: `${Math.min(sugarPercent, 100)}%` }}
+                />
+              </div>
+            </div>
+            <div className="mt-3 pt-2.5 border-t border-[#EAE2D8] dark:border-[#2E2823] flex items-center justify-between text-xs">
+              {isSugarSpike ? (
+                <span className="text-[#C85A32] font-semibold flex items-center gap-1.5">
+                  <AlertCircle className="w-3.5 h-3.5" /> {t.sugarSpikeAlert}
+                </span>
+              ) : (
+                <span className="text-[#5B7A58] font-medium flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> {t.sugarWithinGuideline}
+                </span>
+              )}
+              <span className="font-mono text-xs text-[#7B6F63] font-semibold tabular-nums">{sugarPercent}%</span>
+            </div>
+          </div>
+
+          {/* 3. Weight Tracking (with quick input form) */}
+          <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19] p-4 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+                  {t.dailyWeight}
+                </span>
+                <Scale className="w-4 h-4 text-[#8C6D4F]" />
+              </div>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="font-serif text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
+                  {currentLog.weightKg ? currentLog.weightKg.toFixed(1) : '—'}
+                </span>
+                <span className="text-xs font-mono text-[#7B6F63] dark:text-[#9F9184]">kg</span>
+              </div>
+            </div>
+
+            <form onSubmit={handleSaveWeight} className="mt-3 pt-2.5 border-t border-[#EAE2D8] dark:border-[#2E2823] flex items-center gap-2">
+              <input
+                type="number"
+                step="0.1"
+                min="30"
+                max="250"
+                placeholder={currentLog.weightKg ? `${currentLog.weightKg} kg` : t.logWeightPlaceholder}
+                value={weightInputValue}
+                onChange={(e) => setWeightInputValue(e.target.value)}
+                className="w-full min-h-[38px] px-3 py-1.5 text-xs sm:text-sm rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#1C1815] font-mono tabular-nums focus:outline-hidden focus:border-[#8C6D4F]"
+              />
+              <button
+                type="submit"
+                className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#8C6D4F] text-white text-xs font-semibold hover:bg-[#785C42] shrink-0 whitespace-nowrap transition-colors cursor-pointer active:scale-95"
+              >
+                {t.saveWeight}
+              </button>
+            </form>
+          </div>
+
+          {/* 4. Water Hydration (+250 ml quick button) */}
+          <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19] p-4 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+                  {t.waterIntake}
+                </span>
+                <Droplets className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
+              </div>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="font-serif text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
+                  {currentLog.waterMl}
+                </span>
+                <span className="text-xs font-mono text-[#7B6F63] dark:text-[#9F9184]">
+                  / {t.waterTarget}
+                </span>
+              </div>
+              <div className="w-full h-2 bg-[#EAE2D8] dark:bg-[#2E2823] rounded-full mt-3 overflow-hidden">
+                <div
+                  className="h-full bg-cyan-600 dark:bg-cyan-500 rounded-full transition-all duration-300"
+                  style={{ width: `${Math.min(Math.round((currentLog.waterMl / 2500) * 100), 100)}%` }}
+                />
+              </div>
+            </div>
+            <div className="mt-3 pt-2.5 border-t border-[#EAE2D8] dark:border-[#2E2823] flex items-center justify-between">
+              <span className="text-xs text-[#7B6F63] font-mono tabular-nums">
+                ~{(currentLog.waterMl / 250).toFixed(1)} {t.glasses}
+              </span>
+              <button
+                type="button"
+                onClick={() => onUpdateWater(selectedDate, 250)}
+                className="min-h-[36px] px-3 py-1 rounded-xl bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800 text-xs font-semibold hover:bg-cyan-100 transition-colors whitespace-nowrap cursor-pointer active:scale-95"
+              >
+                {t.addWater}
+              </button>
+            </div>
+          </div>
+        </div>
+      </KpiSummaryDialog>
+
+      {/* Bottom-Right Dual FAB Stack */}
+      <FloatingActionCluster
+        primaryLabel={t.logMealBtn}
+        primaryIcon={<Utensils className="w-6 h-6" />}
+        onPrimaryClick={() => handleOpenAddMeal('breakfast')}
+        primaryAccentClass="bg-[#5B7A58] hover:bg-[#4D674A]"
+        kpiLabel={t.kpiBtnLabel}
+        onKpiClick={() => setIsKpiOpen(true)}
       />
     </div>
   );

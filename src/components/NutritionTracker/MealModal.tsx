@@ -4,8 +4,9 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { X, Utensils, Sparkles } from 'lucide-react';
+import { Utensils, Sparkles } from 'lucide-react';
 import { MealItem, MealType } from '../../types';
+import { AdaptiveModalShell } from '../Common/AdaptiveModalShell';
 
 interface MealModalProps {
   isOpen: boolean;
@@ -71,8 +72,6 @@ export const MealModal: React.FC<MealModalProps> = ({
     }
   }, [initialMeal, defaultMealType, isOpen]);
 
-  if (!isOpen) return null;
-
   const applyPreset = (preset: typeof COMMON_PRESETS[0]) => {
     setName(preset.name);
     setMealType(preset.mealType);
@@ -99,31 +98,39 @@ export const MealModal: React.FC<MealModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-xs">
-      <div className="w-full sm:max-w-2xl rounded-t-3xl sm:rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#1C1815] p-5 sm:p-6 text-[#2D2823] dark:text-[#EAE3DA] shadow-2xl max-h-[92vh] sm:max-h-[90vh] overflow-y-auto">
-        {/* Mobile Grab Handle */}
-        <div className="w-10 h-1 bg-[#D5CBC0] dark:bg-[#3D352F] rounded-full mx-auto mb-3 sm:hidden" />
-
-        <div className="flex items-center justify-between pb-3.5 border-b border-[#E4DCDB] dark:border-[#352F2B]">
-          <div>
-            <h3 className="font-serif text-lg sm:text-xl font-bold">
-              {initialMeal ? 'Edit Food & Beverage' : 'Log Food & Beverage'}
-            </h3>
-            <p className="text-xs text-[#7B6F63] dark:text-[#9F9184]">
-              Accurately track calories and watch daily sugar intake.
-            </p>
-          </div>
+    <AdaptiveModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      onSubmit={handleSubmit}
+      maxWidthClass="md:max-w-2xl"
+      title={initialMeal ? 'Edit Food & Beverage' : 'Log Food & Beverage'}
+      subtitle="Accurately track calories and watch daily sugar intake."
+      icon={
+        <div className="w-8 h-8 rounded-lg bg-[#5B7A58]/15 text-[#5B7A58] flex items-center justify-center">
+          <Utensils className="w-4 h-4" />
+        </div>
+      }
+      footer={
+        <div className="flex items-center justify-end gap-2.5">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl hover:bg-[#EFE8DD] dark:hover:bg-[#2A2420] text-[#7B6F63] transition-colors cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-medium hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="min-h-[44px] px-5 py-2 rounded-xl bg-[#5B7A58] text-white text-xs sm:text-sm font-semibold hover:bg-[#4D674A] active:scale-95 transition-all cursor-pointer"
+          >
+            {initialMeal ? 'Update Food Entry' : 'Save Food Entry'}
           </button>
         </div>
-
+      }
+    >
+      <div className="space-y-4 text-xs sm:text-sm">
         {/* Quick Presets Strip */}
-        <div className="mt-3">
+        <div>
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#7B6F63] dark:text-[#9F9184] mb-1.5">
             <Sparkles className="w-3 h-3 text-[#D9822B]" />
             <span>Quick Suggestions</span>
@@ -134,7 +141,7 @@ export const MealModal: React.FC<MealModalProps> = ({
                 key={p.name}
                 type="button"
                 onClick={() => applyPreset(p)}
-                className="px-2.5 py-1 rounded-md text-[11px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:border-[#5B7A58] whitespace-nowrap transition-colors text-left"
+                className="min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] hover:border-[#5B7A58] whitespace-nowrap transition-colors text-left cursor-pointer"
               >
                 {p.name}
               </button>
@@ -142,141 +149,123 @@ export const MealModal: React.FC<MealModalProps> = ({
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 text-xs">
-          {/* Meal Category */}
-          <div>
-            <label className="block font-medium mb-1 text-[#594E44] dark:text-[#C5B8AA]">
-              Meal Time
-            </label>
-            <div className="grid grid-cols-4 gap-1.5">
-              {(['breakfast', 'lunch', 'dinner', 'snack'] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setMealType(m)}
-                  className={`py-1.5 rounded-lg border text-xs font-medium capitalize transition-colors ${
-                    mealType === m
-                      ? 'border-[#5B7A58] bg-[#5B7A58]/10 text-[#5B7A58] font-semibold'
-                      : 'border-[#E4DCDB] dark:border-[#352F2B] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C]'
-                  }`}
-                >
-                  {m}
-                </button>
-              ))}
-            </div>
+        {/* Meal Category */}
+        <div>
+          <label className="block font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
+            Meal Time
+          </label>
+          <div className="grid grid-cols-4 gap-2">
+            {(['breakfast', 'lunch', 'dinner', 'snack'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setMealType(m)}
+                className={`min-h-[42px] py-2 rounded-xl border text-xs font-medium capitalize transition-colors cursor-pointer ${
+                  mealType === m
+                    ? 'border-[#5B7A58] bg-[#5B7A58]/10 text-[#5B7A58] font-semibold'
+                    : 'border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#14110F] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C]'
+                }`}
+              >
+                {m}
+              </button>
+            ))}
           </div>
+        </div>
 
-          {/* Food Name */}
+        {/* Food Name */}
+        <div>
+          <label className="block font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
+            Food or Drink Description <span className="text-[#C85A32]">*</span>
+          </label>
+          <input
+            type="text"
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Avocado Toast with Poached Egg"
+            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] text-sm focus:outline-hidden focus:border-[#5B7A58]"
+          />
+        </div>
+
+        {/* Calories & Sugar (Primary metrics) */}
+        <div className="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E4DCDB] dark:border-[#352F2B]">
           <div>
             <label className="block font-medium mb-1 text-[#594E44] dark:text-[#C5B8AA]">
-              Food or Drink Description <span className="text-[#C85A32]">*</span>
+              Calories (kcal) <span className="text-[#C85A32]">*</span>
             </label>
             <input
-              type="text"
+              type="number"
+              min="0"
+              step="1"
               required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Avocado Toast with Poached Egg"
-              className="w-full px-3 py-2 rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#5B7A58]"
+              value={calories}
+              onChange={(e) => setCalories(parseFloat(e.target.value) || 0)}
+              className="w-full min-h-[42px] px-3 py-1.5 rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] font-mono tabular-nums text-sm font-semibold focus:outline-hidden focus:border-[#5B7A58]"
             />
-          </div>
-
-          {/* Calories & Sugar (Primary metrics) */}
-          <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-[#F7F2EB] dark:bg-[#221C18] border border-[#E4DCDB] dark:border-[#352F2B]">
-            <div>
-              <label className="block font-medium mb-1 text-[#594E44] dark:text-[#C5B8AA]">
-                Calories (kcal) <span className="text-[#C85A32]">*</span>
-              </label>
-              <input
-                type="number"
-                min="0"
-                step="1"
-                required
-                value={calories}
-                onChange={(e) => setCalories(parseFloat(e.target.value) || 0)}
-                className="w-full px-3 py-1.5 rounded-md border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-sm font-semibold focus:outline-hidden focus:border-[#5B7A58]"
-              />
-            </div>
-
-            <div>
-              <label className="block font-medium mb-1 text-[#594E44] dark:text-[#C5B8AA]">
-                Sugar (grams) <span className="text-[#D9822B]">*</span>
-              </label>
-              <input
-                type="number"
-                min="0"
-                step="0.5"
-                required
-                value={sugarGrams}
-                onChange={(e) => setSugarGrams(parseFloat(e.target.value) || 0)}
-                className="w-full px-3 py-1.5 rounded-md border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-sm font-semibold focus:outline-hidden focus:border-[#5B7A58]"
-              />
-            </div>
-          </div>
-
-          {/* Macros & Time */}
-          <div className="grid grid-cols-3 gap-2">
-            <div>
-              <label className="block text-[11px] text-[#7B6F63] mb-1">Protein (g)</label>
-              <input
-                type="number"
-                min="0"
-                value={proteinGrams}
-                onChange={(e) => setProteinGrams(parseFloat(e.target.value) || 0)}
-                className="w-full px-2.5 py-1.5 rounded-md border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] text-[#7B6F63] mb-1">Carbs (g)</label>
-              <input
-                type="number"
-                min="0"
-                value={carbsGrams}
-                onChange={(e) => setCarbsGrams(parseFloat(e.target.value) || 0)}
-                className="w-full px-2.5 py-1.5 rounded-md border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] text-[#7B6F63] mb-1">Fat (g)</label>
-              <input
-                type="number"
-                min="0"
-                value={fatGrams}
-                onChange={(e) => setFatGrams(parseFloat(e.target.value) || 0)}
-                className="w-full px-2.5 py-1.5 rounded-md border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-xs"
-              />
-            </div>
           </div>
 
           <div>
             <label className="block font-medium mb-1 text-[#594E44] dark:text-[#C5B8AA]">
-              Logged Time
+              Sugar (grams) <span className="text-[#D9822B]">*</span>
             </label>
             <input
-              type="time"
-              value={time}
-              onChange={(e) => setTime(e.target.value)}
-              className="w-full px-3 py-1.5 rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono text-xs focus:outline-hidden focus:border-[#5B7A58]"
+              type="number"
+              min="0"
+              step="0.5"
+              required
+              value={sugarGrams}
+              onChange={(e) => setSugarGrams(parseFloat(e.target.value) || 0)}
+              className="w-full min-h-[42px] px-3 py-1.5 rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] font-mono tabular-nums text-sm font-semibold focus:outline-hidden focus:border-[#5B7A58]"
             />
           </div>
+        </div>
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E4DCDB] dark:border-[#352F2B]">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-lg border border-[#E0D7CB] dark:border-[#38312B] text-xs font-medium hover:bg-[#F3ECE4] dark:hover:bg-[#25201C]"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-5 py-2 rounded-lg bg-[#5B7A58] text-white text-xs font-medium hover:bg-[#4D674A] transition-colors"
-            >
-              {initialMeal ? 'Update Food Entry' : 'Save Food Entry'}
-            </button>
+        {/* Macros & Time */}
+        <div className="grid grid-cols-3 gap-2.5">
+          <div>
+            <label className="block text-[11px] text-[#7B6F63] mb-1">Protein (g)</label>
+            <input
+              type="number"
+              min="0"
+              value={proteinGrams}
+              onChange={(e) => setProteinGrams(parseFloat(e.target.value) || 0)}
+              className="w-full min-h-[40px] px-2.5 py-1.5 rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono tabular-nums text-xs sm:text-sm"
+            />
           </div>
-        </form>
+          <div>
+            <label className="block text-[11px] text-[#7B6F63] mb-1">Carbs (g)</label>
+            <input
+              type="number"
+              min="0"
+              value={carbsGrams}
+              onChange={(e) => setCarbsGrams(parseFloat(e.target.value) || 0)}
+              className="w-full min-h-[40px] px-2.5 py-1.5 rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono tabular-nums text-xs sm:text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] text-[#7B6F63] mb-1">Fat (g)</label>
+            <input
+              type="number"
+              min="0"
+              value={fatGrams}
+              onChange={(e) => setFatGrams(parseFloat(e.target.value) || 0)}
+              className="w-full min-h-[40px] px-2.5 py-1.5 rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono tabular-nums text-xs sm:text-sm"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
+            Logged Time
+          </label>
+          <input
+            type="time"
+            value={time}
+            onChange={(e) => setTime(e.target.value)}
+            className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono text-xs sm:text-sm focus:outline-hidden focus:border-[#5B7A58]"
+          />
+        </div>
       </div>
-    </div>
+    </AdaptiveModalShell>
   );
 };

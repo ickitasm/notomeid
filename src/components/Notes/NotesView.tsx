@@ -4,11 +4,13 @@
  */
 
 import React, { useState, useMemo } from 'react';
-import { Plus, Search, Pin, Sparkles, BookOpen, Layers } from 'lucide-react';
-import { NoteItem, NoteCategory } from '../../types';
+import { Search, Pin, BookOpen, Layers, PenLine, BarChart3, FileText } from 'lucide-react';
+import { NoteItem } from '../../types';
 import { NoteCard } from './NoteCard';
 import { NoteModal } from './NoteModal';
 import { ConfirmDeleteModal } from '../Common/ConfirmDeleteModal';
+import { FloatingActionCluster } from '../Common/FloatingActionCluster';
+import { KpiSummaryDialog } from '../Common/KpiSummaryDialog';
 import { translations, Language } from '../../lib/translations';
 
 interface NotesViewProps {
@@ -36,6 +38,21 @@ export const NotesView: React.FC<NotesViewProps> = ({
   const [modalMode, setModalMode] = useState<'read' | 'edit'>('read');
   const [editingNote, setEditingNote] = useState<NoteItem | null>(null);
   const [noteToDelete, setNoteToDelete] = useState<NoteItem | null>(null);
+  const [isKpiOpen, setIsKpiOpen] = useState(false);
+
+  const kpiStats = useMemo(() => {
+    const totalNotes = notes.length;
+    const pinnedCount = notes.filter((n) => n.isPinned).length;
+    const totalFootnotes = notes.reduce((sum, n) => sum + (n.footnotes?.length || 0), 0);
+    const totalWords = notes.reduce((sum, n) => {
+      const plain = (n.content || '')
+        .replace(/<[^>]+>/g, ' ')
+        .trim();
+      if (!plain) return sum;
+      return sum + plain.split(/\s+/).filter(Boolean).length;
+    }, 0);
+    return { totalNotes, pinnedCount, totalFootnotes, totalWords };
+  }, [notes]);
 
   // Filter notes based on category and search query
   const filteredNotes = useMemo(() => {
@@ -108,35 +125,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
   ];
 
   return (
-    <div className="space-y-8 animate-fade-in">
-      {/* Editorial Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 pb-6 border-b border-[#E5DDD2] dark:border-[#2D2722]">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-mono font-semibold text-[#D97706] mb-1.5">
-            <BookOpen className="w-4 h-4" />
-            <span>{t.tag}</span>
-            <span className="text-[#A09384]">·</span>
-            <span className="text-[#8F8275]">{notes.length} Total</span>
-          </div>
-          <h2 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-[#2B241E] dark:text-[#EFE9E2]">
-            {t.title}
-          </h2>
-          <p className="text-sm sm:text-base text-[#7B6F63] dark:text-[#9F9184] mt-1.5 max-w-2xl leading-relaxed">
-            {t.subtitle}
-          </p>
-        </div>
-
-        {/* Primary Action Button */}
-        <button
-          type="button"
-          onClick={handleOpenAdd}
-          className="flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white font-semibold text-xs sm:text-sm shadow-sm transition-all active:scale-95 touch-manipulation cursor-pointer shrink-0"
-        >
-          <Plus className="w-4.5 h-4.5" />
-          <span>{t.addBtn}</span>
-        </button>
-      </div>
-
+    <div className="space-y-6 pb-36 md:pb-24 animate-fade-in">
       {/* Toolbar: Search & Category Filter Controls */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3.5">
         {/* Search Input */}
@@ -294,6 +283,67 @@ export const NotesView: React.FC<NotesViewProps> = ({
         }
         confirmText={language === 'id' ? 'Hapus Catatan' : 'Delete Note'}
         cancelText={language === 'id' ? 'Batal' : 'Cancel'}
+      />
+
+      {/* Minimalist KPI Summary Dialog */}
+      <KpiSummaryDialog
+        isOpen={isKpiOpen}
+        onClose={() => setIsKpiOpen(false)}
+        title={t.kpiTitle}
+        icon={<BarChart3 className="w-4.5 h-4.5 text-[#D97706]" />}
+        closeLabel={t.modalCancel}
+      >
+        <div className="grid grid-cols-2 gap-3.5">
+          <div className="p-4 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19]">
+            <div className="flex items-center justify-between text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+              <span>{t.kpiTotalNotes}</span>
+              <BookOpen className="w-4 h-4 text-[#D97706]" />
+            </div>
+            <div className="mt-1.5 font-serif text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
+              {kpiStats.totalNotes}
+            </div>
+          </div>
+
+          <div className="p-4 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19]">
+            <div className="flex items-center justify-between text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+              <span>{t.kpiPinnedNotes}</span>
+              <Pin className="w-4 h-4 text-[#D97706]" />
+            </div>
+            <div className="mt-1.5 font-serif text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#D97706]">
+              {kpiStats.pinnedCount}
+            </div>
+          </div>
+
+          <div className="p-4 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19]">
+            <div className="flex items-center justify-between text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+              <span>{t.kpiTotalFootnotes}</span>
+              <Layers className="w-4 h-4 text-[#5B7A58]" />
+            </div>
+            <div className="mt-1.5 font-serif text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#5B7A58]">
+              {kpiStats.totalFootnotes}
+            </div>
+          </div>
+
+          <div className="p-4 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19]">
+            <div className="flex items-center justify-between text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+              <span>{t.kpiTotalWords}</span>
+              <FileText className="w-4 h-4 text-[#8C6D4F]" />
+            </div>
+            <div className="mt-1.5 font-serif text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
+              {kpiStats.totalWords.toLocaleString()}
+            </div>
+          </div>
+        </div>
+      </KpiSummaryDialog>
+
+      {/* Bottom-Right Dual FAB Stack */}
+      <FloatingActionCluster
+        primaryLabel={t.addBtn}
+        primaryIcon={<PenLine className="w-6 h-6" />}
+        onPrimaryClick={handleOpenAdd}
+        primaryAccentClass="bg-[#D97706] hover:bg-[#B45309]"
+        kpiLabel={t.kpiBtnLabel}
+        onKpiClick={() => setIsKpiOpen(true)}
       />
     </div>
   );

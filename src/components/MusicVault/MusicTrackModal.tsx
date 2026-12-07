@@ -34,6 +34,7 @@ import {
   parseDurationInputToMs,
   mergeUniqueCaseInsensitive,
 } from '../../lib/musicUtils';
+import { AdaptiveModalShell } from '../Common/AdaptiveModalShell';
 
 interface MusicTrackModalProps {
   isOpen: boolean;
@@ -175,18 +176,6 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
     }
   }, [isOpen, initialTrack, onAutoSaveCover]);
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
-
   const embedUrl = buildSpotifyEmbedUrl(spotifyInput || initialTrack?.trackUri);
   const normalizedSpotifyUrl = normalizeSpotifyTrackUrl(
     spotifyInput || initialTrack?.trackUri
@@ -308,76 +297,81 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs animate-fade-in"
-      onClick={onClose}
-    >
-      <div
-        className="w-full sm:max-w-3xl max-h-[94dvh] sm:max-h-[90vh] flex flex-col bg-[#FFFDF9] dark:bg-[#1C1815] rounded-t-3xl sm:rounded-2xl border border-[#E5DDD2] dark:border-[#38312B] shadow-2xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Mobile Sheet Drag Handle */}
-        <div className="sm:hidden w-12 h-1.5 rounded-full bg-[#D9CEBF] dark:bg-[#38312B] mx-auto mt-3 shrink-0" />
-
-        {/* Header */}
-        <div className="px-5 sm:px-6 py-4 border-b border-[#EAE2D8] dark:border-[#2E2823] flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-xl overflow-hidden bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E5DDD2] dark:border-[#38312B] flex items-center justify-center shrink-0">
-              {coverUrl && !coverImgError ? (
-                <img
-                  src={coverUrl}
-                  alt={title || 'Cover'}
-                  referrerPolicy="no-referrer"
-                  onError={() => setCoverImgError(true)}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <Disc3 className="w-5 h-5 text-[#C85A32]" />
-              )}
-            </div>
-            <div className="min-w-0">
-              <h2 className="font-serif text-lg font-bold text-[#2B241E] dark:text-[#EFE9E2] truncate">
-                {initialTrack ? t.modalTitleEdit : t.modalTitleAdd}
-              </h2>
-              {title && (
-                <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] truncate">
-                  {title}
-                  {artist ? ` · ${artist}` : ''}
-                </p>
-              )}
-            </div>
+    <AdaptiveModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      title={initialTrack ? t.modalTitleEdit : t.modalTitleAdd}
+      subtitle={title ? `${title}${artist ? ` · ${artist}` : ''}` : undefined}
+      icon={
+        <div className="w-10 h-10 rounded-xl overflow-hidden bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E5DDD2] dark:border-[#38312B] flex items-center justify-center">
+          {coverUrl && !coverImgError ? (
+            <img
+              src={coverUrl}
+              alt={title || 'Cover'}
+              referrerPolicy="no-referrer"
+              onError={() => setCoverImgError(true)}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <Disc3 className="w-5 h-5 text-[#C85A32]" />
+          )}
+        </div>
+      }
+      headerActions={
+        <button
+          type="button"
+          onClick={() => setIsPinned((v) => !v)}
+          title={isPinned ? t.unpinTooltip : t.pinTooltip}
+          aria-label={isPinned ? t.unpinTooltip : t.pinTooltip}
+          className={`min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl border transition-colors cursor-pointer ${
+            isPinned
+              ? 'bg-[#C85A32]/15 border-[#C85A32]/40 text-[#C85A32]'
+              : 'border-[#E0D7CB] dark:border-[#38312B] text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
+          }`}
+        >
+          <Pin className="w-4 h-4" />
+        </button>
+      }
+      maxWidthClass="md:max-w-3xl"
+      closeLabel={t.cancelBtn}
+      onSubmit={handleSubmit}
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            {initialTrack && onRequestDelete && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onRequestDelete(initialTrack);
+                }}
+                className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>{t.deleteTrackBtn}</span>
+              </button>
+            )}
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setIsPinned((v) => !v)}
-              title={isPinned ? t.unpinTooltip : t.pinTooltip}
-              aria-label={isPinned ? t.unpinTooltip : t.pinTooltip}
-              className={`min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl border transition-colors cursor-pointer ${
-                isPinned
-                  ? 'bg-[#C85A32]/15 border-[#C85A32]/40 text-[#C85A32]'
-                  : 'border-[#E0D7CB] dark:border-[#38312B] text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
-              }`}
-            >
-              <Pin className="w-4 h-4" />
-            </button>
-
+          <div className="flex items-center gap-2.5 ml-auto">
             <button
               type="button"
               onClick={onClose}
-              aria-label={t.cancelBtn}
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-[#8F8275] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] transition-colors cursor-pointer"
+              className="min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
             >
-              <X className="w-5 h-5" />
+              {t.cancelBtn}
+            </button>
+            <button
+              type="submit"
+              className="min-h-[44px] px-5 py-2 rounded-xl bg-[#C85A32] hover:bg-[#B24E29] active:scale-95 text-white text-xs sm:text-sm font-semibold shadow-xs transition-all cursor-pointer"
+            >
+              {t.saveTrackBtn}
             </button>
           </div>
         </div>
-
-        {/* Scrollable Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 space-y-5">
+      }
+    >
+      <div className="space-y-5">
           {/* Spotify Link + oEmbed Fetch */}
           <div className="p-4 rounded-2xl bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E5DDD2] dark:border-[#2E2823] space-y-3">
             <label className="block text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA]">
@@ -707,42 +701,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
             </label>
           </div>
 
-          {/* Sticky-style Modal Footer Actions */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#EAE2D8] dark:border-[#2E2823]">
-            <div>
-              {initialTrack && onRequestDelete && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onRequestDelete(initialTrack);
-                  }}
-                  className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  <span>{t.deleteTrackBtn}</span>
-                </button>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2.5 ml-auto">
-              <button
-                type="button"
-                onClick={onClose}
-                className="min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
-              >
-                {t.cancelBtn}
-              </button>
-              <button
-                type="submit"
-                className="min-h-[44px] px-5 py-2 rounded-xl bg-[#C85A32] hover:bg-[#B24E29] active:scale-95 text-white text-xs sm:text-sm font-semibold shadow-xs transition-all cursor-pointer"
-              >
-                {t.saveTrackBtn}
-              </button>
-            </div>
-          </div>
-        </form>
       </div>
-    </div>
+    </AdaptiveModalShell>
   );
 };
