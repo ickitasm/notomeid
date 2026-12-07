@@ -402,3 +402,45 @@ CREATE TRIGGER trg_guard_update_logs_like_update
     BEFORE UPDATE ON public.update_logs
     FOR EACH ROW
     EXECUTE FUNCTION public.guard_update_logs_like_update();
+
+-- =========================================================================
+-- 13. Music Vault Table (Arsip & Jurnal Musik)
+-- =========================================================================
+CREATE TABLE IF NOT EXISTS public.music_tracks (
+    id TEXT PRIMARY KEY,
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid(),
+    track_uri TEXT,
+    title TEXT NOT NULL,
+    artist TEXT NOT NULL,
+    album TEXT,
+    release_date TEXT,
+    duration_ms INT DEFAULT 0,
+    cover_url TEXT,
+    spotify_url TEXT,
+    playlists TEXT[] DEFAULT '{}',
+    genres TEXT[] DEFAULT '{}',
+    mood_tags TEXT[] DEFAULT '{}',
+    rating NUMERIC(3, 1) DEFAULT 0.0,
+    favorite_lyric TEXT,
+    memory_notes TEXT,
+    is_pinned BOOLEAN DEFAULT FALSE,
+    added_at TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_music_tracks_user
+    ON public.music_tracks(user_id);
+
+CREATE INDEX IF NOT EXISTS idx_music_tracks_user_uri
+    ON public.music_tracks(user_id, track_uri)
+    WHERE track_uri IS NOT NULL AND track_uri <> '';
+
+ALTER TABLE public.music_tracks ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users access own music tracks" ON public.music_tracks;
+CREATE POLICY "Users access own music tracks" ON public.music_tracks
+    FOR ALL
+    USING (auth.uid() = user_id)
+    WITH CHECK (auth.uid() = user_id);
+

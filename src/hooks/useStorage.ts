@@ -16,6 +16,7 @@ import {
   MealItem,
   NoteItem,
   DreamLog,
+  MusicTrack,
 } from '../types';
 import {
   initialPreferences,
@@ -27,8 +28,16 @@ import {
   initialEvents,
   initialNotes,
   initialDreamLogs,
+  initialMusicTracks,
 } from '../data/seedData';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import {
+  ParsedExportifyFileResult,
+  MusicBatchImportSummary,
+  mergeUniqueCaseInsensitive,
+  normalizeSpotifyTrackUri,
+  normalizeSpotifyTrackUrl,
+} from '../lib/musicUtils';
 
 const STORAGE_KEYS = {
   PREFS: 'chronolife_prefs_v1',
@@ -40,6 +49,7 @@ const STORAGE_KEYS = {
   EVENTS: 'chronolife_events_v1',
   NOTES: 'chronolife_notes_v1',
   DREAMS: 'chronolife_dreams_v1',
+  MUSIC: 'chronolife_music_v1',
 };
 
 function loadStored<T>(key: string, fallback: T): T {
@@ -262,6 +272,30 @@ function mapDreamRow(row: any): DreamLog {
   };
 }
 
+function mapMusicRow(row: any): MusicTrack {
+  return {
+    id: String(row.id),
+    trackUri: String(row.track_uri ?? ''),
+    title: String(row.title ?? ''),
+    artist: String(row.artist ?? ''),
+    album: String(row.album ?? ''),
+    releaseDate: String(row.release_date ?? ''),
+    durationMs: Number(row.duration_ms ?? 0),
+    coverUrl: String(row.cover_url ?? ''),
+    spotifyUrl: String(row.spotify_url ?? ''),
+    playlists: Array.isArray(row.playlists) ? row.playlists : [],
+    genres: Array.isArray(row.genres) ? row.genres : [],
+    moodTags: Array.isArray(row.mood_tags) ? row.mood_tags : [],
+    rating: Number(row.rating ?? 0),
+    favoriteLyric: String(row.favorite_lyric ?? ''),
+    memoryNotes: String(row.memory_notes ?? ''),
+    isPinned: Boolean(row.is_pinned ?? false),
+    addedAt: String(row.added_at ?? row.created_at ?? ''),
+    createdAt: row.created_at || new Date().toISOString(),
+    updatedAt: row.updated_at || row.created_at || new Date().toISOString(),
+  };
+}
+
 // --- Supabase Payload Builders (Client TS -> PostgreSQL columns) ---
 
 function toMediaDbRow(item: MediaItem, userId: string) {
@@ -417,6 +451,31 @@ function toDreamDbRow(dream: DreamLog, userId: string) {
   };
 }
 
+function toMusicDbRow(track: MusicTrack, userId: string) {
+  return {
+    id: track.id,
+    user_id: userId,
+    track_uri: track.trackUri || null,
+    title: track.title,
+    artist: track.artist,
+    album: track.album || null,
+    release_date: track.releaseDate || null,
+    duration_ms: Number(track.durationMs ?? 0),
+    cover_url: track.coverUrl || null,
+    spotify_url: track.spotifyUrl || null,
+    playlists: track.playlists || [],
+    genres: track.genres || [],
+    mood_tags: track.moodTags || [],
+    rating: Number(track.rating ?? 0),
+    favorite_lyric: track.favoriteLyric || null,
+    memory_notes: track.memoryNotes || null,
+    is_pinned: Boolean(track.isPinned),
+    added_at: track.addedAt || null,
+    created_at: track.createdAt,
+    updated_at: track.updatedAt,
+  };
+}
+
 export function useStorage(userId?: string | null) {
   const [preferences, setPreferencesState] = useState<UserPreferences>(() =>
     loadStored(STORAGE_KEYS.PREFS, initialPreferences)
@@ -454,6 +513,10 @@ export function useStorage(userId?: string | null) {
     loadStored(STORAGE_KEYS.DREAMS, initialDreamLogs)
   );
 
+  const [musicTracks, setMusicTracksState] = useState<MusicTrack[]>(() =>
+    loadStored(STORAGE_KEYS.MUSIC, initialMusicTracks)
+  );
+
   const prefsRef = useRef(preferences);
   prefsRef.current = preferences;
   const mediaItemsRef = useRef(mediaItems);
@@ -472,6 +535,8 @@ export function useStorage(userId?: string | null) {
   notesRef.current = notes;
   const dreamLogsRef = useRef(dreamLogs);
   dreamLogsRef.current = dreamLogs;
+  const musicTracksRef = useRef(musicTracks);
+  musicTracksRef.current = musicTracks;
 
   const canSyncCloud = Boolean(isSupabaseConfigured && supabase && userId);
 
@@ -494,6 +559,7 @@ export function useStorage(userId?: string | null) {
           eventsRes,
           notesRes,
           dreamsRes,
+          musicRes,
         ] = await Promise.all([
           client.from('media_items').select('*').eq('user_id', userId).order('updated_at', { ascending: false }),
           client.from('daily_nutrition_logs').select('*').eq('user_id', userId).order('date', { ascending: false }),
@@ -504,6 +570,7 @@ export function useStorage(userId?: string | null) {
           client.from('calendar_events').select('*').eq('user_id', userId).order('date', { ascending: true }),
           client.from('notes').select('*').eq('user_id', userId).order('updated_at', { ascending: false }),
           client.from('dream_logs').select('*').eq('user_id', userId).order('date', { ascending: false }),
+          client.from('music_tracks').select('*').eq('user_id', userId).order('updated_at', { ascending: false }),
         ]);
 
         if (cancelled) return;
@@ -585,6 +652,15 @@ export function useStorage(userId?: string | null) {
           dreamLogsRef.current = mapped;
           setDreamLogsState(mapped);
           saveStored(STORAGE_KEYS.DREAMS, mapped);
+        }
+
+        if (musicRes.error) {
+          console.warn('Supabase fetch music_tracks note:', musicRes.error.message);
+        } else if (musicRes.data) {
+          const mapped = musicRes.data.map(mapMusicRow);
+          musicTracksRef.current = mapped;
+          setMusicTracksState(mapped);
+          saveStored(STORAGE_KEYS.MUSIC, mapped);
         }
       } catch (err) {
         console.error('Supabase hydration exception:', err);
@@ -1517,6 +1593,258 @@ export function useStorage(userId?: string | null) {
     [canSyncCloud, userId]
   );
 
+  // --- MUSIC VAULT OPERATIONS ---
+  const addMusicTrack = useCallback(
+    (track: Omit<MusicTrack, 'id' | 'createdAt' | 'updatedAt'>) => {
+      const now = new Date().toISOString();
+      const normalizedUri = normalizeSpotifyTrackUri(track.trackUri || track.spotifyUrl);
+      const normalizedUrl = normalizeSpotifyTrackUrl(track.spotifyUrl || track.trackUri);
+      const newTrack: MusicTrack = {
+        ...track,
+        id: generateClientId('music'),
+        trackUri: normalizedUri,
+        spotifyUrl: normalizedUrl || track.spotifyUrl || '',
+        addedAt: track.addedAt || now,
+        createdAt: now,
+        updatedAt: now,
+      };
+      const next = [newTrack, ...musicTracksRef.current];
+      musicTracksRef.current = next;
+      setMusicTracksState(next);
+      saveStored(STORAGE_KEYS.MUSIC, next);
+
+      if (canSyncCloud && supabase && userId) {
+        void supabase
+          .from('music_tracks')
+          .insert([toMusicDbRow(newTrack, userId)])
+          .then(({ error }) => {
+            if (error) console.warn('Supabase insert music_tracks note:', error.message);
+          });
+      }
+
+      return newTrack;
+    },
+    [canSyncCloud, userId]
+  );
+
+  const updateMusicTrack = useCallback(
+    (id: string, updates: Partial<MusicTrack>) => {
+      let updatedTrack: MusicTrack | null = null;
+      const next = musicTracksRef.current.map((item) => {
+        if (item.id !== id) return item;
+        const mergedUrl = updates.spotifyUrl ?? item.spotifyUrl;
+        const mergedUri = updates.trackUri ?? item.trackUri;
+        updatedTrack = {
+          ...item,
+          ...updates,
+          trackUri: normalizeSpotifyTrackUri(mergedUri || mergedUrl),
+          spotifyUrl: normalizeSpotifyTrackUrl(mergedUrl || mergedUri) || mergedUrl || '',
+          updatedAt: new Date().toISOString(),
+        };
+        return updatedTrack;
+      });
+      musicTracksRef.current = next;
+      setMusicTracksState(next);
+      saveStored(STORAGE_KEYS.MUSIC, next);
+
+      if (canSyncCloud && supabase && userId && updatedTrack) {
+        void supabase
+          .from('music_tracks')
+          .upsert([toMusicDbRow(updatedTrack, userId)], { onConflict: 'id' })
+          .then(({ error }) => {
+            if (error) console.warn('Supabase update music_tracks note:', error.message);
+          });
+      }
+    },
+    [canSyncCloud, userId]
+  );
+
+  const deleteMusicTrack = useCallback(
+    (id: string) => {
+      const next = musicTracksRef.current.filter((item) => item.id !== id);
+      musicTracksRef.current = next;
+      setMusicTracksState(next);
+      saveStored(STORAGE_KEYS.MUSIC, next);
+
+      if (canSyncCloud && supabase && userId) {
+        void supabase
+          .from('music_tracks')
+          .delete()
+          .eq('id', id)
+          .eq('user_id', userId)
+          .then(({ error }) => {
+            if (error) console.warn('Supabase delete music_tracks note:', error.message);
+          });
+      }
+    },
+    [canSyncCloud, userId]
+  );
+
+  const togglePinMusicTrack = useCallback(
+    (id: string) => {
+      let updatedTrack: MusicTrack | null = null;
+      const next = musicTracksRef.current.map((item) => {
+        if (item.id !== id) return item;
+        updatedTrack = { ...item, isPinned: !item.isPinned, updatedAt: new Date().toISOString() };
+        return updatedTrack;
+      });
+      musicTracksRef.current = next;
+      setMusicTracksState(next);
+      saveStored(STORAGE_KEYS.MUSIC, next);
+
+      if (canSyncCloud && supabase && userId && updatedTrack) {
+        const target: MusicTrack = updatedTrack;
+        void supabase
+          .from('music_tracks')
+          .update({ is_pinned: target.isPinned, updated_at: target.updatedAt })
+          .eq('id', id)
+          .eq('user_id', userId)
+          .then(({ error }) => {
+            if (error) console.warn('Supabase togglePinMusicTrack note:', error.message);
+          });
+      }
+    },
+    [canSyncCloud, userId]
+  );
+
+  const importMusicTracksBatch = useCallback(
+    (parsedFiles: ParsedExportifyFileResult[]): MusicBatchImportSummary => {
+      const now = new Date().toISOString();
+      const existingList = [...musicTracksRef.current];
+      const newItems: MusicTrack[] = [];
+      const uriIndexMap = new Map<string, { isNew: boolean; idx: number }>();
+
+      existingList.forEach((track, idx) => {
+        const key = (normalizeSpotifyTrackUri(track.trackUri) || track.trackUri || '').trim().toLowerCase();
+        if (key && !uriIndexMap.has(key)) {
+          uriIndexMap.set(key, { isNew: false, idx });
+        }
+      });
+
+      const changedIds = new Set<string>();
+      const skippedFiles: MusicBatchImportSummary['skippedFiles'] = [];
+      let addedCount = 0;
+      let mergedCount = 0;
+
+      for (const file of parsedFiles) {
+        if (file.skipped) {
+          skippedFiles.push({
+            fileName: file.fileName,
+            reason: file.skipReason || 'missing_track_uri',
+          });
+          continue;
+        }
+
+        for (const row of file.tracks) {
+          const normalizedUri = (normalizeSpotifyTrackUri(row.trackUri) || row.trackUri).trim();
+          const lookupKey = normalizedUri.toLowerCase();
+
+          if (lookupKey && uriIndexMap.has(lookupKey)) {
+            const loc = uriIndexMap.get(lookupKey)!;
+            const target = loc.isNew ? newItems[loc.idx] : existingList[loc.idx];
+
+            const mergedPlaylists = mergeUniqueCaseInsensitive(target.playlists, row.playlists);
+            const nextTitle =
+              target.title && target.title !== 'Untitled Track' ? target.title : row.title;
+            const nextArtist =
+              target.artist && target.artist !== 'Unknown Artist' ? target.artist : row.artist;
+            const nextAlbum = target.album || row.album;
+            const nextReleaseDate = target.releaseDate || row.releaseDate;
+            const nextDurationMs =
+              (target.durationMs ?? 0) > 0 ? (target.durationMs ?? 0) : row.durationMs;
+            const nextSpotifyUrl = target.spotifyUrl || row.spotifyUrl;
+            const nextGenres = target.genres.length > 0 ? target.genres : row.genres;
+            const nextAddedAt = target.addedAt || row.addedAt;
+
+            const updated: MusicTrack = {
+              ...target,
+              title: nextTitle,
+              artist: nextArtist,
+              album: nextAlbum,
+              releaseDate: nextReleaseDate,
+              durationMs: nextDurationMs,
+              spotifyUrl: nextSpotifyUrl,
+              genres: nextGenres,
+              addedAt: nextAddedAt,
+              playlists: mergedPlaylists,
+              updatedAt: now,
+            };
+
+            if (loc.isNew) {
+              newItems[loc.idx] = updated;
+            } else {
+              existingList[loc.idx] = updated;
+            }
+            changedIds.add(updated.id);
+            mergedCount++;
+          } else {
+            const created: MusicTrack = {
+              id: generateClientId('music'),
+              trackUri: normalizedUri,
+              title: row.title,
+              artist: row.artist,
+              album: row.album,
+              releaseDate: row.releaseDate,
+              durationMs: row.durationMs,
+              coverUrl: '',
+              spotifyUrl: row.spotifyUrl,
+              playlists: mergeUniqueCaseInsensitive([], row.playlists),
+              genres: row.genres,
+              moodTags: [],
+              rating: 0,
+              favoriteLyric: '',
+              memoryNotes: '',
+              isPinned: false,
+              addedAt: row.addedAt || now,
+              createdAt: now,
+              updatedAt: now,
+            };
+            const newIdx = newItems.length;
+            newItems.push(created);
+            if (lookupKey) {
+              uriIndexMap.set(lookupKey, { isNew: true, idx: newIdx });
+            }
+            changedIds.add(created.id);
+            addedCount++;
+          }
+        }
+      }
+
+      const nextAll = [...newItems, ...existingList];
+      musicTracksRef.current = nextAll;
+      setMusicTracksState(nextAll);
+      saveStored(STORAGE_KEYS.MUSIC, nextAll);
+
+      if (canSyncCloud && supabase && userId && changedIds.size > 0) {
+        const client = supabase;
+        const rowsToSync = nextAll
+          .filter((t) => changedIds.has(t.id))
+          .map((t) => toMusicDbRow(t, userId));
+
+        void (async () => {
+          const CHUNK_SIZE = 200;
+          for (let i = 0; i < rowsToSync.length; i += CHUNK_SIZE) {
+            const chunk = rowsToSync.slice(i, i + CHUNK_SIZE);
+            const { error } = await client
+              .from('music_tracks')
+              .upsert(chunk, { onConflict: 'id' });
+            if (error) {
+              console.warn('Supabase batch upsert music_tracks note:', error.message);
+            }
+          }
+        })();
+      }
+
+      return {
+        filesProcessed: parsedFiles.length,
+        addedCount,
+        mergedCount,
+        skippedFiles,
+      };
+    },
+    [canSyncCloud, userId]
+  );
+
   // --- CLOUD BULK SYNC HELPERS (for import / reset / wipe) ---
   const syncBundleToCloud = useCallback(
     async (bundle: {
@@ -1528,6 +1856,7 @@ export function useStorage(userId?: string | null) {
       calendarEvents: CalendarEvent[];
       notes: NoteItem[];
       dreamLogs: DreamLog[];
+      musicTracks: MusicTrack[];
     }) => {
       if (!canSyncCloud || !supabase || !userId) return;
       const client = supabase;
@@ -1543,6 +1872,7 @@ export function useStorage(userId?: string | null) {
           client.from('calendar_events').delete().eq('user_id', userId),
           client.from('notes').delete().eq('user_id', userId),
           client.from('dream_logs').delete().eq('user_id', userId),
+          client.from('music_tracks').delete().eq('user_id', userId),
         ]);
 
         if (bundle.mediaItems.length > 0) {
@@ -1583,6 +1913,13 @@ export function useStorage(userId?: string | null) {
         if (bundle.dreamLogs.length > 0) {
           await client.from('dream_logs').upsert(bundle.dreamLogs.map((d) => toDreamDbRow(d, userId)));
         }
+        if (bundle.musicTracks.length > 0) {
+          const CHUNK_SIZE = 200;
+          const rows = bundle.musicTracks.map((t) => toMusicDbRow(t, userId));
+          for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
+            await client.from('music_tracks').upsert(rows.slice(i, i + CHUNK_SIZE));
+          }
+        }
       } catch (err) {
         console.warn('Supabase bulk sync note:', err);
       }
@@ -1593,7 +1930,7 @@ export function useStorage(userId?: string | null) {
   // --- BACKUP & RESTORE ---
   const exportAllData = useCallback(() => {
     const bundle = {
-      version: '1.1',
+      version: '1.2',
       exportedAt: new Date().toISOString(),
       preferences,
       mediaItems,
@@ -1604,6 +1941,7 @@ export function useStorage(userId?: string | null) {
       calendarEvents,
       notes,
       dreamLogs,
+      musicTracks,
     };
     const jsonStr = JSON.stringify(bundle, null, 2);
     const blob = new Blob([jsonStr], { type: 'application/json' });
@@ -1613,7 +1951,7 @@ export function useStorage(userId?: string | null) {
     a.download = `notome_backup_${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-  }, [preferences, mediaItems, nutritionLogs, pets, medicalRecords, medications, calendarEvents, notes, dreamLogs]);
+  }, [preferences, mediaItems, nutritionLogs, pets, medicalRecords, medications, calendarEvents, notes, dreamLogs, musicTracks]);
 
   const importAllData = useCallback(
     (jsonStr: string): boolean => {
@@ -1655,6 +1993,10 @@ export function useStorage(userId?: string | null) {
           dreamLogsRef.current = data.dreamLogs;
           setDreamLogsState(data.dreamLogs);
         }
+        if (Array.isArray(data.musicTracks)) {
+          musicTracksRef.current = data.musicTracks;
+          setMusicTracksState(data.musicTracks);
+        }
 
         if (data.preferences) saveStored(STORAGE_KEYS.PREFS, data.preferences);
         if (data.mediaItems) saveStored(STORAGE_KEYS.MEDIA, data.mediaItems);
@@ -1665,6 +2007,7 @@ export function useStorage(userId?: string | null) {
         if (data.calendarEvents) saveStored(STORAGE_KEYS.EVENTS, data.calendarEvents);
         if (data.notes) saveStored(STORAGE_KEYS.NOTES, data.notes);
         if (data.dreamLogs) saveStored(STORAGE_KEYS.DREAMS, data.dreamLogs);
+        if (data.musicTracks) saveStored(STORAGE_KEYS.MUSIC, data.musicTracks);
 
         if (canSyncCloud) {
           void syncBundleToCloud({
@@ -1676,6 +2019,7 @@ export function useStorage(userId?: string | null) {
             calendarEvents: Array.isArray(data.calendarEvents) ? data.calendarEvents : calendarEvents,
             notes: Array.isArray(data.notes) ? data.notes : notes,
             dreamLogs: Array.isArray(data.dreamLogs) ? data.dreamLogs : dreamLogs,
+            musicTracks: Array.isArray(data.musicTracks) ? data.musicTracks : musicTracks,
           });
         }
         return true;
@@ -1695,6 +2039,7 @@ export function useStorage(userId?: string | null) {
       calendarEvents,
       notes,
       dreamLogs,
+      musicTracks,
     ]
   );
 
@@ -1724,6 +2069,7 @@ export function useStorage(userId?: string | null) {
     }));
     const scopedNotes = initialNotes.map((n) => ({ ...n, id: scopeId(n.id) }));
     const scopedDreams = initialDreamLogs.map((d) => ({ ...d, id: scopeId(d.id) }));
+    const scopedMusic = initialMusicTracks.map((t) => ({ ...t, id: scopeId(t.id) }));
 
     prefsRef.current = initialPreferences;
     mediaItemsRef.current = scopedMedia;
@@ -1734,6 +2080,7 @@ export function useStorage(userId?: string | null) {
     calendarEventsRef.current = scopedEvents;
     notesRef.current = scopedNotes;
     dreamLogsRef.current = scopedDreams;
+    musicTracksRef.current = scopedMusic;
 
     setPreferencesState(initialPreferences);
     setMediaItemsState(scopedMedia);
@@ -1744,6 +2091,7 @@ export function useStorage(userId?: string | null) {
     setCalendarEventsState(scopedEvents);
     setNotesState(scopedNotes);
     setDreamLogsState(scopedDreams);
+    setMusicTracksState(scopedMusic);
 
     saveStored(STORAGE_KEYS.PREFS, initialPreferences);
     saveStored(STORAGE_KEYS.MEDIA, scopedMedia);
@@ -1754,6 +2102,7 @@ export function useStorage(userId?: string | null) {
     saveStored(STORAGE_KEYS.EVENTS, scopedEvents);
     saveStored(STORAGE_KEYS.NOTES, scopedNotes);
     saveStored(STORAGE_KEYS.DREAMS, scopedDreams);
+    saveStored(STORAGE_KEYS.MUSIC, scopedMusic);
 
     if (canSyncCloud) {
       void syncBundleToCloud({
@@ -1765,6 +2114,7 @@ export function useStorage(userId?: string | null) {
         calendarEvents: scopedEvents,
         notes: scopedNotes,
         dreamLogs: scopedDreams,
+        musicTracks: scopedMusic,
       });
     }
   }, [canSyncCloud, syncBundleToCloud, userId]);
@@ -1785,6 +2135,7 @@ export function useStorage(userId?: string | null) {
       calendarEventsRef.current = [];
       notesRef.current = [];
       dreamLogsRef.current = [];
+      musicTracksRef.current = [];
 
       setMediaItemsState([]);
       setNutritionLogsState([]);
@@ -1794,6 +2145,7 @@ export function useStorage(userId?: string | null) {
       setCalendarEventsState([]);
       setNotesState([]);
       setDreamLogsState([]);
+      setMusicTracksState([]);
 
       saveStored(STORAGE_KEYS.MEDIA, []);
       saveStored(STORAGE_KEYS.NUTRITION, []);
@@ -1803,6 +2155,7 @@ export function useStorage(userId?: string | null) {
       saveStored(STORAGE_KEYS.EVENTS, []);
       saveStored(STORAGE_KEYS.NOTES, []);
       saveStored(STORAGE_KEYS.DREAMS, []);
+      saveStored(STORAGE_KEYS.MUSIC, []);
 
       if (canSyncCloud) {
         void syncBundleToCloud({
@@ -1814,6 +2167,7 @@ export function useStorage(userId?: string | null) {
           calendarEvents: [],
           notes: [],
           dreamLogs: [],
+          musicTracks: [],
         });
       }
     },
@@ -1871,6 +2225,13 @@ export function useStorage(userId?: string | null) {
     addDreamLog,
     updateDreamLog,
     deleteDreamLog,
+    // Music Vault
+    musicTracks,
+    addMusicTrack,
+    updateMusicTrack,
+    deleteMusicTrack,
+    togglePinMusicTrack,
+    importMusicTracksBatch,
     // Backup & Reset
     exportAllData,
     importAllData,

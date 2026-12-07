@@ -14,6 +14,7 @@ import { PetView } from './components/PetTracker/PetView';
 import { MasterCalendarView } from './components/MasterCalendar/MasterCalendarView';
 import { NotesView } from './components/Notes/NotesView';
 import { DreamCatcherView } from './components/DreamCatcher/DreamCatcherView';
+import { MusicVaultView } from './components/MusicVault/MusicVaultView';
 import { SettingsView } from './components/Settings/SettingsView';
 import { AuthView } from './components/Auth/AuthView';
 import { AccessDeniedView } from './components/Auth/AccessDeniedView';
@@ -257,6 +258,8 @@ export default function App() {
                   ? 'Kalender'
                   : activeTab === 'notes'
                   ? 'Catatan'
+                  : activeTab === 'music'
+                  ? 'Music Vault'
                   : 'Mimpi'
                 : activeTab === 'media'
                 ? 'Series & Film'
@@ -268,6 +271,8 @@ export default function App() {
                 ? 'Calendar'
                 : activeTab === 'notes'
                 ? 'Notes'
+                : activeTab === 'music'
+                ? 'Music Vault'
                 : 'Dreams'
             }
             invitedUsers={auth.invitedUsers}
@@ -298,6 +303,8 @@ export default function App() {
                   ? 'Kalender'
                   : activeTab === 'notes'
                   ? 'Catatan'
+                  : activeTab === 'music'
+                  ? 'Music Vault'
                   : 'Mimpi'
                 : activeTab === 'media'
                 ? 'Series & Film'
@@ -309,6 +316,8 @@ export default function App() {
                 ? 'Calendar'
                 : activeTab === 'notes'
                 ? 'Notes'
+                : activeTab === 'music'
+                ? 'Music Vault'
                 : 'Dreams'
             }
             preferences={storage.preferences}
@@ -401,6 +410,18 @@ export default function App() {
                 language={currentLanguage}
               />
             )}
+
+            {activeTab === 'music' && (
+              <MusicVaultView
+                tracks={storage.musicTracks}
+                onAddTrack={storage.addMusicTrack}
+                onUpdateTrack={storage.updateMusicTrack}
+                onDeleteTrack={storage.deleteMusicTrack}
+                onTogglePin={storage.togglePinMusicTrack}
+                onImportBatch={storage.importMusicTracksBatch}
+                language={currentLanguage}
+              />
+            )}
           </>
         )}
       </main>
@@ -415,8 +436,8 @@ export default function App() {
             <span>·</span>
             <span>
               {currentLanguage === 'id'
-                ? 'Santuari Pribadi Hiburan, Nutrisi, Hewan, Catatan & Mimpi'
-                : 'Personal Hub for Cinema, Nutrition, Pets, Notes & Dreams'}
+                ? 'Santuari Pribadi Hiburan, Nutrisi, Hewan, Catatan, Mimpi & Musik'
+                : 'Personal Hub for Cinema, Nutrition, Pets, Notes, Dreams & Music'}
             </span>
           </div>
 
@@ -486,6 +507,17 @@ export default function App() {
               className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
             >
               {tNav.dreams}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsSettingsOpen(false);
+                setIsAdminOpen(false);
+                setActiveTab('music');
+              }}
+              className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
+            >
+              {tNav.music}
             </button>
           </div>
         </div>

@@ -205,3 +205,25 @@ export interface DreamLog {
   updatedAt: string;
 }
 
+// --- MUSIC VAULT MODULE TYPES ---
+export interface MusicTrack {
+  id: string;
+  trackUri?: string; // e.g. spotify:track:xxx (used for deduplication)
+  title: string;
+  artist: string;
+  album?: string;
+  releaseDate?: string;
+  durationMs?: number;
+  coverUrl?: string;
+  spotifyUrl?: string;
+  playlists: string[];
+  genres: string[];
+  moodTags: string[];
+  rating: number; // 0 (unrated) or 1 to 10
+  favoriteLyric?: string;
+  memoryNotes?: string;
+  isPinned: boolean;
+  addedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}

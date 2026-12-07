@@ -24,6 +24,7 @@ import {
   Gamepad2,
   PanelLeftClose,
   PanelLeftOpen,
+  Disc3,
 } from 'lucide-react';
 import { AppUser } from '../hooks/useAuth';
 import { UpcomingAlert } from '../lib/notifications';
@@ -32,7 +33,7 @@ import { translations, Language } from '../lib/translations';
 import { ThemeMode } from '../types';
 import { BrandLogo } from './Brand/BrandLogo';
 
-export type ActiveTab = 'media' | 'nutrition' | 'pets' | 'calendar' | 'notes' | 'dreams';
+export type ActiveTab = 'media' | 'nutrition' | 'pets' | 'calendar' | 'notes' | 'dreams' | 'music';
 
 interface NavigationProps {
   activeTab: ActiveTab;
@@ -295,6 +296,7 @@ export const Navigation: React.FC<NavigationProps> = ({
     { id: 'calendar', label: t.calendar, shortLabel: t.calendarShort, icon: Calendar },
     { id: 'notes', label: t.notes, shortLabel: t.notesShort, icon: BookOpen },
     { id: 'dreams', label: t.dreams, shortLabel: t.dreamsShort, icon: MoonStar },
+    { id: 'music', label: t.music, shortLabel: t.musicShort, icon: Disc3 },
   ];
 
   const activeNavItem = navItems.find((item) => item.id === activeTab) || navItems[0];
@@ -580,7 +582,7 @@ export const Navigation: React.FC<NavigationProps> = ({
 
       {/* Mobile Bottom Navigation Bar (< 768px) */}
       <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FAF7F2]/95 dark:bg-[#161311]/95 backdrop-blur-xl border-t border-[#D9CEBF] dark:border-[#382E26] safe-area-pb select-none shadow-lg">
-        <nav className="grid grid-cols-6 items-center h-18 max-w-lg mx-auto px-1">
+        <nav className="grid grid-cols-7 items-center h-18 max-w-lg mx-auto px-0.5">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = !activeOverlay && activeTab === item.id;
@@ -592,7 +594,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                   onTabChange(item.id);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className={`flex flex-col items-center justify-center min-h-[54px] py-1 transition-all duration-200 touch-manipulation cursor-pointer active:scale-95 ${
+                className={`flex flex-col items-center justify-center min-h-[54px] min-w-0 py-1 px-0.5 transition-all duration-200 touch-manipulation cursor-pointer active:scale-95 ${
                   isActive ? 'scale-105 opacity-100' : 'opacity-70 hover:opacity-100'
                 }`}
               >
@@ -606,7 +608,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                   <Icon className="w-5 h-5 stroke-[2.25]" />
                 </div>
                 <span
-                  className={`text-[10px] sm:text-[11px] tracking-tight mt-0.5 whitespace-nowrap transition-colors ${
+                  className={`text-[10px] leading-tight tracking-tight mt-0.5 truncate max-w-full transition-colors ${
                     isActive
                       ? 'text-[#C85A32] font-black'
                       : 'text-[#1F1914] dark:text-[#F2EDE8] font-bold'
