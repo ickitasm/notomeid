@@ -83,33 +83,47 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
   const maxWeight = validWeights.length ? Math.ceil(Math.max(...validWeights) + 1) : 75;
 
   return (
-    <div className="rounded-xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5">
+    <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-4 sm:p-5 shadow-xs min-w-0">
       {/* Chart Top Header & Controls */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-4 border-b border-[#E4DCDB] dark:border-[#352F2B]">
-        <div>
-          <div className="flex items-center gap-2">
+      <div className="flex flex-col gap-3 pb-3.5 border-b border-[#E4DCDB] dark:border-[#352F2B]">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <span className="font-serif text-base font-bold text-[#2B241E] dark:text-[#EFE9E2]">
               Biometric & Intake Trends
             </span>
             <span className="text-xs text-[#7B6F63] dark:text-[#9F9184]">
-              · {timeframe}-day historical curve
+              · {timeframe}d curve
             </span>
           </div>
-          <div className="flex items-center gap-3 text-xs mt-1 font-mono text-[#7B6F63] dark:text-[#9F9184]">
+          <div className="flex flex-wrap items-center gap-2 text-xs mt-1 font-mono tabular-nums text-[#7B6F63] dark:text-[#9F9184]">
             {metric === 'calories' && (
-              <span>Average: <strong className="text-[#2B241E] dark:text-[#EFE9E2] font-semibold">{stats.avgCal} kcal/day</strong></span>
+              <span>
+                Average:{' '}
+                <strong className="text-[#2B241E] dark:text-[#EFE9E2] font-semibold">
+                  {stats.avgCal} kcal/day
+                </strong>
+              </span>
             )}
             {metric === 'sugar' && (
-              <span>Average: <strong className="text-[#D9822B] font-semibold">{stats.avgSugar}g/day</strong> (Limit: {sugarLimit}g)</span>
+              <span>
+                Average: <strong className="text-[#D9822B] font-semibold">{stats.avgSugar}g/day</strong>{' '}
+                (Limit: {sugarLimit}g)
+              </span>
             )}
             {metric === 'weight' && stats.latestWeight && (
-              <span>Current: <strong className="text-[#2B241E] dark:text-[#EFE9E2] font-semibold">{stats.latestWeight} kg</strong> ({stats.weightDelta >= 0 ? `+${stats.weightDelta}` : stats.weightDelta} kg in period)</span>
+              <span>
+                Current:{' '}
+                <strong className="text-[#2B241E] dark:text-[#EFE9E2] font-semibold">
+                  {stats.latestWeight} kg
+                </strong>{' '}
+                ({stats.weightDelta >= 0 ? `+${stats.weightDelta}` : stats.weightDelta} kg)
+              </span>
             )}
           </div>
         </div>
 
         {/* Segmented metric & timeframe switches */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           {/* Metric Selector */}
           <div className="flex items-center gap-1 p-1 bg-[#F4ECE3] dark:bg-[#25201C] rounded-lg">
             {(['calories', 'sugar', 'weight'] as const).map((m) => (
@@ -117,7 +131,7 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
                 key={m}
                 type="button"
                 onClick={() => setMetric(m)}
-                className={`px-2.5 py-1 text-xs font-medium rounded-md capitalize transition-colors whitespace-nowrap ${
+                className={`px-2.5 py-1 text-xs font-medium rounded-md capitalize transition-colors whitespace-nowrap cursor-pointer ${
                   metric === m
                     ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs font-semibold'
                     : 'text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
@@ -135,7 +149,7 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
                 key={days}
                 type="button"
                 onClick={() => setTimeframe(days)}
-                className={`px-2 py-1 text-xs font-mono font-medium rounded-md transition-colors ${
+                className={`px-2 py-1 text-xs font-mono font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                   timeframe === days
                     ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs font-semibold'
                     : 'text-[#6F645A] dark:text-[#A89C90]'
@@ -149,7 +163,7 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
       </div>
 
       {/* SVG Chart Area */}
-      <div className="relative mt-4 w-full overflow-x-auto">
+      <div className="relative mt-4 w-full overflow-hidden">
         <svg
           viewBox={`0 0 ${svgWidth} ${svgHeight}`}
           className="w-full h-44 sm:h-52 overflow-visible select-none"
@@ -416,12 +430,54 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
 
         {/* Hover info badge */}
         {hoveredIndex !== null && chartData[hoveredIndex] && (
-          <div className="absolute top-2 right-4 p-2 rounded-md bg-[#2B241E] text-[#FFFDF9] text-[11px] font-mono shadow-md pointer-events-none">
+          <div className="absolute top-1.5 right-2 px-2.5 py-1.5 rounded-lg bg-[#2B241E] text-[#FFFDF9] text-[11px] font-mono tabular-nums shadow-md pointer-events-none">
             <span className="font-semibold">{chartData[hoveredIndex].dateStr}:</span>{' '}
             {metric === 'calories' && `${chartData[hoveredIndex].calories} kcal`}
             {metric === 'sugar' && `${chartData[hoveredIndex].sugar}g sugar`}
             {metric === 'weight' && `${chartData[hoveredIndex].weight || 'No log'} kg`}
           </div>
+        )}
+      </div>
+
+      {/* Compact Wrapping Chart Legend (fits cleanly inside 5-col desktop left pane) */}
+      <div className="mt-3 pt-3 border-t border-[#EAE2D8] dark:border-[#2E2823] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-[#6F645A] dark:text-[#A89C90]">
+        {metric === 'calories' && (
+          <>
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className="w-2.5 h-2.5 rounded-xs bg-[#5B7A58] shrink-0" />
+              <span>On Target</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className="w-2.5 h-2.5 rounded-xs bg-[#D9822B] shrink-0" />
+              <span>Over Goal</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-mono tabular-nums">
+              <span className="w-3.5 border-t-2 border-dashed border-[#5B7A58] shrink-0" />
+              <span>Goal ({calorieGoal} kcal)</span>
+            </span>
+          </>
+        )}
+        {metric === 'sugar' && (
+          <>
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className="w-2.5 h-2.5 rounded-xs bg-[#D9822B] shrink-0" />
+              <span>Within Limit</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className="w-2.5 h-2.5 rounded-xs bg-[#C85A32] shrink-0" />
+              <span>Sugar Spike</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-mono tabular-nums">
+              <span className="w-3.5 border-t-2 border-dashed border-[#D9822B] shrink-0" />
+              <span>Limit ({sugarLimit}g)</span>
+            </span>
+          </>
+        )}
+        {metric === 'weight' && (
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <span className="w-3 h-0.5 rounded-full bg-[#8C6D4F] shrink-0" />
+            <span>Body Weight Trend (kg)</span>
+          </span>
         )}
       </div>
     </div>

@@ -93,6 +93,8 @@ export const translations = {
       noPlanned: 'Tidak ada sesi nonton atau rilis pada tanggal ini.',
       upNext: 'Berikutnya untuk Ditonton',
       watchBtn: 'Nonton',
+      toggleCalendarShow: 'Buka Kalender',
+      toggleCalendarHide: 'Tutup Kalender',
     },
     // Nutrition View
     nutrition: {
@@ -440,6 +442,8 @@ export const translations = {
       noPlanned: 'No watch sessions or premieres marked for this date.',
       upNext: 'Up Next to Watch',
       watchBtn: 'Watch',
+      toggleCalendarShow: 'Show Calendar',
+      toggleCalendarHide: 'Hide Calendar',
     },
     nutrition: {
       tag: 'Metabolic & Nutritional Journal',

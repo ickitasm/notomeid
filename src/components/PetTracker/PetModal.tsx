@@ -94,13 +94,13 @@ export const PetModal: React.FC<PetModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-t-3xl sm:rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#1C1815] p-5 sm:p-6 text-[#2D2823] dark:text-[#EAE3DA] shadow-2xl max-h-[92vh] sm:max-h-[90vh] overflow-y-auto">
+      <div className="w-full sm:max-w-2xl rounded-t-3xl sm:rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#1C1815] p-5 sm:p-6 text-[#2D2823] dark:text-[#EAE3DA] shadow-2xl max-h-[92vh] sm:max-h-[90vh] overflow-y-auto">
         {/* Mobile Grab Handle */}
         <div className="w-10 h-1 bg-[#D5CBC0] dark:bg-[#3D352F] rounded-full mx-auto mb-3 sm:hidden" />
 
-        <div className="flex items-center justify-between pb-3 border-b border-[#E4DCDB] dark:border-[#352F2B]">
+        <div className="flex items-center justify-between pb-3.5 border-b border-[#E4DCDB] dark:border-[#352F2B]">
           <div>
-            <h3 className="font-serif text-lg font-bold">
+            <h3 className="font-serif text-lg sm:text-xl font-bold">
               {initialPet ? `Edit ${initialPet.name}'s Profile` : 'Register New Pet'}
             </h3>
             <p className="text-xs text-[#7B6F63] dark:text-[#9F9184]">
@@ -110,7 +110,7 @@ export const PetModal: React.FC<PetModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-lg hover:bg-[#EFE8DD] dark:hover:bg-[#2A2420] text-[#7B6F63] transition-colors"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl hover:bg-[#EFE8DD] dark:hover:bg-[#2A2420] text-[#7B6F63] transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>

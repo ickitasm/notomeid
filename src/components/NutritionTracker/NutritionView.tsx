@@ -195,9 +195,9 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
       </div>
 
       {/* 4 Primary Metric Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
         {/* 1. Daily Calories */}
-        <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 sm:p-6 flex flex-col justify-between shadow-xs">
+        <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 flex flex-col justify-between shadow-xs">
           <div>
             <div className="flex items-center justify-between">
               <span className="text-xs sm:text-sm font-semibold text-[#7B6F63] dark:text-[#9F9184]">
@@ -233,7 +233,7 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
         </div>
 
         {/* 2. Sugar Intake */}
-        <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 sm:p-6 flex flex-col justify-between shadow-xs">
+        <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 flex flex-col justify-between shadow-xs">
           <div>
             <div className="flex items-center justify-between">
               <span className="text-xs sm:text-sm font-semibold text-[#7B6F63] dark:text-[#9F9184]">
@@ -274,7 +274,7 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
         </div>
 
         {/* 3. Weight Tracking */}
-        <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 sm:p-6 flex flex-col justify-between shadow-xs">
+        <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 flex flex-col justify-between shadow-xs">
           <div>
             <div className="flex items-center justify-between">
               <span className="text-xs sm:text-sm font-semibold text-[#7B6F63] dark:text-[#9F9184]">
@@ -303,7 +303,7 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
             />
             <button
               type="submit"
-              className="px-3 py-1.5 rounded-xl bg-[#8C6D4F] text-white text-xs sm:text-sm font-medium hover:bg-[#785C42] shrink-0 transition-colors cursor-pointer active:scale-95"
+              className="px-3 py-1.5 rounded-xl bg-[#8C6D4F] text-white text-xs sm:text-sm font-medium hover:bg-[#785C42] shrink-0 whitespace-nowrap transition-colors cursor-pointer active:scale-95"
             >
               {t.saveWeight}
             </button>
@@ -311,7 +311,7 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
         </div>
 
         {/* 4. Water Hydration */}
-        <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 sm:p-6 flex flex-col justify-between shadow-xs">
+        <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 flex flex-col justify-between shadow-xs">
           <div>
             <div className="flex items-center justify-between">
               <span className="text-xs sm:text-sm font-semibold text-[#7B6F63] dark:text-[#9F9184]">
@@ -335,13 +335,13 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
             </div>
           </div>
           <div className="mt-4 pt-2.5 border-t border-[#EAE2D8] dark:border-[#2E2823] flex items-center justify-between">
-            <span className="text-xs text-[#7B6F63] font-mono">
+            <span className="text-xs text-[#7B6F63] font-mono tabular-nums">
               ~{(currentLog.waterMl / 250).toFixed(1)} {t.glasses}
             </span>
             <button
               type="button"
               onClick={() => onUpdateWater(selectedDate, 250)}
-              className="px-2.5 py-1 rounded-lg bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800 text-xs font-semibold hover:bg-cyan-100 transition-colors cursor-pointer active:scale-95"
+              className="px-2.5 py-1 rounded-lg bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800 text-xs font-semibold hover:bg-cyan-100 transition-colors whitespace-nowrap cursor-pointer active:scale-95"
             >
               {t.addWater}
             </button>
@@ -349,53 +349,100 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
         </div>
       </div>
 
-      {/* SVG Interactive Trend Analytics Section */}
-      <NutritionCharts
-        logs={logs}
-        calorieGoal={calorieGoal}
-        sugarLimit={sugarLimit}
-      />
+      {/* Main Two-Column Proportional Split: Left Summary (Charts + Calendar + Advice) & Right Daily Meal Logs */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7 items-start">
+        {/* Left Column (5 cols on Desktop): Charts + Mobile Switcher + Calendar & Advice */}
+        <div className="lg:col-span-5 lg:sticky lg:top-6 space-y-6 min-w-0">
+          {/* SVG Interactive Trend Analytics Section */}
+          <NutritionCharts
+            logs={logs}
+            calorieGoal={calorieGoal}
+            sugarLimit={sugarLimit}
+          />
 
-      {/* Mobile Segmented Switcher (Visible on mobile/tablet, hidden on desktop lg:) */}
-      <div className="lg:hidden flex items-center p-1 bg-[#EAE2D7] dark:bg-[#25201C] rounded-xl text-xs font-semibold">
-        <button
-          type="button"
-          onClick={() => setMobileTab('meals')}
-          className={`flex-1 py-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation ${
-            mobileTab === 'meals'
-              ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs'
-              : 'text-[#7B6F63] dark:text-[#9F9184]'
-          }`}
-        >
-          <Utensils className="w-3.5 h-3.5 text-[#5B7A58]" />
-          <span>{language === 'id' ? 'Log Makanan Harian' : 'Daily Meal Logs'}</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setMobileTab('calendar')}
-          className={`flex-1 py-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation ${
-            mobileTab === 'calendar'
-              ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs'
-              : 'text-[#7B6F63] dark:text-[#9F9184]'
-          }`}
-        >
-          <CalendarIcon className="w-3.5 h-3.5 text-[#5B7A58]" />
-          <span>{language === 'id' ? 'Kalender & Info' : 'Calendar & Advice'}</span>
-        </button>
-      </div>
+          {/* Mobile/Tablet Segmented Switcher (hidden on desktop lg:) */}
+          <div className="lg:hidden flex items-center p-1 bg-[#EAE2D7] dark:bg-[#25201C] rounded-xl text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setMobileTab('meals')}
+              className={`flex-1 py-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation ${
+                mobileTab === 'meals'
+                  ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs'
+                  : 'text-[#7B6F63] dark:text-[#9F9184]'
+              }`}
+            >
+              <Utensils className="w-3.5 h-3.5 text-[#5B7A58]" />
+              <span>{language === 'id' ? 'Log Makanan Harian' : 'Daily Meal Logs'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileTab('calendar')}
+              className={`flex-1 py-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation ${
+                mobileTab === 'calendar'
+                  ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs'
+                  : 'text-[#7B6F63] dark:text-[#9F9184]'
+              }`}
+            >
+              <CalendarIcon className="w-3.5 h-3.5 text-[#5B7A58]" />
+              <span>{language === 'id' ? 'Kalender & Info' : 'Calendar & Advice'}</span>
+            </button>
+          </div>
 
-      {/* Main Two-Column View: Meals Log & Embedded Nutrition Calendar */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
-        {/* Left Column: Meal Logs by Category */}
-        <div className={`lg:col-span-2 space-y-6 ${mobileTab === 'meals' ? 'block' : 'hidden lg:block'}`}>
-          <div className="flex items-center justify-between pb-3 border-b border-[#E4DCDB] dark:border-[#352F2B]">
+          {/* Embedded Nutrition Mini-Calendar & Daily Advice */}
+          <div className={`space-y-6 ${mobileTab === 'calendar' ? 'block' : 'hidden lg:block'}`}>
+            <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 shadow-xs">
+              <div className="mb-4">
+                <h3 className="font-serif text-base font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+                  {t.nutritionCalendar}
+                </h3>
+                <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] mt-0.5">
+                  {t.nutritionCalendarSub}
+                </p>
+              </div>
+
+              <MiniCalendar
+                selectedDate={selectedDate}
+                onSelectDate={setSelectedDate}
+                highlights={calendarHighlights}
+                variant="nutrition"
+                className="border-0 p-0 bg-transparent"
+              />
+
+              {/* Calendar Legend */}
+              <div className="mt-4 pt-3.5 border-t border-[#E4DCDB] dark:border-[#352F2B] text-xs space-y-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#5B7A58] shrink-0" />
+                  <span className="text-[#6F645A] dark:text-[#A89C90]">{t.onTargetLegend}</span>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#D9822B] shrink-0" />
+                  <span className="text-[#6F645A] dark:text-[#A89C90]">{t.exceededLegend}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Daily Advice Card */}
+            <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#F7F2EB] dark:bg-[#221C18] p-5 text-xs sm:text-sm text-[#594E44] dark:text-[#C5B8AA] space-y-2">
+              <div className="font-serif font-bold text-sm text-[#2B241E] dark:text-[#EFE9E2]">
+                {t.sugarTipTitle}
+              </div>
+              <p className="leading-relaxed text-xs sm:text-sm">
+                {t.sugarTipDesc}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Column (7 cols on Desktop): Meal Logs by Category */}
+        <div className={`lg:col-span-7 space-y-6 min-w-0 ${mobileTab === 'meals' ? 'block' : 'hidden lg:block'}`}>
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E4DCDB] dark:border-[#352F2B]">
             <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
               {t.foodLogTitle} ({selectedDate})
             </h3>
             <button
               type="button"
               onClick={() => handleOpenAddMeal('breakfast')}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B7A58] text-white text-xs sm:text-sm font-semibold hover:bg-[#4D674A] transition-all shadow-xs cursor-pointer active:scale-95"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B7A58] text-white text-xs sm:text-sm font-semibold hover:bg-[#4D674A] transition-all shadow-xs whitespace-nowrap shrink-0 cursor-pointer active:scale-95"
             >
               <Plus className="w-4 h-4" />
               <span>{t.logMealBtn}</span>
@@ -403,7 +450,7 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
           </div>
 
           {currentLog.meals.length === 0 ? (
-            <div className="p-14 text-center rounded-2xl border border-dashed border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
+            <div className="p-12 text-center rounded-2xl border border-dashed border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
               <Utensils className="w-9 h-9 mx-auto text-[#8F8275] mb-3" />
               <h4 className="font-serif text-base font-semibold">{t.noFoodLogged}</h4>
               <p className="text-xs sm:text-sm text-[#7B6F63] mt-1.5 max-w-sm mx-auto leading-relaxed">
@@ -435,16 +482,16 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
                     className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 sm:p-6 shadow-xs"
                   >
                     {/* Meal Group Header */}
-                    <div className="flex items-center justify-between pb-3 border-b border-[#EAE2D8] dark:border-[#2E2823]">
-                      <div className="flex items-center gap-2.5">
-                        <span className="text-base">{group.icon}</span>
-                        <h4 className="font-serif text-base font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+                    <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#EAE2D8] dark:border-[#2E2823]">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="text-base shrink-0">{group.icon}</span>
+                        <h4 className="font-serif text-base font-bold text-[#2B241E] dark:text-[#EFE9E2] truncate">
                           {group.label}
                         </h4>
-                        <span className="text-xs text-[#8F8275]">({groupMeals.length})</span>
+                        <span className="text-xs text-[#8F8275] shrink-0">({groupMeals.length})</span>
                       </div>
 
-                      <div className="flex items-center gap-3.5">
+                      <div className="flex items-center gap-3 shrink-0">
                         <div className="text-xs sm:text-sm font-mono tabular-nums text-[#7B6F63] dark:text-[#9F9184]">
                           <strong className="text-[#2B241E] dark:text-[#EFE9E2]">{groupCal}</strong> kcal ·{' '}
                           <span className="text-[#D9822B] font-semibold">{groupSugar}g</span> sugar
@@ -452,7 +499,7 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleOpenAddMeal(group.type)}
-                          className="p-1.5 rounded-lg hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#5B7A58] cursor-pointer"
+                          className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#5B7A58] cursor-pointer"
                           title={`Add item to ${group.label}`}
                         >
                           <Plus className="w-4 h-4" />
@@ -472,11 +519,11 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
                             key={meal.id}
                             className="py-3 flex items-center justify-between gap-3 text-xs sm:text-sm"
                           >
-                            <div>
-                              <div className="font-medium text-[#2B241E] dark:text-[#EFE9E2] text-sm">
+                            <div className="min-w-0">
+                              <div className="font-medium text-[#2B241E] dark:text-[#EFE9E2] text-sm truncate">
                                 {meal.name}
                               </div>
-                              <div className="flex items-center gap-2 text-xs text-[#7B6F63] dark:text-[#9F9184] font-mono mt-0.5">
+                              <div className="flex flex-wrap items-center gap-2 text-xs text-[#7B6F63] dark:text-[#9F9184] font-mono mt-0.5">
                                 <span>{meal.time}</span>
                                 {meal.proteinGrams !== undefined && (
                                   <>
@@ -493,7 +540,7 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-3 shrink-0">
+                            <div className="flex items-center gap-2.5 shrink-0">
                               <div className="text-right font-mono tabular-nums">
                                 <div className="font-semibold text-xs sm:text-sm text-[#2B241E] dark:text-[#EFE9E2]">
                                   {meal.calories} kcal
@@ -506,7 +553,7 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleEditMeal(meal)}
-                                  className="p-2 rounded-lg text-[#8F8275] hover:text-[#5B7A58] hover:bg-[#5B7A58]/10 transition-colors cursor-pointer"
+                                  className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-[#8F8275] hover:text-[#5B7A58] hover:bg-[#5B7A58]/10 transition-colors cursor-pointer"
                                   title="Edit meal item"
                                 >
                                   <Edit2 className="w-4 h-4" />
@@ -514,7 +561,7 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => setMealToDelete({ date: selectedDate, meal })}
-                                  className="p-2 rounded-lg text-[#8F8275] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                                  className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-[#8F8275] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
                                   title="Remove meal item"
                                 >
                                   <Trash2 className="w-4 h-4" />
@@ -530,50 +577,6 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
               })}
             </div>
           )}
-        </div>
-
-        {/* Right Column: Embedded Nutrition Mini-Calendar */}
-        <div className={`space-y-6 ${mobileTab === 'calendar' ? 'block' : 'hidden lg:block'}`}>
-          <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 sm:p-6 shadow-xs">
-            <div className="mb-4">
-              <h3 className="font-serif text-base font-bold text-[#2B241E] dark:text-[#EFE9E2]">
-                {t.nutritionCalendar}
-              </h3>
-              <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] mt-0.5">
-                {t.nutritionCalendarSub}
-              </p>
-            </div>
-
-            <MiniCalendar
-              selectedDate={selectedDate}
-              onSelectDate={setSelectedDate}
-              highlights={calendarHighlights}
-              variant="nutrition"
-              className="border-0 p-0 bg-transparent"
-            />
-
-            {/* Calendar Legend */}
-            <div className="mt-4 pt-3.5 border-t border-[#E4DCDB] dark:border-[#352F2B] text-xs space-y-2">
-              <div className="flex items-center gap-2.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#5B7A58]" />
-                <span className="text-[#6F645A] dark:text-[#A89C90]">{t.onTargetLegend}</span>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#D9822B]" />
-                <span className="text-[#6F645A] dark:text-[#A89C90]">{t.exceededLegend}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Daily Advice Card */}
-          <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#F7F2EB] dark:bg-[#221C18] p-5 text-xs sm:text-sm text-[#594E44] dark:text-[#C5B8AA] space-y-2">
-            <div className="font-serif font-bold text-sm text-[#2B241E] dark:text-[#EFE9E2]">
-              {t.sugarTipTitle}
-            </div>
-            <p className="leading-relaxed text-xs sm:text-sm">
-              {t.sugarTipDesc}
-            </p>
-          </div>
         </div>
       </div>
 

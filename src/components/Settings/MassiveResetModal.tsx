@@ -63,13 +63,14 @@ export const MassiveResetModal: React.FC<MassiveResetModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-xs animate-fade-in overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-xs animate-fade-in overflow-y-auto"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-lg bg-[#FFFDF9] dark:bg-[#1C1815] rounded-2xl border border-rose-300/80 dark:border-rose-900/60 shadow-2xl p-5 sm:p-7 my-auto transition-all"
+        className="relative w-full sm:max-w-2xl bg-[#FFFDF9] dark:bg-[#1C1815] rounded-t-3xl sm:rounded-2xl border border-rose-300/80 dark:border-rose-900/60 shadow-2xl p-5 sm:p-7 sm:my-auto max-h-[92vh] overflow-y-auto transition-all"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="w-10 h-1 rounded-full bg-[#DED4C7] dark:bg-[#3A332C] mx-auto mb-3 sm:hidden" />
         {/* Header */}
         <div className="flex items-start justify-between gap-3 mb-4">
           <div className="flex items-center gap-3">
@@ -88,7 +89,7 @@ export const MassiveResetModal: React.FC<MassiveResetModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[#8F8275] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] transition-colors cursor-pointer"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#8F8275] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] transition-colors cursor-pointer shrink-0"
             aria-label="Close"
           >
             <X className="w-5 h-5" />

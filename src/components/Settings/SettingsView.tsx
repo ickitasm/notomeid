@@ -173,7 +173,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   ];
 
   return (
-    <div className="max-w-4xl w-full mx-auto pb-16 space-y-6 animate-in fade-in duration-200">
+    <div className="max-w-6xl w-full mx-auto pb-16 space-y-6 animate-in fade-in duration-200">
       {/* Top Navigation & Return Bar - Full Width Horizontal */}
       <div className="pb-4 border-b border-[#E0D7CB] dark:border-[#38312B]">
         <button
@@ -239,256 +239,262 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Tab Content */}
       {activeTab === 'general' ? (
-        <div className="space-y-6">
-          {/* Section 1: Display Language (Clean Flags Only) & Typography Options (Clean Symbols Only) */}
-          <div className="p-4 sm:p-5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs space-y-4">
-            {/* Language Selection Row */}
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => onSelectLanguage('id')}
-                title="Bahasa Indonesia"
-                aria-label="Bahasa Indonesia"
-                className={`min-h-[50px] min-w-[70px] px-4 py-2 rounded-xl border text-2xl transition-all active:scale-95 touch-manipulation cursor-pointer flex items-center justify-center ${
-                  language === 'id'
-                    ? 'border-[#C85A32] bg-[#C85A32]/10 ring-2 ring-[#C85A32]/40 shadow-xs'
-                    : 'border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#2A231D] opacity-60 hover:opacity-100'
-                }`}
-              >
-                <span>🇮🇩</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onSelectLanguage('en')}
-                title="English"
-                aria-label="English"
-                className={`min-h-[50px] min-w-[70px] px-4 py-2 rounded-xl border text-2xl transition-all active:scale-95 touch-manipulation cursor-pointer flex items-center justify-center ${
-                  language === 'en'
-                    ? 'border-[#C85A32] bg-[#C85A32]/10 ring-2 ring-[#C85A32]/40 shadow-xs'
-                    : 'border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#2A231D] opacity-60 hover:opacity-100'
-                }`}
-              >
-                <span>🇬🇧</span>
-              </button>
-            </div>
-
-            {/* Font Family Options (Directly Under Language - Clean Typography Symbols Only) */}
-            <div className="pt-2 border-t border-[#EAE2D8] dark:border-[#2E2823] flex items-center gap-3">
-              {/* Option 1: Saat ini (Default Serif & Editorial) */}
-              <button
-                type="button"
-                onClick={() => onUpdatePreferences({ fontFamily: 'default' })}
-                title="Serif"
-                aria-label="Font Serif"
-                className={`min-h-[50px] min-w-[70px] px-4 py-2 rounded-xl border transition-all active:scale-95 touch-manipulation cursor-pointer flex items-center justify-center ${
-                  (preferences?.fontFamily || 'default') === 'default'
-                    ? 'border-[#C85A32] bg-[#C85A32]/10 ring-2 ring-[#C85A32]/40 text-[#C85A32] shadow-xs'
-                    : 'border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-[#2B241E] dark:text-[#EFE9E2] hover:bg-[#F3ECE4] dark:hover:bg-[#2A231D] opacity-60 hover:opacity-100'
-                }`}
-              >
-                <span className="font-serif text-xl font-bold tracking-tight">Aa</span>
-              </button>
-
-              {/* Option 2: Sans (Clean Modern) */}
-              <button
-                type="button"
-                onClick={() => onUpdatePreferences({ fontFamily: 'sans' })}
-                title="Sans"
-                aria-label="Font Sans"
-                className={`min-h-[50px] min-w-[70px] px-4 py-2 rounded-xl border transition-all active:scale-95 touch-manipulation cursor-pointer flex items-center justify-center ${
-                  preferences?.fontFamily === 'sans'
-                    ? 'border-[#C85A32] bg-[#C85A32]/10 ring-2 ring-[#C85A32]/40 text-[#C85A32] shadow-xs'
-                    : 'border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-[#2B241E] dark:text-[#EFE9E2] hover:bg-[#F3ECE4] dark:hover:bg-[#2A231D] opacity-60 hover:opacity-100'
-                }`}
-              >
-                <span className="font-sans text-xl font-bold tracking-tight">Aa</span>
-              </button>
-
-              {/* Option 3: Fun (Playful Rounded) */}
-              <button
-                type="button"
-                onClick={() => onUpdatePreferences({ fontFamily: 'fun' })}
-                title="Fun"
-                aria-label="Font Fun"
-                className={`min-h-[50px] min-w-[70px] px-4 py-2 rounded-xl border transition-all active:scale-95 touch-manipulation cursor-pointer flex items-center justify-center ${
-                  preferences?.fontFamily === 'fun'
-                    ? 'border-[#C85A32] bg-[#C85A32]/10 ring-2 ring-[#C85A32]/40 text-[#C85A32] shadow-xs'
-                    : 'border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-[#2B241E] dark:text-[#EFE9E2] hover:bg-[#F3ECE4] dark:hover:bg-[#2A231D] opacity-60 hover:opacity-100'
-                }`}
-                style={{ fontFamily: "'Quicksand', sans-serif" }}
-              >
-                <span className="text-xl font-extrabold tracking-wide">Aa</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Section 2: Complete 7-Theme Visual Theme Selector */}
-          <div className="p-4 sm:p-5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] space-y-3.5 shadow-xs">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 font-serif font-bold text-[14px] sm:text-[15px] text-[#2B241E] dark:text-[#EFE9E2]">
-                <Sparkles className="w-4.5 h-4.5 text-[#C85A32]" />
-                <span>{t.themeLabel || 'Tema Tampilan Aplikasi'}</span>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Primary Left Column (Theme & Nutrition Baselines) */}
+          <div className="lg:col-span-7 space-y-5">
+            {/* Section 2: Complete 7-Theme Visual Theme Selector */}
+            <div className="p-4 sm:p-5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] space-y-3.5 shadow-xs">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 font-serif font-bold text-[14px] sm:text-[15px] text-[#2B241E] dark:text-[#EFE9E2]">
+                  <Sparkles className="w-4.5 h-4.5 text-[#C85A32]" />
+                  <span>{t.themeLabel || 'Tema Tampilan Aplikasi'}</span>
+                </div>
+                <span className="text-xs text-[#7B6F63] uppercase tracking-wider font-mono font-medium">
+                  {preferences.theme}
+                </span>
               </div>
-              <span className="text-xs text-[#7B6F63] uppercase tracking-wider font-mono font-medium">
-                {preferences.theme}
-              </span>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
-              {allThemes.map((th) => {
-                const isSelected = preferences.theme === th.id;
-                return (
-                  <button
-                    key={th.id}
-                    type="button"
-                    onClick={() => onUpdatePreferences({ theme: th.id })}
-                    className={`p-3 rounded-xl border text-left transition-all active:scale-[0.98] touch-manipulation cursor-pointer flex items-center justify-between gap-2.5 ${
-                      isSelected
-                        ? 'border-[#C85A32] bg-[#C85A32]/10 ring-1.5 ring-[#C85A32]/40 shadow-xs font-semibold'
-                        : 'border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#201B17]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className="w-5 h-5 rounded-full border border-black/20 shrink-0 shadow-2xs flex items-center justify-center"
-                        style={{ backgroundColor: th.bg }}
-                      >
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5 pt-1">
+                {allThemes.map((th) => {
+                  const isSelected = preferences.theme === th.id;
+                  return (
+                    <button
+                      key={th.id}
+                      type="button"
+                      onClick={() => onUpdatePreferences({ theme: th.id })}
+                      className={`p-3 rounded-xl border text-left transition-all active:scale-[0.98] touch-manipulation cursor-pointer flex items-center justify-between gap-2.5 ${
+                        isSelected
+                          ? 'border-[#C85A32] bg-[#C85A32]/10 ring-1.5 ring-[#C85A32]/40 shadow-xs font-semibold'
+                          : 'border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#201B17]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <span
-                          className="w-2 h-2 rounded-full"
-                          style={{ backgroundColor: th.accent }}
-                        />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-[13px] font-semibold text-[#2B241E] dark:text-[#EFE9E2] truncate">
-                          {th.name}
-                        </div>
-                        <div className="text-[11px] text-[#7B6F63] dark:text-[#9F9184] truncate">
-                          {th.sub}
+                          className="w-5 h-5 rounded-full border border-black/20 shrink-0 shadow-2xs flex items-center justify-center"
+                          style={{ backgroundColor: th.bg }}
+                        >
+                          <span
+                            className="w-2 h-2 rounded-full"
+                            style={{ backgroundColor: th.accent }}
+                          />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-[13px] font-semibold text-[#2B241E] dark:text-[#EFE9E2] truncate">
+                            {th.name}
+                          </div>
+                          <div className="text-[11px] text-[#7B6F63] dark:text-[#9F9184] truncate">
+                            {th.sub}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    {isSelected && (
-                      <Check className="w-4 h-4 text-[#C85A32] shrink-0" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Section 3: Nutritional Baseline Targets */}
-          <form
-            onSubmit={handleSaveGoals}
-            className="space-y-4 p-4 sm:p-5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs"
-          >
-            <div className="flex items-center gap-2 font-serif font-bold text-[14px] sm:text-[15px] text-[#2B241E] dark:text-[#EFE9E2]">
-              <Utensils className="w-4.5 h-4.5 text-[#C85A32]" />
-              <span>{t.nutritionalBaseline}</span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-[#7B6F63] dark:text-[#9F9184] mb-1.5">
-                  {t.dailyCalorieTarget}
-                </label>
-                <input
-                  type="number"
-                  min="1000"
-                  max="5000"
-                  step="50"
-                  value={calorieGoal}
-                  onChange={(e) => setCalorieGoal(parseInt(e.target.value, 10) || 2000)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#1C1815] font-mono tabular-nums text-sm text-[#2B241E] dark:text-[#EFE9E2]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-[#7B6F63] dark:text-[#9F9184] mb-1.5">
-                  {t.dailySugarLimit}
-                </label>
-                <input
-                  type="number"
-                  min="10"
-                  max="120"
-                  step="1"
-                  value={sugarLimit}
-                  onChange={(e) => setSugarLimit(parseInt(e.target.value, 10) || 36)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#1C1815] font-mono tabular-nums text-sm text-[#2B241E] dark:text-[#EFE9E2]"
-                />
+                      {isSelected && (
+                        <Check className="w-4 h-4 text-[#C85A32] shrink-0" />
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            <button
-              type="submit"
-              className="py-2.5 px-5 rounded-xl bg-[#8C6D4F] text-white text-[13.5px] font-semibold hover:bg-[#785C42] active:scale-[0.98] transition-all touch-manipulation cursor-pointer"
+            {/* Section 3: Nutritional Baseline Targets */}
+            <form
+              onSubmit={handleSaveGoals}
+              className="space-y-4 p-4 sm:p-5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs"
             >
-              {t.saveBaselines}
-            </button>
-          </form>
+              <div className="flex items-center gap-2 font-serif font-bold text-[14px] sm:text-[15px] text-[#2B241E] dark:text-[#EFE9E2]">
+                <Utensils className="w-4.5 h-4.5 text-[#C85A32]" />
+                <span>{t.nutritionalBaseline}</span>
+              </div>
 
-          {/* Section 4: Offline Data Backup & Recovery */}
-          <div className="space-y-3.5 p-4 sm:p-5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs">
-            <div className="flex items-center gap-2 font-serif font-bold text-[14px] sm:text-[15px] text-[#2B241E] dark:text-[#EFE9E2]">
-              <Database className="w-4.5 h-4.5 text-[#8C6D4F]" />
-              <span>{t.localBackupTitle}</span>
-            </div>
-            <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
-              {t.localBackupDesc}
-            </p>
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button
-                type="button"
-                onClick={onExportData}
-                className="min-h-[44px] flex items-center justify-center gap-2 py-2 px-4 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-xs sm:text-[13px] font-semibold transition-all active:scale-[0.98] touch-manipulation cursor-pointer"
-              >
-                <Download className="w-4 h-4 text-[#8C6D4F]" />
-                <span>{t.downloadBackup}</span>
-              </button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-[#7B6F63] dark:text-[#9F9184] mb-1.5">
+                    {t.dailyCalorieTarget}
+                  </label>
+                  <input
+                    type="number"
+                    min="1000"
+                    max="5000"
+                    step="50"
+                    value={calorieGoal}
+                    onChange={(e) => setCalorieGoal(parseInt(e.target.value, 10) || 2000)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#1C1815] font-mono tabular-nums text-sm text-[#2B241E] dark:text-[#EFE9E2]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-[#7B6F63] dark:text-[#9F9184] mb-1.5">
+                    {t.dailySugarLimit}
+                  </label>
+                  <input
+                    type="number"
+                    min="10"
+                    max="120"
+                    step="1"
+                    value={sugarLimit}
+                    onChange={(e) => setSugarLimit(parseInt(e.target.value, 10) || 36)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#1C1815] font-mono tabular-nums text-sm text-[#2B241E] dark:text-[#EFE9E2]"
+                  />
+                </div>
+              </div>
 
               <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="min-h-[44px] flex items-center justify-center gap-2 py-2 px-4 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-xs sm:text-[13px] font-semibold transition-all active:scale-[0.98] touch-manipulation cursor-pointer"
+                type="submit"
+                className="min-h-[44px] py-2.5 px-5 rounded-xl bg-[#8C6D4F] text-white text-[13.5px] font-semibold hover:bg-[#785C42] active:scale-[0.98] transition-all touch-manipulation cursor-pointer"
               >
-                <Upload className="w-4 h-4 text-[#8C6D4F]" />
-                <span>{t.restoreFile}</span>
+                {t.saveBaselines}
               </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".json"
-                onChange={handleFileChange}
-                className="hidden"
-              />
-            </div>
+            </form>
           </div>
 
-          {/* Section 5: Reset / Clear Data */}
-          <div className="pt-2 flex items-center justify-between p-4 rounded-2xl border border-rose-200/60 dark:border-rose-950/60 bg-rose-50/30 dark:bg-rose-950/15">
-            <div>
-              <div className="text-[13px] font-semibold text-rose-700 dark:text-rose-400">
-                {t.clearData}
+          {/* Secondary Right Column (Language/Typography, Backup, Reset) */}
+          <div className="lg:col-span-5 space-y-5">
+            {/* Section 1: Display Language (Clean Flags Only) & Typography Options (Clean Symbols Only) */}
+            <div className="p-4 sm:p-5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs space-y-4">
+              {/* Language Selection Row */}
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => onSelectLanguage('id')}
+                  title="Bahasa Indonesia"
+                  aria-label="Bahasa Indonesia"
+                  className={`min-h-[50px] min-w-[70px] px-4 py-2 rounded-xl border text-2xl transition-all active:scale-95 touch-manipulation cursor-pointer flex items-center justify-center ${
+                    language === 'id'
+                      ? 'border-[#C85A32] bg-[#C85A32]/10 ring-2 ring-[#C85A32]/40 shadow-xs'
+                      : 'border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#2A231D] opacity-60 hover:opacity-100'
+                  }`}
+                >
+                  <span>🇮🇩</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onSelectLanguage('en')}
+                  title="English"
+                  aria-label="English"
+                  className={`min-h-[50px] min-w-[70px] px-4 py-2 rounded-xl border text-2xl transition-all active:scale-95 touch-manipulation cursor-pointer flex items-center justify-center ${
+                    language === 'en'
+                      ? 'border-[#C85A32] bg-[#C85A32]/10 ring-2 ring-[#C85A32]/40 shadow-xs'
+                      : 'border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#2A231D] opacity-60 hover:opacity-100'
+                  }`}
+                >
+                  <span>🇬🇧</span>
+                </button>
               </div>
-              <div className="text-[11.5px] text-[#7B6F63] dark:text-[#9F9184]">
-                {activeLang === 'id'
-                  ? 'Kembalikan data ke kondisi awal pabrik atau kosongkan total.'
-                  : 'Reset data to factory defaults or wipe clean.'}
+
+              {/* Font Family Options (Directly Under Language - Clean Typography Symbols Only) */}
+              <div className="pt-3 border-t border-[#EAE2D8] dark:border-[#2E2823] flex flex-wrap items-center gap-3">
+                {/* Option 1: Saat ini (Default Serif & Editorial) */}
+                <button
+                  type="button"
+                  onClick={() => onUpdatePreferences({ fontFamily: 'default' })}
+                  title="Serif"
+                  aria-label="Font Serif"
+                  className={`min-h-[50px] min-w-[70px] px-4 py-2 rounded-xl border transition-all active:scale-95 touch-manipulation cursor-pointer flex items-center justify-center ${
+                    (preferences?.fontFamily || 'default') === 'default'
+                      ? 'border-[#C85A32] bg-[#C85A32]/10 ring-2 ring-[#C85A32]/40 text-[#C85A32] shadow-xs'
+                      : 'border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-[#2B241E] dark:text-[#EFE9E2] hover:bg-[#F3ECE4] dark:hover:bg-[#2A231D] opacity-60 hover:opacity-100'
+                  }`}
+                >
+                  <span className="font-serif text-xl font-bold tracking-tight">Aa</span>
+                </button>
+
+                {/* Option 2: Sans (Clean Modern) */}
+                <button
+                  type="button"
+                  onClick={() => onUpdatePreferences({ fontFamily: 'sans' })}
+                  title="Sans"
+                  aria-label="Font Sans"
+                  className={`min-h-[50px] min-w-[70px] px-4 py-2 rounded-xl border transition-all active:scale-95 touch-manipulation cursor-pointer flex items-center justify-center ${
+                    preferences?.fontFamily === 'sans'
+                      ? 'border-[#C85A32] bg-[#C85A32]/10 ring-2 ring-[#C85A32]/40 text-[#C85A32] shadow-xs'
+                      : 'border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-[#2B241E] dark:text-[#EFE9E2] hover:bg-[#F3ECE4] dark:hover:bg-[#2A231D] opacity-60 hover:opacity-100'
+                  }`}
+                >
+                  <span className="font-sans text-xl font-bold tracking-tight">Aa</span>
+                </button>
+
+                {/* Option 3: Fun (Playful Rounded) */}
+                <button
+                  type="button"
+                  onClick={() => onUpdatePreferences({ fontFamily: 'fun' })}
+                  title="Fun"
+                  aria-label="Font Fun"
+                  className={`min-h-[50px] min-w-[70px] px-4 py-2 rounded-xl border transition-all active:scale-95 touch-manipulation cursor-pointer flex items-center justify-center ${
+                    preferences?.fontFamily === 'fun'
+                      ? 'border-[#C85A32] bg-[#C85A32]/10 ring-2 ring-[#C85A32]/40 text-[#C85A32] shadow-xs'
+                      : 'border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-[#2B241E] dark:text-[#EFE9E2] hover:bg-[#F3ECE4] dark:hover:bg-[#2A231D] opacity-60 hover:opacity-100'
+                  }`}
+                  style={{ fontFamily: "'Quicksand', sans-serif" }}
+                >
+                  <span className="text-xl font-extrabold tracking-wide">Aa</span>
+                </button>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setIsMassiveResetOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border border-rose-300 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 bg-white dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/40 active:scale-95 transition-all touch-manipulation cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>{t.clearData}</span>
-            </button>
+
+            {/* Section 4: Offline Data Backup & Recovery */}
+            <div className="space-y-3.5 p-4 sm:p-5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs">
+              <div className="flex items-center gap-2 font-serif font-bold text-[14px] sm:text-[15px] text-[#2B241E] dark:text-[#EFE9E2]">
+                <Database className="w-4.5 h-4.5 text-[#8C6D4F]" />
+                <span>{t.localBackupTitle}</span>
+              </div>
+              <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
+                {t.localBackupDesc}
+              </p>
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={onExportData}
+                  className="min-h-[44px] flex-1 flex items-center justify-center gap-2 py-2 px-4 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-xs sm:text-[13px] font-semibold transition-all active:scale-[0.98] touch-manipulation cursor-pointer whitespace-nowrap"
+                >
+                  <Download className="w-4 h-4 text-[#8C6D4F]" />
+                  <span>{t.downloadBackup}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="min-h-[44px] flex-1 flex items-center justify-center gap-2 py-2 px-4 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-xs sm:text-[13px] font-semibold transition-all active:scale-[0.98] touch-manipulation cursor-pointer whitespace-nowrap"
+                >
+                  <Upload className="w-4 h-4 text-[#8C6D4F]" />
+                  <span>{t.restoreFile}</span>
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".json"
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+              </div>
+            </div>
+
+            {/* Section 5: Reset / Clear Data */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl border border-rose-200/60 dark:border-rose-950/60 bg-rose-50/30 dark:bg-rose-950/15">
+              <div className="space-y-0.5">
+                <div className="text-[13px] font-semibold text-rose-700 dark:text-rose-400">
+                  {t.clearData}
+                </div>
+                <div className="text-[11.5px] text-[#7B6F63] dark:text-[#9F9184]">
+                  {activeLang === 'id'
+                    ? 'Kembalikan data ke kondisi awal pabrik atau kosongkan total.'
+                    : 'Reset data to factory defaults or wipe clean.'}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMassiveResetOpen(true)}
+                className="min-h-[44px] flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl border border-rose-300 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 bg-white dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/40 active:scale-95 transition-all touch-manipulation cursor-pointer shrink-0"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{t.clearData}</span>
+              </button>
+            </div>
           </div>
         </div>
       ) : (
         /* Cloud Sync Tab (Only Cloud Sync Status as requested) */
-        <div className="space-y-4">
+        <div className="max-w-3xl space-y-4">
           <div className="p-5 sm:p-6 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] space-y-4 shadow-xs">
             <div className="flex items-center justify-between">
               <span className="font-serif font-bold text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2]">
@@ -514,7 +520,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="button"
                 onClick={handleTestSupabase}
                 disabled={isTestingSupabase}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] text-xs sm:text-[13px] font-semibold text-[#594E44] dark:text-[#C5B8AA] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] disabled:opacity-50 transition-colors cursor-pointer shadow-2xs"
+                className="min-h-[44px] flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] text-xs sm:text-[13px] font-semibold text-[#594E44] dark:text-[#C5B8AA] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] disabled:opacity-50 transition-colors cursor-pointer shadow-2xs"
               >
                 <RefreshCw className={`w-4 h-4 ${isTestingSupabase ? 'animate-spin' : ''}`} />
                 <span>{t.testConnection}</span>

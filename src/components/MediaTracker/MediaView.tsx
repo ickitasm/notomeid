@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Clock,
   Calendar as CalendarIcon,
+  ChevronDown,
   Play,
   Edit2,
   Trash2,
@@ -49,7 +50,7 @@ export const MediaView: React.FC<MediaViewProps> = ({
   const [selectedStatus, setSelectedStatus] = useState<MediaStatus | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [mobileTab, setMobileTab] = useState<'catalog' | 'calendar'>('catalog');
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<MediaItem | null>(null);
   const [itemToDelete, setItemToDelete] = useState<MediaItem | null>(null);
@@ -177,7 +178,7 @@ export const MediaView: React.FC<MediaViewProps> = ({
       </div>
 
       {/* KPI Stats Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-5">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 sm:gap-5">
         <div className="p-4 sm:p-5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
           <div className="text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
             {t.totalLib}
@@ -212,48 +213,19 @@ export const MediaView: React.FC<MediaViewProps> = ({
         </div>
       </div>
 
-      {/* Mobile Segmented Switcher (Visible on mobile/tablet, hidden on desktop lg:) */}
-      <div className="lg:hidden flex items-center p-1 bg-[#EAE2D7] dark:bg-[#25201C] rounded-xl text-xs font-semibold">
-        <button
-          type="button"
-          onClick={() => setMobileTab('catalog')}
-          className={`flex-1 py-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation ${
-            mobileTab === 'catalog'
-              ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs'
-              : 'text-[#7B6F63] dark:text-[#9F9184]'
-          }`}
-        >
-          <Film className="w-3.5 h-3.5 text-[#C85A32]" />
-          <span>{language === 'id' ? 'Katalog Film & Serial' : 'Catalog & Library'}</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setMobileTab('calendar')}
-          className={`flex-1 py-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation ${
-            mobileTab === 'calendar'
-              ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs'
-              : 'text-[#7B6F63] dark:text-[#9F9184]'
-          }`}
-        >
-          <CalendarIcon className="w-3.5 h-3.5 text-[#C85A32]" />
-          <span>{language === 'id' ? 'Kalender Jadwal' : 'Schedule Calendar'}</span>
-        </button>
-      </div>
-
-      {/* Two Column Layout: Main Content (Filters + Grid) & Side Mini-Calendar */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
-        {/* Main 2-column wide content */}
-        <div className={`lg:col-span-2 space-y-6 ${mobileTab === 'catalog' ? 'block' : 'hidden lg:block'}`}>
-          {/* Filter Bar & Search */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3.5 p-3 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
+      {/* Main Content Area: Full-Width Toolbar + Collapsible Calendar Panel + 1-4 Col Grid */}
+      <div className="space-y-6">
+        {/* Filter Bar, Search & Collapsible Calendar Trigger */}
+        <div className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3 p-3 sm:p-3.5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
+          <div className="flex flex-col md:flex-row md:items-center gap-3 min-w-0">
             {/* Type tabs */}
-            <div className="flex items-center gap-1.5 overflow-x-auto p-1.5 bg-[#F4ECE3] dark:bg-[#25201C] rounded-xl">
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none p-1 bg-[#F4ECE3] dark:bg-[#25201C] rounded-xl shrink-0">
               {(['all', 'movie', 'series'] as const).map((typeVal) => (
                 <button
                   key={typeVal}
                   type="button"
                   onClick={() => setSelectedType(typeVal)}
-                  className={`px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     selectedType === typeVal
                       ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs font-semibold'
                       : 'text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
@@ -265,13 +237,13 @@ export const MediaView: React.FC<MediaViewProps> = ({
             </div>
 
             {/* Status tabs */}
-            <div className="flex items-center gap-1.5 overflow-x-auto">
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5 md:pb-0">
               {(['all', 'watching', 'watchlist', 'completed'] as const).map((s) => (
                 <button
                   key={s}
                   type="button"
                   onClick={() => setSelectedStatus(s)}
-                  className={`px-3 py-1.5 text-xs sm:text-sm rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`min-h-[38px] px-3 py-1.5 text-xs sm:text-sm rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     selectedStatus === s
                       ? 'border-[#C85A32] bg-[#C85A32]/10 text-[#C85A32] font-semibold'
                       : 'border-transparent text-[#6F645A] dark:text-[#A89C90] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C]'
@@ -287,9 +259,11 @@ export const MediaView: React.FC<MediaViewProps> = ({
                 </button>
               ))}
             </div>
+          </div>
 
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
             {/* Search Input */}
-            <div className="relative min-w-[180px]">
+            <div className="relative flex-1 sm:w-56">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#8F8275]" />
               <input
                 type="text"
@@ -299,30 +273,161 @@ export const MediaView: React.FC<MediaViewProps> = ({
                 className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#C85A32]"
               />
             </div>
-          </div>
 
-          {/* Cards List */}
-          {filteredItems.length === 0 ? (
-            <div className="p-14 text-center rounded-2xl border border-dashed border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
-              <Film className="w-10 h-10 mx-auto text-[#8F8275] mb-3" />
-              <h3 className="font-serif text-lg font-semibold">{t.noResults}</h3>
-              <p className="text-xs sm:text-sm text-[#7B6F63] mt-1.5 max-w-sm mx-auto leading-relaxed">
-                {t.noResultsDesc}
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedType('all');
-                  setSelectedStatus('all');
-                  setSearchQuery('');
-                }}
-                className="mt-4 px-4 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-medium hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] cursor-pointer transition-colors"
-              >
-                {t.resetFilters}
-              </button>
+            {/* Collapsible Mini-Calendar Drawer Toggle */}
+            <button
+              type="button"
+              onClick={() => setIsCalendarOpen((prev) => !prev)}
+              aria-expanded={isCalendarOpen}
+              className={`min-h-[42px] px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+                isCalendarOpen
+                  ? 'border-[#C85A32] bg-[#C85A32] text-white shadow-xs'
+                  : 'border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] hover:border-[#C85A32]/60 hover:text-[#C85A32]'
+              }`}
+            >
+              <CalendarIcon className="w-4 h-4 shrink-0" />
+              <span>{isCalendarOpen ? t.toggleCalendarHide : t.toggleCalendarShow}</span>
+              {dateScheduledItems.length > 0 && (
+                <span className="font-mono tabular-nums text-[11px] opacity-85">
+                  ({dateScheduledItems.length})
+                </span>
+              )}
+              <ChevronDown
+                className={`w-4 h-4 transition-transform duration-200 shrink-0 ${
+                  isCalendarOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+
+        {/* Collapsible Mini-Calendar & Up Next Panel Above Grid */}
+        {isCalendarOpen && (
+          <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-4 sm:p-6 shadow-xs animate-in fade-in duration-150">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-6 items-start">
+              {/* Mini Calendar */}
+              <div className="lg:col-span-4 min-w-0">
+                <div className="mb-3">
+                  <h3 className="font-serif text-base font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+                    {t.calendarTitle}
+                  </h3>
+                  <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] mt-0.5">
+                    {t.calendarSubtitle}
+                  </p>
+                </div>
+                <MiniCalendar
+                  selectedDate={selectedDate}
+                  onSelectDate={setSelectedDate}
+                  highlights={calendarHighlights}
+                  variant="media"
+                  className="border-0 p-0 bg-transparent"
+                />
+              </div>
+
+              {/* Selected Date Context */}
+              <div className="lg:col-span-4 min-w-0 border-t md:border-t-0 md:border-l border-[#EAE2D8] dark:border-[#2E2823] pt-4 md:pt-0 md:pl-5">
+                <div className="flex items-center justify-between text-xs font-medium mb-3">
+                  <span className="font-serif text-sm font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+                    {t.agendaOn} {selectedDate}
+                  </span>
+                  <span className="text-xs font-mono tabular-nums text-[#C85A32] font-semibold">
+                    {dateScheduledItems.length} {t.planned}
+                  </span>
+                </div>
+
+                {dateScheduledItems.length === 0 ? (
+                  <div className="text-xs text-[#7B6F63] py-4 italic">
+                    {t.noPlanned}
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {dateScheduledItems.map((m) => (
+                      <div
+                        key={m.id}
+                        className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#25201C] border border-[#E9E1D6] dark:border-[#38302A] text-xs"
+                      >
+                        <div className="font-semibold text-[#2B241E] dark:text-[#EFE9E2]">
+                          {m.title}
+                        </div>
+                        <div className="flex items-center justify-between mt-1.5 text-[11px] text-[#7B6F63]">
+                          <span>{m.type === 'series' ? 'TV Series episode' : 'Movie session'}</span>
+                          {m.status === 'watching' && (
+                            <button
+                              type="button"
+                              onClick={() => onIncrementEpisode(m.id)}
+                              className="text-[#C85A32] font-semibold hover:underline cursor-pointer"
+                            >
+                              +1 Ep
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Quick Queue: In Progress Watchlist */}
+              <div className="lg:col-span-4 md:col-span-2 min-w-0 border-t lg:border-t-0 lg:border-l border-[#EAE2D8] dark:border-[#2E2823] pt-4 lg:pt-0 lg:pl-5">
+                <h4 className="font-serif text-xs font-bold uppercase tracking-wider text-[#7B6F63] mb-3">
+                  {t.upNext}
+                </h4>
+                <div className="space-y-2.5 text-xs">
+                  {mediaItems
+                    .filter((m) => m.status === 'watching')
+                    .slice(0, 4)
+                    .map((m) => (
+                      <div
+                        key={m.id}
+                        className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#25201C] border border-[#E9E1D6] dark:border-[#38302A]"
+                      >
+                        <div className="truncate min-w-0">
+                          <div className="font-medium truncate text-[#2B241E] dark:text-[#EFE9E2]">
+                            {m.title}
+                          </div>
+                          {m.seriesDetails && (
+                            <div className="text-[11px] font-mono tabular-nums text-[#7B6F63]">
+                              S{m.seriesDetails.currentSeason}E{m.seriesDetails.currentEpisode}
+                            </div>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onIncrementEpisode(m.id)}
+                          className="min-h-[34px] px-3 py-1 rounded-lg bg-[#EFE8DD] dark:bg-[#28221D] hover:bg-[#C85A32] hover:text-white text-[11px] font-semibold transition-colors shrink-0 whitespace-nowrap cursor-pointer"
+                        >
+                          {t.watchBtn}
+                        </button>
+                      </div>
+                    ))}
+                </div>
+              </div>
             </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
+          </div>
+        )}
+
+        {/* Cards List: 1 col mobile, 2 cols tablet, 3 cols desktop, 4 cols wide desktop */}
+        {filteredItems.length === 0 ? (
+          <div className="p-14 text-center rounded-2xl border border-dashed border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
+            <Film className="w-10 h-10 mx-auto text-[#8F8275] mb-3" />
+            <h3 className="font-serif text-lg font-semibold">{t.noResults}</h3>
+            <p className="text-xs sm:text-sm text-[#7B6F63] mt-1.5 max-w-sm mx-auto leading-relaxed">
+              {t.noResultsDesc}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedType('all');
+                setSelectedStatus('all');
+                setSearchQuery('');
+              }}
+              className="mt-4 px-4 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-medium hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] cursor-pointer transition-colors"
+            >
+              {t.resetFilters}
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
               {filteredItems.map((item) => {
                 const isSeries = item.type === 'series' && item.seriesDetails;
                 const details = item.seriesDetails;
@@ -507,109 +612,8 @@ export const MediaView: React.FC<MediaViewProps> = ({
                   </div>
                 );
               })}
-            </div>
-          )}
-        </div>
-
-        {/* Right column: Embedded Entertainment Mini-Calendar & Upcoming Schedule */}
-        <div className={`space-y-6 ${mobileTab === 'calendar' ? 'block' : 'hidden lg:block'}`}>
-          <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 sm:p-6">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h3 className="font-serif text-base font-bold text-[#2B241E] dark:text-[#EFE9E2]">
-                  {t.calendarTitle}
-                </h3>
-                <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] mt-0.5">
-                  {t.calendarSubtitle}
-                </p>
-              </div>
-            </div>
-
-            <MiniCalendar
-              selectedDate={selectedDate}
-              onSelectDate={setSelectedDate}
-              highlights={calendarHighlights}
-              variant="media"
-              className="border-0 p-0 bg-transparent"
-            />
-
-            {/* Selected Date Context */}
-            <div className="mt-4 pt-3 border-t border-[#E4DCDB] dark:border-[#352F2B]">
-              <div className="flex items-center justify-between text-xs font-medium mb-2">
-                <span className="font-serif text-[#2B241E] dark:text-[#EFE9E2]">
-                  {t.agendaOn} {selectedDate}
-                </span>
-                <span className="text-[11px] font-mono text-[#C85A32]">
-                  {dateScheduledItems.length} {t.planned}
-                </span>
-              </div>
-
-              {dateScheduledItems.length === 0 ? (
-                <div className="text-[11px] text-[#7B6F63] py-2 italic">
-                  {t.noPlanned}
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {dateScheduledItems.map((m) => (
-                    <div
-                      key={m.id}
-                      className="p-2.5 rounded-lg bg-[#FAF7F2] dark:bg-[#25201C] border border-[#E9E1D6] dark:border-[#38302A] text-xs"
-                    >
-                      <div className="font-medium text-[#2B241E] dark:text-[#EFE9E2]">
-                        {m.title}
-                      </div>
-                      <div className="flex items-center justify-between mt-1 text-[11px] text-[#7B6F63]">
-                        <span>{m.type === 'series' ? 'TV Series episode' : 'Movie session'}</span>
-                        {m.status === 'watching' && (
-                          <button
-                            type="button"
-                            onClick={() => onIncrementEpisode(m.id)}
-                            className="text-[#C85A32] font-semibold hover:underline"
-                          >
-                            +1 Ep
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
           </div>
-
-          {/* Quick Queue: In Progress Watchlist */}
-          <div className="rounded-xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-4">
-            <h4 className="font-serif text-xs font-bold uppercase tracking-wider text-[#7B6F63] mb-3">
-              {t.upNext}
-            </h4>
-            <div className="space-y-2.5 text-xs">
-              {mediaItems
-                .filter((m) => m.status === 'watching')
-                .slice(0, 4)
-                .map((m) => (
-                  <div key={m.id} className="flex items-center justify-between">
-                    <div className="truncate mr-2">
-                      <div className="font-medium truncate text-[#2B241E] dark:text-[#EFE9E2]">
-                        {m.title}
-                      </div>
-                      {m.seriesDetails && (
-                        <div className="text-[11px] text-[#7B6F63]">
-                          S{m.seriesDetails.currentSeason}E{m.seriesDetails.currentEpisode}
-                        </div>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onIncrementEpisode(m.id)}
-                      className="px-2 py-1 rounded bg-[#EFE8DD] dark:bg-[#28221D] hover:bg-[#C85A32] hover:text-white text-[11px] font-medium transition-colors shrink-0 cursor-pointer"
-                    >
-                      {t.watchBtn}
-                    </button>
-                  </div>
-                ))}
-            </div>
-          </div>
-        </div>
+        )}
       </div>
 
       {/* Add / Edit Modal */}
@@ -645,26 +649,27 @@ export const MediaView: React.FC<MediaViewProps> = ({
 
       {/* Quick Duration Entry Modal */}
       {durationItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#1C1815] p-5 text-[#2D2823] dark:text-[#EAE3DA] shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-xs">
+          <div className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#1C1815] p-5 sm:p-6 text-[#2D2823] dark:text-[#EAE3DA] shadow-2xl space-y-4">
+            <div className="w-10 h-1 rounded-full bg-[#DED4C7] dark:bg-[#3A332C] mx-auto mb-1 sm:hidden" />
             <div className="flex items-center justify-between pb-2 border-b border-[#E4DCDB] dark:border-[#352F2B]">
               <div className="flex items-center gap-2 min-w-0">
                 <Clock className="w-4 h-4 text-[#C85A32] shrink-0" />
-                <h3 className="font-serif text-sm font-bold truncate">
+                <h3 className="font-serif text-sm sm:text-base font-bold truncate">
                   {language === 'id' ? 'Catatan Durasi Sekilas' : 'Quick Duration Stamp'}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setDurationItem(null)}
-                className="p-1 rounded-lg hover:bg-[#EFE8DD] dark:hover:bg-[#2A2420] text-[#7B6F63] cursor-pointer"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl hover:bg-[#EFE8DD] dark:hover:bg-[#2A2420] text-[#7B6F63] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div>
-              <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] truncate font-medium">
+              <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] truncate font-medium">
                 {durationItem.title}
               </p>
               <p className="text-[11px] text-[#8F8275] mt-0.5">
@@ -675,7 +680,7 @@ export const MediaView: React.FC<MediaViewProps> = ({
             </div>
 
             {/* Inputs: Jam, Menit, Detik */}
-            <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="grid grid-cols-3 gap-2.5 text-center">
               <div>
                 <label className="block text-[11px] font-mono text-[#7B6F63] dark:text-[#9F9184] mb-1">
                   {language === 'id' ? 'Jam' : 'Hours'}
@@ -687,7 +692,7 @@ export const MediaView: React.FC<MediaViewProps> = ({
                   placeholder="0"
                   value={durHours}
                   onChange={(e) => setDurHours(e.target.value)}
-                  className="w-full px-2 py-2 rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-center text-sm font-semibold focus:outline-hidden focus:border-[#C85A32]"
+                  className="w-full px-2 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-center text-sm font-semibold focus:outline-hidden focus:border-[#C85A32]"
                 />
               </div>
               <div>
@@ -701,7 +706,7 @@ export const MediaView: React.FC<MediaViewProps> = ({
                   placeholder="0"
                   value={durMinutes}
                   onChange={(e) => setDurMinutes(e.target.value)}
-                  className="w-full px-2 py-2 rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-center text-sm font-semibold focus:outline-hidden focus:border-[#C85A32]"
+                  className="w-full px-2 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-center text-sm font-semibold focus:outline-hidden focus:border-[#C85A32]"
                 />
               </div>
               <div>
@@ -715,17 +720,17 @@ export const MediaView: React.FC<MediaViewProps> = ({
                   placeholder="0"
                   value={durSeconds}
                   onChange={(e) => setDurSeconds(e.target.value)}
-                  className="w-full px-2 py-2 rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-center text-sm font-semibold focus:outline-hidden focus:border-[#C85A32]"
+                  className="w-full px-2 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-center text-sm font-semibold focus:outline-hidden focus:border-[#C85A32]"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E4DCDB] dark:border-[#352F2B]">
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#E4DCDB] dark:border-[#352F2B]">
               {durationItem.durationNotes && (
                 <button
                   type="button"
                   onClick={handleClearDuration}
-                  className="px-3 py-1.5 rounded-lg text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer mr-auto"
+                  className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer mr-auto"
                 >
                   {language === 'id' ? 'Hapus' : 'Clear'}
                 </button>
@@ -733,14 +738,14 @@ export const MediaView: React.FC<MediaViewProps> = ({
               <button
                 type="button"
                 onClick={() => setDurationItem(null)}
-                className="px-3 py-1.5 rounded-lg border border-[#E0D7CB] dark:border-[#38312B] text-xs font-medium hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] transition-colors cursor-pointer"
+                className="min-h-[44px] px-4 py-1.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] text-xs font-medium hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] transition-colors cursor-pointer"
               >
                 {language === 'id' ? 'Batal' : 'Cancel'}
               </button>
               <button
                 type="button"
                 onClick={handleSaveDuration}
-                className="px-4 py-1.5 rounded-lg bg-[#C85A32] text-white text-xs font-semibold hover:bg-[#B34B25] transition-colors cursor-pointer"
+                className="min-h-[44px] px-5 py-1.5 rounded-xl bg-[#C85A32] text-white text-xs font-semibold hover:bg-[#B34B25] transition-colors cursor-pointer"
               >
                 {language === 'id' ? 'Simpan' : 'Save'}
               </button>

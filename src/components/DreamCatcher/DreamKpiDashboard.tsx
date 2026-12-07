@@ -94,7 +94,7 @@ export const DreamKpiDashboard: React.FC<DreamKpiDashboardProps> = ({
   return (
     <div className="space-y-4">
       {/* Top 4 KPI Metric Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
         {/* Total Dreams */}
         <div className="p-4 rounded-2xl border border-[#E5DDD2] dark:border-[#2D2722] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs">
           <div className="flex items-center justify-between text-[#8F8275] mb-1">

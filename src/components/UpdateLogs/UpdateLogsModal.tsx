@@ -228,16 +228,16 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-[#FAF7F2] dark:bg-[#1A1613] text-[#2D2823] dark:text-[#EAE3DA] rounded-2xl border border-[#E5DDD2] dark:border-[#38312B] shadow-2xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-5 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+      <div className="bg-[#FAF7F2] dark:bg-[#1A1613] text-[#2D2823] dark:text-[#EAE3DA] rounded-t-3xl sm:rounded-2xl border border-[#E5DDD2] dark:border-[#38312B] shadow-2xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden">
         {/* Modal Header */}
         <div className="p-4 sm:p-5 border-b border-[#E5DDD2] dark:border-[#38312B] flex items-center justify-between bg-[#FFFDF9] dark:bg-[#201B17]">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-[#C85A32]/10 border border-[#C85A32]/20 flex items-center justify-center text-[#C85A32] shrink-0">
               <Sparkles className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="font-serif text-lg sm:text-xl font-bold tracking-tight text-[#2B241E] dark:text-[#EFE9E2]">
                   {isId ? 'Log Pembaruan & Roadmap' : 'Update Logs & Roadmap'}
                 </h2>
@@ -255,7 +255,7 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg text-[#8F8275] hover:text-[#2D2823] dark:hover:text-[#EAE3DA] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] transition-colors cursor-pointer"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#8F8275] hover:text-[#2D2823] dark:hover:text-[#EAE3DA] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -420,11 +420,11 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
 
                     {/* Admin Actions */}
                     {isPrimaryAdmin && (
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => handleOpenEditForm(item)}
-                          className="p-1.5 rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#161311] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] text-xs text-[#594E44] dark:text-[#C5B8AA] flex items-center gap-1 cursor-pointer transition-colors"
+                          className="min-h-[40px] min-w-[40px] px-2.5 py-1.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#161311] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] text-xs text-[#594E44] dark:text-[#C5B8AA] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                           title={isId ? 'Edit Catatan' : 'Edit Note'}
                         >
                           <Edit2 className="w-3.5 h-3.5 text-[#8F8275]" />
@@ -433,7 +433,7 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
                         <button
                           type="button"
                           onClick={() => setDeletionCandidate(item)}
-                          className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-900/40 bg-rose-50/50 dark:bg-rose-950/20 hover:bg-rose-100 text-xs text-rose-600 dark:text-rose-400 flex items-center gap-1 cursor-pointer transition-colors"
+                          className="min-h-[40px] min-w-[40px] px-2.5 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/40 bg-rose-50/50 dark:bg-rose-950/20 hover:bg-rose-100 text-xs text-rose-600 dark:text-rose-400 flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                           title={isId ? 'Hapus Catatan' : 'Delete Note'}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -463,11 +463,11 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
         </div>
       </div>
 
-      {/* SUB-MODAL 1: ADD / EDIT FORM MODAL (CENTERED) */}
+      {/* SUB-MODAL 1: ADD / EDIT FORM MODAL (ADAPTIVE SHEET -> DESKTOP DIALOG) */}
       {isFormOpen && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-[#FAF7F2] dark:bg-[#1A1613] text-[#2D2823] dark:text-[#EAE3DA] rounded-2xl border border-[#E5DDD2] dark:border-[#38312B] shadow-2xl max-w-lg w-full overflow-hidden flex flex-col">
-            <div className="p-4 border-b border-[#E5DDD2] dark:border-[#38312B] flex items-center justify-between bg-[#FFFDF9] dark:bg-[#201B17]">
+        <div className="fixed inset-0 z-60 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-[#FAF7F2] dark:bg-[#1A1613] text-[#2D2823] dark:text-[#EAE3DA] rounded-t-3xl sm:rounded-2xl border border-[#E5DDD2] dark:border-[#38312B] shadow-2xl sm:max-w-2xl w-full max-h-[92vh] overflow-hidden flex flex-col">
+            <div className="p-4 sm:p-5 border-b border-[#E5DDD2] dark:border-[#38312B] flex items-center justify-between bg-[#FFFDF9] dark:bg-[#201B17]">
               <h3 className="font-serif text-base sm:text-lg font-bold text-[#2B241E] dark:text-[#EFE9E2]">
                 {editingLogId
                   ? isId
@@ -480,13 +480,13 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
               <button
                 type="button"
                 onClick={() => setIsFormOpen(false)}
-                className="p-1.5 rounded-lg text-[#8F8275] hover:text-[#2D2823] cursor-pointer"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#8F8275] hover:text-[#2D2823] dark:hover:text-[#EAE3DA] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSubmitForm} className="p-4 sm:p-5 space-y-4">
+            <form onSubmit={handleSubmitForm} className="p-4 sm:p-6 space-y-4 overflow-y-auto">
               {formError && (
                 <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/40 text-rose-800 dark:text-rose-200 text-xs flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
@@ -509,12 +509,12 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
                       ? 'Contoh: Perbaikan Responsif & Keamanan Hapus Data'
                       : 'E.g., Responsive Header & Delete Protection'
                   }
-                  className="w-full px-3 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs focus:outline-hidden focus:border-[#C85A32]"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#C85A32]"
                 />
               </div>
 
               {/* Version & Date */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA]">
                     {isId ? 'Nomor Versi / Label' : 'Version / Label'}
@@ -524,7 +524,7 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
                     value={version}
                     onChange={(e) => setVersion(e.target.value)}
                     placeholder="v1.3.0 / Roadmap"
-                    className="w-full px-3 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs font-mono focus:outline-hidden focus:border-[#C85A32]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm font-mono focus:outline-hidden focus:border-[#C85A32]"
                   />
                 </div>
 
@@ -537,7 +537,7 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
                     required
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs focus:outline-hidden focus:border-[#C85A32]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#C85A32]"
                   />
                 </div>
               </div>
@@ -550,7 +550,7 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value as UpdateLogCategory)}
-                  className="w-full px-3 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs focus:outline-hidden focus:border-[#C85A32]"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#C85A32]"
                 >
                   <option value="fitur_baru">{isId ? '🚀 Fitur Baru' : '🚀 New Feature'}</option>
                   <option value="peningkatan">{isId ? '⚡ Peningkatan' : '⚡ Improvement'}</option>
@@ -565,7 +565,7 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
                   {isId ? 'Rincian Penjelasan (Mendukung Multi-Baris)' : 'Description (Multi-line)'}
                 </label>
                 <textarea
-                  rows={4}
+                  rows={5}
                   required
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
@@ -574,22 +574,22 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
                       ? '• Detail poin pembaruan...\n• Apa saja yang diperbaiki...\n• Manfaat untuk anggota...'
                       : '• Key update points...\n• What has been improved...'
                   }
-                  className="w-full px-3 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs leading-relaxed focus:outline-hidden focus:border-[#C85A32]"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm leading-relaxed focus:outline-hidden focus:border-[#C85A32]"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2">
+              <div className="flex items-center justify-end gap-2.5 pt-2">
                 <button
                   type="button"
                   onClick={() => setIsFormOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] text-xs font-medium hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] cursor-pointer"
+                  className="min-h-[44px] px-4 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-medium hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] cursor-pointer"
                 >
                   {isId ? 'Batal' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 rounded-xl bg-[#C85A32] text-white text-xs font-semibold hover:bg-[#B34B25] shadow-xs cursor-pointer disabled:opacity-50"
+                  className="min-h-[44px] px-5 py-2 rounded-xl bg-[#C85A32] text-white text-xs sm:text-sm font-semibold hover:bg-[#B34B25] shadow-xs cursor-pointer disabled:opacity-50"
                 >
                   {submitting
                     ? isId
@@ -607,17 +607,18 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
 
       {/* SUB-MODAL 2: SIMPLE CENTERED DELETE CONFIRMATION DIALOG */}
       {deletionCandidate && (
-        <div className="fixed inset-0 z-70 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-[#FAF7F2] dark:bg-[#1A1613] text-[#2D2823] dark:text-[#EAE3DA] rounded-2xl border border-[#E5DDD2] dark:border-[#38312B] shadow-2xl max-w-sm w-full p-5 space-y-4">
+        <div className="fixed inset-0 z-70 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-[#FAF7F2] dark:bg-[#1A1613] text-[#2D2823] dark:text-[#EAE3DA] rounded-t-3xl sm:rounded-2xl border border-[#E5DDD2] dark:border-[#38312B] shadow-2xl sm:max-w-md w-full p-5 sm:p-6 space-y-4">
+            <div className="w-10 h-1 rounded-full bg-[#DED4C7] dark:bg-[#3A332C] mx-auto mb-1 sm:hidden" />
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-600 shrink-0">
                 <Trash2 className="w-5 h-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h4 className="font-serif font-bold text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2]">
                   {isId ? 'Hapus Catatan Pembaruan?' : 'Delete Update Log?'}
                 </h4>
-                <p className="text-xs text-[#8F8275] dark:text-[#7A7067] mt-0.5">
+                <p className="text-xs text-[#8F8275] dark:text-[#7A7067] mt-0.5 truncate">
                   {deletionCandidate.title}
                 </p>
               </div>
@@ -629,18 +630,18 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
                 : 'This update note will be removed from the public changelog.'}
             </p>
 
-            <div className="flex items-center justify-end gap-2 pt-2">
+            <div className="flex items-center justify-end gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={() => setDeletionCandidate(null)}
-                className="px-4 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] text-xs font-medium hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] cursor-pointer"
+                className="min-h-[44px] px-4 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] text-xs font-medium hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] cursor-pointer"
               >
                 {isId ? 'Batal' : 'Cancel'}
               </button>
               <button
                 type="button"
                 onClick={handleConfirmDelete}
-                className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 shadow-xs cursor-pointer"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 shadow-xs cursor-pointer"
               >
                 {isId ? 'Hapus Sekarang' : 'Delete Now'}
               </button>

@@ -287,9 +287,9 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
       </div>
 
       {/* Control Toolbar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3.5 p-3 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs">
+      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3.5 p-3 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs">
         {/* Category Filters */}
-        <div className="flex items-center gap-1.5 overflow-x-auto text-xs sm:text-sm">
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none text-xs sm:text-sm pb-1 md:pb-0">
           {[
             { id: 'all', label: t.allEvents },
             { id: 'media', label: t.mediaCategory, color: '#C85A32' },
@@ -301,7 +301,7 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
               key={cat.id}
               type="button"
               onClick={() => setSelectedCategory(cat.id as EventCategory | 'all')}
-              className={`px-3.5 py-2 rounded-xl font-medium transition-colors whitespace-nowrap cursor-pointer ${
+              className={`min-h-[40px] px-3.5 py-2 rounded-xl font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center ${
                 selectedCategory === cat.id
                   ? 'bg-[#EFE8DD] dark:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] font-semibold shadow-xs'
                   : 'text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C]'
@@ -309,21 +309,21 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
             >
               {cat.color && (
                 <span
-                  className="inline-block w-2.5 h-2.5 rounded-full mr-2"
+                  className="inline-block w-2.5 h-2.5 rounded-full mr-2 shrink-0"
                   style={{ backgroundColor: cat.color }}
                 />
               )}
-              {cat.label}
+              <span>{cat.label}</span>
             </button>
           ))}
         </div>
 
         {/* View mode toggle */}
-        <div className="flex items-center gap-1.5 p-1.5 bg-[#F4ECE3] dark:bg-[#25201C] rounded-xl self-end sm:self-auto">
+        <div className="flex items-center gap-1.5 p-1.5 bg-[#F4ECE3] dark:bg-[#25201C] rounded-xl self-end md:self-auto shrink-0">
           <button
             type="button"
             onClick={() => setViewMode('month')}
-            className={`px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-colors cursor-pointer ${
+            className={`px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
               viewMode === 'month'
                 ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs font-semibold'
                 : 'text-[#6F645A] dark:text-[#A89C90]'
@@ -334,7 +334,7 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
           <button
             type="button"
             onClick={() => setViewMode('agenda')}
-            className={`px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-colors cursor-pointer ${
+            className={`px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
               viewMode === 'agenda'
                 ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs font-semibold'
                 : 'text-[#6F645A] dark:text-[#A89C90]'
@@ -347,19 +347,19 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
 
       {/* Main Content Area */}
       {viewMode === 'month' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
-          {/* 3-Column Month Calendar Grid */}
-          <div className="lg:col-span-3 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-6 sm:p-7 shadow-xs">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7 items-start">
+          {/* Left Panel: Month Calendar Grid */}
+          <div className="lg:col-span-7 xl:col-span-8 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-4 sm:p-6 shadow-xs min-w-0">
             {/* Month Header */}
-            <div className="flex items-center justify-between mb-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 sm:mb-5">
               <div className="flex items-center gap-2.5">
-                <CalendarIcon className="w-5 h-5 text-[#C4933F]" />
+                <CalendarIcon className="w-5 h-5 text-[#C4933F] shrink-0" />
                 <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-tight">
                   {monthNames[currentMonth]} {currentYear}
                 </h2>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 self-end sm:self-auto">
                 <button
                   type="button"
                   onClick={() => {
@@ -368,15 +368,15 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
                     setCurrentMonth(today.getMonth());
                     setSelectedDate(today.toISOString().slice(0, 10));
                   }}
-                  className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#E0D7CB] dark:border-[#38312B] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
+                  className="min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#E0D7CB] dark:border-[#38312B] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  Current Month
+                  {t.currentMonth}
                 </button>
                 <button
                   type="button"
                   onClick={handlePrevMonth}
                   aria-label="Previous month"
-                  className="p-1.5 rounded-lg hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] text-[#6F645A] dark:text-[#A89C90] cursor-pointer"
+                  className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] text-[#6F645A] dark:text-[#A89C90] cursor-pointer"
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </button>
@@ -384,7 +384,7 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
                   type="button"
                   onClick={handleNextMonth}
                   aria-label="Next month"
-                  className="p-1.5 rounded-lg hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] text-[#6F645A] dark:text-[#A89C90] cursor-pointer"
+                  className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] text-[#6F645A] dark:text-[#A89C90] cursor-pointer"
                 >
                   <ChevronRight className="w-5 h-5" />
                 </button>
@@ -392,8 +392,8 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
             </div>
 
             {/* Days of Week header */}
-            <div className="grid grid-cols-7 text-center mb-3 font-mono text-xs sm:text-sm text-[#8F8275] font-semibold">
-              {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d) => (
+            <div className="grid grid-cols-7 text-center mb-2.5 font-mono text-[11px] sm:text-xs text-[#8F8275] font-semibold">
+              {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
                 <div key={d} className="py-1">
                   <span className="hidden sm:inline">{d}</span>
                   <span className="sm:hidden">{d.slice(0, 2)}</span>
@@ -402,49 +402,66 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
             </div>
 
             {/* Days Grid */}
-            <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+            <div className="grid grid-cols-7 gap-1 sm:gap-2">
               {days.map((item) => {
                 const dayEvents = eventsByDate[item.dateStr] || [];
                 const isSelected = item.dateStr === selectedDate;
                 const isToday = item.dateStr === new Date().toISOString().slice(0, 10);
 
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={item.dateStr}
                     onClick={() => setSelectedDate(item.dateStr)}
-                    className={`min-h-[105px] sm:min-h-[125px] p-2 sm:p-2.5 rounded-xl border transition-all cursor-pointer flex flex-col justify-between ${
+                    className={`min-h-[62px] sm:min-h-[96px] lg:min-h-[108px] p-1.5 sm:p-2.5 rounded-xl border transition-all cursor-pointer flex flex-col justify-between text-left ${
                       isSelected
-                        ? 'border-[#C4933F] bg-[#FAF3E8] dark:bg-[#2A2318] shadow-xs'
+                        ? 'border-[#C4933F] bg-[#FAF3E8] dark:bg-[#2A2318] shadow-xs ring-1 ring-[#C4933F]/30'
                         : item.isCurrentMonth
                         ? 'border-[#EAE2D8] dark:border-[#2D2621] bg-white/60 dark:bg-[#161311]/60 hover:border-[#C4933F]/40'
                         : 'border-transparent bg-transparent opacity-40 hover:opacity-75'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between w-full">
                       <span
-                        className={`text-xs sm:text-sm font-mono tabular-nums ${
+                        className={`text-[11px] sm:text-sm font-mono tabular-nums ${
                           isToday
-                            ? 'w-6 h-6 rounded-full bg-[#C4933F] text-white flex items-center justify-center font-bold'
+                            ? 'w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-[#C4933F] text-white flex items-center justify-center font-bold'
                             : 'font-medium text-[#2B241E] dark:text-[#EFE9E2]'
                         }`}
                       >
                         {item.day}
                       </span>
                       {dayEvents.length > 0 && (
-                        <span className="text-xs font-mono font-semibold text-[#7B6F63]">
+                        <span className="text-[10px] sm:text-xs font-mono tabular-nums font-semibold text-[#7B6F63]">
                           {dayEvents.length}
                         </span>
                       )}
                     </div>
 
-                    {/* Events items strip inside cell */}
-                    <div className="space-y-1 mt-1.5 overflow-hidden">
+                    {/* Mobile compact category dots */}
+                    {dayEvents.length > 0 && (
+                      <div className="flex sm:hidden flex-wrap gap-1 mt-1">
+                        {dayEvents.slice(0, 3).map((ev) => {
+                          const style = categoryColor(ev.category);
+                          return (
+                            <span
+                              key={ev.id}
+                              className="w-1.5 h-1.5 rounded-full"
+                              style={{ backgroundColor: style.dot }}
+                            />
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Tablet/Desktop event title strips */}
+                    <div className="hidden sm:block space-y-1 mt-1.5 overflow-hidden w-full">
                       {dayEvents.slice(0, 2).map((ev) => {
                         const style = categoryColor(ev.category);
                         return (
                           <div
                             key={ev.id}
-                            className="text-xs truncate px-1.5 py-0.5 rounded-md leading-tight font-medium"
+                            className="text-[11px] truncate px-1.5 py-0.5 rounded-md leading-tight font-medium"
                             style={{ backgroundColor: `${style.dot}20`, color: style.dot }}
                             title={ev.title}
                           >
@@ -454,41 +471,42 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
                       })}
                       {dayEvents.length > 2 && (
                         <div className="text-[10px] text-[#8F8275] font-mono">
-                          +{dayEvents.length - 2} more
+                          +{dayEvents.length - 2}
                         </div>
                       )}
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Right Column: Selected Date Event Details */}
-          <div className="space-y-6">
+          {/* Right Panel: Selected Date Event Details & Legend (Sticky on Desktop) */}
+          <div className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-6 space-y-5 min-w-0">
             <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 sm:p-6 shadow-xs">
-              <div className="flex items-center justify-between pb-3 border-b border-[#EAE2D8] dark:border-[#2E2823]">
-                <div>
-                  <h3 className="font-serif text-sm font-bold text-[#2B241E] dark:text-[#EFE9E2]">
-                    Events on {selectedDate}
+              <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-[#EAE2D8] dark:border-[#2E2823]">
+                <div className="min-w-0">
+                  <h3 className="font-serif text-base font-bold text-[#2B241E] dark:text-[#EFE9E2] truncate">
+                    {t.eventsOn} {selectedDate}
                   </h3>
-                  <p className="text-[11px] text-[#7B6F63] font-mono">
-                    {selectedDateEvents.length} scheduled items
+                  <p className="text-xs text-[#7B6F63] font-mono tabular-nums mt-0.5">
+                    {selectedDateEvents.length} {t.scheduledItems}
                   </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsModalOpen(true)}
-                  className="p-1 rounded hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] text-[#C4933F]"
-                  title="Add event for this date"
+                  onClick={handleOpenAddEvent}
+                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-[#C4933F]/10 hover:bg-[#C4933F]/20 text-[#C4933F] transition-colors cursor-pointer shrink-0"
+                  title={t.addEventBtn}
+                  aria-label={t.addEventBtn}
                 >
                   <Plus className="w-4 h-4" />
                 </button>
               </div>
 
               {selectedDateEvents.length === 0 ? (
-                <div className="py-8 text-center text-xs text-[#8F8275] italic">
-                  No appointments, watch parties, or records scheduled on this day.
+                <div className="py-8 text-center text-xs sm:text-sm text-[#8F8275] italic leading-relaxed">
+                  {t.noEventsDay}
                 </div>
               ) : (
                 <div className="divide-y divide-[#EAE2D8] dark:divide-[#2E2823] mt-2">
@@ -497,49 +515,49 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
                     const isCustom = ev.id.startsWith('evt-');
 
                     return (
-                      <div key={ev.id} className="py-3 text-xs space-y-1">
-                        <div className="flex items-start justify-between gap-2">
+                      <div key={ev.id} className="py-3.5 text-xs sm:text-sm space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
                           <span
-                            className="text-[10px] font-mono uppercase tracking-wider font-semibold"
+                            className="text-[11px] font-mono uppercase tracking-wider font-semibold"
                             style={{ color: style.dot }}
                           >
                             {style.label}
                           </span>
                           {isCustom && (
-                            <div className="flex items-center gap-1">
+                            <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => handleEditEvent(ev)}
-                                className="text-[#8F8275] hover:text-[#C4933F] p-0.5"
+                                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[#8F8275] hover:text-[#C4933F] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] cursor-pointer transition-colors"
                                 title="Edit event"
                               >
-                                <Edit2 className="w-3 h-3" />
+                                <Edit2 className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setEventToDelete(ev)}
-                                className="text-[#8F8275] hover:text-rose-600 p-0.5"
+                                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[#8F8275] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer transition-colors"
                                 title="Delete event"
                               >
-                                <Trash2 className="w-3 h-3" />
+                                <Trash2 className="w-3.5 h-3.5" />
                               </button>
                             </div>
                           )}
                         </div>
 
-                        <div className="font-medium text-[#2B241E] dark:text-[#EFE9E2]">
+                        <div className="font-semibold text-[#2B241E] dark:text-[#EFE9E2] leading-snug">
                           {ev.title}
                         </div>
 
                         {ev.description && (
-                          <p className="text-[11px] text-[#7B6F63] dark:text-[#9F9184]">
+                          <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
                             {ev.description}
                           </p>
                         )}
 
                         {ev.time && (
-                          <div className="flex items-center gap-1 text-[11px] text-[#8F8275] font-mono">
-                            <Clock className="w-3 h-3" />
+                          <div className="flex items-center gap-1.5 text-xs text-[#8F8275] font-mono tabular-nums">
+                            <Clock className="w-3.5 h-3.5" />
                             <span>{ev.time}</span>
                           </div>
                         )}
@@ -551,39 +569,39 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
             </div>
 
             {/* Quick Color Legend Card */}
-            <div className="rounded-xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-4 text-xs space-y-2">
-              <div className="font-serif font-bold text-xs text-[#2B241E] dark:text-[#EFE9E2] mb-1">
-                Category Legend
+            <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-4 sm:p-5 text-xs space-y-2.5 shadow-xs">
+              <div className="font-serif font-bold text-sm text-[#2B241E] dark:text-[#EFE9E2] mb-1">
+                {t.categoryLegend}
               </div>
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#C85A32]" />
-                <span className="text-[#6F645A] dark:text-[#A89C90]">Cinema & Episode Watch Dates</span>
+              <div className="flex items-center gap-2.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#C85A32] shrink-0" />
+                <span className="text-[#6F645A] dark:text-[#A89C90]">{t.cinemaLegend}</span>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#5B7A58]" />
-                <span className="text-[#6F645A] dark:text-[#A89C90]">Nutrition Logs & Weigh-ins</span>
+              <div className="flex items-center gap-2.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#5B7A58] shrink-0" />
+                <span className="text-[#6F645A] dark:text-[#A89C90]">{t.nutritionLegend}</span>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#A86438]" />
-                <span className="text-[#6F645A] dark:text-[#A89C90]">Pet Boosters & Vet Exams</span>
+              <div className="flex items-center gap-2.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#A86438] shrink-0" />
+                <span className="text-[#6F645A] dark:text-[#A89C90]">{t.petLegend}</span>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#C4933F]" />
-                <span className="text-[#6F645A] dark:text-[#A89C90]">Personal Life Schedule</span>
+              <div className="flex items-center gap-2.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#C4933F] shrink-0" />
+                <span className="text-[#6F645A] dark:text-[#A89C90]">{t.personalLegend}</span>
               </div>
             </div>
           </div>
         </div>
       ) : (
         /* Agenda View */
-        <div className="rounded-xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-6 max-w-3xl mx-auto space-y-4">
-          <h2 className="font-serif text-lg font-bold text-[#2B241E] dark:text-[#EFE9E2]">
-            Upcoming Life Agenda
+        <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 sm:p-6 max-w-4xl mx-auto space-y-4 shadow-xs">
+          <h2 className="font-serif text-lg sm:text-xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+            {t.upcomingAgenda}
           </h2>
 
           {filteredEvents.length === 0 ? (
-            <div className="py-12 text-center text-xs text-[#7B6F63] italic">
-              No events found for this filter category.
+            <div className="py-12 text-center text-xs sm:text-sm text-[#7B6F63] italic">
+              {t.noEventsDay}
             </div>
           ) : (
             <div className="divide-y divide-[#EAE2D8] dark:divide-[#2E2823]">
@@ -592,9 +610,9 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
                 const isCustom = ev.id.startsWith('evt-');
 
                 return (
-                  <div key={ev.id} className="py-3.5 flex items-start justify-between gap-4 text-xs">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
+                  <div key={ev.id} className="py-4 flex items-start justify-between gap-4 text-xs sm:text-sm">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span
                           className="text-[10px] font-mono uppercase tracking-wider font-semibold"
                           style={{ color: style.dot }}
@@ -606,7 +624,7 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
                           {ev.date}
                         </span>
                         {ev.time && (
-                          <span className="font-mono text-xs text-[#8F8275]">at {ev.time}</span>
+                          <span className="font-mono text-xs text-[#8F8275]">{ev.time}</span>
                         )}
                       </div>
 
@@ -622,11 +640,11 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
                     </div>
 
                     {isCustom && (
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
                           onClick={() => handleEditEvent(ev)}
-                          className="p-1.5 rounded hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] text-[#8F8275] hover:text-[#C4933F] transition-colors"
+                          className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] text-[#8F8275] hover:text-[#C4933F] transition-colors cursor-pointer"
                           title="Edit custom event"
                         >
                           <Edit2 className="w-4 h-4" />
@@ -634,7 +652,7 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setEventToDelete(ev)}
-                          className="p-1.5 rounded hover:bg-rose-50 text-[#8F8275] hover:text-rose-600 transition-colors"
+                          className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/30 text-[#8F8275] hover:text-rose-600 transition-colors cursor-pointer"
                           title="Delete custom event"
                         >
                           <Trash2 className="w-4 h-4" />

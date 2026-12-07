@@ -326,7 +326,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
   });
 
   return (
-    <div className="max-w-5xl w-full mx-auto pb-20 space-y-6 animate-in fade-in duration-200">
+    <div className="max-w-6xl w-full mx-auto pb-20 space-y-6 animate-in fade-in duration-200">
       {/* 1. Top Navigation & Return Bar - Full Width Horizontal Button */}
       <div className="pb-4 border-b border-[#E0D7CB] dark:border-[#38312B]">
         <button
@@ -401,7 +401,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
       )}
 
       {/* 3. Executive KPI Metric Strip (4 Cards) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
         {/* Metric 1: Total Registered */}
         <div className="p-4 sm:p-4.5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs space-y-1.5">
           <div className="flex items-center justify-between text-xs text-[#7B6F63] dark:text-[#9F9184]">
@@ -686,150 +686,186 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
             </button>
           </div>
 
-          {/* Members Table / Card Grid */}
-          <div className="space-y-3">
-            {filteredUsers.length === 0 ? (
-              <div className="p-12 text-center border border-dashed border-[#E0D7CB] dark:border-[#38312B] rounded-2xl bg-[#FFFDF9]/60 dark:bg-[#1C1815]/60 text-xs sm:text-[13px] text-[#8F8275] space-y-3">
-                <Users className="w-8 h-8 text-[#C85A32]/40 mx-auto" />
-                <p>
-                  {search
-                    ? isId
-                      ? 'Tidak ada akun yang sesuai dengan pencarian Anda.'
-                      : 'No accounts matched your search.'
-                    : isId
-                    ? 'Belum ada anggota yang didaftarkan. Klik tombol Daftarkan Anggota di atas.'
-                    : 'No members registered yet. Click Add Member above.'}
-                </p>
-              </div>
-            ) : (
-              filteredUsers.map((u) => {
-                const isSelfAdmin = checkIsAdmin(u.email);
-                const inviteContent = getInviteEmailContent(u.email, u.fullName);
+          {/* Members Directory Table (Horizontally Scrollable Across All Screens) */}
+          {filteredUsers.length === 0 ? (
+            <div className="p-12 text-center border border-dashed border-[#E0D7CB] dark:border-[#38312B] rounded-2xl bg-[#FFFDF9]/60 dark:bg-[#1C1815]/60 text-xs sm:text-[13px] text-[#8F8275] space-y-3">
+              <Users className="w-8 h-8 text-[#C85A32]/40 mx-auto" />
+              <p>
+                {search
+                  ? isId
+                    ? 'Tidak ada akun yang sesuai dengan pencarian Anda.'
+                    : 'No accounts matched your search.'
+                  : isId
+                  ? 'Belum ada anggota yang didaftarkan. Klik tombol Daftarkan Anggota di atas.'
+                  : 'No members registered yet. Click Add Member above.'}
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs overflow-hidden">
+              <div className="overflow-x-auto touch-pan-x">
+                <table className="w-full min-w-[780px] text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#201B17] text-[11px] font-semibold uppercase tracking-wider text-[#7B6F63] dark:text-[#9F9184]">
+                      <th className="py-3.5 px-4 whitespace-nowrap">
+                        {isId ? 'Anggota / Email' : 'Member / Email'}
+                      </th>
+                      <th className="py-3.5 px-4 whitespace-nowrap">
+                        {isId ? 'Peran / Status' : 'Role / Status'}
+                      </th>
+                      <th className="py-3.5 px-4 whitespace-nowrap">
+                        {isId ? 'Catatan' : 'Notes'}
+                      </th>
+                      <th className="py-3.5 px-4 whitespace-nowrap">
+                        {isId ? 'Bergabung' : 'Joined'}
+                      </th>
+                      <th className="py-3.5 px-4 text-right whitespace-nowrap">
+                        {isId ? 'Aksi' : 'Actions'}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#EFE8DD] dark:divide-[#2E2823] text-xs sm:text-[13px]">
+                    {filteredUsers.map((u) => {
+                      const isSelfAdmin = checkIsAdmin(u.email);
+                      const inviteContent = getInviteEmailContent(u.email, u.fullName);
 
-                return (
-                  <div
-                    key={u.id}
-                    className={`p-4 sm:p-4.5 rounded-2xl border transition-all flex flex-col md:flex-row md:items-center justify-between gap-3.5 shadow-2xs ${
-                      u.status === 'revoked'
-                        ? 'bg-rose-50/30 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/40 opacity-80'
-                        : isSelfAdmin
-                        ? 'bg-[#C85A32]/5 border-[#C85A32]/30'
-                        : 'bg-[#FFFDF9] dark:bg-[#1C1815] border-[#E4DCDB] dark:border-[#352F2B]'
-                    }`}
-                  >
-                    <div className="space-y-1.5 min-w-0">
-                      <div className="flex items-center gap-2.5 flex-wrap">
-                        <span className="font-mono text-[13px] sm:text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] truncate">
-                          {u.email}
-                        </span>
+                      return (
+                        <tr
+                          key={u.id}
+                          className={`transition-colors ${
+                            u.status === 'revoked'
+                              ? 'bg-rose-50/30 dark:bg-rose-950/20 opacity-85'
+                              : isSelfAdmin
+                              ? 'bg-[#C85A32]/5'
+                              : 'hover:bg-[#FAF7F2]/80 dark:hover:bg-[#201B17]/80'
+                          }`}
+                        >
+                          {/* Email & Full Name */}
+                          <td className="py-3.5 px-4 align-middle">
+                            <div className="min-w-0">
+                              <div className="font-mono text-[13px] font-semibold text-[#2B241E] dark:text-[#EFE9E2] whitespace-nowrap">
+                                {u.email}
+                              </div>
+                              {u.fullName && (
+                                <div className="text-xs font-medium text-[#7B6F63] dark:text-[#9F9184] mt-0.5 whitespace-nowrap">
+                                  {u.fullName}
+                                </div>
+                              )}
+                            </div>
+                          </td>
 
-                        {isSelfAdmin ? (
-                          <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-[#C85A32]/20 text-[#C85A32] font-bold">
-                            Primary Admin
-                          </span>
-                        ) : u.status === 'active' ? (
-                          <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                            <span>{isId ? 'Aktif' : 'Active'}</span>
-                          </span>
-                        ) : (
-                          <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-400 font-semibold flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                            <span>{isId ? 'Dinonaktifkan' : 'Revoked'}</span>
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#7B6F63] dark:text-[#9F9184]">
-                        {u.fullName && <span className="font-medium text-[#2B241E] dark:text-[#EFE9E2]">{u.fullName}</span>}
-                        {u.notes && (
-                          <>
-                            <span>·</span>
-                            <span className="italic">{u.notes}</span>
-                          </>
-                        )}
-                        <span>·</span>
-                        <span className="font-mono tabular-nums">
-                          {new Date(u.createdAt).toLocaleDateString(isId ? 'id-ID' : 'en-US', {
-                            year: 'numeric',
-                            month: 'short',
-                            day: 'numeric',
-                          })}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Action Buttons */}
-                    <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
-                      {!isSelfAdmin && (
-                        <>
-                          {/* Send Gmail Notification */}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              openNativeGmailApp(u.email, inviteContent.subject, inviteContent.body)
-                            }
-                            className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA] flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
-                            title={isId ? 'Buka aplikasi Gmail untuk kirim surat undangan' : 'Open Gmail app to send invite'}
-                          >
-                            <Mail className="w-3.5 h-3.5 text-[#C85A32]" />
-                            <span className="hidden sm:inline">{isId ? 'Kirim Gmail' : 'Send Gmail'}</span>
-                          </button>
-
-                          {/* Copy Invite Message to clipboard */}
-                          <button
-                            type="button"
-                            onClick={() => handleCopyInviteMessage(u.email, u.id, u.fullName)}
-                            className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA] flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
-                            title={isId ? 'Salin surat undangan untuk dikirim via WhatsApp/Chat' : 'Copy invite letter text'}
-                          >
-                            {copiedInviteId === u.id ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          {/* Role / Status Badge */}
+                          <td className="py-3.5 px-4 align-middle whitespace-nowrap">
+                            {isSelfAdmin ? (
+                              <span className="inline-flex items-center text-[10.5px] font-mono px-2.5 py-1 rounded-full bg-[#C85A32]/20 text-[#C85A32] font-bold">
+                                Primary Admin
+                              </span>
+                            ) : u.status === 'active' ? (
+                              <span className="inline-flex items-center gap-1.5 text-[10.5px] px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-semibold">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                <span>{isId ? 'Aktif' : 'Active'}</span>
+                              </span>
                             ) : (
-                              <Copy className="w-3.5 h-3.5 text-[#8F8275]" />
+                              <span className="inline-flex items-center gap-1.5 text-[10.5px] px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-400 font-semibold">
+                                <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                                <span>{isId ? 'Dinonaktifkan' : 'Revoked'}</span>
+                              </span>
                             )}
-                            <span className="hidden sm:inline">
-                              {copiedInviteId === u.id ? (isId ? 'Disalin!' : 'Copied!') : (isId ? 'Salin Surat' : 'Copy Letter')}
-                            </span>
-                          </button>
+                          </td>
 
-                          {/* Toggle Active / Revoked */}
-                          <button
-                            type="button"
-                            onClick={() => onUpdateStatus(u.id, u.status === 'active' ? 'revoked' : 'active')}
-                            className={`p-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors shadow-2xs ${
-                              u.status === 'active'
-                                ? 'border-amber-200 dark:border-amber-900/50 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30'
-                                : 'border-emerald-200 dark:border-emerald-900/50 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30'
-                            }`}
-                            title={u.status === 'active' ? 'Nonaktifkan akses anggota' : 'Aktifkan kembali akses anggota'}
-                          >
-                            <Power className="w-3.5 h-3.5" />
-                          </button>
+                          {/* Notes */}
+                          <td className="py-3.5 px-4 align-middle text-xs text-[#7B6F63] dark:text-[#9F9184] max-w-[220px]">
+                            {u.notes ? (
+                              <span className="italic line-clamp-2" title={u.notes}>
+                                {u.notes}
+                              </span>
+                            ) : (
+                              <span className="text-[#B5A99B] dark:text-[#6B6259]">—</span>
+                            )}
+                          </td>
 
-                          {/* Permanent Deletion */}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setDeletionCandidate({
-                                id: u.id,
-                                email: u.email,
-                                name: u.fullName,
-                              })
-                            }
-                            className="p-2 rounded-xl border border-rose-200 dark:border-rose-900/40 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer transition-colors shadow-2xs"
-                            title={isId ? 'Hapus akun dari whitelist' : 'Delete user from whitelist'}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
+                          {/* Joined Date */}
+                          <td className="py-3.5 px-4 align-middle font-mono text-xs tabular-nums text-[#7B6F63] dark:text-[#9F9184] whitespace-nowrap">
+                            {new Date(u.createdAt).toLocaleDateString(isId ? 'id-ID' : 'en-US', {
+                              year: 'numeric',
+                              month: 'short',
+                              day: 'numeric',
+                            })}
+                          </td>
+
+                          {/* Action Buttons with Generous Mobile Touch Spacing */}
+                          <td className="py-3 px-4 align-middle whitespace-nowrap">
+                            {!isSelfAdmin && (
+                              <div className="flex items-center justify-end gap-2.5 sm:gap-2">
+                                {/* Send Gmail Notification */}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openNativeGmailApp(u.email, inviteContent.subject, inviteContent.body)
+                                  }
+                                  className="min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] px-3 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA] flex items-center justify-center gap-1.5 cursor-pointer transition-colors shadow-2xs touch-manipulation"
+                                  title={isId ? 'Buka aplikasi Gmail untuk kirim surat undangan' : 'Open Gmail app to send invite'}
+                                >
+                                  <Mail className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#C85A32]" />
+                                  <span className="hidden lg:inline">{isId ? 'Kirim Gmail' : 'Send Gmail'}</span>
+                                </button>
+
+                                {/* Copy Invite Message to clipboard */}
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyInviteMessage(u.email, u.id, u.fullName)}
+                                  className="min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] px-3 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA] flex items-center justify-center gap-1.5 cursor-pointer transition-colors shadow-2xs touch-manipulation"
+                                  title={isId ? 'Salin surat undangan untuk dikirim via WhatsApp/Chat' : 'Copy invite letter text'}
+                                >
+                                  {copiedInviteId === u.id ? (
+                                    <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-emerald-600" />
+                                  ) : (
+                                    <Copy className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#8F8275]" />
+                                  )}
+                                  <span className="hidden lg:inline">
+                                    {copiedInviteId === u.id ? (isId ? 'Disalin!' : 'Copied!') : (isId ? 'Salin Surat' : 'Copy Letter')}
+                                  </span>
+                                </button>
+
+                                {/* Toggle Active / Revoked */}
+                                <button
+                                  type="button"
+                                  onClick={() => onUpdateStatus(u.id, u.status === 'active' ? 'revoked' : 'active')}
+                                  className={`min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] p-2.5 sm:p-2 rounded-xl border text-xs font-semibold flex items-center justify-center cursor-pointer transition-colors shadow-2xs touch-manipulation ${
+                                    u.status === 'active'
+                                      ? 'border-amber-200 dark:border-amber-900/50 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30'
+                                      : 'border-emerald-200 dark:border-emerald-900/50 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30'
+                                  }`}
+                                  title={u.status === 'active' ? 'Nonaktifkan akses anggota' : 'Aktifkan kembali akses anggota'}
+                                >
+                                  <Power className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                                </button>
+
+                                {/* Permanent Deletion */}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setDeletionCandidate({
+                                      id: u.id,
+                                      email: u.email,
+                                      name: u.fullName,
+                                    })
+                                  }
+                                  className="min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] p-2.5 sm:p-2 rounded-xl border border-rose-200 dark:border-rose-900/40 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center justify-center cursor-pointer transition-colors shadow-2xs touch-manipulation"
+                                  title={isId ? 'Hapus akun dari whitelist' : 'Delete user from whitelist'}
+                                >
+                                  <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -1191,17 +1227,18 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
 
       {/* Deletion Confirmation Modal */}
       {deletionCandidate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-[#FAF7F2] dark:bg-[#1A1613] text-[#2D2823] dark:text-[#EAE3DA] rounded-2xl border border-[#E5DDD2] dark:border-[#38312B] p-5 sm:p-6 max-w-md w-full shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-[#FAF7F2] dark:bg-[#1A1613] text-[#2D2823] dark:text-[#EAE3DA] rounded-t-3xl sm:rounded-2xl border border-[#E5DDD2] dark:border-[#38312B] p-5 sm:p-6 sm:max-w-md w-full shadow-2xl space-y-4">
+            <div className="w-10 h-1 rounded-full bg-[#DED4C7] dark:bg-[#3A332C] mx-auto mb-1 sm:hidden" />
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h3 className="font-serif font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
                   {isId ? 'Hapus Akses Anggota?' : 'Remove Member Access?'}
                 </h3>
-                <p className="text-xs text-[#7B6F63] dark:text-[#9F9184]">
+                <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] truncate">
                   {deletionCandidate.email}
                 </p>
               </div>
@@ -1213,25 +1250,25 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
                 : 'Once removed, this account can no longer sign in. You can choose to notify them via Gmail or delete quietly.'}
             </p>
 
-            <div className="flex flex-col sm:flex-row items-center gap-2 pt-2">
+            <div className="flex flex-col sm:flex-row items-center gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={() => setDeletionCandidate(null)}
-                className="w-full sm:w-auto flex-1 py-2.5 px-4 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA] hover:bg-[#F4ECE3] transition-colors cursor-pointer"
+                className="w-full sm:w-auto flex-1 min-h-[44px] py-2.5 px-4 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA] hover:bg-[#F4ECE3] transition-colors cursor-pointer"
               >
                 {isId ? 'Batal' : 'Cancel'}
               </button>
               <button
                 type="button"
                 onClick={() => handleConfirmDelete(false)}
-                className="w-full sm:w-auto flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors cursor-pointer shadow-2xs"
+                className="w-full sm:w-auto flex-1 min-h-[44px] py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors cursor-pointer shadow-2xs"
               >
                 {isId ? 'Hapus Langsung' : 'Delete Quietly'}
               </button>
               <button
                 type="button"
                 onClick={() => handleConfirmDelete(true)}
-                className="w-full sm:w-auto flex-1 py-2.5 px-4 rounded-xl bg-[#C85A32] hover:bg-[#B34B25] text-white text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1 shadow-2xs"
+                className="w-full sm:w-auto flex-1 min-h-[44px] py-2.5 px-4 rounded-xl bg-[#C85A32] hover:bg-[#B34B25] text-white text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
               >
                 <Mail className="w-3.5 h-3.5" />
                 <span>{isId ? 'Hapus & Gmail' : 'Delete & Email'}</span>
