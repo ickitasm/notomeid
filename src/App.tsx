@@ -37,8 +37,8 @@ export default function App() {
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isUpdateLogsOpen, setIsUpdateLogsOpen] = useState(false);
 
-  const storage = useStorage();
   const auth = useAuth();
+  const storage = useStorage(auth.user?.provider === 'guest' ? null : auth.user?.id);
   const updateLogs = useUpdateLogs();
   const maintenance = useMaintenance();
   const device = useDeviceDetection();

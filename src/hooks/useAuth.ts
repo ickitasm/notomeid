@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { InvitedUser } from '../types';
 
@@ -53,17 +53,8 @@ function loadLocalInvitedUsers(): InvitedUser[] {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        // Enforce: ONLY mike777rafael can have role 'primary_admin'
-        // Any other user (e.g. michael777rafael or other accounts) is strictly 'member'
-        const sanitized: InvitedUser[] = parsed.map((u: InvitedUser) => {
-          if (!checkIsAdmin(u.email) && u.role === 'primary_admin') {
-            return { ...u, role: 'member' as const };
-          }
-          return u;
-        });
-
-        const hasAdmin = sanitized.some((u: InvitedUser) => checkIsAdmin(u.email));
-        const result = hasAdmin ? sanitized : [...INITIAL_INVITED_USERS, ...sanitized];
+        const hasAdmin = parsed.some((u: InvitedUser) => u.role === 'primary_admin' && u.status === 'active');
+        const result = hasAdmin ? parsed : [...INITIAL_INVITED_USERS, ...parsed];
         return result;
       }
     }
@@ -130,10 +121,23 @@ export function useAuth() {
   }, []);
 
   const [isWhitelisted, setIsWhitelisted] = useState<boolean | null>(null);
-  const [checkingWhitelist, setCheckingWhitelist] = useState<boolean>(false);
+  const [checkingWhitelist, setCheckingWhitelist] = useState<boolean>(() =>
+    Boolean(user && user.provider !== 'guest' && isSupabaseConfigured)
+  );
   const [invitedUsers, setInvitedUsers] = useState<InvitedUser[]>(loadLocalInvitedUsers);
-
-  const isPrimaryAdmin = Boolean(user && checkIsAdmin(user.email));
+  const [isPrimaryAdmin, setIsPrimaryAdmin] = useState<boolean>(() => {
+    if (!user || user.provider === 'guest') return false;
+    if (!isSupabaseConfigured) {
+      const local = loadLocalInvitedUsers();
+      const cleanEmail = user.email.toLowerCase().trim();
+      const found = local.find(
+        (u) => u.email.toLowerCase().trim() === cleanEmail && u.status === 'active'
+      );
+      return found ? found.role === 'primary_admin' : checkIsAdmin(user.email);
+    }
+    return false;
+  });
+  const lastLoginUpdatedKeyRef = useRef<string | null>(null);
 
   // Fetch invited users from Supabase for Primary Admin
   const fetchInvitedUsers = useCallback(async () => {
@@ -155,15 +159,15 @@ export function useAuth() {
         const mapped: InvitedUser[] = data.map((d: any) => ({
           id: d.id,
           email: d.email,
-          fullName: d.full_name,
-          notes: d.notes,
-          role: checkIsAdmin(d.email) ? 'primary_admin' : (d.role === 'primary_admin' ? 'member' : d.role),
-          status: d.status,
-          invitedBy: d.invited_by,
+          fullName: d.full_name ?? undefined,
+          notes: d.notes ?? undefined,
+          role: d.role === 'primary_admin' ? 'primary_admin' : 'member',
+          status: d.status === 'revoked' ? 'revoked' : 'active',
+          invitedBy: d.invited_by ?? undefined,
           createdAt: d.created_at,
-          lastLoginAt: d.last_login_at,
+          lastLoginAt: d.last_login_at ?? undefined,
         }));
-        const hasAdmin = mapped.some((u) => checkIsAdmin(u.email));
+        const hasAdmin = mapped.some((u) => u.role === 'primary_admin');
         const finalUsers = hasAdmin ? mapped : [...INITIAL_INVITED_USERS, ...mapped];
         setInvitedUsers(finalUsers);
         saveLocalInvitedUsers(finalUsers);
@@ -183,81 +187,121 @@ export function useAuth() {
     fetchInvitedUsers();
   }, [fetchInvitedUsers]);
 
-  // Check Whitelist status when user changes
+  // Check Whitelist status, primary_admin role, and update last_login_at when user changes
   useEffect(() => {
     if (!user) {
       setIsWhitelisted(null);
+      setIsPrimaryAdmin(false);
       setCheckingWhitelist(false);
-      return;
-    }
-
-    // Primary admin is always authorized
-    if (checkIsAdmin(user.email)) {
-      setIsWhitelisted(true);
-      setCheckingWhitelist(false);
-      fetchInvitedUsers();
+      lastLoginUpdatedKeyRef.current = null;
       return;
     }
 
     // Guest preview mode
     if (user.provider === 'guest') {
       setIsWhitelisted(true);
+      setIsPrimaryAdmin(false);
       setCheckingWhitelist(false);
       return;
     }
 
-    // Check Supabase whitelist table for normal user
+    const cleanEmail = user.email.toLowerCase().trim();
+    const loginSessionKey = `${user.id}:${cleanEmail}`;
+
     if (isSupabaseConfigured && supabase) {
+      let isCancelled = false;
       setCheckingWhitelist(true);
+
       (async () => {
         try {
           const { data, error: dbError } = await supabase
             .from('invited_users')
-            .select('*')
-            .ilike('email', user.email.toLowerCase().trim())
+            .select('id, email, role, status')
+            .ilike('email', cleanEmail)
             .eq('status', 'active')
             .maybeSingle();
+
+          if (isCancelled) return;
 
           if (dbError) {
             console.warn('Whitelist query note (fallback to local cache):', dbError.message);
             const local = loadLocalInvitedUsers();
-            const found = local.some(
-              (u) =>
-                u.email.toLowerCase().trim() === user.email.toLowerCase().trim() &&
-                u.status === 'active'
+            const found = local.find(
+              (u) => u.email.toLowerCase().trim() === cleanEmail && u.status === 'active'
             );
-            setIsWhitelisted(found);
+            setIsWhitelisted(Boolean(found));
+            setIsPrimaryAdmin(Boolean(found && found.role === 'primary_admin'));
           } else if (data) {
+            const adminFromDb = data.role === 'primary_admin';
             setIsWhitelisted(true);
+            setIsPrimaryAdmin(adminFromDb);
+
+            if (lastLoginUpdatedKeyRef.current !== loginSessionKey) {
+              lastLoginUpdatedKeyRef.current = loginSessionKey;
+              const nowIso = new Date().toISOString();
+              const { error: updateErr } = await supabase
+                .from('invited_users')
+                .update({ last_login_at: nowIso })
+                .ilike('email', cleanEmail);
+
+              if (updateErr) {
+                console.warn('Failed to update last_login_at in Supabase:', updateErr.message);
+              } else {
+                setInvitedUsers((prev) => {
+                  const next = prev.map((u) =>
+                    u.email.toLowerCase().trim() === cleanEmail ? { ...u, lastLoginAt: nowIso } : u
+                  );
+                  saveLocalInvitedUsers(next);
+                  return next;
+                });
+              }
+            }
+
+            if (adminFromDb) {
+              fetchInvitedUsers();
+            }
           } else {
-            const local = loadLocalInvitedUsers();
-            const found = local.some(
-              (u) =>
-                u.email.toLowerCase().trim() === user.email.toLowerCase().trim() &&
-                u.status === 'active'
-            );
-            setIsWhitelisted(found);
+            setIsWhitelisted(false);
+            setIsPrimaryAdmin(false);
           }
         } catch {
+          if (isCancelled) return;
           const local = loadLocalInvitedUsers();
-          const found = local.some(
-            (u) =>
-              u.email.toLowerCase().trim() === user.email.toLowerCase().trim() &&
-              u.status === 'active'
+          const found = local.find(
+            (u) => u.email.toLowerCase().trim() === cleanEmail && u.status === 'active'
           );
-          setIsWhitelisted(found);
+          setIsWhitelisted(Boolean(found));
+          setIsPrimaryAdmin(Boolean(found && found.role === 'primary_admin'));
         } finally {
-          setCheckingWhitelist(false);
+          if (!isCancelled) {
+            setCheckingWhitelist(false);
+          }
         }
       })();
+
+      return () => {
+        isCancelled = true;
+      };
     } else {
       const local = loadLocalInvitedUsers();
-      const found = local.some(
-        (u) =>
-          u.email.toLowerCase().trim() === user.email.toLowerCase().trim() &&
-          u.status === 'active'
+      const found = local.find(
+        (u) => u.email.toLowerCase().trim() === cleanEmail && u.status === 'active'
       );
-      setIsWhitelisted(found);
+      const isAdminLocal = found ? found.role === 'primary_admin' : checkIsAdmin(cleanEmail);
+      setIsWhitelisted(Boolean(found) || checkIsAdmin(cleanEmail));
+      setIsPrimaryAdmin(isAdminLocal);
+
+      if (found && lastLoginUpdatedKeyRef.current !== loginSessionKey) {
+        lastLoginUpdatedKeyRef.current = loginSessionKey;
+        const nowIso = new Date().toISOString();
+        const next = local.map((u) =>
+          u.email.toLowerCase().trim() === cleanEmail ? { ...u, lastLoginAt: nowIso } : u
+        );
+        setInvitedUsers(next);
+        saveLocalInvitedUsers(next);
+      }
+
+      setCheckingWhitelist(false);
     }
   }, [user, fetchInvitedUsers]);
 
@@ -624,6 +668,8 @@ export function useAuth() {
   const signOut = useCallback(async () => {
     setUser(null);
     setIsWhitelisted(null);
+    setIsPrimaryAdmin(false);
+    lastLoginUpdatedKeyRef.current = null;
     localStorage.removeItem(LOCAL_AUTH_KEY);
     if (isSupabaseConfigured && supabase) {
       await supabase.auth.signOut();

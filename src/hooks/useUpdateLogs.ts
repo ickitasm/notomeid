@@ -112,12 +112,12 @@ export function useUpdateLogs() {
           date: d.date || new Date().toISOString().split('T')[0],
           category: (d.category as UpdateLogCategory) || 'fitur_baru',
           description: d.description || '',
-          likesCount: typeof d.likes_count === 'number' ? d.likes_count : 0,
+          likesCount: Number(d.likes_count ?? 0),
           likedBy: Array.isArray(d.liked_by) ? d.liked_by : [],
-          createdBy: d.created_by,
+          createdBy: d.created_by ?? undefined,
           authorName: d.author_name || 'Mike Rafael (Admin)',
           createdAt: d.created_at || new Date().toISOString(),
-          updatedAt: d.updated_at,
+          updatedAt: d.updated_at ?? undefined,
         }));
         setLogs(mapped);
         saveLocalLogs(mapped);
@@ -163,20 +163,33 @@ export function useUpdateLogs() {
 
       if (isSupabaseConfigured && supabase) {
         try {
-          const { error } = await supabase.from('update_logs').insert([
-            {
-              title: newLog.title,
-              version: newLog.version,
-              date: newLog.date,
-              category: newLog.category,
-              description: newLog.description,
-              likes_count: 0,
-              liked_by: [],
-              created_by: PRIMARY_ADMIN_EMAIL,
-            },
-          ]);
+          const { data: inserted, error } = await supabase
+            .from('update_logs')
+            .insert([
+              {
+                title: newLog.title,
+                version: newLog.version,
+                date: newLog.date,
+                category: newLog.category,
+                description: newLog.description,
+                likes_count: 0,
+                liked_by: [],
+                created_by: PRIMARY_ADMIN_EMAIL,
+                author_name: newLog.authorName || 'Mike Rafael (Admin)',
+              },
+            ])
+            .select('id')
+            .single();
           if (error) {
             console.warn('Supabase insert update_logs note:', error.message);
+          } else if (inserted?.id) {
+            setLogs((prev) => {
+              const next = prev.map((item) =>
+                item.id === newId ? { ...item, id: inserted.id } : item
+              );
+              saveLocalLogs(next);
+              return next;
+            });
           }
         } catch (err) {
           console.error('Error inserting log to Supabase:', err);

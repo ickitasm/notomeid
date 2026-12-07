@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS public.media_items (
     notes TEXT,
     series_details JSONB, -- { totalSeasons, totalEpisodes, currentSeason, currentEpisode }
     scheduled_watch_date DATE,
+    duration_notes JSONB, -- { hours, minutes, seconds }
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -130,6 +131,7 @@ CREATE INDEX IF NOT EXISTS idx_nutrition_user_date ON public.daily_nutrition_log
 CREATE INDEX IF NOT EXISTS idx_meals_user_date ON public.meal_items(user_id, date);
 CREATE INDEX IF NOT EXISTS idx_pets_user ON public.pet_profiles(user_id);
 CREATE INDEX IF NOT EXISTS idx_pet_records_user ON public.pet_medical_records(user_id);
+CREATE INDEX IF NOT EXISTS idx_pet_meds_user ON public.pet_medications(user_id);
 CREATE INDEX IF NOT EXISTS idx_events_user ON public.calendar_events(user_id);
 
 -- Enable Row Level Security (RLS)
@@ -143,32 +145,32 @@ ALTER TABLE public.calendar_events ENABLE ROW LEVEL SECURITY;
 
 -- Per-User RLS Policies (Users can only see and manipulate their own records)
 CREATE POLICY "Users access own media" ON public.media_items 
-    FOR ALL USING (auth.uid() = user_id OR user_id IS NULL) 
-    WITH CHECK (auth.uid() = user_id OR user_id IS NULL);
+    FOR ALL USING (auth.uid() = user_id) 
+    WITH CHECK (auth.uid() = user_id);
 
 CREATE POLICY "Users access own nutrition" ON public.daily_nutrition_logs 
-    FOR ALL USING (auth.uid() = user_id OR user_id IS NULL) 
-    WITH CHECK (auth.uid() = user_id OR user_id IS NULL);
+    FOR ALL USING (auth.uid() = user_id) 
+    WITH CHECK (auth.uid() = user_id);
 
 CREATE POLICY "Users access own meals" ON public.meal_items 
-    FOR ALL USING (auth.uid() = user_id OR user_id IS NULL) 
-    WITH CHECK (auth.uid() = user_id OR user_id IS NULL);
+    FOR ALL USING (auth.uid() = user_id) 
+    WITH CHECK (auth.uid() = user_id);
 
 CREATE POLICY "Users access own pets" ON public.pet_profiles 
-    FOR ALL USING (auth.uid() = user_id OR user_id IS NULL) 
-    WITH CHECK (auth.uid() = user_id OR user_id IS NULL);
+    FOR ALL USING (auth.uid() = user_id) 
+    WITH CHECK (auth.uid() = user_id);
 
 CREATE POLICY "Users access own pet records" ON public.pet_medical_records 
-    FOR ALL USING (auth.uid() = user_id OR user_id IS NULL) 
-    WITH CHECK (auth.uid() = user_id OR user_id IS NULL);
+    FOR ALL USING (auth.uid() = user_id) 
+    WITH CHECK (auth.uid() = user_id);
 
 CREATE POLICY "Users access own pet meds" ON public.pet_medications 
-    FOR ALL USING (auth.uid() = user_id OR user_id IS NULL) 
-    WITH CHECK (auth.uid() = user_id OR user_id IS NULL);
+    FOR ALL USING (auth.uid() = user_id) 
+    WITH CHECK (auth.uid() = user_id);
 
 CREATE POLICY "Users access own events" ON public.calendar_events 
-    FOR ALL USING (auth.uid() = user_id OR user_id IS NULL) 
-    WITH CHECK (auth.uid() = user_id OR user_id IS NULL);
+    FOR ALL USING (auth.uid() = user_id) 
+    WITH CHECK (auth.uid() = user_id);
 
 -- =========================================================================
 -- 9. Whitelist / Invited Users Table (Invite-Only Access Control)
@@ -187,23 +189,83 @@ CREATE TABLE IF NOT EXISTS public.invited_users (
 
 CREATE INDEX IF NOT EXISTS idx_invited_users_email ON public.invited_users(email);
 
+-- Helper function (SECURITY DEFINER) to check primary_admin role without RLS infinite recursion
+CREATE OR REPLACE FUNCTION public.is_primary_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.invited_users
+        WHERE LOWER(email) = LOWER(auth.jwt() ->> 'email')
+          AND role = 'primary_admin'
+          AND status = 'active'
+    );
+$$;
+
+GRANT EXECUTE ON FUNCTION public.is_primary_admin() TO authenticated, anon;
+
 -- Enable RLS on invited_users
 ALTER TABLE public.invited_users ENABLE ROW LEVEL SECURITY;
 
--- Policy: Everyone authenticated can verify their own invitation status
+-- Policy: Authenticated users can verify their own invitation status; Primary Admin can view all
 CREATE POLICY "Users can check own invite status" ON public.invited_users
     FOR SELECT USING (
         LOWER(email) = LOWER(auth.jwt() ->> 'email')
-        OR LOWER(auth.jwt() ->> 'email') = 'mike777rafael@gmail.com'
+        OR public.is_primary_admin()
     );
 
--- Policy: Primary Admin mike777rafael@gmail.com has full control over whitelist
-CREATE POLICY "Primary Admin full control on invites" ON public.invited_users
-    FOR ALL USING (
-        LOWER(auth.jwt() ->> 'email') = 'mike777rafael@gmail.com'
+-- Policy: Authenticated active users can update their own last_login_at
+CREATE POLICY "Users can update own last_login_at" ON public.invited_users
+    FOR UPDATE USING (
+        LOWER(email) = LOWER(auth.jwt() ->> 'email')
+        AND status = 'active'
     )
     WITH CHECK (
-        LOWER(auth.jwt() ->> 'email') = 'mike777rafael@gmail.com'
+        LOWER(email) = LOWER(auth.jwt() ->> 'email')
+        AND status = 'active'
+    );
+
+-- Trigger guard: prevent non-admin self-updates from altering role, status, email, or metadata
+CREATE OR REPLACE FUNCTION public.guard_invited_users_self_update()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    IF COALESCE(auth.role(), '') = 'authenticated' AND NOT public.is_primary_admin() THEN
+        IF NEW.id IS DISTINCT FROM OLD.id
+           OR LOWER(NEW.email) IS DISTINCT FROM LOWER(OLD.email)
+           OR NEW.full_name IS DISTINCT FROM OLD.full_name
+           OR NEW.notes IS DISTINCT FROM OLD.notes
+           OR NEW.role IS DISTINCT FROM OLD.role
+           OR NEW.status IS DISTINCT FROM OLD.status
+           OR NEW.invited_by IS DISTINCT FROM OLD.invited_by
+           OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+            RAISE EXCEPTION 'Only last_login_at can be updated by non-admin users';
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_guard_invited_users_self_update ON public.invited_users;
+CREATE TRIGGER trg_guard_invited_users_self_update
+    BEFORE UPDATE ON public.invited_users
+    FOR EACH ROW
+    EXECUTE FUNCTION public.guard_invited_users_self_update();
+
+-- Policy: Primary Admin (role = 'primary_admin') has full control over whitelist
+CREATE POLICY "Primary Admin full control on invites" ON public.invited_users
+    FOR ALL USING (
+        public.is_primary_admin()
+    )
+    WITH CHECK (
+        public.is_primary_admin()
     );
 
 -- Seed Primary Admin permanently
@@ -240,8 +302,8 @@ CREATE INDEX IF NOT EXISTS idx_notes_user ON public.notes(user_id);
 ALTER TABLE public.notes ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "Users access own notes" ON public.notes
-    FOR ALL USING (auth.uid() = user_id OR user_id IS NULL)
-    WITH CHECK (auth.uid() = user_id OR user_id IS NULL);
+    FOR ALL USING (auth.uid() = user_id)
+    WITH CHECK (auth.uid() = user_id);
 
 -- =========================================================================
 -- 11. Dream Catcher & Sleep Journal Table
@@ -269,6 +331,74 @@ CREATE INDEX IF NOT EXISTS idx_dreams_user_date ON public.dream_logs(user_id, da
 ALTER TABLE public.dream_logs ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "Users access own dreams" ON public.dream_logs
-    FOR ALL USING (auth.uid() = user_id OR user_id IS NULL)
-    WITH CHECK (auth.uid() = user_id OR user_id IS NULL);
+    FOR ALL USING (auth.uid() = user_id)
+    WITH CHECK (auth.uid() = user_id);
 
+-- =========================================================================
+-- 12. Update Logs Table (Changelog & Roadmap)
+-- =========================================================================
+CREATE TABLE IF NOT EXISTS public.update_logs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    title TEXT NOT NULL,
+    version TEXT NOT NULL DEFAULT 'v1.0.0',
+    date DATE NOT NULL DEFAULT CURRENT_DATE,
+    category TEXT NOT NULL CHECK (category IN ('fitur_baru', 'perbaikan', 'peningkatan', 'rencana')),
+    description TEXT NOT NULL,
+    likes_count INT NOT NULL DEFAULT 0,
+    liked_by TEXT[] NOT NULL DEFAULT '{}',
+    created_by TEXT,
+    author_name TEXT DEFAULT 'Mike Rafael (Admin)',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_update_logs_date ON public.update_logs(date DESC);
+CREATE INDEX IF NOT EXISTS idx_update_logs_category ON public.update_logs(category);
+
+ALTER TABLE public.update_logs ENABLE ROW LEVEL SECURITY;
+
+-- Policy: Authenticated users can read all update logs
+CREATE POLICY "Authenticated users can read update logs" ON public.update_logs
+    FOR SELECT USING (auth.role() = 'authenticated');
+
+-- Policy: Primary Admin can insert and delete update logs
+CREATE POLICY "Primary Admin can manage update logs" ON public.update_logs
+    FOR ALL USING (public.is_primary_admin())
+    WITH CHECK (public.is_primary_admin());
+
+-- Policy: Authenticated users can update like counters on update logs
+CREATE POLICY "Authenticated users can toggle update log likes" ON public.update_logs
+    FOR UPDATE USING (auth.role() = 'authenticated')
+    WITH CHECK (auth.role() = 'authenticated');
+
+-- Trigger guard: non-admin updates on update_logs may only alter likes_count & liked_by
+CREATE OR REPLACE FUNCTION public.guard_update_logs_like_update()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    IF COALESCE(auth.role(), '') = 'authenticated' AND NOT public.is_primary_admin() THEN
+        IF NEW.id IS DISTINCT FROM OLD.id
+           OR NEW.title IS DISTINCT FROM OLD.title
+           OR NEW.version IS DISTINCT FROM OLD.version
+           OR NEW.date IS DISTINCT FROM OLD.date
+           OR NEW.category IS DISTINCT FROM OLD.category
+           OR NEW.description IS DISTINCT FROM OLD.description
+           OR NEW.created_by IS DISTINCT FROM OLD.created_by
+           OR NEW.author_name IS DISTINCT FROM OLD.author_name
+           OR NEW.created_at IS DISTINCT FROM OLD.created_at
+           OR NEW.updated_at IS DISTINCT FROM OLD.updated_at THEN
+            RAISE EXCEPTION 'Only likes_count and liked_by can be updated by non-admin users';
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_guard_update_logs_like_update ON public.update_logs;
+CREATE TRIGGER trg_guard_update_logs_like_update
+    BEFORE UPDATE ON public.update_logs
+    FOR EACH ROW
+    EXECUTE FUNCTION public.guard_update_logs_like_update();
