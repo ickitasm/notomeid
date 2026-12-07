@@ -33,6 +33,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [modalMode, setModalMode] = useState<'read' | 'edit'>('read');
   const [editingNote, setEditingNote] = useState<NoteItem | null>(null);
   const [noteToDelete, setNoteToDelete] = useState<NoteItem | null>(null);
 
@@ -72,11 +73,19 @@ export const NotesView: React.FC<NotesViewProps> = ({
 
   const handleOpenAdd = () => {
     setEditingNote(null);
+    setModalMode('edit');
+    setIsModalOpen(true);
+  };
+
+  const handleOpenRead = (note: NoteItem) => {
+    setEditingNote(note);
+    setModalMode('read');
     setIsModalOpen(true);
   };
 
   const handleOpenEdit = (note: NoteItem) => {
     setEditingNote(note);
+    setModalMode('edit');
     setIsModalOpen(true);
   };
 
@@ -213,6 +222,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                   <NoteCard
                     key={note.id}
                     note={note}
+                    onOpen={handleOpenRead}
                     onEdit={handleOpenEdit}
                     onDelete={setNoteToDelete}
                     onTogglePin={onTogglePin}
@@ -237,6 +247,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                   <NoteCard
                     key={note.id}
                     note={note}
+                    onOpen={handleOpenRead}
                     onEdit={handleOpenEdit}
                     onDelete={setNoteToDelete}
                     onTogglePin={onTogglePin}
@@ -249,16 +260,18 @@ export const NotesView: React.FC<NotesViewProps> = ({
         </div>
       )}
 
-      {/* Note Add/Edit Modal */}
+      {/* Note Read / Add / Edit Adaptive Modal */}
       <NoteModal
-        key={editingNote ? editingNote.id : 'new-note'}
+        key={editingNote ? `${editingNote.id}-${modalMode}` : 'new-note'}
         isOpen={isModalOpen}
         onClose={() => {
           setIsModalOpen(false);
           setEditingNote(null);
         }}
         onSave={handleSaveModal}
+        onTogglePin={onTogglePin}
         initialNote={editingNote}
+        initialMode={modalMode}
         language={language}
       />
 

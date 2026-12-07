@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { CheckCircle2, AlertCircle, X } from 'lucide-react';
 import { useStorage } from './hooks/useStorage';
 import { useAuth } from './hooks/useAuth';
@@ -29,7 +29,6 @@ import { useMaintenance } from './hooks/useMaintenance';
 import { MaintenanceView } from './components/Maintenance/MaintenanceView';
 import { BrandLogo } from './components/Brand/BrandLogo';
 import { useDeviceDetection } from './hooks/useDeviceDetection';
-import { DesktopBlockedView } from './components/Common/DesktopBlockedView';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('media');
@@ -42,6 +41,18 @@ export default function App() {
   const updateLogs = useUpdateLogs();
   const maintenance = useMaintenance();
   const device = useDeviceDetection();
+  const [manualSidebarCollapsed, setManualSidebarCollapsed] = useState<boolean | null>(null);
+  const prevBreakpointRef = useRef(device.deviceType);
+
+  useEffect(() => {
+    if (prevBreakpointRef.current !== device.deviceType) {
+      prevBreakpointRef.current = device.deviceType;
+      setManualSidebarCollapsed(null);
+    }
+  }, [device.deviceType]);
+
+  const isSidebarCollapsed =
+    manualSidebarCollapsed !== null ? manualSidebarCollapsed : device.isTablet;
 
   const handleTabSelect = (targetTab: ActiveTab) => {
     setIsSettingsOpen(false);
@@ -82,20 +93,6 @@ export default function App() {
   const handleSelectLanguage = (lang: Language) => {
     storage.updatePreferences({ language: lang });
   };
-
-  // Desktop Restriction Gate: Access closed on desktop PC/Laptop
-  // People can only access via iPhone, Android, or Tablet devices
-  if (device.isDesktop && !device.hasAdminOverride && !auth.isPrimaryAdmin) {
-    return (
-      <DesktopBlockedView
-        language={currentLanguage}
-        onSelectLanguage={handleSelectLanguage}
-        theme={storage.preferences.theme}
-        onToggleTheme={storage.toggleTheme}
-        onAdminOverride={() => device.setAdminOverride(true)}
-      />
-    );
-  }
 
   // If user is not authenticated, render pure Google Invite-Only Login Screen
   if (!auth.user) {
@@ -185,10 +182,11 @@ export default function App() {
           </button>
         </div>
       )}
-      {/* 3-Zone Top Bar Navigation */}
+      {/* Responsive Shell: Left Collapsible Sidebar (Tablet/Desktop) + Mobile Bottom Nav */}
       <Navigation
         activeTab={activeTab}
         onTabChange={handleTabSelect}
+        activeOverlay={isAdminOpen ? 'admin' : isSettingsOpen ? 'settings' : null}
         theme={storage.preferences.theme}
         onToggleTheme={storage.toggleTheme}
         onSetTheme={storage.setTheme}
@@ -207,10 +205,11 @@ export default function App() {
         user={auth.user}
         onSignOut={auth.signOut}
         alerts={upcomingAlerts}
-      />
-
-      {/* Main Content Area - Responsive editorial shell with generous standard desktop width */}
-      <main className="flex-1 max-w-2xl sm:max-w-3xl md:max-w-5xl lg:max-w-6xl xl:max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 pb-28 sm:pb-32 md:pb-12 min-w-0">
+        isSidebarCollapsed={isSidebarCollapsed}
+        onToggleSidebar={() => setManualSidebarCollapsed(!isSidebarCollapsed)}
+      >
+        {/* Main Content Area - Centered max-w-7xl container */}
+        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 pb-28 sm:pb-32 md:pb-12 min-w-0">
         {/* Verification / Auth Alert Banner */}
         {auth.notice && (
           <div
@@ -407,8 +406,8 @@ export default function App() {
       </main>
 
       {/* Quiet Editorial Footer - Hidden on mobile screens to preserve native mobile app feel */}
-      <footer className="hidden md:block border-t border-[#E5DDD2] dark:border-[#2D2722] py-6 mt-12 text-xs text-[#8F8275] dark:text-[#7A7067]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <footer className="hidden md:block border-t border-[#E5DDD2] dark:border-[#2D2722] py-6 mt-auto text-xs text-[#8F8275] dark:text-[#7A7067]">
+        <div className="max-w-7xl mx-auto px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <span className="font-serif font-semibold text-[#2D2823] dark:text-[#EAE3DA]">
               Notome
@@ -491,6 +490,7 @@ export default function App() {
           </div>
         </div>
       </footer>
+      </Navigation>
 
       {/* Public Update Logs & Roadmap Modal with Interactive Likes */}
       <UpdateLogsModal

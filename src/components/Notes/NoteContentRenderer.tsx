@@ -3,95 +3,25 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
+import { ArrowDownRight, X } from 'lucide-react';
+import { FootnoteItem } from '../../types';
+import { Language, translations } from '../../lib/translations';
 
 interface NoteContentRendererProps {
   content: string;
   className?: string;
   clamp?: boolean;
   emptyPlaceholder?: string;
+  footnotes?: FootnoteItem[];
+  onJumpToFootnote?: (index: number) => void;
+  interactiveFootnotes?: boolean;
+  language?: Language;
 }
 
-/**
- * Parses inline formatting:
- * - <u>text</u> -> underline
- * - **text** -> bold
- * - ~~text~~ -> strikethrough
- * - *text* -> italic
- * - `text` -> inline code
- */
-function parseInline(text: string): React.ReactNode[] {
-  if (!text) return [];
-
-  // Match formatted tags
-  const regex = /(<u>[\s\S]*?<\/u>|\*\*[\s\S]*?\*\*|~~[\s\S]*?~~|\*[^\s*][\s\S]*?[^\s*]\*|`[\s\S]*?`)/g;
-  const parts = text.split(regex);
-
-  return parts.map((part, index) => {
-    if (!part) return null;
-
-    if (part.startsWith('<u>') && part.endsWith('</u>')) {
-      const inner = part.slice(3, -4);
-      return (
-        <u
-          key={index}
-          className="underline underline-offset-3 decoration-[#D97706]/70 decoration-2 font-medium"
-        >
-          {parseInline(inner)}
-        </u>
-      );
-    }
-
-    if (part.startsWith('**') && part.endsWith('**')) {
-      const inner = part.slice(2, -2);
-      return (
-        <strong
-          key={index}
-          className="font-bold text-[#2B241E] dark:text-[#F3ECE4]"
-        >
-          {parseInline(inner)}
-        </strong>
-      );
-    }
-
-    if (part.startsWith('~~') && part.endsWith('~~')) {
-      const inner = part.slice(2, -2);
-      return (
-        <del
-          key={index}
-          className="line-through text-[#8F8275] dark:text-[#7E7367] opacity-80"
-        >
-          {parseInline(inner)}
-        </del>
-      );
-    }
-
-    if (part.startsWith('*') && part.endsWith('*')) {
-      const inner = part.slice(1, -1);
-      return (
-        <em
-          key={index}
-          className="italic text-[#433A31] dark:text-[#DDD1C3]"
-        >
-          {parseInline(inner)}
-        </em>
-      );
-    }
-
-    if (part.startsWith('`') && part.endsWith('`')) {
-      const inner = part.slice(1, -1);
-      return (
-        <code
-          key={index}
-          className="px-1.5 py-0.5 rounded-md bg-[#EFE8DF] dark:bg-[#2A231E] text-[#D97706] font-mono text-xs"
-        >
-          {inner}
-        </code>
-      );
-    }
-
-    return <span key={index}>{part}</span>;
-  });
+interface ActiveFootnotePopover {
+  index: number;
+  anchorEl: HTMLButtonElement;
 }
 
 export const NoteContentRenderer: React.FC<NoteContentRendererProps> = ({
@@ -99,11 +29,236 @@ export const NoteContentRenderer: React.FC<NoteContentRendererProps> = ({
   className = '',
   clamp = false,
   emptyPlaceholder,
+  footnotes = [],
+  onJumpToFootnote,
+  interactiveFootnotes,
+  language = 'id',
 }) => {
+  const t = translations[language].notes;
+  const isInteractive =
+    interactiveFootnotes !== undefined ? interactiveFootnotes : !clamp;
+
+  const [activePopover, setActivePopover] = useState<ActiveFootnotePopover | null>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+
+  const updatePopoverPosition = useCallback(() => {
+    if (!activePopover || !popoverRef.current) return;
+    const { anchorEl } = activePopover;
+
+    if (!document.body.contains(anchorEl)) {
+      setActivePopover(null);
+      return;
+    }
+
+    const rect = anchorEl.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const safeMargin = 12;
+
+    // Close automatically if anchor scrolled far out of viewport
+    if (rect.bottom < 0 || rect.top > vh) {
+      setActivePopover(null);
+      return;
+    }
+
+    const popEl = popoverRef.current;
+    const popWidth = Math.min(320, Math.max(220, vw - safeMargin * 2));
+    popEl.style.setProperty('--fn-pop-width', `${popWidth}px`);
+    popEl.style.setProperty('--fn-pop-max-h', `${Math.max(140, vh - safeMargin * 2)}px`);
+
+    const popHeight = popEl.offsetHeight || 168;
+    const anchorCenterX = rect.left + rect.width / 2;
+    const desiredLeft = anchorCenterX - popWidth / 2;
+    const clampedLeft = Math.max(
+      safeMargin,
+      Math.min(vw - popWidth - safeMargin, desiredLeft)
+    );
+
+    const spaceBelow = vh - rect.bottom - safeMargin;
+    const spaceAbove = rect.top - safeMargin;
+    const desiredTop =
+      spaceBelow >= popHeight + 8 || spaceBelow >= spaceAbove
+        ? rect.bottom + 8
+        : rect.top - popHeight - 8;
+
+    const clampedTop = Math.max(
+      safeMargin,
+      Math.min(vh - popHeight - safeMargin, desiredTop)
+    );
+
+    popEl.style.setProperty('--fn-pop-left', `${Math.round(clampedLeft)}px`);
+    popEl.style.setProperty('--fn-pop-top', `${Math.round(clampedTop)}px`);
+  }, [activePopover]);
+
+  useLayoutEffect(() => {
+    updatePopoverPosition();
+  }, [updatePopoverPosition]);
+
+  useEffect(() => {
+    if (!activePopover) return;
+
+    const handleResizeOrScroll = () => {
+      updatePopoverPosition();
+    };
+
+    const handleOutsideClick = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        popoverRef.current &&
+        !popoverRef.current.contains(target) &&
+        !activePopover.anchorEl.contains(target)
+      ) {
+        setActivePopover(null);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setActivePopover(null);
+      }
+    };
+
+    window.addEventListener('resize', handleResizeOrScroll);
+    window.addEventListener('scroll', handleResizeOrScroll, true);
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleKeyDown, true);
+
+    return () => {
+      window.removeEventListener('resize', handleResizeOrScroll);
+      window.removeEventListener('scroll', handleResizeOrScroll, true);
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [activePopover, updatePopoverPosition]);
+
+  const handleToggleFootnote = (
+    e: React.MouseEvent<HTMLButtonElement>,
+    fnIndex: number
+  ) => {
+    e.stopPropagation();
+    const anchorEl = e.currentTarget;
+    setActivePopover((prev) =>
+      prev && prev.index === fnIndex && prev.anchorEl === anchorEl
+        ? null
+        : { index: fnIndex, anchorEl }
+    );
+  };
+
+  /**
+   * Parses inline formatting and footnote markers:
+   * - <u>text</u> -> underline
+   * - **text** -> bold
+   * - ~~text~~ -> strikethrough
+   * - *text* -> italic
+   * - `text` -> inline code
+   * - [1] / [^1] -> footnote marker
+   */
+  const parseInline = (text: string): React.ReactNode[] => {
+    if (!text) return [];
+
+    const regex =
+      /(<u>[\s\S]*?<\/u>|\*\*[\s\S]*?\*\*|~~[\s\S]*?~~|\*[^\s*][\s\S]*?[^\s*]\*|`[\s\S]*?`|\[\^?\d+\])/g;
+    const parts = text.split(regex);
+
+    return parts.map((part, index) => {
+      if (!part) return null;
+
+      if (part.startsWith('<u>') && part.endsWith('</u>')) {
+        const inner = part.slice(3, -4);
+        return (
+          <u
+            key={index}
+            className="underline underline-offset-3 decoration-[#D97706]/70 decoration-2 font-medium"
+          >
+            {parseInline(inner)}
+          </u>
+        );
+      }
+
+      if (part.startsWith('**') && part.endsWith('**')) {
+        const inner = part.slice(2, -2);
+        return (
+          <strong key={index} className="font-bold text-[#2B241E] dark:text-[#F3ECE4]">
+            {parseInline(inner)}
+          </strong>
+        );
+      }
+
+      if (part.startsWith('~~') && part.endsWith('~~')) {
+        const inner = part.slice(2, -2);
+        return (
+          <del
+            key={index}
+            className="line-through text-[#8F8275] dark:text-[#7E7367] opacity-80"
+          >
+            {parseInline(inner)}
+          </del>
+        );
+      }
+
+      if (part.startsWith('*') && part.endsWith('*')) {
+        const inner = part.slice(1, -1);
+        return (
+          <em key={index} className="italic text-[#433A31] dark:text-[#DDD1C3]">
+            {parseInline(inner)}
+          </em>
+        );
+      }
+
+      if (part.startsWith('`') && part.endsWith('`')) {
+        const inner = part.slice(1, -1);
+        return (
+          <code
+            key={index}
+            className="px-1.5 py-0.5 rounded-md bg-[#EFE8DF] dark:bg-[#2A231E] text-[#D97706] font-mono text-xs"
+          >
+            {inner}
+          </code>
+        );
+      }
+
+      const fnMatch = part.match(/^\[\^?(\d+)\]$/);
+      if (fnMatch) {
+        const fnIndex = Number(fnMatch[1]);
+        if (!isInteractive) {
+          return (
+            <sup
+              key={index}
+              className="mx-0.5 font-mono font-bold text-[10.5px] text-[#D97706]"
+            >
+              [{fnIndex}]
+            </sup>
+          );
+        }
+
+        const isSelected = activePopover?.index === fnIndex;
+        return (
+          <button
+            key={index}
+            type="button"
+            onClick={(e) => handleToggleFootnote(e, fnIndex)}
+            aria-label={`${t.footnoteLabelPrefix || 'Footnote'} ${fnIndex}`}
+            aria-expanded={isSelected}
+            className={`inline-flex items-center justify-center align-baseline mx-0.5 px-1.5 py-0.5 rounded-md font-mono font-bold text-[11px] leading-none transition-colors cursor-pointer touch-manipulation ${
+              isSelected
+                ? 'bg-[#D97706] text-white shadow-xs'
+                : 'bg-[#D97706]/15 text-[#D97706] hover:bg-[#D97706]/25'
+            }`}
+          >
+            [{fnIndex}]
+          </button>
+        );
+      }
+
+      return <span key={index}>{part}</span>;
+    });
+  };
+
   if (!content || !content.trim()) {
     if (emptyPlaceholder) {
       return (
-        <p className="text-xs text-[#8F8275] italic py-3 select-none">
+        <p className="text-xs sm:text-sm text-[#8F8275] italic py-3 select-none">
           {emptyPlaceholder}
         </p>
       );
@@ -111,30 +266,28 @@ export const NoteContentRenderer: React.FC<NoteContentRendererProps> = ({
     return null;
   }
 
-  // Parse lines into blocks (headings, quotes, lists, paragraphs)
   const lines = content.split('\n');
   const blocks: React.ReactNode[] = [];
+  const proseTextClass = clamp
+    ? 'text-xs sm:text-sm leading-relaxed'
+    : 'text-sm sm:text-[15.5px] leading-[1.75]';
 
   let i = 0;
   while (i < lines.length) {
     const rawLine = lines[i];
     const trimmed = rawLine.trim();
 
-    // Empty line / paragraph gap
     if (trimmed === '') {
-      blocks.push(
-        <div key={`gap-${i}`} className="h-2" aria-hidden="true" />
-      );
+      blocks.push(<div key={`gap-${i}`} className="h-2.5" aria-hidden="true" />);
       i++;
       continue;
     }
 
-    // Headings: ## or ###
     if (trimmed.startsWith('### ')) {
       blocks.push(
         <h4
           key={`h4-${i}`}
-          className="font-serif font-bold text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2] mt-3 mb-1"
+          className="font-serif font-bold text-base sm:text-lg text-[#2B241E] dark:text-[#EFE9E2] mt-4 mb-1.5"
         >
           {parseInline(trimmed.slice(4))}
         </h4>
@@ -147,7 +300,7 @@ export const NoteContentRenderer: React.FC<NoteContentRendererProps> = ({
       blocks.push(
         <h3
           key={`h3-${i}`}
-          className="font-serif font-bold text-base sm:text-lg text-[#2B241E] dark:text-[#EFE9E2] border-b border-[#EAE2D8] dark:border-[#2E2822] pb-1 mt-3 mb-1.5"
+          className="font-serif font-bold text-lg sm:text-xl text-[#2B241E] dark:text-[#EFE9E2] border-b border-[#EAE2D8] dark:border-[#2E2822] pb-1.5 mt-4 mb-2"
         >
           {parseInline(trimmed.slice(3))}
         </h3>
@@ -156,7 +309,6 @@ export const NoteContentRenderer: React.FC<NoteContentRendererProps> = ({
       continue;
     }
 
-    // Blockquote: >
     if (trimmed.startsWith('> ')) {
       const quoteLines: string[] = [];
       while (i < lines.length && lines[i].trim().startsWith('> ')) {
@@ -166,10 +318,10 @@ export const NoteContentRenderer: React.FC<NoteContentRendererProps> = ({
       blocks.push(
         <blockquote
           key={`quote-${i}`}
-          className="border-l-3 border-[#D97706] pl-3.5 py-1.5 my-2.5 bg-[#FAF7F2] dark:bg-[#14110F] rounded-r-xl italic text-xs sm:text-sm text-[#594E44] dark:text-[#C5B8AA]"
+          className={`border border-[#E5DDD2] dark:border-[#2D2722] bg-[#FAF7F2] dark:bg-[#14110F] rounded-xl px-4 py-2.5 my-3 italic text-[#594E44] dark:text-[#C5B8AA] ${proseTextClass}`}
         >
           {quoteLines.map((ql, qIdx) => (
-            <p key={qIdx} className={qIdx > 0 ? 'mt-1' : ''}>
+            <p key={qIdx} className={qIdx > 0 ? 'mt-1.5' : ''}>
               {parseInline(ql)}
             </p>
           ))}
@@ -178,7 +330,6 @@ export const NoteContentRenderer: React.FC<NoteContentRendererProps> = ({
       continue;
     }
 
-    // Bullet List: - or *
     if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
       const listItems: string[] = [];
       while (
@@ -191,19 +342,16 @@ export const NoteContentRenderer: React.FC<NoteContentRendererProps> = ({
       blocks.push(
         <ul
           key={`ul-${i}`}
-          className="list-disc pl-5 my-2 space-y-1 text-xs sm:text-sm text-[#3E352D] dark:text-[#D5C9BC]"
+          className={`list-disc pl-5 my-2.5 space-y-1.5 text-[#3E352D] dark:text-[#D5C9BC] ${proseTextClass}`}
         >
           {listItems.map((item, lIdx) => (
-            <li key={lIdx} className="leading-relaxed">
-              {parseInline(item)}
-            </li>
+            <li key={lIdx}>{parseInline(item)}</li>
           ))}
         </ul>
       );
       continue;
     }
 
-    // Numbered List: 1. 2. 3.
     if (/^\d+\.\s/.test(trimmed)) {
       const listItems: string[] = [];
       while (i < lines.length && /^\d+\.\s/.test(lines[i].trim())) {
@@ -213,23 +361,20 @@ export const NoteContentRenderer: React.FC<NoteContentRendererProps> = ({
       blocks.push(
         <ol
           key={`ol-${i}`}
-          className="list-decimal pl-5 my-2 space-y-1 text-xs sm:text-sm text-[#3E352D] dark:text-[#D5C9BC]"
+          className={`list-decimal pl-5 my-2.5 space-y-1.5 text-[#3E352D] dark:text-[#D5C9BC] ${proseTextClass}`}
         >
           {listItems.map((item, lIdx) => (
-            <li key={lIdx} className="leading-relaxed">
-              {parseInline(item)}
-            </li>
+            <li key={lIdx}>{parseInline(item)}</li>
           ))}
         </ol>
       );
       continue;
     }
 
-    // Standard paragraph
     blocks.push(
       <p
         key={`p-${i}`}
-        className="text-xs sm:text-sm text-[#3E352D] dark:text-[#D5C9BC] leading-relaxed font-sans"
+        className={`text-[#3E352D] dark:text-[#D5C9BC] ${proseTextClass}`}
       >
         {parseInline(rawLine)}
       </p>
@@ -237,13 +382,76 @@ export const NoteContentRenderer: React.FC<NoteContentRendererProps> = ({
     i++;
   }
 
+  const matchedFootnote = activePopover
+    ? footnotes.find((fn) => fn.index === activePopover.index)
+    : undefined;
+
   return (
-    <div
-      className={`note-rendered-content space-y-1 ${
-        clamp ? 'line-clamp-6' : ''
-      } ${className}`}
-    >
-      {blocks}
-    </div>
+    <>
+      <div
+        className={`note-rendered-content ${
+          clamp ? 'space-y-1 line-clamp-6' : 'space-y-2 max-w-[70ch]'
+        } ${className}`}
+      >
+        {blocks}
+      </div>
+
+      {/* Viewport-Safe Floating Footnote Preview Popover */}
+      {isInteractive && activePopover && (
+        <div
+          ref={popoverRef}
+          role="dialog"
+          aria-label={`${t.footnoteLabelPrefix || 'Footnote'} ${activePopover.index}`}
+          className="fixed z-[70] left-[var(--fn-pop-left,12px)] top-[var(--fn-pop-top,80px)] w-[var(--fn-pop-width,calc(100vw-24px))] max-h-[var(--fn-pop-max-h,60vh)] overflow-y-auto rounded-2xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] p-3.5 shadow-2xl animate-in fade-in duration-150"
+        >
+          <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#EAE2D8] dark:border-[#2E2823]">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="px-1.5 py-0.5 rounded-md bg-[#D97706]/15 text-[#D97706] font-mono font-bold text-[11px] shrink-0">
+                [{activePopover.index}]
+              </span>
+              <span className="text-xs font-serif font-bold text-[#2B241E] dark:text-[#EFE9E2] truncate">
+                {matchedFootnote?.label ||
+                  `${t.footnoteLabelPrefix || 'Footnote'} #${activePopover.index}`}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActivePopover(null)}
+              aria-label={t.closePopover || 'Close'}
+              className="p-1 rounded-lg text-[#8F8275] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="pt-2.5 text-xs leading-relaxed text-[#594E44] dark:text-[#C5B8AA]">
+            {matchedFootnote?.content ? (
+              <p>{matchedFootnote.content}</p>
+            ) : (
+              <p className="italic text-[#8F8275]">
+                {t.footnoteMissing || 'No details added for this footnote yet.'}
+              </p>
+            )}
+          </div>
+
+          {matchedFootnote && onJumpToFootnote && (
+            <div className="pt-2.5 mt-2.5 border-t border-[#EAE2D8]/80 dark:border-[#2E2823]">
+              <button
+                type="button"
+                onClick={() => {
+                  const targetIndex = activePopover.index;
+                  setActivePopover(null);
+                  onJumpToFootnote(targetIndex);
+                }}
+                className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#F4ECE3] dark:bg-[#25201C] hover:bg-[#EFE8DD] dark:hover:bg-[#2A231D] text-xs font-semibold text-[#D97706] transition-colors cursor-pointer"
+              >
+                <span>{t.jumpToFootnote || 'Scroll to footnote'}</span>
+                <ArrowDownRight className="w-3.5 h-3.5 shrink-0" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </>
   );
 };

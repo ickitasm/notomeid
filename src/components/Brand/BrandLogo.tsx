@@ -8,6 +8,7 @@ import React from 'react';
 interface BrandLogoProps {
   size?: 'sm' | 'md' | 'lg';
   showSubtitle?: boolean;
+  compact?: boolean;
   className?: string;
   animatePulse?: boolean;
 }
@@ -15,6 +16,7 @@ interface BrandLogoProps {
 export const BrandLogo: React.FC<BrandLogoProps> = ({
   size = 'sm',
   showSubtitle = false,
+  compact = false,
   className = '',
   animatePulse = false,
 }) => {
@@ -65,29 +67,31 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       </div>
 
       {/* Editorial Wordmark Notomee */}
-      <div
-        className="flex flex-col select-none pointer-events-none"
-        style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
-      >
-        <span
-          className={`font-serif ${titleSizes[size]} font-bold tracking-tight text-[#2B241E] dark:text-[#EFE9E2] group-hover:text-[#C85A32] transition-colors leading-none select-none pointer-events-none`}
-          style={{
-            userSelect: 'none',
-            WebkitUserSelect: 'none',
-            letterSpacing: '-0.02em',
-          }}
+      {!compact && (
+        <div
+          className="flex flex-col select-none pointer-events-none"
+          style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
         >
-          Notomee
-        </span>
-        {showSubtitle && (
           <span
-            className="text-[9px] sm:text-[10px] tracking-[0.22em] font-medium uppercase text-[#7B6F63] dark:text-[#9F9184] mt-1 select-none pointer-events-none"
-            style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
+            className={`font-serif ${titleSizes[size]} font-bold tracking-tight text-[#2B241E] dark:text-[#EFE9E2] group-hover:text-[#C85A32] transition-colors leading-none select-none pointer-events-none`}
+            style={{
+              userSelect: 'none',
+              WebkitUserSelect: 'none',
+              letterSpacing: '-0.02em',
+            }}
           >
-            Personal Sanctuary
+            Notomee
           </span>
-        )}
-      </div>
+          {showSubtitle && (
+            <span
+              className="text-[9px] sm:text-[10px] tracking-[0.22em] font-medium uppercase text-[#7B6F63] dark:text-[#9F9184] mt-1 select-none pointer-events-none"
+              style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
+            >
+              Personal Sanctuary
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 };
