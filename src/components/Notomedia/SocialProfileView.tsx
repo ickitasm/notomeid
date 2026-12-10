@@ -165,7 +165,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
           className="min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#D9CEBF] bg-[#FFFDF9] hover:border-[#C85A32]/60 text-sm font-medium text-[#2B241E] inline-flex items-center gap-2 transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4 text-[#C85A32]" />
-          <span>Kembali ke Beranda Feed</span>
+          <span>Kembali ke Feed</span>
         </button>
 
         {isOwnProfile && onOpenComposer && (
