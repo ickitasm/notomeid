@@ -17,19 +17,8 @@ import {
   NoteItem,
   DreamLog,
   MusicTrack,
+  ModuleId,
 } from '../types';
-import {
-  initialPreferences,
-  initialMediaItems,
-  initialNutritionLogs,
-  initialPets,
-  initialMedicalRecords,
-  initialMedications,
-  initialEvents,
-  initialNotes,
-  initialDreamLogs,
-  initialMusicTracks,
-} from '../data/seedData';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import {
   ParsedExportifyFileResult,
@@ -51,6 +40,44 @@ const STORAGE_KEYS = {
   DREAMS: 'chronolife_dreams_v1',
   MUSIC: 'chronolife_music_v1',
 };
+
+export const ALL_MODULE_IDS: ModuleId[] = [
+  'notes',
+  'calendar',
+  'media',
+  'nutrition',
+  'pet',
+  'dream',
+  'music',
+];
+
+export const DEFAULT_PREFERENCES: UserPreferences = {
+  theme: 'light',
+  language: 'id',
+  enabledModules: [...ALL_MODULE_IDS],
+  defaultCalorieGoal: 2100,
+  defaultSugarLimit: 36,
+  weightUnit: 'kg',
+};
+
+function normalizePreferences(raw: Partial<UserPreferences> | null | undefined): UserPreferences {
+  const validThemes: ThemeMode[] = ['light', 'dark', 'christmas'];
+  const theme: ThemeMode = raw?.theme && validThemes.includes(raw.theme) ? raw.theme : 'light';
+
+  const rawModules = Array.isArray(raw?.enabledModules) ? raw.enabledModules : [];
+  const validModules = Array.from(
+    new Set(rawModules.filter((m): m is ModuleId => ALL_MODULE_IDS.includes(m as ModuleId)))
+  );
+
+  return {
+    theme,
+    language: 'id',
+    enabledModules: validModules.length > 0 ? validModules : [...ALL_MODULE_IDS],
+    defaultCalorieGoal: Number(raw?.defaultCalorieGoal) || DEFAULT_PREFERENCES.defaultCalorieGoal,
+    defaultSugarLimit: Number(raw?.defaultSugarLimit) || DEFAULT_PREFERENCES.defaultSugarLimit,
+    weightUnit: raw?.weightUnit === 'lbs' ? 'lbs' : 'kg',
+  };
+}
 
 function loadStored<T>(key: string, fallback: T): T {
   try {
@@ -478,43 +505,43 @@ function toMusicDbRow(track: MusicTrack, userId: string) {
 
 export function useStorage(userId?: string | null) {
   const [preferences, setPreferencesState] = useState<UserPreferences>(() =>
-    loadStored(STORAGE_KEYS.PREFS, initialPreferences)
+    normalizePreferences(loadStored<Partial<UserPreferences>>(STORAGE_KEYS.PREFS, DEFAULT_PREFERENCES))
   );
 
   const [mediaItems, setMediaItemsState] = useState<MediaItem[]>(() =>
-    loadStored(STORAGE_KEYS.MEDIA, initialMediaItems)
+    loadStored<MediaItem[]>(STORAGE_KEYS.MEDIA, [])
   );
 
   const [nutritionLogs, setNutritionLogsState] = useState<DailyNutritionLog[]>(() =>
-    loadStored(STORAGE_KEYS.NUTRITION, initialNutritionLogs)
+    loadStored<DailyNutritionLog[]>(STORAGE_KEYS.NUTRITION, [])
   );
 
   const [pets, setPetsState] = useState<PetProfile[]>(() =>
-    loadStored(STORAGE_KEYS.PETS, initialPets)
+    loadStored<PetProfile[]>(STORAGE_KEYS.PETS, [])
   );
 
   const [medicalRecords, setMedicalRecordsState] = useState<PetMedicalRecord[]>(() =>
-    loadStored(STORAGE_KEYS.MEDICAL, initialMedicalRecords)
+    loadStored<PetMedicalRecord[]>(STORAGE_KEYS.MEDICAL, [])
   );
 
   const [medications, setMedicationsState] = useState<PetMedication[]>(() =>
-    loadStored(STORAGE_KEYS.MEDS, initialMedications)
+    loadStored<PetMedication[]>(STORAGE_KEYS.MEDS, [])
   );
 
   const [calendarEvents, setCalendarEventsState] = useState<CalendarEvent[]>(() =>
-    loadStored(STORAGE_KEYS.EVENTS, initialEvents)
+    loadStored<CalendarEvent[]>(STORAGE_KEYS.EVENTS, [])
   );
 
   const [notes, setNotesState] = useState<NoteItem[]>(() =>
-    loadStored(STORAGE_KEYS.NOTES, initialNotes)
+    loadStored<NoteItem[]>(STORAGE_KEYS.NOTES, [])
   );
 
   const [dreamLogs, setDreamLogsState] = useState<DreamLog[]>(() =>
-    loadStored(STORAGE_KEYS.DREAMS, initialDreamLogs)
+    loadStored<DreamLog[]>(STORAGE_KEYS.DREAMS, [])
   );
 
   const [musicTracks, setMusicTracksState] = useState<MusicTrack[]>(() =>
-    loadStored(STORAGE_KEYS.MUSIC, initialMusicTracks)
+    loadStored<MusicTrack[]>(STORAGE_KEYS.MUSIC, [])
   );
 
   const prefsRef = useRef(preferences);
@@ -675,13 +702,7 @@ export function useStorage(userId?: string | null) {
   // Sync theme with HTML data-theme attribute and dark class
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', preferences.theme);
-    if (
-      preferences.theme === 'dark' ||
-      preferences.theme === 'cinema' ||
-      preferences.theme === 'christmas' ||
-      preferences.theme === 'halloween' ||
-      preferences.theme === 'retro'
-    ) {
+    if (preferences.theme === 'dark' || preferences.theme === 'christmas') {
       document.documentElement.classList.add('dark');
     } else {
       document.documentElement.classList.remove('dark');
@@ -692,7 +713,7 @@ export function useStorage(userId?: string | null) {
   // Persist handlers
   const updatePreferences = useCallback((updates: Partial<UserPreferences>) => {
     setPreferencesState((prev) => {
-      const next = { ...prev, ...updates };
+      const next = normalizePreferences({ ...prev, ...updates });
       saveStored(STORAGE_KEYS.PREFS, next);
       return next;
     });
@@ -700,7 +721,7 @@ export function useStorage(userId?: string | null) {
 
   const setTheme = useCallback((newTheme: ThemeMode) => {
     setPreferencesState((prev) => {
-      const next: UserPreferences = { ...prev, theme: newTheme };
+      const next = normalizePreferences({ ...prev, theme: newTheme });
       saveStored(STORAGE_KEYS.PREFS, next);
       return next;
     });
@@ -708,10 +729,10 @@ export function useStorage(userId?: string | null) {
 
   const toggleTheme = useCallback(() => {
     setPreferencesState((prev) => {
-      const themes: ThemeMode[] = ['light', 'dark', 'cinema', 'romantic', 'christmas', 'halloween', 'retro'];
+      const themes: ThemeMode[] = ['light', 'dark', 'christmas'];
       const currentIndex = themes.indexOf(prev.theme);
       const nextTheme = themes[(currentIndex + 1) % themes.length];
-      const next: UserPreferences = { ...prev, theme: nextTheme };
+      const next = normalizePreferences({ ...prev, theme: nextTheme });
       saveStored(STORAGE_KEYS.PREFS, next);
       return next;
     });
@@ -1957,9 +1978,11 @@ export function useStorage(userId?: string | null) {
     (jsonStr: string): boolean => {
       try {
         const data = JSON.parse(jsonStr);
+        let normalizedPrefs: UserPreferences | null = null;
         if (data.preferences) {
-          prefsRef.current = data.preferences;
-          setPreferencesState(data.preferences);
+          normalizedPrefs = normalizePreferences(data.preferences);
+          prefsRef.current = normalizedPrefs;
+          setPreferencesState(normalizedPrefs);
         }
         if (Array.isArray(data.mediaItems)) {
           mediaItemsRef.current = data.mediaItems;
@@ -1998,7 +2021,7 @@ export function useStorage(userId?: string | null) {
           setMusicTracksState(data.musicTracks);
         }
 
-        if (data.preferences) saveStored(STORAGE_KEYS.PREFS, data.preferences);
+        if (normalizedPrefs) saveStored(STORAGE_KEYS.PREFS, normalizedPrefs);
         if (data.mediaItems) saveStored(STORAGE_KEYS.MEDIA, data.mediaItems);
         if (data.nutritionLogs) saveStored(STORAGE_KEYS.NUTRITION, data.nutritionLogs);
         if (data.pets) saveStored(STORAGE_KEYS.PETS, data.pets);
@@ -2043,136 +2066,56 @@ export function useStorage(userId?: string | null) {
     ]
   );
 
-  const resetToSeed = useCallback(() => {
-    const scopeId = (rawId: string) => (userId ? `${userId.slice(0, 8)}-${rawId}` : rawId);
+  const clearAllData = useCallback(() => {
+    // Clean Wipe: empty all content records without injecting sample data
+    mediaItemsRef.current = [];
+    nutritionLogsRef.current = [];
+    petsRef.current = [];
+    medicalRecordsRef.current = [];
+    medicationsRef.current = [];
+    calendarEventsRef.current = [];
+    notesRef.current = [];
+    dreamLogsRef.current = [];
+    musicTracksRef.current = [];
 
-    const scopedMedia = initialMediaItems.map((m) => ({ ...m, id: scopeId(m.id) }));
-    const scopedNutrition = initialNutritionLogs.map((l) => ({
-      ...l,
-      meals: l.meals.map((meal) => ({ ...meal, id: scopeId(meal.id) })),
-    }));
-    const scopedPets = initialPets.map((p) => ({ ...p, id: scopeId(p.id) }));
-    const scopedMedical = initialMedicalRecords.map((r) => ({
-      ...r,
-      id: scopeId(r.id),
-      petId: scopeId(r.petId),
-    }));
-    const scopedMeds = initialMedications.map((m) => ({
-      ...m,
-      id: scopeId(m.id),
-      petId: scopeId(m.petId),
-    }));
-    const scopedEvents = initialEvents.map((e) => ({
-      ...e,
-      id: scopeId(e.id),
-      relatedId: e.relatedId ? scopeId(e.relatedId) : undefined,
-    }));
-    const scopedNotes = initialNotes.map((n) => ({ ...n, id: scopeId(n.id) }));
-    const scopedDreams = initialDreamLogs.map((d) => ({ ...d, id: scopeId(d.id) }));
-    const scopedMusic = initialMusicTracks.map((t) => ({ ...t, id: scopeId(t.id) }));
+    setMediaItemsState([]);
+    setNutritionLogsState([]);
+    setPetsState([]);
+    setMedicalRecordsState([]);
+    setMedicationsState([]);
+    setCalendarEventsState([]);
+    setNotesState([]);
+    setDreamLogsState([]);
+    setMusicTracksState([]);
 
-    prefsRef.current = initialPreferences;
-    mediaItemsRef.current = scopedMedia;
-    nutritionLogsRef.current = scopedNutrition;
-    petsRef.current = scopedPets;
-    medicalRecordsRef.current = scopedMedical;
-    medicationsRef.current = scopedMeds;
-    calendarEventsRef.current = scopedEvents;
-    notesRef.current = scopedNotes;
-    dreamLogsRef.current = scopedDreams;
-    musicTracksRef.current = scopedMusic;
-
-    setPreferencesState(initialPreferences);
-    setMediaItemsState(scopedMedia);
-    setNutritionLogsState(scopedNutrition);
-    setPetsState(scopedPets);
-    setMedicalRecordsState(scopedMedical);
-    setMedicationsState(scopedMeds);
-    setCalendarEventsState(scopedEvents);
-    setNotesState(scopedNotes);
-    setDreamLogsState(scopedDreams);
-    setMusicTracksState(scopedMusic);
-
-    saveStored(STORAGE_KEYS.PREFS, initialPreferences);
-    saveStored(STORAGE_KEYS.MEDIA, scopedMedia);
-    saveStored(STORAGE_KEYS.NUTRITION, scopedNutrition);
-    saveStored(STORAGE_KEYS.PETS, scopedPets);
-    saveStored(STORAGE_KEYS.MEDICAL, scopedMedical);
-    saveStored(STORAGE_KEYS.MEDS, scopedMeds);
-    saveStored(STORAGE_KEYS.EVENTS, scopedEvents);
-    saveStored(STORAGE_KEYS.NOTES, scopedNotes);
-    saveStored(STORAGE_KEYS.DREAMS, scopedDreams);
-    saveStored(STORAGE_KEYS.MUSIC, scopedMusic);
+    saveStored(STORAGE_KEYS.MEDIA, []);
+    saveStored(STORAGE_KEYS.NUTRITION, []);
+    saveStored(STORAGE_KEYS.PETS, []);
+    saveStored(STORAGE_KEYS.MEDICAL, []);
+    saveStored(STORAGE_KEYS.MEDS, []);
+    saveStored(STORAGE_KEYS.EVENTS, []);
+    saveStored(STORAGE_KEYS.NOTES, []);
+    saveStored(STORAGE_KEYS.DREAMS, []);
+    saveStored(STORAGE_KEYS.MUSIC, []);
 
     if (canSyncCloud) {
       void syncBundleToCloud({
-        mediaItems: scopedMedia,
-        nutritionLogs: scopedNutrition,
-        pets: scopedPets,
-        medicalRecords: scopedMedical,
-        medications: scopedMeds,
-        calendarEvents: scopedEvents,
-        notes: scopedNotes,
-        dreamLogs: scopedDreams,
-        musicTracks: scopedMusic,
+        mediaItems: [],
+        nutritionLogs: [],
+        pets: [],
+        medicalRecords: [],
+        medications: [],
+        calendarEvents: [],
+        notes: [],
+        dreamLogs: [],
+        musicTracks: [],
       });
     }
-  }, [canSyncCloud, syncBundleToCloud, userId]);
+  }, [canSyncCloud, syncBundleToCloud]);
 
-  const clearAllData = useCallback(
-    (mode: 'empty' | 'seed') => {
-      if (mode === 'seed') {
-        resetToSeed();
-        return;
-      }
-
-      // Clean Wipe: empty all content records
-      mediaItemsRef.current = [];
-      nutritionLogsRef.current = [];
-      petsRef.current = [];
-      medicalRecordsRef.current = [];
-      medicationsRef.current = [];
-      calendarEventsRef.current = [];
-      notesRef.current = [];
-      dreamLogsRef.current = [];
-      musicTracksRef.current = [];
-
-      setMediaItemsState([]);
-      setNutritionLogsState([]);
-      setPetsState([]);
-      setMedicalRecordsState([]);
-      setMedicationsState([]);
-      setCalendarEventsState([]);
-      setNotesState([]);
-      setDreamLogsState([]);
-      setMusicTracksState([]);
-
-      saveStored(STORAGE_KEYS.MEDIA, []);
-      saveStored(STORAGE_KEYS.NUTRITION, []);
-      saveStored(STORAGE_KEYS.PETS, []);
-      saveStored(STORAGE_KEYS.MEDICAL, []);
-      saveStored(STORAGE_KEYS.MEDS, []);
-      saveStored(STORAGE_KEYS.EVENTS, []);
-      saveStored(STORAGE_KEYS.NOTES, []);
-      saveStored(STORAGE_KEYS.DREAMS, []);
-      saveStored(STORAGE_KEYS.MUSIC, []);
-
-      if (canSyncCloud) {
-        void syncBundleToCloud({
-          mediaItems: [],
-          nutritionLogs: [],
-          pets: [],
-          medicalRecords: [],
-          medications: [],
-          calendarEvents: [],
-          notes: [],
-          dreamLogs: [],
-          musicTracks: [],
-        });
-      }
-    },
-    [canSyncCloud, resetToSeed, syncBundleToCloud]
-  );
+  const resetToSeed = useCallback(() => {
+    clearAllData();
+  }, [clearAllData]);
 
   return {
     preferences,

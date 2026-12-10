@@ -66,10 +66,10 @@ export const EventModal: React.FC<EventModalProps> = ({
       onClose={onClose}
       onSubmit={handleSubmit}
       maxWidthClass="md:max-w-2xl"
-      title={initialEvent ? 'Edit Calendar Event' : 'Add Calendar Event'}
-      subtitle="Schedule a personal reminder, watch session, or vet reminder."
+      title={initialEvent ? 'Edit Acara Kalender' : 'Tambah Acara Kalender'}
+      subtitle="Jadwalkan pengingat pribadi, sesi menonton, atau jadwal hewan."
       icon={
-        <div className="w-8 h-8 rounded-lg bg-[#C4933F]/15 text-[#C4933F] flex items-center justify-center">
+        <div className="w-8 h-8 rounded-[2px] bg-[#C4933F]/15 text-[#C4933F] flex items-center justify-center">
           <CalendarIcon className="w-4 h-4" />
         </div>
       }
@@ -78,57 +78,57 @@ export const EventModal: React.FC<EventModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-4 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-medium hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-medium hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
           >
-            Cancel
+            Batal
           </button>
           <button
             type="submit"
-            className="min-h-[44px] px-5 py-2 rounded-xl bg-[#C4933F] text-white text-xs sm:text-sm font-semibold hover:bg-[#AE7F30] active:scale-95 transition-all cursor-pointer"
+            className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#C4933F] text-white text-xs sm:text-sm font-semibold hover:bg-[#AE7F30] active:scale-95 transition-all cursor-pointer"
           >
-            {initialEvent ? 'Save Changes' : 'Add Event'}
+            {initialEvent ? 'Simpan Perubahan' : 'Tambah Acara'}
           </button>
         </div>
       }
     >
-      <div className="space-y-4 text-xs sm:text-sm">
+      <div className="space-y-4 text-sm">
         <div>
           <label className="block font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-            Event Title <span className="text-[#C85A32]">*</span>
+            Judul Acara <span className="text-[#C85A32]">*</span>
           </label>
           <input
             type="text"
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g. Sunday Meal Prep, Weekend Movie Night"
-            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] text-sm focus:outline-hidden focus:border-[#C4933F]"
+            placeholder="cth: Persiapan Makan Minggu, Malam Nonton Film"
+            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] text-sm focus:outline-hidden focus:border-[#C4933F]"
           />
         </div>
 
         <div>
           <label className="block font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-            Category
+            Kategori
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {[
-              { id: 'personal', label: 'Personal & Habits', color: '#C4933F' },
-              { id: 'media', label: 'Cinema / Watch Night', color: '#C85A32' },
-              { id: 'pet', label: 'Pet Care / Vet', color: '#A86438' },
-              { id: 'nutrition', label: 'Nutrition / Weigh-in', color: '#5B7A58' },
+              { id: 'personal', label: 'Personal & Kebiasaan', color: '#C4933F' },
+              { id: 'media', label: 'Film & Serial', color: '#C85A32' },
+              { id: 'pet', label: 'Kesehatan Hewan', color: '#A86438' },
+              { id: 'nutrition', label: 'Nutrisi & Timbang Badan', color: '#5B7A58' },
             ].map((c) => (
               <button
                 key={c.id}
                 type="button"
                 onClick={() => setCategory(c.id as EventCategory)}
-                className={`min-h-[44px] py-2 px-3 rounded-xl border text-xs font-medium text-left transition-colors cursor-pointer flex items-center ${
+                className={`min-h-[44px] py-2 px-3 rounded-[2px] border text-xs sm:text-sm font-medium text-left transition-colors cursor-pointer flex items-center ${
                   category === c.id
                     ? 'border-[#C4933F] bg-[#C4933F]/10 text-[#C4933F] font-semibold'
                     : 'border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C]'
                 }`}
               >
                 <span
-                  className="inline-block w-2.5 h-2.5 rounded-full mr-2 shrink-0"
+                  className="inline-block w-2.5 h-2.5 rounded-none mr-2 shrink-0"
                   style={{ backgroundColor: c.color }}
                 />
                 <span>{c.label}</span>
@@ -140,39 +140,39 @@ export const EventModal: React.FC<EventModalProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label className="block font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-              Date
+              Tanggal
             </label>
             <input
               type="date"
               required
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono text-xs sm:text-sm focus:outline-hidden focus:border-[#C4933F]"
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono text-sm focus:outline-hidden focus:border-[#C4933F]"
             />
           </div>
           <div>
             <label className="block font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-              Time
+              Waktu
             </label>
             <input
               type="time"
               value={time}
               onChange={(e) => setTime(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono text-xs sm:text-sm focus:outline-hidden focus:border-[#C4933F]"
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono text-sm focus:outline-hidden focus:border-[#C4933F]"
             />
           </div>
         </div>
 
         <div>
           <label className="block font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-            Notes / Description (optional)
+            Catatan / Deskripsi (opsional)
           </label>
           <textarea
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Event details, location, or notes..."
-            className="w-full px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] text-xs sm:text-sm focus:outline-hidden focus:border-[#C4933F]"
+            placeholder="Detail acara, lokasi, atau catatan tambahan..."
+            className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] text-sm focus:outline-hidden focus:border-[#C4933F]"
           />
         </div>
       </div>

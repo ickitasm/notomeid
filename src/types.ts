@@ -119,14 +119,14 @@ export interface CalendarEvent {
   isCompleted?: boolean;
 }
 
-export type ThemeMode = 'light' | 'dark' | 'cinema' | 'romantic' | 'christmas' | 'halloween' | 'retro';
+export type ThemeMode = 'light' | 'dark' | 'christmas';
 
-export type FontFamilyOption = 'default' | 'sans' | 'fun';
+export type ModuleId = 'notes' | 'calendar' | 'media' | 'nutrition' | 'pet' | 'dream' | 'music';
 
 export interface UserPreferences {
   theme: ThemeMode;
-  language: 'id' | 'en';
-  fontFamily?: FontFamilyOption;
+  language: 'id';
+  enabledModules: ModuleId[];
   defaultCalorieGoal: number;
   defaultSugarLimit: number; // in grams
   weightUnit: 'kg' | 'lbs';

@@ -18,12 +18,12 @@ interface MedicalRecordModalProps {
 }
 
 const RECORD_TYPES: { type: MedicalRecordType; label: string; icon: string }[] = [
-  { type: 'vaccine', label: 'Vaccination', icon: '💉' },
-  { type: 'checkup', label: 'Vet Checkup', icon: '🩺' },
-  { type: 'deworming', label: 'Deworming & Parasite', icon: '🛡️' },
-  { type: 'medication', label: 'Prescription', icon: '💊' },
-  { type: 'surgery', label: 'Procedure / Surgery', icon: '✂️' },
-  { type: 'lab', label: 'Lab Bloodwork', icon: '🔬' },
+  { type: 'vaccine', label: 'Vaksinasi', icon: '💉' },
+  { type: 'checkup', label: 'Pemeriksaan Dokter', icon: '🩺' },
+  { type: 'deworming', label: 'Obat Cacing & Parasit', icon: '🛡️' },
+  { type: 'medication', label: 'Resep Obat', icon: '💊' },
+  { type: 'surgery', label: 'Tindakan / Operasi', icon: '✂️' },
+  { type: 'lab', label: 'Cek Darah Lab', icon: '🔬' },
 ];
 
 export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
@@ -92,10 +92,10 @@ export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
     <AdaptiveModalShell
       isOpen={isOpen}
       onClose={onClose}
-      title={initialRecord ? 'Edit Medical Record' : `Log Health Event for ${petName}`}
-      subtitle="Track vaccinations, veterinary exams, and recurring booster schedules."
+      title={initialRecord ? 'Edit Rekam Medis' : `Catat Kesehatan ${petName}`}
+      subtitle="Pantau vaksinasi, pemeriksaan dokter hewan, dan jadwal booster rutin."
       icon={
-        <div className="w-9 h-9 rounded-xl bg-[#A86438]/15 text-[#A86438] flex items-center justify-center">
+        <div className="w-9 h-9 rounded-[2px] bg-[#A86438]/15 text-[#A86438] flex items-center justify-center">
           <Stethoscope className="w-4.5 h-4.5" />
         </div>
       }
@@ -106,15 +106,15 @@ export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-4 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-medium hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-medium hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
           >
-            Cancel
+            Batal
           </button>
           <button
             type="submit"
-            className="min-h-[44px] px-5 py-2 rounded-xl bg-[#A86438] text-white text-xs sm:text-sm font-semibold hover:bg-[#92542B] transition-colors shadow-xs active:scale-95 cursor-pointer"
+            className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#A86438] text-white text-xs sm:text-sm font-semibold hover:bg-[#92542B] transition-colors shadow-xs active:scale-95 cursor-pointer"
           >
-            Save Record
+            Simpan Catatan
           </button>
         </div>
       }
@@ -123,7 +123,7 @@ export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
         {/* Record Category */}
         <div>
           <label className="block text-xs font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-            Record Category
+            Kategori Rekam Medis
           </label>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {RECORD_TYPES.map((t) => (
@@ -131,7 +131,7 @@ export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
                 key={t.type}
                 type="button"
                 onClick={() => setType(t.type)}
-                className={`min-h-[42px] flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+                className={`min-h-[42px] flex items-center gap-1.5 px-3 py-2 rounded-[2px] border text-xs font-medium transition-colors cursor-pointer ${
                   type === t.type
                     ? 'border-[#A86438] bg-[#A86438]/10 text-[#A86438] font-semibold'
                     : 'border-[#E4DCDB] dark:border-[#352F2B] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C]'
@@ -147,15 +147,15 @@ export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
         {/* Title */}
         <div>
           <label className="block text-xs font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-            Treatment / Vaccine Name <span className="text-[#C85A32]">*</span>
+            Nama Tindakan / Vaksin <span className="text-[#C85A32]">*</span>
           </label>
           <input
             type="text"
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g. Rabies 3-Year Booster, Core FVRCP, Dental Scale & Polish"
-            className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#A86438]"
+            placeholder="cth. Booster Rabies Tahunan, Vaksin Inti FVRCP"
+            className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#A86438]"
           />
         </div>
 
@@ -163,25 +163,25 @@ export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label className="block text-xs font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-              Date Administered
+              Tanggal Pelaksanaan
             </label>
             <input
               type="date"
               required
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
             />
           </div>
           <div>
             <label className="block text-xs font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-              Next Due Date (Booster)
+              Jadwal Berikutnya (Booster)
             </label>
             <input
               type="date"
               value={nextDueDate}
               onChange={(e) => setNextDueDate(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
             />
           </div>
         </div>
@@ -190,26 +190,26 @@ export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label className="block text-xs font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-              Clinic / Animal Hospital
+              Klinik / Rumah Sakit Hewan
             </label>
             <input
               type="text"
               value={clinicName}
               onChange={(e) => setClinicName(e.target.value)}
-              placeholder="e.g. Harmony Animal Hospital"
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
+              placeholder="cth. Klinik Hewan Harmoni"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
             />
           </div>
           <div>
             <label className="block text-xs font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-              Veterinarian / Doctor Name
+              Nama Dokter Hewan
             </label>
             <input
               type="text"
               value={veterinarian}
               onChange={(e) => setVeterinarian(e.target.value)}
-              placeholder="Dr. Sarah Jenkins, DVM"
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
+              placeholder="drh. Sarah Wijaya"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
             />
           </div>
         </div>
@@ -218,44 +218,44 @@ export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label className="block text-xs font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-              Cost ($)
+              Biaya (Rp)
             </label>
             <input
               type="number"
               min="0"
-              step="0.01"
+              step="1000"
               value={cost !== undefined ? cost : ''}
               onChange={(e) => setCost(e.target.value ? parseFloat(e.target.value) : undefined)}
-              placeholder="e.g. 75.00"
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
+              placeholder="cth. 250000"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
             />
           </div>
           <div>
             <label className="block text-xs font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-              Record Status
+              Status Catatan
             </label>
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => setCompleted(true)}
-                className={`flex-1 min-h-[44px] py-2 rounded-xl border text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
+                className={`flex-1 min-h-[44px] py-2 rounded-[2px] border text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
                   completed
                     ? 'border-[#5B7A58] bg-[#5B7A58]/10 text-[#5B7A58] font-semibold'
                     : 'border-[#E0D7CB] dark:border-[#38312B] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C]'
                 }`}
               >
-                Completed
+                Selesai
               </button>
               <button
                 type="button"
                 onClick={() => setCompleted(false)}
-                className={`flex-1 min-h-[44px] py-2 rounded-xl border text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
+                className={`flex-1 min-h-[44px] py-2 rounded-[2px] border text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
                   !completed
                     ? 'border-[#D9822B] bg-[#D9822B]/10 text-[#D9822B] font-semibold'
                     : 'border-[#E0D7CB] dark:border-[#38312B] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C]'
                 }`}
               >
-                Upcoming Due
+                Jadwal Mendatang
               </button>
             </div>
           </div>
@@ -264,14 +264,14 @@ export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
         {/* Notes */}
         <div>
           <label className="block text-xs font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-            Clinical Observations & Prescription Details
+            Observasi Klinis & Detail Resep
           </label>
           <textarea
             rows={2}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Dosage instructions, weight at checkup, doctor's advice..."
-            className="w-full px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
+            placeholder="Instruksi dosis, berat saat pemeriksaan, saran dokter..."
+            className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
           />
         </div>
       </div>

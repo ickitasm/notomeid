@@ -228,24 +228,24 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-5 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-[#FAF7F2] dark:bg-[#1A1613] text-[#2D2823] dark:text-[#EAE3DA] rounded-t-3xl sm:rounded-2xl border border-[#E5DDD2] dark:border-[#38312B] shadow-2xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+      <div className="bg-[#FAF7F2] dark:bg-[#1A1613] text-[#2D2823] dark:text-[#EAE3DA] rounded-[2px] border border-[#D8CEC1] dark:border-[#3D352E] shadow-2xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden">
         {/* Modal Header */}
         <div className="p-4 sm:p-5 border-b border-[#E5DDD2] dark:border-[#38312B] flex items-center justify-between bg-[#FFFDF9] dark:bg-[#201B17]">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#C85A32]/10 border border-[#C85A32]/20 flex items-center justify-center text-[#C85A32] shrink-0">
+            <div className="w-10 h-10 rounded-[2px] bg-[#C85A32]/10 border border-[#C85A32]/30 flex items-center justify-center text-[#C85A32] shrink-0">
               <Sparkles className="w-5 h-5" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="font-serif text-lg sm:text-xl font-bold tracking-tight text-[#2B241E] dark:text-[#EFE9E2]">
+                <h2 className="text-lg sm:text-xl font-bold tracking-tight text-[#2B241E] dark:text-[#EFE9E2]">
                   {isId ? 'Log Pembaruan & Roadmap' : 'Update Logs & Roadmap'}
                 </h2>
-                <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-[#C85A32]/15 text-[#C85A32]">
+                <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-[2px] border border-[#C85A32]/30 bg-[#C85A32]/15 text-[#C85A32]">
                   {logs.length} {isId ? 'Rilis' : 'Releases'}
                 </span>
               </div>
-              <p className="text-xs text-[#8F8275] dark:text-[#7A7067] mt-0.5">
+              <p className="text-xs sm:text-sm text-[#8F8275] dark:text-[#7A7067] mt-0.5">
                 {isId
                   ? 'Catatan rilis fitur, perbaikan bug, dan rencana masa depan Notome'
                   : 'Release notes, recent improvements, and upcoming roadmap plans'}
@@ -255,13 +255,13 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#8F8275] hover:text-[#2D2823] dark:hover:text-[#EAE3DA] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] transition-colors cursor-pointer shrink-0"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-[2px] border border-transparent hover:border-[#D8CEC1] text-[#8F8275] hover:text-[#2D2823] dark:hover:text-[#EAE3DA] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Action Controls & Filter Pills Bar */}
+        {/* Action Controls & Filter Tabs Bar */}
         <div className="px-4 sm:px-5 py-3 border-b border-[#E5DDD2] dark:border-[#38312B] bg-[#FFFDF9]/60 dark:bg-[#201B17]/60 flex flex-wrap items-center justify-between gap-2.5">
           {/* Categories */}
           <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5 max-w-full">
@@ -276,10 +276,10 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
                 key={f.id}
                 type="button"
                 onClick={() => setSelectedCategory(f.id)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors shrink-0 cursor-pointer ${
+                className={`px-3 py-1.5 rounded-[2px] border text-xs sm:text-sm font-medium transition-colors shrink-0 cursor-pointer ${
                   selectedCategory === f.id
-                    ? 'bg-[#C85A32] text-white font-semibold shadow-xs'
-                    : 'text-[#6F645A] dark:text-[#A89C90] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D]'
+                    ? 'bg-[#C85A32] border-[#A84824] text-white font-semibold'
+                    : 'border-transparent text-[#6F645A] dark:text-[#A89C90] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D]'
                 }`}
               >
                 {f.label}
@@ -294,7 +294,7 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
                 <button
                   type="button"
                   onClick={() => setShowSql((v) => !v)}
-                  className="px-2.5 py-1.5 rounded-lg border border-[#E0D7CB] dark:border-[#38312B] text-xs font-medium text-[#594E44] dark:text-[#C5B8AA] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] flex items-center gap-1 cursor-pointer transition-colors"
+                  className="px-3 py-1.5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] text-xs sm:text-sm font-medium text-[#594E44] dark:text-[#C5B8AA] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] flex items-center gap-1 cursor-pointer transition-colors"
                   title="Lihat skrip SQL Supabase"
                 >
                   <Database className="w-3.5 h-3.5 text-[#C85A32]" />
@@ -303,9 +303,9 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
                 <button
                   type="button"
                   onClick={handleOpenAddForm}
-                  className="px-3 py-1.5 rounded-lg bg-[#C85A32] text-white text-xs font-semibold hover:bg-[#B34B25] flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
+                  className="px-3 py-1.5 rounded-[2px] border border-[#A84824] bg-[#C85A32] text-white text-xs sm:text-sm font-semibold hover:bg-[#B34B25] flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus className="w-4 h-4" />
                   <span>{isId ? 'Catat Pembaruan' : 'Add Update'}</span>
                 </button>
               </>
@@ -315,7 +315,7 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
 
         {/* Optional Collapsible SQL Helper */}
         {showSql && isPrimaryAdmin && (
-          <div className="p-4 bg-[#231E1A] text-[#E0D7CB] border-b border-[#38312B] text-xs space-y-2">
+          <div className="p-4 bg-[#231E1A] text-[#E0D7CB] border-b border-[#38312B] text-sm space-y-2">
             <div className="flex items-center justify-between">
               <span className="font-semibold text-white flex items-center gap-1.5">
                 <Database className="w-4 h-4 text-[#C85A32]" />
@@ -324,13 +324,13 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
               <button
                 type="button"
                 onClick={handleCopySql}
-                className="px-2.5 py-1 rounded-md bg-[#C85A32] text-white text-xs flex items-center gap-1 hover:bg-[#B34B25] cursor-pointer"
+                className="px-3 py-1 rounded-[2px] bg-[#C85A32] text-white text-xs flex items-center gap-1 hover:bg-[#B34B25] cursor-pointer"
               >
-                {copiedSql ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                {copiedSql ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copiedSql ? 'Disalin!' : 'Salin SQL'}</span>
               </button>
             </div>
-            <pre className="font-mono text-[11px] p-2.5 rounded-lg bg-black/40 overflow-x-auto max-h-36 scrollbar-thin text-amber-200/90">
+            <pre className="font-mono text-xs p-2.5 rounded-[2px] bg-black/40 overflow-x-auto max-h-36 scrollbar-thin text-amber-200/90">
               {sqlSnippet}
             </pre>
           </div>
@@ -339,7 +339,7 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
         {/* Modal Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
           {filteredLogs.length === 0 ? (
-            <div className="p-10 text-center border border-dashed border-[#E0D7CB] dark:border-[#38312B] rounded-2xl text-xs text-[#8F8275]">
+            <div className="p-10 text-center border border-dashed border-[#D8CEC1] dark:border-[#38312B] rounded-[2px] text-sm text-[#8F8275]">
               {isId
                 ? 'Belum ada catatan pembaruan untuk kategori ini.'
                 : 'No update notes available for this category.'}
@@ -355,55 +355,54 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
               return (
                 <article
                   key={item.id}
-                  className="p-4 sm:p-5 rounded-2xl border border-[#E5DDD2] dark:border-[#332B25] bg-[#FFFDF9] dark:bg-[#1E1915] shadow-xs hover:border-[#C85A32]/30 transition-all space-y-3"
+                  className="p-4 sm:p-5 rounded-[2px] border border-[#D8CEC1] dark:border-[#332B25] bg-[#FFFDF9] dark:bg-[#1E1915] hover:border-[#C85A32]/50 transition-all space-y-3"
                 >
                   {/* Top Meta row */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-[#C85A32]/10 text-[#C85A32] border border-[#C85A32]/20">
+                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-[2px] bg-[#C85A32]/10 text-[#C85A32] border border-[#C85A32]/30">
                         {item.version}
                       </span>
                       <span
-                        className={`text-xs px-2 py-0.5 rounded-md border font-medium flex items-center gap-1 ${meta.badgeClass}`}
+                        className={`text-xs px-2 py-0.5 rounded-[2px] border font-medium flex items-center gap-1 ${meta.badgeClass}`}
                       >
-                        <CategoryIcon className="w-3 h-3" />
+                        <CategoryIcon className="w-3.5 h-3.5" />
                         <span>{meta.label}</span>
                       </span>
                     </div>
 
                     <div className="flex items-center gap-2 text-xs text-[#8F8275] font-mono">
                       <Calendar className="w-3.5 h-3.5 text-[#8F8275]" />
-                      <span>{new Date(item.date).toLocaleDateString(isId ? 'id-ID' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                      <span>{new Date(item.date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
                     </div>
                   </div>
 
                   {/* Title & Author */}
                   <div>
-                    <h3 className="font-serif text-base sm:text-lg font-bold text-[#2B241E] dark:text-[#EFE9E2] leading-snug">
+                    <h3 className="text-lg font-bold text-[#2B241E] dark:text-[#EFE9E2] leading-snug">
                       {item.title}
                     </h3>
-                    <div className="text-[11px] text-[#8F8275] dark:text-[#7A7067] mt-0.5">
+                    <div className="text-xs text-[#8F8275] dark:text-[#7A7067] mt-0.5">
                       {item.authorName || 'Mike Rafael (Primary Admin)'}
                     </div>
                   </div>
 
                   {/* Description / Content Body */}
-                  <div className="text-xs sm:text-sm text-[#4E4339] dark:text-[#C5B8AA] leading-relaxed whitespace-pre-line border-l-2 border-[#C85A32]/30 pl-3 py-0.5">
+                  <div className="text-sm text-[#4E4339] dark:text-[#C5B8AA] leading-relaxed whitespace-pre-line border-l-2 border-[#C85A32]/35 pl-3 py-0.5">
                     {item.description}
                   </div>
 
-                  {/* Footer Row: Like Button & Admin Action Buttons */}
+                  {/* Footer Row */}
                   <div className="pt-2 border-t border-[#EFE8DD] dark:border-[#2C241F] flex items-center justify-between gap-3">
-                    {/* Interactive Like Button */}
                     <button
                       type="button"
                       onClick={() => onToggleLike(item.id, userIdentifier)}
-                      className={`px-3 py-1.5 rounded-xl border flex items-center gap-2 text-xs font-semibold transition-all cursor-pointer active:scale-95 touch-manipulation ${
+                      className={`px-3 py-1.5 rounded-[2px] border flex items-center gap-2 text-sm font-semibold transition-all cursor-pointer active:scale-95 touch-manipulation ${
                         hasLiked
-                          ? 'bg-rose-500/15 border-rose-500/30 text-rose-600 dark:text-rose-400 shadow-xs'
-                          : 'bg-[#FAF7F2] dark:bg-[#161311] border-[#E0D7CB] dark:border-[#38312B] text-[#6F645A] dark:text-[#A89C90] hover:text-rose-600 hover:border-rose-400'
+                          ? 'bg-rose-500/15 border-rose-500/40 text-rose-600 dark:text-rose-400'
+                          : 'bg-[#FAF7F2] dark:bg-[#161311] border-[#D8CEC1] dark:border-[#38312B] text-[#6F645A] dark:text-[#A89C90] hover:text-rose-600 hover:border-rose-400'
                       }`}
-                      title={hasLiked ? (isId ? 'Batalkan suka' : 'Unlike') : (isId ? 'Beri suka' : 'Like')}
+                      title={hasLiked ? 'Batalkan suka' : 'Beri suka'}
                     >
                       <Heart
                         className={`w-4 h-4 transition-transform ${
@@ -412,32 +411,29 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
                       />
                       <span>
                         {item.likesCount}{' '}
-                        <span className="font-normal text-[11px]">
-                          {isId ? 'Suka' : 'Likes'}
-                        </span>
+                        <span className="font-normal text-xs">Suka</span>
                       </span>
                     </button>
 
-                    {/* Admin Actions */}
                     {isPrimaryAdmin && (
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => handleOpenEditForm(item)}
-                          className="min-h-[40px] min-w-[40px] px-2.5 py-1.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#161311] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] text-xs text-[#594E44] dark:text-[#C5B8AA] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                          title={isId ? 'Edit Catatan' : 'Edit Note'}
+                          className="min-h-[40px] min-w-[40px] px-3 py-1.5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#161311] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] text-xs font-medium text-[#594E44] dark:text-[#C5B8AA] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                          title="Edit Catatan"
                         >
                           <Edit2 className="w-3.5 h-3.5 text-[#8F8275]" />
-                          <span className="hidden sm:inline">{isId ? 'Edit' : 'Edit'}</span>
+                          <span className="hidden sm:inline">Edit</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => setDeletionCandidate(item)}
-                          className="min-h-[40px] min-w-[40px] px-2.5 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/40 bg-rose-50/50 dark:bg-rose-950/20 hover:bg-rose-100 text-xs text-rose-600 dark:text-rose-400 flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                          title={isId ? 'Hapus Catatan' : 'Delete Note'}
+                          className="min-h-[40px] min-w-[40px] px-3 py-1.5 rounded-[2px] border border-rose-300 dark:border-rose-900/50 bg-rose-50/50 dark:bg-rose-950/20 hover:bg-rose-100 text-xs font-medium text-rose-600 dark:text-rose-400 flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                          title="Hapus Catatan"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">{isId ? 'Hapus' : 'Delete'}</span>
+                          <span className="hidden sm:inline">Hapus</span>
                         </button>
                       </div>
                     )}
@@ -449,38 +445,30 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
         </div>
 
         {/* Modal Footer */}
-        <div className="p-3 sm:p-4 border-t border-[#E5DDD2] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#201B17] flex items-center justify-between text-xs text-[#8F8275]">
-          <span>
-            {isId ? 'Pembaruan otomatis dari Notome Team' : 'Official updates from Notome Team'}
-          </span>
+        <div className="p-3 sm:p-4 border-t border-[#E5DDD2] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#201B17] flex items-center justify-between text-xs sm:text-sm text-[#8F8275]">
+          <span>Pembaruan resmi dari Tim Notome</span>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 rounded-lg bg-[#EFE8DD] dark:bg-[#2E2822] text-[#2D2823] dark:text-[#EAE3DA] font-medium hover:bg-[#E5DDD2] cursor-pointer transition-colors"
+            className="px-4 py-2 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#EFE8DD] dark:bg-[#2E2822] text-[#2D2823] dark:text-[#EAE3DA] font-semibold hover:bg-[#E5DDD2] cursor-pointer transition-colors"
           >
-            {isId ? 'Tutup' : 'Close'}
+            Tutup
           </button>
         </div>
       </div>
 
-      {/* SUB-MODAL 1: ADD / EDIT FORM MODAL (ADAPTIVE SHEET -> DESKTOP DIALOG) */}
+      {/* SUB-MODAL 1: ADD / EDIT FORM MODAL */}
       {isFormOpen && (
-        <div className="fixed inset-0 z-60 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-[#FAF7F2] dark:bg-[#1A1613] text-[#2D2823] dark:text-[#EAE3DA] rounded-t-3xl sm:rounded-2xl border border-[#E5DDD2] dark:border-[#38312B] shadow-2xl sm:max-w-2xl w-full max-h-[92vh] overflow-hidden flex flex-col">
+        <div className="fixed inset-0 z-60 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-[#FAF7F2] dark:bg-[#1A1613] text-[#2D2823] dark:text-[#EAE3DA] rounded-[2px] border border-[#D8CEC1] dark:border-[#3D352E] shadow-2xl max-w-2xl w-full max-h-[92vh] overflow-hidden flex flex-col">
             <div className="p-4 sm:p-5 border-b border-[#E5DDD2] dark:border-[#38312B] flex items-center justify-between bg-[#FFFDF9] dark:bg-[#201B17]">
-              <h3 className="font-serif text-base sm:text-lg font-bold text-[#2B241E] dark:text-[#EFE9E2]">
-                {editingLogId
-                  ? isId
-                    ? 'Edit Catatan Pembaruan'
-                    : 'Edit Update Log'
-                  : isId
-                  ? 'Tambah Catatan Pembaruan Baru'
-                  : 'Add New Update Log'}
+              <h3 className="text-lg font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+                {editingLogId ? 'Edit Catatan Pembaruan' : 'Tambah Catatan Pembaruan Baru'}
               </h3>
               <button
                 type="button"
                 onClick={() => setIsFormOpen(false)}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#8F8275] hover:text-[#2D2823] dark:hover:text-[#EAE3DA] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] cursor-pointer"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-[2px] text-[#8F8275] hover:text-[#2D2823] dark:hover:text-[#EAE3DA] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -488,93 +476,81 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
 
             <form onSubmit={handleSubmitForm} className="p-4 sm:p-6 space-y-4 overflow-y-auto">
               {formError && (
-                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/40 text-rose-800 dark:text-rose-200 text-xs flex items-center gap-2">
+                <div className="p-3 rounded-[2px] bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-900/50 text-rose-800 dark:text-rose-200 text-sm flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
                   <span>{formError}</span>
                 </div>
               )}
 
-              {/* Title */}
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA]">
-                  {isId ? 'Judul Pembaruan / Rencana' : 'Update Title'}
+              <div className="space-y-1.5">
+                <label className="text-sm font-semibold text-[#594E44] dark:text-[#C5B8AA]">
+                  Judul Pembaruan / Rencana
                 </label>
                 <input
                   type="text"
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder={
-                    isId
-                      ? 'Contoh: Perbaikan Responsif & Keamanan Hapus Data'
-                      : 'E.g., Responsive Header & Delete Protection'
-                  }
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#C85A32]"
+                  placeholder="Contoh: Perbaikan Responsif & Keamanan Hapus Data"
+                  className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#C85A32]"
                 />
               </div>
 
-              {/* Version & Date */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA]">
-                    {isId ? 'Nomor Versi / Label' : 'Version / Label'}
+                <div className="space-y-1.5">
+                  <label className="text-sm font-semibold text-[#594E44] dark:text-[#C5B8AA]">
+                    Nomor Versi / Label
                   </label>
                   <input
                     type="text"
                     value={version}
                     onChange={(e) => setVersion(e.target.value)}
                     placeholder="v1.3.0 / Roadmap"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm font-mono focus:outline-hidden focus:border-[#C85A32]"
+                    className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm font-mono focus:outline-hidden focus:border-[#C85A32]"
                   />
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA]">
-                    {isId ? 'Tanggal' : 'Date'}
+                <div className="space-y-1.5">
+                  <label className="text-sm font-semibold text-[#594E44] dark:text-[#C5B8AA]">
+                    Tanggal
                   </label>
                   <input
                     type="date"
                     required
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#C85A32]"
+                    className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#C85A32]"
                   />
                 </div>
               </div>
 
-              {/* Category */}
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA]">
-                  {isId ? 'Kategori Pembaruan' : 'Category'}
+              <div className="space-y-1.5">
+                <label className="text-sm font-semibold text-[#594E44] dark:text-[#C5B8AA]">
+                  Kategori Pembaruan
                 </label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value as UpdateLogCategory)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#C85A32]"
+                  className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#C85A32]"
                 >
-                  <option value="fitur_baru">{isId ? '🚀 Fitur Baru' : '🚀 New Feature'}</option>
-                  <option value="peningkatan">{isId ? '⚡ Peningkatan' : '⚡ Improvement'}</option>
-                  <option value="perbaikan">{isId ? '🛠️ Perbaikan Bug' : '🛠️ Bug Fix'}</option>
-                  <option value="rencana">{isId ? '📌 Rencana Roadmap' : '📌 Roadmap Plan'}</option>
+                  <option value="fitur_baru">Fitur Baru</option>
+                  <option value="peningkatan">Peningkatan</option>
+                  <option value="perbaikan">Perbaikan Bug</option>
+                  <option value="rencana">Rencana Roadmap</option>
                 </select>
               </div>
 
-              {/* Description */}
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA]">
-                  {isId ? 'Rincian Penjelasan (Mendukung Multi-Baris)' : 'Description (Multi-line)'}
+              <div className="space-y-1.5">
+                <label className="text-sm font-semibold text-[#594E44] dark:text-[#C5B8AA]">
+                  Rincian Penjelasan (Mendukung Multi-Baris)
                 </label>
                 <textarea
                   rows={5}
                   required
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder={
-                    isId
-                      ? '• Detail poin pembaruan...\n• Apa saja yang diperbaiki...\n• Manfaat untuk anggota...'
-                      : '• Key update points...\n• What has been improved...'
-                  }
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm leading-relaxed focus:outline-hidden focus:border-[#C85A32]"
+                  placeholder={'• Detail poin pembaruan...\n• Apa saja yang diperbaiki...\n• Manfaat untuk anggota...'}
+                  className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm leading-relaxed focus:outline-hidden focus:border-[#C85A32]"
                 />
               </div>
 
@@ -582,22 +558,16 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
                 <button
                   type="button"
                   onClick={() => setIsFormOpen(false)}
-                  className="min-h-[44px] px-4 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-medium hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] cursor-pointer"
+                  className="min-h-[44px] px-4 py-2 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] text-sm font-medium hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] cursor-pointer"
                 >
-                  {isId ? 'Batal' : 'Cancel'}
+                  Batal
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="min-h-[44px] px-5 py-2 rounded-xl bg-[#C85A32] text-white text-xs sm:text-sm font-semibold hover:bg-[#B34B25] shadow-xs cursor-pointer disabled:opacity-50"
+                  className="min-h-[44px] px-5 py-2 rounded-[2px] border border-[#A84824] bg-[#C85A32] text-white text-sm font-semibold hover:bg-[#B34B25] cursor-pointer disabled:opacity-50"
                 >
-                  {submitting
-                    ? isId
-                      ? 'Menyimpan...'
-                      : 'Saving...'
-                    : isId
-                    ? 'Simpan Pembaruan'
-                    : 'Save Update'}
+                  {submitting ? 'Menyimpan...' : 'Simpan Pembaruan'}
                 </button>
               </div>
             </form>
@@ -607,16 +577,15 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
 
       {/* SUB-MODAL 2: SIMPLE CENTERED DELETE CONFIRMATION DIALOG */}
       {deletionCandidate && (
-        <div className="fixed inset-0 z-70 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-[#FAF7F2] dark:bg-[#1A1613] text-[#2D2823] dark:text-[#EAE3DA] rounded-t-3xl sm:rounded-2xl border border-[#E5DDD2] dark:border-[#38312B] shadow-2xl sm:max-w-md w-full p-5 sm:p-6 space-y-4">
-            <div className="w-10 h-1 rounded-full bg-[#DED4C7] dark:bg-[#3A332C] mx-auto mb-1 sm:hidden" />
+        <div className="fixed inset-0 z-70 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-[#FAF7F2] dark:bg-[#1A1613] text-[#2D2823] dark:text-[#EAE3DA] rounded-[2px] border border-[#D8CEC1] dark:border-[#3D352E] shadow-2xl max-w-md w-full p-5 sm:p-6 space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-600 shrink-0">
+              <div className="w-10 h-10 rounded-[2px] bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-600 shrink-0">
                 <Trash2 className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <h4 className="font-serif font-bold text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2]">
-                  {isId ? 'Hapus Catatan Pembaruan?' : 'Delete Update Log?'}
+                <h4 className="font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
+                  Hapus Catatan Pembaruan?
                 </h4>
                 <p className="text-xs text-[#8F8275] dark:text-[#7A7067] mt-0.5 truncate">
                   {deletionCandidate.title}
@@ -624,26 +593,24 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
               </div>
             </div>
 
-            <p className="text-xs text-[#594E44] dark:text-[#C5B8AA] leading-relaxed">
-              {isId
-                ? 'Catatan pembaruan ini akan dihapus dari riwayat publik anggota.'
-                : 'This update note will be removed from the public changelog.'}
+            <p className="text-sm text-[#594E44] dark:text-[#C5B8AA] leading-relaxed">
+              Catatan pembaruan ini akan dihapus dari riwayat publik anggota.
             </p>
 
             <div className="flex items-center justify-end gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={() => setDeletionCandidate(null)}
-                className="min-h-[44px] px-4 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] text-xs font-medium hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] cursor-pointer"
+                className="min-h-[44px] px-4 py-2 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] text-sm font-medium hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] cursor-pointer"
               >
-                {isId ? 'Batal' : 'Cancel'}
+                Batal
               </button>
               <button
                 type="button"
                 onClick={handleConfirmDelete}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 shadow-xs cursor-pointer"
+                className="min-h-[44px] px-4 py-2 rounded-[2px] border border-rose-700 bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700 cursor-pointer"
               >
-                {isId ? 'Hapus Sekarang' : 'Delete Now'}
+                Hapus Sekarang
               </button>
             </div>
           </div>

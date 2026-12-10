@@ -76,7 +76,7 @@ export const DreamModal: React.FC<DreamModalProps> = ({
       .filter(Boolean);
 
     onSave({
-      title: title.trim() || (language === 'id' ? 'Mimpi Pagi Ini' : 'Morning Dream'),
+      title: title.trim() || 'Mimpi Pagi Ini',
       description: description.trim(),
       date,
       wakeTime,
@@ -106,7 +106,7 @@ export const DreamModal: React.FC<DreamModalProps> = ({
       maxWidthClass="md:max-w-2xl"
       title={initialDream ? t.modalTitleEdit : t.modalTitleAdd}
       icon={
-        <div className="w-8 h-8 rounded-lg bg-[#6366F1]/15 text-[#6366F1] flex items-center justify-center">
+        <div className="w-8 h-8 rounded-[2px] bg-[#6366F1]/15 text-[#6366F1] flex items-center justify-center">
           <MoonStar className="w-4 h-4" />
         </div>
       }
@@ -115,13 +115,13 @@ export const DreamModal: React.FC<DreamModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-[2px] text-xs sm:text-sm font-medium text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
           >
             {t.modalCancel}
           </button>
           <button
             type="submit"
-            className="min-h-[44px] px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#6366F1] hover:bg-[#4F46E5] text-white shadow-xs active:scale-95 transition-all cursor-pointer"
+            className="min-h-[44px] px-5 py-2 rounded-[2px] text-xs sm:text-sm font-semibold bg-[#6366F1] hover:bg-[#4F46E5] text-white shadow-xs active:scale-95 transition-all cursor-pointer"
           >
             {t.modalSave}
           </button>
@@ -140,7 +140,7 @@ export const DreamModal: React.FC<DreamModalProps> = ({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={t.modalDreamTitlePlaceholder}
-            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30 font-medium"
+            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30 font-medium"
           />
         </div>
 
@@ -155,7 +155,7 @@ export const DreamModal: React.FC<DreamModalProps> = ({
               required
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30"
             />
           </div>
           <div>
@@ -166,7 +166,7 @@ export const DreamModal: React.FC<DreamModalProps> = ({
               type="time"
               value={wakeTime}
               onChange={(e) => setWakeTime(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30"
             />
           </div>
         </div>
@@ -185,7 +185,7 @@ export const DreamModal: React.FC<DreamModalProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => setEmotion(item.id)}
-                  className={`min-h-[44px] flex items-center gap-2 p-2.5 rounded-xl border transition-all text-xs font-semibold cursor-pointer text-left ${
+                  className={`min-h-[44px] flex items-center gap-2 p-2.5 rounded-[2px] border transition-all text-xs font-semibold cursor-pointer text-left ${
                     isSelected
                       ? `${item.color} shadow-xs ring-1 ring-current`
                       : 'border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#6F645A] dark:text-[#A89C90] hover:bg-[#F4ECE3] dark:hover:bg-[#201B17]'
@@ -210,12 +210,12 @@ export const DreamModal: React.FC<DreamModalProps> = ({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder={t.modalStoryPlaceholder}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30 leading-relaxed font-sans"
+            className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30 leading-relaxed font-sans"
           />
         </div>
 
         {/* Clarity & Lucidity Sliders */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3.5 rounded-xl border border-[#E0D7CB] dark:border-[#332C26] bg-[#FAF7F2]/60 dark:bg-[#14110F]/60">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#332C26] bg-[#FAF7F2]/60 dark:bg-[#14110F]/60">
           {/* Visual Clarity */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
@@ -265,38 +265,38 @@ export const DreamModal: React.FC<DreamModalProps> = ({
               onChange={(e) => setLucidityScore(Number(e.target.value))}
               className="w-full accent-[#6366F1] cursor-pointer mt-2"
             />
-            <div className="flex justify-between text-[10px] text-[#8F8275] font-mono mt-1">
-              <span>1 (Tidur biasa)</span>
-              <span>3 (Semi-sadar)</span>
-              <span>5 (Full Lucid)</span>
+            <div className="flex justify-between text-xs text-[#8F8275] font-mono mt-1">
+              <span>1 (Biasa)</span>
+              <span>3 (Semi)</span>
+              <span>5 (Lucid)</span>
             </div>
           </div>
         </div>
 
         {/* Checkboxes: Recurring & Nightmare */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <label className="min-h-[44px] flex items-center gap-2.5 p-2.5 rounded-xl border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] cursor-pointer hover:border-[#6366F1]/50 transition-colors">
+          <label className="min-h-[44px] flex items-center gap-2.5 p-2.5 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] cursor-pointer hover:border-[#6366F1]/50 transition-colors">
             <input
               type="checkbox"
               checked={isRecurring}
               onChange={(e) => setIsRecurring(e.target.checked)}
-              className="rounded text-[#6366F1] focus:ring-[#6366F1] w-4 h-4"
+              className="rounded-[2px] text-[#6366F1] focus:ring-[#6366F1] w-4 h-4"
             />
             <RefreshCw className={`w-4 h-4 ${isRecurring ? 'text-[#6366F1]' : 'text-[#7B6F63]'}`} />
-            <span className="text-xs font-medium text-[#2B241E] dark:text-[#EFE9E2] select-none">
+            <span className="text-xs sm:text-sm font-medium text-[#2B241E] dark:text-[#EFE9E2] select-none">
               {t.modalIsRecurring}
             </span>
           </label>
 
-          <label className="min-h-[44px] flex items-center gap-2.5 p-2.5 rounded-xl border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] cursor-pointer hover:border-rose-500/50 transition-colors">
+          <label className="min-h-[44px] flex items-center gap-2.5 p-2.5 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] cursor-pointer hover:border-rose-500/50 transition-colors">
             <input
               type="checkbox"
               checked={isNightmare}
               onChange={(e) => setIsNightmare(e.target.checked)}
-              className="rounded text-rose-600 focus:ring-rose-500 w-4 h-4"
+              className="rounded-[2px] text-rose-600 focus:ring-rose-500 w-4 h-4"
             />
             <AlertCircle className={`w-4 h-4 ${isNightmare ? 'text-rose-600' : 'text-[#7B6F63]'}`} />
-            <span className="text-xs font-medium text-[#2B241E] dark:text-[#EFE9E2] select-none">
+            <span className="text-xs sm:text-sm font-medium text-[#2B241E] dark:text-[#EFE9E2] select-none">
               {t.modalIsNightmare}
             </span>
           </label>
@@ -312,7 +312,7 @@ export const DreamModal: React.FC<DreamModalProps> = ({
             value={tagsInput}
             onChange={(e) => setTagsInput(e.target.value)}
             placeholder="Terbang, Laut, Surealis, Lucid"
-            className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30"
+            className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30"
           />
         </div>
 
@@ -326,7 +326,7 @@ export const DreamModal: React.FC<DreamModalProps> = ({
             value={interpretationNotes}
             onChange={(e) => setInterpretationNotes(e.target.value)}
             placeholder={t.modalInterpretationPlaceholder}
-            className="w-full px-3.5 py-2 rounded-xl border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30 font-sans"
+            className="w-full px-3.5 py-2 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30 font-sans"
           />
         </div>
       </div>

@@ -17,12 +17,12 @@ interface DreamCardProps {
 
 const EMOTION_CONFIG: Record<
   DreamEmotion,
-  { labelId: string; labelEn: string; icon: React.ComponentType<{ className?: string }>; color: string }
+  { label: string; icon: React.ComponentType<{ className?: string }>; color: string }
 > = {
-  happy: { labelId: 'Gembira & Tenang', labelEn: 'Joyful & Peaceful', icon: Smile, color: 'text-amber-600 bg-amber-500/10 border-amber-300 dark:border-amber-900/50' },
-  neutral: { labelId: 'Datar & Netral', labelEn: 'Calm & Neutral', icon: Meh, color: 'text-blue-600 bg-blue-500/10 border-blue-300 dark:border-blue-900/50' },
-  sad: { labelId: 'Sedih & Melankolis', labelEn: 'Melancholic', icon: Frown, color: 'text-indigo-600 bg-indigo-500/10 border-indigo-300 dark:border-indigo-900/50' },
-  anxious: { labelId: 'Gelisah & Cemas', labelEn: 'Anxious & Uneasy', icon: AlertCircle, color: 'text-rose-600 bg-rose-500/10 border-rose-300 dark:border-rose-900/50' },
+  happy: { label: 'Gembira & Tenang', icon: Smile, color: 'text-amber-600 bg-amber-500/10 border-amber-300 dark:border-amber-900/50' },
+  neutral: { label: 'Datar & Netral', icon: Meh, color: 'text-blue-600 bg-blue-500/10 border-blue-300 dark:border-blue-900/50' },
+  sad: { label: 'Sedih & Melankolis', icon: Frown, color: 'text-indigo-600 bg-indigo-500/10 border-indigo-300 dark:border-indigo-900/50' },
+  anxious: { label: 'Gelisah & Cemas', icon: AlertCircle, color: 'text-rose-600 bg-rose-500/10 border-rose-300 dark:border-rose-900/50' },
 };
 
 export const DreamCard: React.FC<DreamCardProps> = ({
@@ -36,16 +36,17 @@ export const DreamCard: React.FC<DreamCardProps> = ({
 
   const emotionInfo = EMOTION_CONFIG[dream.emotion] || EMOTION_CONFIG.neutral;
   const EmotionIcon = emotionInfo.icon;
-  const emotionLabel = language === 'id' ? emotionInfo.labelId : emotionInfo.labelEn;
 
-  const formattedDate = new Date(dream.date).toLocaleDateString(
-    language === 'id' ? 'id-ID' : 'en-US',
-    { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }
-  );
+  const formattedDate = new Date(dream.date).toLocaleDateString('id-ID', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
 
   return (
     <div
-      className={`group relative flex flex-col justify-between p-6 sm:p-7 rounded-2xl border transition-all duration-200 bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs ${
+      className={`group relative flex flex-col justify-between p-6 sm:p-7 rounded-[2px] border transition-all duration-200 bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs ${
         dream.isNightmare
           ? 'border-rose-300/70 dark:border-rose-900/50'
           : dream.lucidityScore >= 3
@@ -59,15 +60,15 @@ export const DreamCard: React.FC<DreamCardProps> = ({
           <div className="flex flex-wrap items-center gap-2 text-xs">
             {/* Emotion Badge */}
             <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-semibold ${emotionInfo.color}`}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-[2px] border text-xs font-semibold ${emotionInfo.color}`}
             >
               <EmotionIcon className="w-3.5 h-3.5" />
-              <span>{emotionLabel}</span>
+              <span>{emotionInfo.label}</span>
             </span>
 
             {/* Recurring Tag */}
             {dream.isRecurring && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-sky-300 dark:border-sky-900/50 bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 text-xs font-semibold">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[2px] border border-sky-300 dark:border-sky-900/50 bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 text-xs font-semibold">
                 <RefreshCw className="w-3 h-3" />
                 <span>{t.recurringBadge}</span>
               </span>
@@ -75,7 +76,7 @@ export const DreamCard: React.FC<DreamCardProps> = ({
 
             {/* Nightmare Tag */}
             {dream.isNightmare && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-rose-300 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 text-xs font-semibold">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[2px] border border-rose-300 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 text-xs font-semibold">
                 <AlertCircle className="w-3 h-3" />
                 <span>{t.nightmareBadge}</span>
               </span>
@@ -87,7 +88,7 @@ export const DreamCard: React.FC<DreamCardProps> = ({
             <button
               type="button"
               onClick={() => onEdit(dream)}
-              className="p-2 rounded-xl text-[#8F8275] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
+              className="p-2 rounded-[2px] text-[#8F8275] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
               title="Edit"
             >
               <Edit3 className="w-4 h-4" />
@@ -95,8 +96,8 @@ export const DreamCard: React.FC<DreamCardProps> = ({
             <button
               type="button"
               onClick={() => onDelete(dream)}
-              className="p-2 rounded-xl text-[#8F8275] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
-              title="Delete"
+              className="p-2 rounded-[2px] text-[#8F8275] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+              title="Hapus"
             >
               <Trash2 className="w-4 h-4" />
             </button>
@@ -115,7 +116,7 @@ export const DreamCard: React.FC<DreamCardProps> = ({
         </div>
 
         {/* Dream Title */}
-        <h4 className="font-serif text-lg sm:text-xl font-bold text-[#2B241E] dark:text-[#EFE9E2] leading-snug tracking-tight mb-2.5">
+        <h4 className="text-lg sm:text-xl font-bold text-[#2B241E] dark:text-[#EFE9E2] leading-snug tracking-tight mb-2.5">
           {dream.title}
         </h4>
 
@@ -153,7 +154,7 @@ export const DreamCard: React.FC<DreamCardProps> = ({
           </div>
 
           {/* Clarity Stars */}
-          <div className="flex items-center gap-1" title={`${dream.clarityScore}/5 Visual Clarity`}>
+          <div className="flex items-center gap-1" title={`${dream.clarityScore}/5 Kejernihan Visual`}>
             {[1, 2, 3, 4, 5].map((star) => (
               <Star
                 key={star}
@@ -173,13 +174,13 @@ export const DreamCard: React.FC<DreamCardProps> = ({
             <button
               type="button"
               onClick={() => setShowInterpretation((v) => !v)}
-              className="w-full flex items-center justify-between text-[11px] font-semibold text-[#6366F1] hover:text-[#4F46E5] transition-colors cursor-pointer"
+              className="w-full flex items-center justify-between text-xs font-semibold text-[#6366F1] hover:text-[#4F46E5] transition-colors cursor-pointer"
             >
-              <span>{language === 'id' ? 'Catatan Interpretasi Pribadi' : 'Personal Interpretation'}</span>
+              <span>Catatan Interpretasi Pribadi</span>
               {showInterpretation ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
             {showInterpretation && (
-              <p className="mt-1.5 text-xs text-[#594E44] dark:text-[#C5B8AA] bg-[#FAF7F2] dark:bg-[#14110F] p-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#332C26] leading-relaxed italic">
+              <p className="mt-1.5 text-xs sm:text-sm text-[#594E44] dark:text-[#C5B8AA] bg-[#FAF7F2] dark:bg-[#14110F] p-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#332C26] leading-relaxed italic">
                 "{dream.interpretationNotes}"
               </p>
             )}

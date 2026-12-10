@@ -26,10 +26,7 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
   petId,
   petName,
   initialMedication,
-  language = 'id',
 }) => {
-  const isId = language === 'id';
-
   const [name, setName] = useState('');
   const [dosage, setDosage] = useState('');
   const [frequency, setFrequency] = useState('');
@@ -50,8 +47,8 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
       setNotes(initialMedication.notes || '');
     } else {
       setName('');
-      setDosage('1 unit');
-      setFrequency('Daily');
+      setDosage('1 tablet');
+      setFrequency('1x sehari');
       setStartDate(new Date().toISOString().slice(0, 10));
       setEndDate('');
       setIsActive(true);
@@ -63,15 +60,15 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      setError(isId ? 'Nama obat atau suplemen wajib diisi.' : 'Medication or supplement name is required.');
+      setError('Nama obat atau suplemen wajib diisi.');
       return;
     }
 
     onSave({
       petId,
       name: name.trim(),
-      dosage: dosage.trim() || '1 unit',
-      frequency: frequency.trim() || 'Daily',
+      dosage: dosage.trim() || '1 tablet',
+      frequency: frequency.trim() || '1x sehari',
       startDate: startDate || new Date().toISOString().slice(0, 10),
       endDate: endDate || undefined,
       isActive,
@@ -80,73 +77,54 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
     onClose();
   };
 
-  const frequencyPresets = isId
-    ? [
-        { label: '1x Sehari', val: '1x sehari' },
-        { label: '2x Sehari', val: '2x sehari' },
-        { label: 'Bulanan', val: 'Bulanan (Monthly)' },
-        { label: 'Jika Perlu', val: 'Sesuai kebutuhan' },
-      ]
-    : [
-        { label: 'Once Daily', val: 'Once daily' },
-        { label: 'Twice Daily', val: 'Twice daily' },
-        { label: 'Monthly', val: 'Monthly' },
-        { label: 'As Needed', val: 'As needed' },
-      ];
+  const frequencyPresets = [
+    { label: '1x Sehari', val: '1x sehari' },
+    { label: '2x Sehari', val: '2x sehari' },
+    { label: 'Bulanan', val: 'Bulanan' },
+    { label: 'Jika Perlu', val: 'Sesuai kebutuhan' },
+  ];
 
-  const dosagePresets = isId
-    ? ['1 tablet', '1 tetes', '2 ml sirup', '1 kunyah']
-    : ['1 chewable', '1 drop', '2 ml liquid', '1 tablet'];
+  const dosagePresets = ['1 tablet', '1 tetes', '2 ml sirup', '1 kunyah'];
 
   const modalTitle = initialMedication
-    ? isId
-      ? 'Edit Resep & Suplemen'
-      : 'Edit Medication / Supplement'
-    : isId
-    ? 'Catat Obat / Suplemen Baru'
-    : 'Add Medication / Supplement';
+    ? 'Edit Resep & Suplemen'
+    : 'Catat Obat / Suplemen Baru';
 
   return (
     <AdaptiveModalShell
       isOpen={isOpen}
       onClose={onClose}
       title={modalTitle}
-      subtitle={isId ? `Untuk ${petName}` : `For ${petName}`}
+      subtitle={`Untuk ${petName}`}
       icon={
-        <div className="w-9 h-9 rounded-xl bg-[#A86438]/15 text-[#A86438] flex items-center justify-center">
+        <div className="w-9 h-9 rounded-[2px] bg-[#A86438]/15 text-[#A86438] flex items-center justify-center">
           <Pill className="w-4.5 h-4.5" />
         </div>
       }
       maxWidthClass="md:max-w-2xl"
-      closeLabel={isId ? 'Tutup' : 'Close'}
+      closeLabel="Tutup"
       onSubmit={handleSubmit}
       footer={
         <div className="flex items-center justify-end gap-2.5">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-4 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-semibold hover:bg-[#EAE2D8] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-semibold hover:bg-[#EAE2D8] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
           >
-            {isId ? 'Batal' : 'Cancel'}
+            Batal
           </button>
           <button
             type="submit"
-            className="min-h-[44px] px-5 py-2 rounded-xl bg-[#A86438] hover:bg-[#92542B] text-white text-xs sm:text-sm font-semibold transition-all shadow-xs active:scale-95 cursor-pointer"
+            className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#A86438] hover:bg-[#92542B] text-white text-xs sm:text-sm font-semibold transition-all shadow-xs active:scale-95 cursor-pointer"
           >
-            {initialMedication
-              ? isId
-                ? 'Simpan Perubahan'
-                : 'Update Prescription'
-              : isId
-              ? 'Simpan Resep'
-              : 'Save Medication'}
+            {initialMedication ? 'Simpan Perubahan' : 'Simpan Resep'}
           </button>
         </div>
       }
     >
       <div className="space-y-4">
         {error && (
-          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/40 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
+          <div className="p-3 rounded-[2px] bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/40 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -155,18 +133,18 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
         {/* Medication Name */}
         <div>
           <label className="block text-xs font-semibold uppercase tracking-wider text-[#6F645A] dark:text-[#A89C90] mb-1.5">
-            {isId ? 'Nama Obat / Vitamin / Suplemen *' : 'Medication or Supplement Name *'}
+            Nama Obat / Vitamin / Suplemen *
           </label>
           <input
             type="text"
             required
-            placeholder={isId ? 'cth: NexGard Spectra, Probiotik Kucing, Omega-3' : 'e.g. NexGard Spectra, Probiotics, Omega-3 Oil'}
+            placeholder="cth: NexGard Spectra, Probiotik Kucing, Omega-3"
             value={name}
             onChange={(e) => {
               setName(e.target.value);
               if (error) setError(null);
             }}
-            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#A86438] focus:ring-1 focus:ring-[#A86438] transition-all"
+            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#A86438] focus:ring-1 focus:ring-[#A86438] transition-all"
           />
         </div>
 
@@ -175,15 +153,15 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
           {/* Dosage */}
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-[#6F645A] dark:text-[#A89C90] mb-1.5">
-              {isId ? 'Dosis *' : 'Dosage *'}
+              Dosis *
             </label>
             <input
               type="text"
               required
-              placeholder={isId ? 'cth: 1 butir kunyah, 2 tetes' : 'e.g. 1 chewable, 2 drops'}
+              placeholder="cth: 1 butir kunyah, 2 tetes"
               value={dosage}
               onChange={(e) => setDosage(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#A86438] focus:ring-1 focus:ring-[#A86438] transition-all"
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#A86438] focus:ring-1 focus:ring-[#A86438] transition-all"
             />
             <div className="flex flex-wrap gap-1.5 mt-2">
               {dosagePresets.map((preset) => (
@@ -191,7 +169,7 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
                   key={preset}
                   type="button"
                   onClick={() => setDosage(preset)}
-                  className="text-[11px] px-2.5 py-1 rounded-md bg-[#ECE4D8] dark:bg-[#2B241E] text-[#6F645A] dark:text-[#B3A698] hover:bg-[#A86438]/20 hover:text-[#A86438] transition-colors cursor-pointer"
+                  className="text-xs px-2.5 py-1 rounded-[2px] bg-[#ECE4D8] dark:bg-[#2B241E] text-[#6F645A] dark:text-[#B3A698] hover:bg-[#A86438]/20 hover:text-[#A86438] transition-colors cursor-pointer"
                 >
                   {preset}
                 </button>
@@ -202,15 +180,15 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
           {/* Frequency */}
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-[#6F645A] dark:text-[#A89C90] mb-1.5">
-              {isId ? 'Frekuensi Pemberian *' : 'Frequency *'}
+              Frekuensi Pemberian *
             </label>
             <input
               type="text"
               required
-              placeholder={isId ? 'cth: 1x sehari, Bulanan' : 'e.g. Daily morning, Monthly'}
+              placeholder="cth: 1x sehari, Bulanan"
               value={frequency}
               onChange={(e) => setFrequency(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#A86438] focus:ring-1 focus:ring-[#A86438] transition-all"
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#A86438] focus:ring-1 focus:ring-[#A86438] transition-all"
             />
             <div className="flex flex-wrap gap-1.5 mt-2">
               {frequencyPresets.map((preset) => (
@@ -218,7 +196,7 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
                   key={preset.val}
                   type="button"
                   onClick={() => setFrequency(preset.val)}
-                  className="text-[11px] px-2.5 py-1 rounded-md bg-[#ECE4D8] dark:bg-[#2B241E] text-[#6F645A] dark:text-[#B3A698] hover:bg-[#A86438]/20 hover:text-[#A86438] transition-colors cursor-pointer"
+                  className="text-xs px-2.5 py-1 rounded-[2px] bg-[#ECE4D8] dark:bg-[#2B241E] text-[#6F645A] dark:text-[#B3A698] hover:bg-[#A86438]/20 hover:text-[#A86438] transition-colors cursor-pointer"
                 >
                   {preset.label}
                 </button>
@@ -231,58 +209,54 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-[#6F645A] dark:text-[#A89C90] mb-1.5">
-              {isId ? 'Mulai Konsumsi' : 'Start Date'}
+              Mulai Konsumsi
             </label>
             <input
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm font-mono focus:outline-hidden focus:border-[#A86438]"
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm font-mono focus:outline-hidden focus:border-[#A86438]"
             />
           </div>
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-[#6F645A] dark:text-[#A89C90] mb-1.5">
-              {isId ? 'Selesai / Hingga (Opsional)' : 'End Date (Optional)'}
+              Selesai / Hingga (Opsional)
             </label>
             <input
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm font-mono focus:outline-hidden focus:border-[#A86438]"
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm font-mono focus:outline-hidden focus:border-[#A86438]"
             />
           </div>
         </div>
 
-        {/* Active Status Toggle */}
-        <div className="flex items-center justify-between p-3.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#221C18]">
+        {/* Active Status Toggle (Sharp Rectangular) */}
+        <div className="flex items-center justify-between p-3.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#221C18]">
           <div className="flex items-center gap-2.5">
             <CheckCircle2 className={`w-4.5 h-4.5 ${isActive ? 'text-[#5B7A58]' : 'text-[#8F8275]'}`} />
             <div>
               <span className="text-xs sm:text-sm font-semibold">
-                {isId ? 'Status Rutinitas Aktif' : 'Active Medication Status'}
+                Status Rutinitas Aktif
               </span>
-              <p className="text-[11px] text-[#7B6F63] dark:text-[#9F9184]">
+              <p className="text-xs text-[#7B6F63] dark:text-[#9F9184]">
                 {isActive
-                  ? isId
-                    ? 'Saat ini masih rutin diberikan kepada hewan'
-                    : 'Currently being actively administered'
-                  : isId
-                  ? 'Resep sudah selesai atau dihentikan sementara'
-                  : 'Course completed or paused'}
+                  ? 'Saat ini masih rutin diberikan kepada hewan'
+                  : 'Resep sudah selesai atau dihentikan sementara'}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setIsActive(!isActive)}
-            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer shrink-0 ${
+            className={`relative inline-flex h-6 w-11 items-center rounded-[2px] transition-colors cursor-pointer shrink-0 ${
               isActive ? 'bg-[#5B7A58]' : 'bg-[#D5CBC0] dark:bg-[#3D352F]'
             }`}
             role="switch"
             aria-checked={isActive}
           >
             <span
-              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+              className={`inline-block h-4 w-4 transform rounded-[2px] bg-white transition-transform ${
                 isActive ? 'translate-x-6' : 'translate-x-1'
               }`}
             />
@@ -292,14 +266,14 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
         {/* Notes */}
         <div>
           <label className="block text-xs font-semibold uppercase tracking-wider text-[#6F645A] dark:text-[#A89C90] mb-1.5">
-            {isId ? 'Catatan Tambahan / Pantangan (Opsional)' : 'Special Instructions / Notes (Optional)'}
+            Catatan Tambahan / Pantangan (Opsional)
           </label>
           <textarea
             rows={2}
-            placeholder={isId ? 'cth: Berikan sesudah makan pagi bersama potongan daging/camilan basah.' : 'e.g. Administer with wet food in the morning.'}
+            placeholder="cth: Berikan sesudah makan pagi bersama potongan daging/camilan basah."
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#A86438] resize-none"
+            className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#A86438] resize-none"
           />
         </div>
       </div>

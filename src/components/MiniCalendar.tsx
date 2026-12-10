@@ -41,8 +41,8 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
   });
 
   const monthNames = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December',
+    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
   ];
 
   const handlePrevMonth = () => {
@@ -132,12 +132,12 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
   };
 
   return (
-    <div className={`rounded-xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-4 text-[#2D2823] dark:text-[#EAE3DA] ${className}`}>
+    <div className={`rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] p-4 text-[#2D2823] dark:text-[#EAE3DA] ${className}`}>
       {/* Header */}
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <CalendarIcon className="w-4 h-4 text-[#8C6D4F] dark:text-[#B59C82]" />
-          <span className="font-serif text-sm font-semibold tracking-wide">
+          <span className="text-base font-bold tracking-wide">
             {monthNames[currentMonth]} {currentYear}
           </span>
         </div>
@@ -145,23 +145,23 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
           <button
             type="button"
             onClick={handleGoToday}
-            className="text-[11px] font-medium px-2 py-1 rounded border border-[#E4DCDB] dark:border-[#352F2B] hover:bg-[#F4ECE4] dark:hover:bg-[#2A2420] transition-colors"
+            className="text-xs font-semibold px-2.5 py-1 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] hover:bg-[#F4ECE4] dark:hover:bg-[#2A2420] transition-colors cursor-pointer"
           >
-            Today
+            Hari Ini
           </button>
           <button
             type="button"
             onClick={handlePrevMonth}
-            aria-label="Previous month"
-            className="p-1 rounded hover:bg-[#F4ECE4] dark:hover:bg-[#2A2420] transition-colors text-[#6F645A] dark:text-[#A89C90]"
+            aria-label="Bulan sebelumnya"
+            className="p-1.5 rounded-[2px] border border-transparent hover:border-[#D8CEC1] dark:hover:border-[#38312B] hover:bg-[#F4ECE4] dark:hover:bg-[#2A2420] transition-colors text-[#6F645A] dark:text-[#A89C90] cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
           <button
             type="button"
             onClick={handleNextMonth}
-            aria-label="Next month"
-            className="p-1 rounded hover:bg-[#F4ECE4] dark:hover:bg-[#2A2420] transition-colors text-[#6F645A] dark:text-[#A89C90]"
+            aria-label="Bulan berikutnya"
+            className="p-1.5 rounded-[2px] border border-transparent hover:border-[#D8CEC1] dark:hover:border-[#38312B] hover:bg-[#F4ECE4] dark:hover:bg-[#2A2420] transition-colors text-[#6F645A] dark:text-[#A89C90] cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -170,8 +170,8 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
 
       {/* Day of Week headers */}
       <div className="grid grid-cols-7 text-center mb-1">
-        {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((d) => (
-          <div key={d} className="text-[11px] font-medium text-[#8F8275] dark:text-[#8E8074] py-1">
+        {['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map((d) => (
+          <div key={d} className="text-xs font-semibold text-[#8F8275] dark:text-[#8E8074] py-1">
             {d}
           </div>
         ))}
@@ -189,20 +189,20 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
               key={item.dateStr}
               type="button"
               onClick={() => onSelectDate(item.dateStr)}
-              className={`relative flex flex-col items-center justify-center h-8 rounded-lg text-xs font-mono tabular-nums transition-all ${
+              className={`relative flex flex-col items-center justify-center h-9 rounded-[2px] text-sm font-mono tabular-nums transition-all cursor-pointer ${
                 isSelected
-                  ? `${selectedBgColors[variant]} font-semibold shadow-xs`
+                  ? `${selectedBgColors[variant]} font-bold`
                   : item.isCurrentMonth
                   ? 'text-[#2D2823] dark:text-[#EAE3DA] hover:bg-[#F4ECE4] dark:hover:bg-[#2A2420]'
                   : 'text-[#BBB0A3] dark:text-[#5A5149] hover:bg-[#F4ECE4] dark:hover:bg-[#2A2420]'
-              } ${isToday && !isSelected ? 'ring-1 ring-[#8C6D4F] dark:ring-[#B59C82] font-semibold' : ''}`}
+              } ${isToday && !isSelected ? 'border border-[#8C6D4F] dark:border-[#B59C82] font-bold' : ''}`}
             >
               <span>{item.day}</span>
               {/* Highlight indicator */}
               {highlight && (
                 <span
                   style={{ backgroundColor: highlight.color }}
-                  className={`absolute bottom-1 w-1.5 h-1.5 rounded-full ${
+                  className={`absolute bottom-1 w-2 h-1 rounded-none ${
                     isSelected ? 'ring-1 ring-white' : ''
                   }`}
                   title={highlight.label}

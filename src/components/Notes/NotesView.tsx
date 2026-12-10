@@ -136,7 +136,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t.searchPlaceholder}
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-xs sm:text-sm text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#D97706]/30 transition-all"
+            className="w-full pl-10 pr-4 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-sm text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#D97706]/30 transition-all"
           />
         </div>
 
@@ -149,7 +149,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                 key={cat.id}
                 type="button"
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-colors touch-manipulation cursor-pointer shrink-0 ${
+                className={`px-3.5 py-2 rounded-[2px] text-xs sm:text-sm font-medium whitespace-nowrap transition-colors touch-manipulation cursor-pointer shrink-0 ${
                   isActive
                     ? 'bg-[#EFE8DD] dark:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] font-semibold shadow-xs'
                     : 'text-[#7B6F63] dark:text-[#9F9184] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#201B17]'
@@ -164,14 +164,14 @@ export const NotesView: React.FC<NotesViewProps> = ({
 
       {/* Main Grid View */}
       {filteredNotes.length === 0 ? (
-        <div className="text-center py-12 px-4 rounded-2xl border border-dashed border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9]/60 dark:bg-[#1C1815]/60">
-          <div className="w-12 h-12 mx-auto rounded-full bg-[#D97706]/10 text-[#D97706] flex items-center justify-center mb-3">
+        <div className="text-center py-12 px-4 rounded-[2px] border border-dashed border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9]/60 dark:bg-[#1C1815]/60">
+          <div className="w-12 h-12 mx-auto rounded-[2px] bg-[#D97706]/10 text-[#D97706] flex items-center justify-center mb-3">
             <BookOpen className="w-6 h-6" />
           </div>
-          <h4 className="font-serif text-base font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+          <h4 className="text-base sm:text-lg font-bold text-[#2B241E] dark:text-[#EFE9E2]">
             {searchQuery || selectedCategory !== 'all' ? t.noFilterResults : t.noNotes}
           </h4>
-          <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] mt-1 max-w-sm mx-auto">
+          <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] mt-1 max-w-sm mx-auto">
             {searchQuery || selectedCategory !== 'all'
               ? t.noFilterResultsDesc
               : t.noNotesDesc}
@@ -183,7 +183,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                 setSearchQuery('');
                 setSelectedCategory('all');
               }}
-              className="mt-4 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#EFE8DD] dark:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] hover:bg-[#E5DDD2] transition-colors cursor-pointer"
+              className="mt-4 px-3.5 py-2 rounded-[2px] text-xs sm:text-sm font-semibold bg-[#EFE8DD] dark:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] hover:bg-[#E5DDD2] transition-colors cursor-pointer"
             >
               {t.resetFilters}
             </button>
@@ -191,7 +191,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
             <button
               type="button"
               onClick={handleOpenAdd}
-              className="mt-4 px-4 py-2 rounded-xl text-xs font-semibold bg-[#D97706] text-white hover:bg-[#B45309] transition-colors cursor-pointer"
+              className="mt-4 px-4 py-2 rounded-[2px] text-xs sm:text-sm font-semibold bg-[#D97706] text-white hover:bg-[#B45309] transition-colors cursor-pointer"
             >
               {t.addBtn}
             </button>
@@ -274,15 +274,11 @@ export const NotesView: React.FC<NotesViewProps> = ({
             setNoteToDelete(null);
           }
         }}
-        title={language === 'id' ? 'Hapus Catatan?' : 'Delete Note?'}
+        title="Hapus Catatan?"
         itemName={noteToDelete?.title}
-        description={
-          language === 'id'
-            ? 'Catatan beserta semua referensi dan catatan kakinya akan dihapus secara permanen.'
-            : 'This note and all its footnotes will be permanently deleted.'
-        }
-        confirmText={language === 'id' ? 'Hapus Catatan' : 'Delete Note'}
-        cancelText={language === 'id' ? 'Batal' : 'Cancel'}
+        description="Catatan beserta semua referensi dan catatan kakinya akan dihapus secara permanen."
+        confirmText="Hapus Catatan"
+        cancelText="Batal"
       />
 
       {/* Minimalist KPI Summary Dialog */}
@@ -294,43 +290,43 @@ export const NotesView: React.FC<NotesViewProps> = ({
         closeLabel={t.modalCancel}
       >
         <div className="grid grid-cols-2 gap-3.5">
-          <div className="p-4 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19]">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+          <div className="p-4 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19]">
+            <div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-[#7B6F63] dark:text-[#9F9184]">
               <span>{t.kpiTotalNotes}</span>
               <BookOpen className="w-4 h-4 text-[#D97706]" />
             </div>
-            <div className="mt-1.5 font-serif text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
+            <div className="mt-1.5 text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
               {kpiStats.totalNotes}
             </div>
           </div>
 
-          <div className="p-4 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19]">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+          <div className="p-4 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19]">
+            <div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-[#7B6F63] dark:text-[#9F9184]">
               <span>{t.kpiPinnedNotes}</span>
               <Pin className="w-4 h-4 text-[#D97706]" />
             </div>
-            <div className="mt-1.5 font-serif text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#D97706]">
+            <div className="mt-1.5 text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#D97706]">
               {kpiStats.pinnedCount}
             </div>
           </div>
 
-          <div className="p-4 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19]">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+          <div className="p-4 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19]">
+            <div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-[#7B6F63] dark:text-[#9F9184]">
               <span>{t.kpiTotalFootnotes}</span>
               <Layers className="w-4 h-4 text-[#5B7A58]" />
             </div>
-            <div className="mt-1.5 font-serif text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#5B7A58]">
+            <div className="mt-1.5 text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#5B7A58]">
               {kpiStats.totalFootnotes}
             </div>
           </div>
 
-          <div className="p-4 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19]">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+          <div className="p-4 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19]">
+            <div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-[#7B6F63] dark:text-[#9F9184]">
               <span>{t.kpiTotalWords}</span>
               <FileText className="w-4 h-4 text-[#8C6D4F]" />
             </div>
-            <div className="mt-1.5 font-serif text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
-              {kpiStats.totalWords.toLocaleString()}
+            <div className="mt-1.5 text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
+              {kpiStats.totalWords.toLocaleString('id-ID')}
             </div>
           </div>
         </div>

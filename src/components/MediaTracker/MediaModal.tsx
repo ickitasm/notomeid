@@ -120,10 +120,10 @@ export const MediaModal: React.FC<MediaModalProps> = ({
       onClose={onClose}
       onSubmit={handleSubmit}
       maxWidthClass="md:max-w-2xl"
-      title={initialItem ? 'Edit Media Entry' : 'Add Movie or TV Series'}
-      subtitle="Keep track of episodic progress, release dates, and watch schedules."
+      title={initialItem ? 'Edit Entri Media' : 'Tambah Film atau Serial TV'}
+      subtitle="Pantau progres episode, tanggal rilis, dan jadwal menonton."
       icon={
-        <div className="w-8 h-8 rounded-lg bg-[#C85A32]/15 text-[#C85A32] flex items-center justify-center">
+        <div className="w-8 h-8 rounded-[2px] bg-[#C85A32]/15 text-[#C85A32] flex items-center justify-center">
           {type === 'series' ? <Tv className="w-4 h-4" /> : <Film className="w-4 h-4" />}
         </div>
       }
@@ -132,49 +132,49 @@ export const MediaModal: React.FC<MediaModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-4 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-medium hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-medium hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
           >
-            Cancel
+            Batal
           </button>
           <button
             type="submit"
-            className="min-h-[44px] px-5 py-2 rounded-xl bg-[#C85A32] text-white text-xs sm:text-sm font-semibold hover:bg-[#B34B25] active:scale-95 transition-all cursor-pointer"
+            className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#C85A32] text-white text-xs sm:text-sm font-semibold hover:bg-[#B34B25] active:scale-95 transition-all cursor-pointer"
           >
-            {initialItem ? 'Update Entry' : 'Save to Collection'}
+            {initialItem ? 'Perbarui Entri' : 'Simpan ke Koleksi'}
           </button>
         </div>
       }
     >
-      <div className="space-y-4 text-xs sm:text-sm">
+      <div className="space-y-4 text-sm">
         {/* Type Selector */}
         <div>
           <label className="block font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-            Media Type
+            Tipe Media
           </label>
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
               onClick={() => setType('series')}
-              className={`min-h-[44px] flex items-center justify-center gap-2 py-2.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+              className={`min-h-[44px] flex items-center justify-center gap-2 py-2.5 rounded-[2px] border text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
                 type === 'series'
                   ? 'border-[#C85A32] bg-[#C85A32]/10 text-[#C85A32] font-semibold'
                   : 'border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#14110F] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C]'
               }`}
             >
               <Tv className="w-4 h-4" />
-              <span>TV Series & Episodes</span>
+              <span>Serial TV & Episode</span>
             </button>
             <button
               type="button"
               onClick={() => setType('movie')}
-              className={`min-h-[44px] flex items-center justify-center gap-2 py-2.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+              className={`min-h-[44px] flex items-center justify-center gap-2 py-2.5 rounded-[2px] border text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
                 type === 'movie'
                   ? 'border-[#C85A32] bg-[#C85A32]/10 text-[#C85A32] font-semibold'
                   : 'border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#14110F] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C]'
               }`}
             >
               <Film className="w-4 h-4" />
-              <span>Feature Film</span>
+              <span>Film Lepas</span>
             </button>
           </div>
         </div>
@@ -182,15 +182,15 @@ export const MediaModal: React.FC<MediaModalProps> = ({
         {/* Title */}
         <div>
           <label className="block font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-            Title <span className="text-[#C85A32]">*</span>
+            Judul <span className="text-[#C85A32]">*</span>
           </label>
           <input
             type="text"
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g. Severance, Dune: Part Two"
-            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] text-sm focus:outline-hidden focus:border-[#C85A32]"
+            placeholder="cth: Severance, Dune: Part Two"
+            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] text-sm focus:outline-hidden focus:border-[#C85A32]"
           />
         </div>
 
@@ -198,17 +198,17 @@ export const MediaModal: React.FC<MediaModalProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label className="block font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-              Watch Status
+              Status Tontonan
             </label>
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value as MediaStatus)}
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] text-xs sm:text-sm focus:outline-hidden focus:border-[#C85A32]"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] text-sm focus:outline-hidden focus:border-[#C85A32]"
             >
-              <option value="watching">Currently Watching</option>
-              <option value="watchlist">Plan to Watch</option>
-              <option value="completed">Completed</option>
-              <option value="dropped">On Hold / Dropped</option>
+              <option value="watching">Sedang Ditonton</option>
+              <option value="watchlist">Daftar Tonton</option>
+              <option value="completed">Selesai</option>
+              <option value="dropped">Ditunda / Berhenti</option>
             </select>
           </div>
 
@@ -224,7 +224,7 @@ export const MediaModal: React.FC<MediaModalProps> = ({
                 step="0.1"
                 value={rating}
                 onChange={(e) => setRating(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono tabular-nums text-xs sm:text-sm focus:outline-hidden focus:border-[#C85A32]"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono tabular-nums text-sm focus:outline-hidden focus:border-[#C85A32]"
               />
               <Star className="w-4 h-4 text-amber-500 fill-amber-500 shrink-0" />
             </div>
@@ -233,49 +233,49 @@ export const MediaModal: React.FC<MediaModalProps> = ({
 
         {/* Series Specifics */}
         {type === 'series' && (
-          <div className="p-3.5 rounded-xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#14110F] space-y-3">
-            <div className="font-serif font-semibold text-xs text-[#594E44] dark:text-[#C5B8AA]">
-              Episodic Progress
+          <div className="p-3.5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#14110F] space-y-3">
+            <div className="font-bold text-xs sm:text-sm text-[#594E44] dark:text-[#C5B8AA]">
+              Progres Episode
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <div>
-                <span className="text-[11px] text-[#7B6F63]">Current Season</span>
+                <span className="text-xs text-[#7B6F63]">Musim Saat Ini</span>
                 <input
                   type="number"
                   min="1"
                   value={currentSeason}
                   onChange={(e) => setCurrentSeason(e.target.value)}
-                  className="w-full mt-1 min-h-[40px] px-2.5 py-1.5 rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] font-mono tabular-nums text-xs"
+                  className="w-full mt-1 min-h-[40px] px-2.5 py-1.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] font-mono tabular-nums text-sm"
                 />
               </div>
               <div>
-                <span className="text-[11px] text-[#7B6F63]">Current Episode</span>
+                <span className="text-xs text-[#7B6F63]">Episode Saat Ini</span>
                 <input
                   type="number"
                   min="0"
                   value={currentEpisode}
                   onChange={(e) => setCurrentEpisode(e.target.value)}
-                  className="w-full mt-1 min-h-[40px] px-2.5 py-1.5 rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] font-mono tabular-nums text-xs"
+                  className="w-full mt-1 min-h-[40px] px-2.5 py-1.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] font-mono tabular-nums text-sm"
                 />
               </div>
               <div>
-                <span className="text-[11px] text-[#7B6F63]">Total Seasons</span>
+                <span className="text-xs text-[#7B6F63]">Total Musim</span>
                 <input
                   type="number"
                   min="1"
                   value={totalSeasons}
                   onChange={(e) => setTotalSeasons(e.target.value)}
-                  className="w-full mt-1 min-h-[40px] px-2.5 py-1.5 rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] font-mono tabular-nums text-xs"
+                  className="w-full mt-1 min-h-[40px] px-2.5 py-1.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] font-mono tabular-nums text-sm"
                 />
               </div>
               <div>
-                <span className="text-[11px] text-[#7B6F63]">Total Episodes</span>
+                <span className="text-xs text-[#7B6F63]">Total Episode</span>
                 <input
                   type="number"
                   min="1"
                   value={totalEpisodes}
                   onChange={(e) => setTotalEpisodes(e.target.value)}
-                  className="w-full mt-1 min-h-[40px] px-2.5 py-1.5 rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] font-mono tabular-nums text-xs"
+                  className="w-full mt-1 min-h-[40px] px-2.5 py-1.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] font-mono tabular-nums text-sm"
                 />
               </div>
             </div>
@@ -286,24 +286,24 @@ export const MediaModal: React.FC<MediaModalProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label className="block font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-              Premiere / Release Date
+              Tanggal Rilis / Tayang Perdana
             </label>
             <input
               type="date"
               value={releaseDate}
               onChange={(e) => setReleaseDate(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono text-xs sm:text-sm focus:outline-hidden focus:border-[#C85A32]"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono text-sm focus:outline-hidden focus:border-[#C85A32]"
             />
           </div>
           <div>
             <label className="block font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-              Schedule Watch Date (for Calendar)
+              Jadwal Nonton (untuk Kalender)
             </label>
             <input
               type="date"
               value={scheduledWatchDate}
               onChange={(e) => setScheduledWatchDate(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono text-xs sm:text-sm focus:outline-hidden focus:border-[#C85A32]"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono text-sm focus:outline-hidden focus:border-[#C85A32]"
             />
           </div>
         </div>
@@ -311,7 +311,7 @@ export const MediaModal: React.FC<MediaModalProps> = ({
         {/* Genres */}
         <div>
           <label className="block font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-            Genres
+            Genre
           </label>
           <div className="flex flex-wrap gap-1.5">
             {AVAILABLE_GENRES.map((g) => {
@@ -321,7 +321,7 @@ export const MediaModal: React.FC<MediaModalProps> = ({
                   key={g}
                   type="button"
                   onClick={() => toggleGenre(g)}
-                  className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                  className={`min-h-[34px] px-3 py-1 rounded-[2px] text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
                     isSelected
                       ? 'bg-[#C85A32] text-white'
                       : 'border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] text-[#594E44] dark:text-[#C5B8AA] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C]'
@@ -337,28 +337,28 @@ export const MediaModal: React.FC<MediaModalProps> = ({
         {/* Poster Image URL */}
         <div>
           <label className="block font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-            Poster Image URL (optional)
+            URL Gambar Poster (opsional)
           </label>
           <input
             type="url"
             value={posterUrl}
             onChange={(e) => setPosterUrl(e.target.value)}
             placeholder="https://..."
-            className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] text-xs sm:text-sm focus:outline-hidden focus:border-[#C85A32]"
+            className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] text-sm focus:outline-hidden focus:border-[#C85A32]"
           />
         </div>
 
         {/* Personal Notes */}
         <div>
           <label className="block font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-            Personal Impressions & Notes
+            Kesan & Catatan Pribadi
           </label>
           <textarea
             rows={2}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Cinematography thoughts, favorite quotes, or watch party notes..."
-            className="w-full px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] text-xs sm:text-sm focus:outline-hidden focus:border-[#C85A32]"
+            placeholder="Catatan sinematografi, kutipan favorit, atau detail nobar..."
+            className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] text-sm focus:outline-hidden focus:border-[#C85A32]"
           />
         </div>
       </div>

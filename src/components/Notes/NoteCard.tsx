@@ -47,7 +47,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
   const [isCopied, setIsCopied] = useState(false);
 
   const hasFootnotes = note.footnotes && note.footnotes.length > 0;
-  const categoryLabel = CATEGORY_NAMES[note.category]?.[language] || note.category;
+  const categoryLabel = CATEGORY_NAMES[note.category]?.id || note.category;
   const accentClass = CATEGORY_ACCENT[note.category] || 'text-[#D97706]';
 
   const handleOpenCard = () => {
@@ -62,7 +62,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
     e.stopPropagation();
     let textToCopy = `${note.title}\n\n${note.content}`;
     if (hasFootnotes) {
-      textToCopy += `\n\n--- ${language === 'id' ? 'Catatan Kaki' : 'Footnotes'} ---`;
+      textToCopy += `\n\n--- Catatan Kaki ---`;
       note.footnotes.forEach((fn) => {
         textToCopy += `\n[${fn.index}] ${fn.label}: ${fn.content}`;
       });
@@ -74,7 +74,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
   };
 
   const formattedDate = new Date(note.updatedAt || note.createdAt).toLocaleDateString(
-    language === 'id' ? 'id-ID' : 'en-US',
+    'id-ID',
     { month: 'short', day: 'numeric', year: 'numeric' }
   );
 
@@ -90,7 +90,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
       tabIndex={0}
       role="button"
       aria-label={note.title}
-      className={`group relative flex flex-col justify-between p-5 sm:p-6 rounded-2xl border transition-all duration-200 bg-[#FFFDF9] dark:bg-[#1C1815] cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#D97706] hover:-translate-y-0.5 hover:shadow-md ${
+      className={`group relative flex flex-col justify-between p-5 sm:p-6 rounded-[2px] border transition-all duration-200 bg-[#FFFDF9] dark:bg-[#1C1815] cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#D97706] hover:-translate-y-0.5 hover:shadow-md ${
         note.isPinned
           ? 'border-[#D97706]/40 shadow-sm ring-1 ring-[#D97706]/20'
           : 'border-[#E5DDD2] dark:border-[#2D2722] hover:border-[#D0C4B4] dark:hover:border-[#3E3630] shadow-xs'
@@ -99,7 +99,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
       <div>
         {/* Top Header Strip: Unboxed Category & Date + Action Buttons */}
         <div className="flex items-center justify-between gap-2 mb-3">
-          <div className="flex items-center gap-2 text-xs font-semibold min-w-0">
+          <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold min-w-0">
             <span className={`tracking-wider uppercase text-xs font-mono shrink-0 ${accentClass}`}>
               {categoryLabel}
             </span>
@@ -118,7 +118,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
                 e.stopPropagation();
                 onTogglePin(note.id);
               }}
-              className={`p-2 rounded-xl transition-colors cursor-pointer ${
+              className={`p-2 rounded-[2px] transition-colors cursor-pointer ${
                 note.isPinned
                   ? 'text-[#D97706] hover:bg-[#D97706]/10'
                   : 'text-[#8F8275] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C]'
@@ -132,7 +132,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
             <button
               type="button"
               onClick={handleCopy}
-              className="p-2 rounded-xl text-[#8F8275] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
+              className="p-2 rounded-[2px] text-[#8F8275] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
               title={t.copyNote}
               aria-label={t.copyNote}
             >
@@ -149,9 +149,9 @@ export const NoteCard: React.FC<NoteCardProps> = ({
                 e.stopPropagation();
                 onEdit(note);
               }}
-              className="p-2 rounded-xl text-[#8F8275] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
-              title={t.switchToEdit || 'Edit'}
-              aria-label={t.switchToEdit || 'Edit'}
+              className="p-2 rounded-[2px] text-[#8F8275] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
+              title={t.switchToEdit || 'Ubah'}
+              aria-label={t.switchToEdit || 'Ubah'}
             >
               <Edit3 className="w-4 h-4" />
             </button>
@@ -162,9 +162,9 @@ export const NoteCard: React.FC<NoteCardProps> = ({
                 e.stopPropagation();
                 onDelete(note);
               }}
-              className="p-2 rounded-xl text-[#8F8275] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
-              title="Delete"
-              aria-label="Delete"
+              className="p-2 rounded-[2px] text-[#8F8275] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+              title="Hapus"
+              aria-label="Hapus"
             >
               <Trash2 className="w-4 h-4" />
             </button>
@@ -172,7 +172,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
         </div>
 
         {/* Note Title */}
-        <h4 className="font-serif text-lg sm:text-xl font-bold text-[#2B241E] dark:text-[#EFE9E2] leading-snug tracking-tight mb-2.5 group-hover:text-[#C85A32] transition-colors">
+        <h4 className="text-lg sm:text-xl font-bold text-[#2B241E] dark:text-[#EFE9E2] leading-snug tracking-tight mb-2.5 group-hover:text-[#C85A32] transition-colors">
           {note.title}
         </h4>
 
@@ -182,7 +182,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
           clamp={true}
           interactiveFootnotes={false}
           language={language}
-          className="text-xs sm:text-sm text-[#594E44] dark:text-[#C5B8AA]"
+          className="text-sm text-[#594E44] dark:text-[#C5B8AA]"
         />
 
         {/* Tags Metadata Strip (Clean Unboxed) */}
@@ -227,14 +227,14 @@ export const NoteCard: React.FC<NoteCardProps> = ({
           {isFootnotesOpen && (
             <div
               onClick={(e) => e.stopPropagation()}
-              className="mt-2.5 space-y-2 text-xs bg-[#FAF7F2] dark:bg-[#14110F] p-3 rounded-xl border border-[#E0D7CB] dark:border-[#332C26]"
+              className="mt-2.5 space-y-2 text-xs sm:text-sm bg-[#FAF7F2] dark:bg-[#14110F] p-3 rounded-[2px] border border-[#E0D7CB] dark:border-[#332C26]"
             >
               {note.footnotes.map((fn) => (
                 <div
                   key={fn.id}
                   className="flex items-start gap-2 text-[#594E44] dark:text-[#C5B8AA]"
                 >
-                  <span className="font-mono font-bold text-[11px] text-[#D97706] shrink-0 mt-0.5 tabular-nums">
+                  <span className="font-mono font-bold text-xs text-[#D97706] shrink-0 mt-0.5 tabular-nums">
                     [{fn.index}]
                   </span>
                   <div>

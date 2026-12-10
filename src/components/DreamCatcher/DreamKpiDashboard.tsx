@@ -72,7 +72,7 @@ export const DreamKpiDashboard: React.FC<DreamKpiDashboardProps> = ({
       const d = new Date(today);
       d.setDate(today.getDate() - i);
       const dateStr = d.toISOString().slice(0, 10);
-      const dayLabel = d.toLocaleDateString(language === 'id' ? 'id-ID' : 'en-US', {
+      const dayLabel = d.toLocaleDateString('id-ID', {
         weekday: 'narrow',
       });
 
@@ -96,58 +96,58 @@ export const DreamKpiDashboard: React.FC<DreamKpiDashboardProps> = ({
       {/* Top 4 KPI Metric Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
         {/* Total Dreams */}
-        <div className="p-4 rounded-2xl border border-[#E5DDD2] dark:border-[#2D2722] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs">
+        <div className="p-4 rounded-[2px] border border-[#E5DDD2] dark:border-[#2D2722] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs">
           <div className="flex items-center justify-between text-[#8F8275] mb-1">
             <span className="text-xs font-medium">{t.kpiTotalDreams}</span>
             <MoonStar className="w-4 h-4 text-[#6366F1]" />
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="font-serif text-2xl sm:text-3xl font-bold text-[#2B241E] dark:text-[#EFE9E2] tabular-nums">
+            <span className="text-2xl sm:text-3xl font-bold text-[#2B241E] dark:text-[#EFE9E2] tabular-nums">
               {total}
             </span>
-            <span className="text-[11px] text-[#8F8275]">{language === 'id' ? 'catatan' : 'logs'}</span>
+            <span className="text-xs text-[#8F8275]">catatan</span>
           </div>
         </div>
 
         {/* Lucidity Rate */}
-        <div className="p-4 rounded-2xl border border-[#E5DDD2] dark:border-[#2D2722] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs">
+        <div className="p-4 rounded-[2px] border border-[#E5DDD2] dark:border-[#2D2722] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs">
           <div className="flex items-center justify-between text-[#8F8275] mb-1">
             <span className="text-xs font-medium">{t.kpiLucidityRate}</span>
             <Sparkles className="w-4 h-4 text-[#6366F1]" />
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="font-serif text-2xl sm:text-3xl font-bold text-[#6366F1] tabular-nums">
+            <span className="text-2xl sm:text-3xl font-bold text-[#6366F1] tabular-nums">
               {lucidityRate}%
             </span>
-            <span className="text-[11px] text-[#8F8275] tabular-nums">({lucidDreamsCount} lucid)</span>
+            <span className="text-xs text-[#8F8275] tabular-nums">({lucidDreamsCount} lucid)</span>
           </div>
         </div>
 
         {/* Nightmare Rate */}
-        <div className="p-4 rounded-2xl border border-[#E5DDD2] dark:border-[#2D2722] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs">
+        <div className="p-4 rounded-[2px] border border-[#E5DDD2] dark:border-[#2D2722] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs">
           <div className="flex items-center justify-between text-[#8F8275] mb-1">
             <span className="text-xs font-medium">{t.kpiNightmareRate}</span>
             <AlertCircle className="w-4 h-4 text-rose-500" />
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="font-serif text-2xl sm:text-3xl font-bold text-rose-600 dark:text-rose-400 tabular-nums">
+            <span className="text-2xl sm:text-3xl font-bold text-rose-600 dark:text-rose-400 tabular-nums">
               {nightmareRate}%
             </span>
-            <span className="text-[11px] text-[#8F8275] tabular-nums">({nightmareCount} kali)</span>
+            <span className="text-xs text-[#8F8275] tabular-nums">({nightmareCount} kali)</span>
           </div>
         </div>
 
         {/* Recurring Dreams */}
-        <div className="p-4 rounded-2xl border border-[#E5DDD2] dark:border-[#2D2722] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs">
+        <div className="p-4 rounded-[2px] border border-[#E5DDD2] dark:border-[#2D2722] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs">
           <div className="flex items-center justify-between text-[#8F8275] mb-1">
             <span className="text-xs font-medium">{t.kpiRecurringCount}</span>
             <RefreshCw className="w-4 h-4 text-sky-500" />
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="font-serif text-2xl sm:text-3xl font-bold text-sky-600 dark:text-sky-400 tabular-nums">
+            <span className="text-2xl sm:text-3xl font-bold text-sky-600 dark:text-sky-400 tabular-nums">
               {recurringCount}
             </span>
-            <span className="text-[11px] text-[#8F8275]">{language === 'id' ? 'pola terulang' : 'recurring'}</span>
+            <span className="text-xs text-[#8F8275]">pola terulang</span>
           </div>
         </div>
       </div>
@@ -155,20 +155,20 @@ export const DreamKpiDashboard: React.FC<DreamKpiDashboardProps> = ({
       {/* Dual Analytics Row: Emotion Proportions & Weekly Trend */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Emotion Ratio Bar */}
-        <div className="lg:col-span-7 p-4 sm:p-5 rounded-2xl border border-[#E5DDD2] dark:border-[#2D2722] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs flex flex-col justify-between">
+        <div className="lg:col-span-7 p-4 sm:p-5 rounded-[2px] border border-[#E5DDD2] dark:border-[#2D2722] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-semibold text-[#2B241E] dark:text-[#EFE9E2] flex items-center gap-1.5">
+              <span className="text-xs sm:text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] flex items-center gap-1.5">
                 <HeartHandshake className="w-4 h-4 text-[#D97706]" />
                 <span>{t.kpiEmotionRatio}</span>
               </span>
-              <span className="text-[11px] font-mono text-[#8F8275]">
-                {total} {language === 'id' ? 'Sampel Mimpi' : 'Dream Samples'}
+              <span className="text-xs font-mono text-[#8F8275]">
+                {total} Sampel Mimpi
               </span>
             </div>
 
             {/* Proportional Segment Bar */}
-            <div className="h-4 w-full rounded-full bg-[#EAE2D8] dark:bg-[#28221D] overflow-hidden flex shadow-inner">
+            <div className="h-4 w-full rounded-none bg-[#EAE2D8] dark:bg-[#28221D] overflow-hidden flex shadow-inner">
               {emotionStats.happyPct > 0 && (
                 <div
                   style={{ width: `${emotionStats.happyPct}%` }}
@@ -203,55 +203,55 @@ export const DreamKpiDashboard: React.FC<DreamKpiDashboardProps> = ({
           {/* Emotion Legend Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-4 mt-2 border-t border-[#EAE2D8] dark:border-[#2E2823] text-xs">
             <div className="flex items-center gap-2">
-              <div className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" />
+              <div className="w-2.5 h-2.5 rounded-none bg-amber-500 shrink-0" />
               <div>
                 <div className="font-semibold text-[#2B241E] dark:text-[#EFE9E2] tabular-nums">
                   {emotionStats.happyPct}%
                 </div>
-                <div className="text-[10px] text-[#8F8275] truncate">{t.emotionHappy}</div>
+                <div className="text-xs text-[#8F8275] truncate">{t.emotionHappy}</div>
               </div>
             </div>
 
             <div className="flex items-center gap-2">
-              <div className="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0" />
+              <div className="w-2.5 h-2.5 rounded-none bg-blue-500 shrink-0" />
               <div>
                 <div className="font-semibold text-[#2B241E] dark:text-[#EFE9E2] tabular-nums">
                   {emotionStats.neutralPct}%
                 </div>
-                <div className="text-[10px] text-[#8F8275] truncate">{t.emotionNeutral}</div>
+                <div className="text-xs text-[#8F8275] truncate">{t.emotionNeutral}</div>
               </div>
             </div>
 
             <div className="flex items-center gap-2">
-              <div className="w-2.5 h-2.5 rounded-full bg-indigo-500 shrink-0" />
+              <div className="w-2.5 h-2.5 rounded-none bg-indigo-500 shrink-0" />
               <div>
                 <div className="font-semibold text-[#2B241E] dark:text-[#EFE9E2] tabular-nums">
                   {emotionStats.sadPct}%
                 </div>
-                <div className="text-[10px] text-[#8F8275] truncate">{t.emotionSad}</div>
+                <div className="text-xs text-[#8F8275] truncate">{t.emotionSad}</div>
               </div>
             </div>
 
             <div className="flex items-center gap-2">
-              <div className="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0" />
+              <div className="w-2.5 h-2.5 rounded-none bg-rose-500 shrink-0" />
               <div>
                 <div className="font-semibold text-[#2B241E] dark:text-[#EFE9E2] tabular-nums">
                   {emotionStats.anxiousPct}%
                 </div>
-                <div className="text-[10px] text-[#8F8275] truncate">{t.emotionAnxious}</div>
+                <div className="text-xs text-[#8F8275] truncate">{t.emotionAnxious}</div>
               </div>
             </div>
           </div>
         </div>
 
         {/* Weekly 7-Day Trend Strip */}
-        <div className="lg:col-span-5 p-4 sm:p-5 rounded-2xl border border-[#E5DDD2] dark:border-[#2D2722] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs flex flex-col justify-between">
+        <div className="lg:col-span-5 p-4 sm:p-5 rounded-[2px] border border-[#E5DDD2] dark:border-[#2D2722] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-[#2B241E] dark:text-[#EFE9E2] flex items-center gap-1.5">
+            <span className="text-xs sm:text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] flex items-center gap-1.5">
               <BarChart3 className="w-4 h-4 text-[#6366F1]" />
               <span>{t.kpiWeeklyTrend}</span>
             </span>
-            <span className="text-[10px] font-mono text-[#8F8275]">7 Hari</span>
+            <span className="text-xs font-mono text-[#8F8275]">7 Hari</span>
           </div>
 
           {/* Bar Chart Visual */}
@@ -260,12 +260,12 @@ export const DreamKpiDashboard: React.FC<DreamKpiDashboardProps> = ({
               const heightPct = Math.max((day.count / weeklyTrend.maxCount) * 100, 10);
               return (
                 <div key={day.dateStr} className="flex flex-col items-center gap-1.5 h-full justify-end">
-                  <span className="text-[10px] font-mono tabular-nums text-[#8F8275]">
+                  <span className="text-xs font-mono tabular-nums text-[#8F8275]">
                     {day.count > 0 ? day.count : ''}
                   </span>
                   <div
                     style={{ height: `${day.count > 0 ? heightPct : 6}%` }}
-                    className={`w-full max-w-[28px] rounded-t-md transition-all ${
+                    className={`w-full max-w-[28px] rounded-none transition-all ${
                       day.count > 0
                         ? day.hasLucid
                           ? 'bg-[#6366F1]'
@@ -274,7 +274,7 @@ export const DreamKpiDashboard: React.FC<DreamKpiDashboardProps> = ({
                     }`}
                     title={`${day.dateStr}: ${day.count} mimpi`}
                   />
-                  <span className="text-[11px] font-mono text-[#7B6F63] dark:text-[#9F9184]">
+                  <span className="text-xs font-mono text-[#7B6F63] dark:text-[#9F9184]">
                     {day.label}
                   </span>
                 </div>
@@ -282,14 +282,14 @@ export const DreamKpiDashboard: React.FC<DreamKpiDashboardProps> = ({
             })}
           </div>
 
-          <div className="text-[10px] text-[#8F8275] pt-2 border-t border-[#EAE2D8] dark:border-[#2E2823] mt-2 flex items-center justify-between">
-            <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-xs bg-[#6366F1]" />
-              <span>{language === 'id' ? 'Mimpi Lucid' : 'Lucid Dreams'}</span>
+          <div className="text-xs text-[#8F8275] pt-2 border-t border-[#EAE2D8] dark:border-[#2E2823] mt-2 flex items-center justify-between">
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-none bg-[#6366F1]" />
+              <span>Mimpi Lucid</span>
             </span>
-            <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-xs bg-[#818CF8]" />
-              <span>{language === 'id' ? 'Mimpi Standar' : 'Standard'}</span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-none bg-[#818CF8]" />
+              <span>Mimpi Standar</span>
             </span>
           </div>
         </div>

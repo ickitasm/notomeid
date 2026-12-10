@@ -74,7 +74,7 @@ const TrackCoverArt: React.FC<TrackCoverProps> = ({ track, noCoverLabel }) => {
         loading="lazy"
         referrerPolicy="no-referrer"
         onError={() => setHasError(true)}
-        className="w-16 h-16 sm:w-18 sm:h-18 rounded-xl object-cover shrink-0 border border-[#E5DDD2] dark:border-[#352F2B]"
+        className="w-16 h-16 sm:w-18 sm:h-18 rounded-[2px] object-cover shrink-0 border border-[#E5DDD2] dark:border-[#352F2B]"
       />
     );
   }
@@ -82,9 +82,9 @@ const TrackCoverArt: React.FC<TrackCoverProps> = ({ track, noCoverLabel }) => {
   return (
     <div
       aria-label={noCoverLabel}
-      className="w-16 h-16 sm:w-18 sm:h-18 rounded-xl shrink-0 border border-[#E5DDD2] dark:border-[#352F2B] bg-gradient-to-br from-[#C85A32]/15 via-[#FAF7F2] to-[#D9822B]/20 dark:from-[#C85A32]/25 dark:via-[#221D19] dark:to-[#161311] flex items-center justify-center relative overflow-hidden"
+      className="w-16 h-16 sm:w-18 sm:h-18 rounded-[2px] shrink-0 border border-[#E5DDD2] dark:border-[#352F2B] bg-gradient-to-br from-[#C85A32]/15 via-[#FAF7F2] to-[#D9822B]/20 dark:from-[#C85A32]/25 dark:via-[#221D19] dark:to-[#161311] flex items-center justify-center relative overflow-hidden"
     >
-      <div className="w-10 h-10 rounded-full border border-[#C85A32]/30 flex items-center justify-center bg-[#FFFDF9]/70 dark:bg-[#1C1815]/80">
+      <div className="w-10 h-10 rounded-[2px] border border-[#C85A32]/30 flex items-center justify-center bg-[#FFFDF9]/70 dark:bg-[#1C1815]/80">
         <Disc3 className="w-5 h-5 text-[#C85A32]" />
       </div>
     </div>
@@ -347,7 +347,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
 
       {/* Dismissible Exportify Multi-CSV Import Summary */}
       {importSummary && (
-        <div className="p-4 rounded-2xl border border-[#5B7A58]/40 bg-[#5B7A58]/10 dark:bg-[#5B7A58]/15 flex items-start justify-between gap-3 animate-fade-in">
+        <div className="p-4 rounded-[2px] border border-[#5B7A58]/40 bg-[#5B7A58]/10 dark:bg-[#5B7A58]/15 flex items-start justify-between gap-3 animate-fade-in">
           <div className="flex items-start gap-3 min-w-0">
             <CheckCircle2 className="w-5 h-5 text-[#5B7A58] shrink-0 mt-0.5" />
             <div className="space-y-1 min-w-0">
@@ -380,7 +380,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
             type="button"
             onClick={() => setImportSummary(null)}
             aria-label={t.importClose}
-            className="p-1.5 rounded-lg text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] cursor-pointer shrink-0"
+            className="p-1.5 rounded-[2px] text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -388,7 +388,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
       )}
 
       {/* Filter, Instant Search & Consolidated Import/Backup Menu */}
-      <div className="p-3.5 sm:p-4 rounded-2xl bg-[#FFFDF9] dark:bg-[#1C1815] border border-[#E4DCDB] dark:border-[#352F2B] space-y-3">
+      <div className="p-3.5 sm:p-4 rounded-[2px] bg-[#FFFDF9] dark:bg-[#1C1815] border border-[#E4DCDB] dark:border-[#352F2B] space-y-3">
         {/* Top Row: Search + Consolidated Import/Backup Dropdown (right-0 aligned) */}
         <div className="flex items-center gap-2.5">
           <div className="relative flex-1 min-w-0">
@@ -398,13 +398,13 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t.searchPlaceholder}
-              className="w-full min-h-[44px] pl-10 pr-8 rounded-xl bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
+              className="w-full min-h-[44px] pl-10 pr-8 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                aria-label="Clear search"
+                aria-label="Hapus pencarian"
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#8F8275] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
@@ -419,7 +419,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
               onClick={() => setIsBackupMenuOpen((v) => !v)}
               aria-expanded={isBackupMenuOpen}
               aria-haspopup="menu"
-              className="min-h-[44px] px-3 sm:px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] text-xs sm:text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] inline-flex items-center gap-1.5 sm:gap-2 transition-colors cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] px-3 sm:px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] text-xs sm:text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] inline-flex items-center gap-1.5 sm:gap-2 transition-colors cursor-pointer whitespace-nowrap"
             >
               <FolderSync className="w-4 h-4 text-[#C85A32] shrink-0" />
               <span>{t.importBackupMenuBtn}</span>
@@ -433,7 +433,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
             {isBackupMenuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-2xl border border-[#E4DCDB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] p-1.5 shadow-2xl z-40 space-y-1 animate-in fade-in duration-150"
+                className="absolute right-0 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-[2px] border border-[#E4DCDB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] p-1.5 shadow-2xl z-40 space-y-1 animate-in fade-in duration-150"
               >
                 <button
                   type="button"
@@ -443,7 +443,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
                     csvInputRef.current?.click();
                   }}
                   disabled={isImporting}
-                  className="w-full min-h-[42px] px-3 py-2 rounded-xl hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] text-xs sm:text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] flex items-center gap-2.5 text-left transition-colors cursor-pointer"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-[2px] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] text-xs sm:text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] flex items-center gap-2.5 text-left transition-colors cursor-pointer"
                 >
                   <Upload className="w-4 h-4 text-[#C85A32] shrink-0" />
                   <span>{t.importCsvBtn}</span>
@@ -457,7 +457,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
                     handleDownloadBackup('json');
                   }}
                   disabled={tracks.length === 0}
-                  className="w-full min-h-[42px] px-3 py-2 rounded-xl hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] disabled:opacity-45 text-xs sm:text-sm font-medium text-[#594E44] dark:text-[#C5B8AA] flex items-center gap-2.5 text-left transition-colors cursor-pointer"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-[2px] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] disabled:opacity-45 text-xs sm:text-sm font-medium text-[#594E44] dark:text-[#C5B8AA] flex items-center gap-2.5 text-left transition-colors cursor-pointer"
                 >
                   <FileJson className="w-4 h-4 text-[#8C6D4F] shrink-0" />
                   <span>{t.exportJsonBtn}</span>
@@ -471,7 +471,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
                     handleDownloadBackup('csv');
                   }}
                   disabled={tracks.length === 0}
-                  className="w-full min-h-[42px] px-3 py-2 rounded-xl hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] disabled:opacity-45 text-xs sm:text-sm font-medium text-[#594E44] dark:text-[#C5B8AA] flex items-center gap-2.5 text-left transition-colors cursor-pointer"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-[2px] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] disabled:opacity-45 text-xs sm:text-sm font-medium text-[#594E44] dark:text-[#C5B8AA] flex items-center gap-2.5 text-left transition-colors cursor-pointer"
                 >
                   <FileSpreadsheet className="w-4 h-4 text-[#5B7A58] shrink-0" />
                   <span>{t.exportCsvBtn}</span>
@@ -489,7 +489,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
               value={selectedPlaylist}
               onChange={(e) => setSelectedPlaylist(e.target.value)}
               aria-label={t.allPlaylists}
-              className="w-full min-h-[44px] px-3 rounded-xl bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40 cursor-pointer"
+              className="w-full min-h-[44px] px-3 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40 cursor-pointer"
             >
               <option value="ALL">{t.allPlaylists}</option>
               {allPlaylists.map((pl) => (
@@ -506,7 +506,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
               value={selectedMood}
               onChange={(e) => setSelectedMood(e.target.value)}
               aria-label={t.allMoods}
-              className="w-full min-h-[44px] px-3 rounded-xl bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40 cursor-pointer"
+              className="w-full min-h-[44px] px-3 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40 cursor-pointer"
             >
               <option value="ALL">{t.allMoods}</option>
               {allMoods.map((mood) => (
@@ -526,8 +526,8 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
                   e.target.value as 'pinned_latest' | 'rating_desc' | 'title_asc'
                 )
               }
-              aria-label="Sort tracks"
-              className="w-full min-h-[44px] px-3 rounded-xl bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40 cursor-pointer"
+              aria-label="Urutkan lagu"
+              className="w-full min-h-[44px] px-3 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40 cursor-pointer"
             >
               <option value="pinned_latest">{t.sortPinnedLatest}</option>
               <option value="rating_desc">{t.sortRatingDesc}</option>
@@ -541,7 +541,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
             <button
               type="button"
               onClick={() => setPinnedOnly((v) => !v)}
-              className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className={`min-h-[36px] px-3 py-1.5 rounded-[2px] text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 pinnedOnly
                   ? 'bg-[#C85A32] border-[#C85A32] text-white'
                   : 'bg-[#FAF7F2] dark:bg-[#14110F] border-[#E0D7CB] dark:border-[#38312B] text-[#594E44] dark:text-[#C5B8AA] hover:border-[#C85A32]/40'
@@ -555,7 +555,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold text-[#C85A32] hover:bg-[#C85A32]/10 transition-colors cursor-pointer"
+                className="min-h-[36px] px-3 py-1.5 rounded-[2px] text-xs font-semibold text-[#C85A32] hover:bg-[#C85A32]/10 transition-colors cursor-pointer"
               >
                 {t.resetFilters}
               </button>
@@ -574,12 +574,12 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
 
       {/* Empty States or Responsive Track Grid */}
       {tracks.length === 0 ? (
-        <div className="p-10 sm:p-12 rounded-2xl border border-dashed border-[#D9CEBF] dark:border-[#352F2B] bg-[#FFFDF9]/60 dark:bg-[#1C1815]/60 text-center space-y-4">
-          <div className="w-14 h-14 rounded-2xl bg-[#C85A32]/10 text-[#C85A32] flex items-center justify-center mx-auto">
+        <div className="p-10 sm:p-12 rounded-[2px] border border-dashed border-[#D9CEBF] dark:border-[#352F2B] bg-[#FFFDF9]/60 dark:bg-[#1C1815]/60 text-center space-y-4">
+          <div className="w-14 h-14 rounded-[2px] bg-[#C85A32]/10 text-[#C85A32] flex items-center justify-center mx-auto">
             <Disc3 className="w-7 h-7" />
           </div>
           <div className="space-y-1 max-w-md mx-auto">
-            <h3 className="font-serif text-lg font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+            <h3 className="text-lg font-bold text-[#2B241E] dark:text-[#EFE9E2]">
               {t.noTracksTitle}
             </h3>
             <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
@@ -590,7 +590,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
             <button
               type="button"
               onClick={() => csvInputRef.current?.click()}
-              className="min-h-[44px] px-4 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-xs sm:text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] inline-flex items-center gap-2 cursor-pointer"
+              className="min-h-[44px] px-4 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-xs sm:text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] inline-flex items-center gap-2 cursor-pointer"
             >
               <Upload className="w-4 h-4 text-[#C85A32]" />
               <span>{t.importCsvBtn}</span>
@@ -598,7 +598,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
             <button
               type="button"
               onClick={handleOpenAdd}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#C85A32] hover:bg-[#B24E29] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+              className="min-h-[44px] px-4 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>{t.addTrackBtn}</span>
@@ -606,8 +606,8 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
           </div>
         </div>
       ) : filteredTracks.length === 0 ? (
-        <div className="p-10 rounded-2xl border border-dashed border-[#D9CEBF] dark:border-[#352F2B] bg-[#FFFDF9]/60 dark:bg-[#1C1815]/60 text-center space-y-3">
-          <h3 className="font-serif text-lg font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+        <div className="p-10 rounded-[2px] border border-dashed border-[#D9CEBF] dark:border-[#352F2B] bg-[#FFFDF9]/60 dark:bg-[#1C1815]/60 text-center space-y-3">
+          <h3 className="text-lg font-bold text-[#2B241E] dark:text-[#EFE9E2]">
             {t.noFilterResults}
           </h3>
           <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184]">
@@ -616,7 +616,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
           <button
             type="button"
             onClick={handleResetFilters}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-[#C85A32] text-white text-xs sm:text-sm font-semibold cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-[2px] bg-[#C85A32] text-white text-xs sm:text-sm font-semibold cursor-pointer"
           >
             {t.resetFilters}
           </button>
@@ -634,7 +634,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
                 <article
                   key={track.id}
                   onClick={() => handleOpenEdit(track)}
-                  className={`group flex flex-col justify-between p-4 rounded-2xl bg-[#FFFDF9] dark:bg-[#1C1815] border transition-all cursor-pointer hover:shadow-md ${
+                  className={`group flex flex-col justify-between p-4 rounded-[2px] bg-[#FFFDF9] dark:bg-[#1C1815] border transition-all cursor-pointer hover:shadow-md ${
                     track.isPinned
                       ? 'border-[#C85A32]/45 dark:border-[#C85A32]/45 ring-1 ring-[#C85A32]/15'
                       : 'border-[#E4DCDB] dark:border-[#352F2B] hover:border-[#C85A32]/40'
@@ -647,7 +647,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
 
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-1.5">
-                          <h3 className="font-serif text-sm sm:text-base font-bold text-[#2B241E] dark:text-[#EFE9E2] leading-snug line-clamp-2 group-hover:text-[#C85A32] transition-colors">
+                          <h3 className="text-sm sm:text-base font-bold text-[#2B241E] dark:text-[#EFE9E2] leading-snug line-clamp-2 group-hover:text-[#C85A32] transition-colors">
                             {track.title}
                           </h3>
                           <button
@@ -658,7 +658,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
                             }}
                             title={track.isPinned ? t.unpinTooltip : t.pinTooltip}
                             aria-label={track.isPinned ? t.unpinTooltip : t.pinTooltip}
-                            className={`p-1.5 rounded-lg transition-colors shrink-0 cursor-pointer ${
+                            className={`p-1.5 rounded-[2px] transition-colors shrink-0 cursor-pointer ${
                               track.isPinned
                                 ? 'text-[#C85A32] bg-[#C85A32]/10'
                                 : 'text-[#8F8275] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#FAF7F2] dark:hover:bg-[#25201C]'
@@ -668,11 +668,11 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
                           </button>
                         </div>
 
-                        <p className="text-xs font-medium text-[#594E44] dark:text-[#C5B8AA] truncate mt-0.5">
+                        <p className="text-xs sm:text-sm font-medium text-[#594E44] dark:text-[#C5B8AA] truncate mt-0.5">
                           {track.artist}
                         </p>
 
-                        <p className="text-[11px] text-[#7B6F63] dark:text-[#9F9184] truncate mt-1 tabular-nums">
+                        <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] truncate mt-1 tabular-nums">
                           {[track.album, year, durationStr]
                             .filter(Boolean)
                             .join(' · ') || t.durationMissing}
@@ -682,15 +682,15 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
 
                     {/* Favorite Lyric Excerpt */}
                     {track.favoriteLyric && (
-                      <div className="px-3 py-2 rounded-xl bg-[#FAF7F2] dark:bg-[#14110F] border-l-2 border-[#C85A32]/60 text-xs italic text-[#594E44] dark:text-[#C5B8AA] line-clamp-2 flex items-start gap-1.5">
-                        <Quote className="w-3 h-3 text-[#C85A32] shrink-0 mt-0.5" />
+                      <div className="px-3 py-2 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border-l-2 border-[#C85A32]/60 text-xs sm:text-sm italic text-[#594E44] dark:text-[#C5B8AA] line-clamp-2 flex items-start gap-1.5">
+                        <Quote className="w-3.5 h-3.5 text-[#C85A32] shrink-0 mt-0.5" />
                         <span>{track.favoriteLyric}</span>
                       </div>
                     )}
 
                     {/* Memory Note Preview */}
                     {track.memoryNotes && (
-                      <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] line-clamp-2 leading-relaxed">
+                      <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] line-clamp-2 leading-relaxed">
                         {track.memoryNotes}
                       </p>
                     )}
@@ -701,20 +701,20 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
                         {track.playlists.slice(0, 2).map((pl) => (
                           <span
                             key={pl}
-                            className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-[#EFE8DD]/80 dark:bg-[#2A231D] text-[#594E44] dark:text-[#C5B8AA] max-w-[140px] truncate"
+                            className="px-2 py-0.5 rounded-[2px] text-xs font-medium bg-[#EFE8DD]/80 dark:bg-[#2A231D] text-[#594E44] dark:text-[#C5B8AA] max-w-[140px] truncate"
                           >
                             {pl}
                           </span>
                         ))}
                         {track.playlists.length > 2 && (
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-[#EFE8DD]/80 dark:bg-[#2A231D] text-[#7B6F63] dark:text-[#9F9184]">
+                          <span className="px-2 py-0.5 rounded-[2px] text-xs font-mono bg-[#EFE8DD]/80 dark:bg-[#2A231D] text-[#7B6F63] dark:text-[#9F9184]">
                             +{track.playlists.length - 2}
                           </span>
                         )}
                         {track.moodTags.slice(0, 2).map((mood) => (
                           <span
                             key={mood}
-                            className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[#C85A32]/10 text-[#C85A32]"
+                            className="px-2 py-0.5 rounded-[2px] text-xs font-semibold bg-[#C85A32]/10 text-[#C85A32]"
                           >
                             #{mood}
                           </span>
@@ -746,7 +746,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
                         onClick={(e) => e.stopPropagation()}
                         title={t.youtubeBackupBtn}
                         aria-label={t.youtubeBackupBtn}
-                        className="min-w-[34px] min-h-[34px] px-2 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 inline-flex items-center justify-center transition-colors"
+                        className="min-w-[34px] min-h-[34px] px-2 rounded-[2px] text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 inline-flex items-center justify-center transition-colors"
                       >
                         <Youtube className="w-4 h-4" />
                       </a>
@@ -759,7 +759,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
                         }}
                         title={t.deleteTrackBtn}
                         aria-label={t.deleteTrackBtn}
-                        className="min-w-[34px] min-h-[34px] px-2 rounded-lg text-[#8F8275] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 inline-flex items-center justify-center transition-colors cursor-pointer"
+                        className="min-w-[34px] min-h-[34px] px-2 rounded-[2px] text-[#8F8275] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 inline-flex items-center justify-center transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -776,7 +776,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
               <button
                 type="button"
                 onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
-                className="min-h-[44px] px-6 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] text-xs sm:text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] inline-flex items-center gap-2 shadow-2xs transition-colors cursor-pointer"
+                className="min-h-[44px] px-6 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] text-xs sm:text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] inline-flex items-center gap-2 shadow-2xs transition-colors cursor-pointer"
               >
                 <ChevronDown className="w-4 h-4 text-[#C85A32]" />
                 <span>
@@ -834,42 +834,42 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
         closeLabel={t.cancelBtn}
       >
         <div className="grid grid-cols-2 gap-3.5">
-          <div className="p-4 rounded-2xl bg-[#FAF7F2] dark:bg-[#221D19] border border-[#E4DCDB] dark:border-[#352F2B]">
+          <div className="p-4 rounded-[2px] bg-[#FAF7F2] dark:bg-[#221D19] border border-[#E4DCDB] dark:border-[#352F2B]">
             <div className="flex items-center justify-between text-xs text-[#7B6F63] dark:text-[#9F9184] mb-1">
               <span>{t.kpiTotalTracks}</span>
               <Music className="w-4 h-4 text-[#C85A32]" />
             </div>
-            <div className="font-serif text-2xl sm:text-3xl font-bold text-[#2B241E] dark:text-[#EFE9E2] font-mono tabular-nums">
+            <div className="text-2xl sm:text-3xl font-bold text-[#2B241E] dark:text-[#EFE9E2] font-mono tabular-nums">
               {tracks.length}
             </div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-[#FAF7F2] dark:bg-[#221D19] border border-[#E4DCDB] dark:border-[#352F2B]">
+          <div className="p-4 rounded-[2px] bg-[#FAF7F2] dark:bg-[#221D19] border border-[#E4DCDB] dark:border-[#352F2B]">
             <div className="flex items-center justify-between text-xs text-[#7B6F63] dark:text-[#9F9184] mb-1">
               <span>{t.kpiTotalArtists}</span>
               <Users className="w-4 h-4 text-[#8C6D4F]" />
             </div>
-            <div className="font-serif text-2xl sm:text-3xl font-bold text-[#2B241E] dark:text-[#EFE9E2] font-mono tabular-nums">
+            <div className="text-2xl sm:text-3xl font-bold text-[#2B241E] dark:text-[#EFE9E2] font-mono tabular-nums">
               {totalArtists}
             </div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-[#FAF7F2] dark:bg-[#221D19] border border-[#E4DCDB] dark:border-[#352F2B]">
+          <div className="p-4 rounded-[2px] bg-[#FAF7F2] dark:bg-[#221D19] border border-[#E4DCDB] dark:border-[#352F2B]">
             <div className="flex items-center justify-between text-xs text-[#7B6F63] dark:text-[#9F9184] mb-1">
               <span>{t.kpiTotalPlaylists}</span>
               <ListMusic className="w-4 h-4 text-[#5B7A58]" />
             </div>
-            <div className="font-serif text-2xl sm:text-3xl font-bold text-[#5B7A58] font-mono tabular-nums">
+            <div className="text-2xl sm:text-3xl font-bold text-[#5B7A58] font-mono tabular-nums">
               {allPlaylists.length}
             </div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-[#FAF7F2] dark:bg-[#221D19] border border-[#E4DCDB] dark:border-[#352F2B]">
+          <div className="p-4 rounded-[2px] bg-[#FAF7F2] dark:bg-[#221D19] border border-[#E4DCDB] dark:border-[#352F2B]">
             <div className="flex items-center justify-between text-xs text-[#7B6F63] dark:text-[#9F9184] mb-1">
               <span>{t.kpiPinnedTracks}</span>
               <Pin className="w-4 h-4 text-[#C85A32]" />
             </div>
-            <div className="font-serif text-2xl sm:text-3xl font-bold text-[#C85A32] font-mono tabular-nums">
+            <div className="text-2xl sm:text-3xl font-bold text-[#C85A32] font-mono tabular-nums">
               {pinnedCount}
             </div>
           </div>

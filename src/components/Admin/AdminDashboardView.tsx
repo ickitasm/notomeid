@@ -109,7 +109,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     name?: string;
   } | null>(null);
 
-  const isId = language === 'id';
+  const isId = true;
+  void language;
 
   // KPI Metrics Calculations
   const totalMembers = invitedUsers.length;
@@ -332,14 +333,10 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
         <button
           type="button"
           onClick={onBack}
-          className="w-full flex items-center justify-center gap-2.5 py-3 px-4 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] text-[#594E44] dark:text-[#C5B8AA] font-semibold text-sm transition-all active:scale-[0.99] cursor-pointer shadow-2xs"
+          className="w-full flex items-center justify-center gap-2.5 py-3 px-4 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] text-[#594E44] dark:text-[#C5B8AA] font-semibold text-sm transition-all active:scale-[0.99] cursor-pointer shadow-2xs"
         >
           <ArrowLeft className="w-4 h-4 text-[#C85A32] shrink-0" />
-          <span>
-            {isId
-              ? `Kembali ke ${previousTabName || 'Modul'}`
-              : `Back to ${previousTabName || 'Module'}`}
-          </span>
+          <span>{`Kembali ke ${previousTabName || 'Modul'}`}</span>
         </button>
       </div>
 
@@ -347,20 +344,20 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#C85A32]/10 border border-[#C85A32]/25 flex items-center justify-center text-[#C85A32]">
+            <div className="w-9 h-9 rounded-[2px] bg-[#C85A32]/10 border border-[#C85A32]/25 flex items-center justify-center text-[#C85A32]">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-[#2B241E] dark:text-[#EFE9E2]">
-                  {isId ? 'Panel Eksekutif Admin' : 'Executive Admin Dashboard'}
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#2B241E] dark:text-[#EFE9E2]">
+                  Panel Eksekutif Admin
                 </h1>
-                <span className="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-[#C85A32]/15 text-[#C85A32]">
+                <span className="text-xs font-mono font-semibold px-2.5 py-0.5 rounded-[2px] bg-[#C85A32]/15 text-[#C85A32]">
                   Primary Admin
                 </span>
               </div>
-              <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] font-mono mt-0.5">
-                {adminEmail} · {isId ? 'Otoritas Pengendali Penuh Santuari' : 'Full Sanctuary Authority'}
+              <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] font-mono mt-0.5">
+                {adminEmail} · Otoritas Pengendali Penuh Santuari
               </p>
             </div>
           </div>
@@ -373,28 +370,28 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
               type="button"
               onClick={handleRefreshData}
               disabled={isRefreshing}
-              className="px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] text-[#594E44] dark:text-[#C5B8AA] font-semibold text-xs transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs disabled:opacity-50"
+              className="px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] text-[#594E44] dark:text-[#C5B8AA] font-semibold text-xs sm:text-sm transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 text-[#C85A32] ${isRefreshing ? 'animate-spin' : ''}`} />
-              <span>{isId ? 'Sinkronkan Live' : 'Refresh Live'}</span>
+              <span>Sinkronkan Live</span>
             </button>
           )}
 
           <button
             type="button"
             onClick={handleExportCSV}
-            className="px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] text-[#594E44] dark:text-[#C5B8AA] font-semibold text-xs transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs"
-            title={isId ? 'Unduh daftar anggota dalam format CSV' : 'Export member directory to CSV'}
+            className="px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] text-[#594E44] dark:text-[#C5B8AA] font-semibold text-xs sm:text-sm transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs"
+            title="Unduh daftar anggota dalam format CSV"
           >
             <Download className="w-3.5 h-3.5 text-[#8C6D4F]" />
-            <span>{isId ? 'Ekspor CSV' : 'Export CSV'}</span>
+            <span>Ekspor CSV</span>
           </button>
         </div>
       </div>
 
       {/* Status Feedback Toast */}
       {statusMessage && (
-        <div className="p-3.5 rounded-xl border border-[#5B7A58]/35 bg-[#5B7A58]/15 text-[#324C30] dark:text-[#92C48E] text-[13px] flex items-center gap-2.5 shadow-xs animate-in fade-in duration-150">
+        <div className="p-3.5 rounded-[2px] border border-[#5B7A58]/35 bg-[#5B7A58]/15 text-[#324C30] dark:text-[#92C48E] text-sm flex items-center gap-2.5 shadow-xs animate-in fade-in duration-150">
           <CheckCircle2 className="w-4 h-4 shrink-0 text-[#5B7A58]" />
           <span className="font-medium">{statusMessage}</span>
         </div>
@@ -403,85 +400,73 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
       {/* 3. Executive KPI Metric Strip (4 Cards) */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
         {/* Metric 1: Total Registered */}
-        <div className="p-4 sm:p-4.5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs space-y-1.5">
-          <div className="flex items-center justify-between text-xs text-[#7B6F63] dark:text-[#9F9184]">
-            <span className="font-medium">{isId ? 'Total Whitelist' : 'Total Whitelist'}</span>
+        <div className="p-4 sm:p-4.5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs space-y-1.5">
+          <div className="flex items-center justify-between text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184]">
+            <span className="font-medium">Total Whitelist</span>
             <Users className="w-4 h-4 text-[#C85A32]" />
           </div>
           <div className="font-mono text-2xl sm:text-3xl font-bold tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
             {totalMembers}
           </div>
-          <p className="text-[11px] text-[#8F8275] dark:text-[#7A7067]">
-            {isId ? 'Akun Google terotorisasi' : 'Authorized Google accounts'}
+          <p className="text-xs text-[#8F8275] dark:text-[#7A7067]">
+            Akun Google terotorisasi
           </p>
         </div>
 
         {/* Metric 2: Active Members */}
-        <div className="p-4 sm:p-4.5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs space-y-1.5">
-          <div className="flex items-center justify-between text-xs text-[#7B6F63] dark:text-[#9F9184]">
-            <span className="font-medium">{isId ? 'Akses Aktif' : 'Active Access'}</span>
+        <div className="p-4 sm:p-4.5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs space-y-1.5">
+          <div className="flex items-center justify-between text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184]">
+            <span className="font-medium">Akses Aktif</span>
             <UserCheck className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="font-mono text-2xl sm:text-3xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
             {activeMembers}
           </div>
-          <p className="text-[11px] text-[#8F8275] dark:text-[#7A7067]">
-            {isId ? 'Dapat login dan sinkron' : 'Can log in & sync freely'}
+          <p className="text-xs text-[#8F8275] dark:text-[#7A7067]">
+            Dapat login dan sinkron
           </p>
         </div>
 
         {/* Metric 3: Revoked / Frozen */}
-        <div className="p-4 sm:p-4.5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs space-y-1.5">
-          <div className="flex items-center justify-between text-xs text-[#7B6F63] dark:text-[#9F9184]">
-            <span className="font-medium">{isId ? 'Dinonaktifkan' : 'Revoked'}</span>
+        <div className="p-4 sm:p-4.5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs space-y-1.5">
+          <div className="flex items-center justify-between text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184]">
+            <span className="font-medium">Dinonaktifkan</span>
             <UserX className="w-4 h-4 text-rose-600" />
           </div>
           <div className="font-mono text-2xl sm:text-3xl font-bold tabular-nums text-rose-600 dark:text-rose-400">
             {revokedMembers}
           </div>
-          <p className="text-[11px] text-[#8F8275] dark:text-[#7A7067]">
-            {isId ? 'Akses ditangguhkan' : 'Temporarily suspended'}
+          <p className="text-xs text-[#8F8275] dark:text-[#7A7067]">
+            Akses ditangguhkan
           </p>
         </div>
 
         {/* Metric 4: System Status */}
         <div
-          className={`p-4 sm:p-4.5 rounded-2xl border shadow-xs space-y-1.5 transition-colors ${
+          className={`p-4 sm:p-4.5 rounded-[2px] border shadow-xs space-y-1.5 transition-colors ${
             isMaintenance
               ? 'border-rose-300 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/20'
               : 'border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]'
           }`}
         >
-          <div className="flex items-center justify-between text-xs">
+          <div className="flex items-center justify-between text-xs sm:text-sm">
             <span className="font-medium text-[#7B6F63] dark:text-[#9F9184]">
-              {isId ? 'Status Santuari' : 'Sanctuary State'}
+              Status Santuari
             </span>
             <ShieldAlert className={`w-4 h-4 ${isMaintenance ? 'text-rose-600' : 'text-emerald-600'}`} />
           </div>
           <div className="flex items-center gap-2 pt-0.5">
             <span
-              className={`w-2.5 h-2.5 rounded-full ${
+              className={`w-2.5 h-2.5 rounded-none ${
                 isMaintenance ? 'bg-rose-600 animate-pulse' : 'bg-emerald-500'
               }`}
             />
-            <span className="font-serif text-sm sm:text-base font-bold truncate text-[#2B241E] dark:text-[#EFE9E2]">
-              {isMaintenance
-                ? isId
-                  ? 'Maintenance Aktif'
-                  : 'Maintenance Active'
-                : isId
-                ? 'Sistem Normal'
-                : 'System Normal'}
+            <span className="text-sm sm:text-base font-bold truncate text-[#2B241E] dark:text-[#EFE9E2]">
+              {isMaintenance ? 'Maintenance Aktif' : 'Sistem Normal'}
             </span>
           </div>
-          <p className="text-[11px] text-[#8F8275] dark:text-[#7A7067]">
-            {isMaintenance
-              ? isId
-                ? 'Akses anggota dijeda'
-                : 'Members held on notice'
-              : isId
-              ? 'Akses terbuka penuh'
-              : 'Open for all members'}
+          <p className="text-xs text-[#8F8275] dark:text-[#7A7067]">
+            {isMaintenance ? 'Akses anggota dijeda' : 'Akses terbuka penuh'}
           </p>
         </div>
       </div>
@@ -529,27 +514,27 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
         >
           <ShieldAlert className="w-4 h-4" />
           <span>{isId ? 'Mode Pemeliharaan (Pause)' : 'Maintenance Mode'}</span>
-          {isMaintenance && <span className="w-2 h-2 rounded-full bg-rose-600 animate-pulse" />}
+          {isMaintenance && <span className="w-2 h-2 rounded-none bg-rose-600 animate-pulse" />}
         </button>
 
         <button
           type="button"
           onClick={() => setTab('database')}
-          className={`pb-3 px-2 font-semibold text-[13.5px] sm:text-[14.5px] transition-colors border-b-2 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
+          className={`pb-3 px-2 font-semibold text-sm sm:text-[15px] transition-colors border-b-2 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
             tab === 'database'
               ? 'border-[#C85A32] text-[#C85A32]'
               : 'border-transparent text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
           }`}
         >
           <Database className="w-4 h-4" />
-          <span>{isId ? 'Skrip SQL & Keamanan' : 'Supabase SQL'}</span>
+          <span>Skrip SQL & Keamanan</span>
         </button>
       </div>
 
       {/* 5. Notification Action Banner */}
       {notificationBanner && (
         <div
-          className={`p-4 rounded-2xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-200 ${
+          className={`p-4 rounded-[2px] border text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-200 ${
             notificationBanner.type === 'invited'
               ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/50 text-emerald-800 dark:text-emerald-300'
               : 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/50 text-amber-800 dark:text-amber-300'
@@ -561,31 +546,21 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
               <div className="font-semibold flex items-center gap-1.5 flex-wrap">
                 <span>
                   {notificationBanner.type === 'invited'
-                    ? isId
-                      ? `Akun ${notificationBanner.email} berhasil didaftarkan!`
-                      : `Account ${notificationBanner.email} successfully authorized!`
-                    : isId
-                    ? `Akses untuk ${notificationBanner.email} telah dihapus.`
-                    : `Access for ${notificationBanner.email} has been revoked.`}
+                    ? `Akun ${notificationBanner.email} berhasil didaftarkan!`
+                    : `Akses untuk ${notificationBanner.email} telah dihapus.`}
                 </span>
                 {notificationBanner.automated && (
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-600 text-white font-bold">
-                    {isId ? '🚀 Terkirim Otomatis' : '🚀 Auto Sent'}
+                  <span className="text-xs font-mono px-2 py-0.5 rounded-[2px] bg-emerald-600 text-white font-bold">
+                    Terkirim Otomatis
                   </span>
                 )}
               </div>
-              <p className="text-[11.5px] opacity-90 mt-0.5">
+              <p className="text-xs opacity-90 mt-0.5">
                 {notificationBanner.automated
-                  ? isId
-                    ? `Email resmi Notomee telah dikirimkan otomatis ke ${notificationBanner.email}.`
-                    : `Official email has been automatically sent in the background to ${notificationBanner.email}.`
+                  ? `Email resmi Notomee telah dikirimkan otomatis ke ${notificationBanner.email}.`
                   : notificationBanner.type === 'invited'
-                  ? isId
-                    ? 'Pengguna kini diizinkan masuk. Anda dapat membuka Gmail dalam 1 klik untuk mengirimkan surat resmi.'
-                    : 'User is authorized. You can dispatch the invite via Gmail in 1 click.'
-                  : isId
-                  ? 'Akses telah dihapus. Anda dapat membuka Gmail untuk mengabari pengguna.'
-                  : 'Access revoked. You can open Gmail to inform the user.'}
+                  ? 'Pengguna kini diizinkan masuk. Anda dapat membuka Gmail dalam 1 klik untuk mengirimkan surat resmi.'
+                  : 'Akses telah dihapus. Anda dapat membuka Gmail untuk mengabari pengguna.'}
               </p>
             </div>
           </div>
@@ -601,10 +576,10 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
                     notificationBanner.body || ''
                   )
                 }
-                className="px-3.5 py-2 rounded-xl bg-[#C85A32] text-white font-semibold text-xs hover:bg-[#B34B25] flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                className="px-3.5 py-2 rounded-[2px] bg-[#C85A32] text-white font-semibold text-xs sm:text-sm hover:bg-[#B34B25] flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
               >
                 <Mail className="w-3.5 h-3.5" />
-                <span>{isId ? 'Buka Aplikasi Gmail' : 'Open Gmail App'}</span>
+                <span>Buka Aplikasi Gmail</span>
               </button>
             )}
             <button
@@ -625,7 +600,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
       {tab === 'members' && (
         <div className="space-y-4">
           {/* Controls Bar: Search, Status Filters, Add Shortcut */}
-          <div className="p-4 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="p-4 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
             {/* Search Input */}
             <div className="relative flex-1">
               <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8F8275]" />
@@ -633,45 +608,45 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder={isId ? 'Cari alamat Gmail, nama, atau catatan...' : 'Search email, member name, or notes...'}
-                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-[13px] font-sans focus:outline-hidden focus:border-[#C85A32]"
+                placeholder="Cari alamat Gmail, nama, atau catatan..."
+                className="w-full pl-10 pr-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm font-sans focus:outline-hidden focus:border-[#C85A32]"
               />
             </div>
 
             {/* Status Filter Segment */}
-            <div className="flex items-center gap-1 p-1 bg-[#FAF7F2] dark:bg-[#201B17] rounded-xl border border-[#E0D7CB] dark:border-[#38312B]">
+            <div className="flex items-center gap-1 p-1 bg-[#FAF7F2] dark:bg-[#201B17] rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B]">
               <button
                 type="button"
                 onClick={() => setStatusFilter('all')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 rounded-[2px] text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                   statusFilter === 'all'
                     ? 'bg-white dark:bg-[#2A231D] text-[#C85A32] shadow-xs'
                     : 'text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
                 }`}
               >
-                {isId ? 'Semua' : 'All'} ({invitedUsers.length})
+                Semua ({invitedUsers.length})
               </button>
               <button
                 type="button"
                 onClick={() => setStatusFilter('active')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 rounded-[2px] text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                   statusFilter === 'active'
                     ? 'bg-white dark:bg-[#2A231D] text-emerald-600 shadow-xs'
                     : 'text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
                 }`}
               >
-                {isId ? 'Aktif' : 'Active'} ({activeMembers})
+                Aktif ({activeMembers})
               </button>
               <button
                 type="button"
                 onClick={() => setStatusFilter('revoked')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 rounded-[2px] text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                   statusFilter === 'revoked'
                     ? 'bg-white dark:bg-[#2A231D] text-rose-600 shadow-xs'
                     : 'text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
                 }`}
               >
-                {isId ? 'Dinonaktifkan' : 'Revoked'} ({revokedMembers})
+                Dinonaktifkan ({revokedMembers})
               </button>
             </div>
 
@@ -679,51 +654,37 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
             <button
               type="button"
               onClick={() => setTab('add')}
-              className="py-2.5 px-4 rounded-xl bg-[#C85A32] hover:bg-[#B34B25] text-white font-semibold text-xs transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 shadow-xs shrink-0"
+              className="py-2.5 px-4 rounded-[2px] bg-[#C85A32] hover:bg-[#B34B25] text-white font-semibold text-xs sm:text-sm transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 shadow-xs shrink-0"
             >
               <UserPlus className="w-4 h-4" />
-              <span>{isId ? 'Daftarkan Anggota' : 'Add Member'}</span>
+              <span>Daftarkan Anggota</span>
             </button>
           </div>
 
           {/* Members Directory Table (Horizontally Scrollable Across All Screens) */}
           {filteredUsers.length === 0 ? (
-            <div className="p-12 text-center border border-dashed border-[#E0D7CB] dark:border-[#38312B] rounded-2xl bg-[#FFFDF9]/60 dark:bg-[#1C1815]/60 text-xs sm:text-[13px] text-[#8F8275] space-y-3">
+            <div className="p-12 text-center border border-dashed border-[#E0D7CB] dark:border-[#38312B] rounded-[2px] bg-[#FFFDF9]/60 dark:bg-[#1C1815]/60 text-sm text-[#8F8275] space-y-3">
               <Users className="w-8 h-8 text-[#C85A32]/40 mx-auto" />
               <p>
                 {search
-                  ? isId
-                    ? 'Tidak ada akun yang sesuai dengan pencarian Anda.'
-                    : 'No accounts matched your search.'
-                  : isId
-                  ? 'Belum ada anggota yang didaftarkan. Klik tombol Daftarkan Anggota di atas.'
-                  : 'No members registered yet. Click Add Member above.'}
+                  ? 'Tidak ada akun yang sesuai dengan pencarian Anda.'
+                  : 'Belum ada anggota yang didaftarkan. Klik tombol Daftarkan Anggota di atas.'}
               </p>
             </div>
           ) : (
-            <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs overflow-hidden">
+            <div className="rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs overflow-hidden">
               <div className="overflow-x-auto touch-pan-x">
                 <table className="w-full min-w-[780px] text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#201B17] text-[11px] font-semibold uppercase tracking-wider text-[#7B6F63] dark:text-[#9F9184]">
-                      <th className="py-3.5 px-4 whitespace-nowrap">
-                        {isId ? 'Anggota / Email' : 'Member / Email'}
-                      </th>
-                      <th className="py-3.5 px-4 whitespace-nowrap">
-                        {isId ? 'Peran / Status' : 'Role / Status'}
-                      </th>
-                      <th className="py-3.5 px-4 whitespace-nowrap">
-                        {isId ? 'Catatan' : 'Notes'}
-                      </th>
-                      <th className="py-3.5 px-4 whitespace-nowrap">
-                        {isId ? 'Bergabung' : 'Joined'}
-                      </th>
-                      <th className="py-3.5 px-4 text-right whitespace-nowrap">
-                        {isId ? 'Aksi' : 'Actions'}
-                      </th>
+                    <tr className="border-b border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#201B17] text-xs font-semibold uppercase tracking-wider text-[#7B6F63] dark:text-[#9F9184]">
+                      <th className="py-3.5 px-4 whitespace-nowrap">Anggota / Email</th>
+                      <th className="py-3.5 px-4 whitespace-nowrap">Peran / Status</th>
+                      <th className="py-3.5 px-4 whitespace-nowrap">Catatan</th>
+                      <th className="py-3.5 px-4 whitespace-nowrap">Bergabung</th>
+                      <th className="py-3.5 px-4 text-right whitespace-nowrap">Aksi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#EFE8DD] dark:divide-[#2E2823] text-xs sm:text-[13px]">
+                  <tbody className="divide-y divide-[#EFE8DD] dark:divide-[#2E2823] text-xs sm:text-sm">
                     {filteredUsers.map((u) => {
                       const isSelfAdmin = checkIsAdmin(u.email);
                       const inviteContent = getInviteEmailContent(u.email, u.fullName);
@@ -742,7 +703,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
                           {/* Email & Full Name */}
                           <td className="py-3.5 px-4 align-middle">
                             <div className="min-w-0">
-                              <div className="font-mono text-[13px] font-semibold text-[#2B241E] dark:text-[#EFE9E2] whitespace-nowrap">
+                              <div className="font-mono text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] whitespace-nowrap">
                                 {u.email}
                               </div>
                               {u.fullName && (
@@ -756,24 +717,24 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
                           {/* Role / Status Badge */}
                           <td className="py-3.5 px-4 align-middle whitespace-nowrap">
                             {isSelfAdmin ? (
-                              <span className="inline-flex items-center text-[10.5px] font-mono px-2.5 py-1 rounded-full bg-[#C85A32]/20 text-[#C85A32] font-bold">
+                              <span className="inline-flex items-center text-xs font-mono px-2.5 py-1 rounded-[2px] bg-[#C85A32]/20 text-[#C85A32] font-bold">
                                 Primary Admin
                               </span>
                             ) : u.status === 'active' ? (
-                              <span className="inline-flex items-center gap-1.5 text-[10.5px] px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-semibold">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                                <span>{isId ? 'Aktif' : 'Active'}</span>
+                              <span className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-[2px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-semibold">
+                                <span className="w-1.5 h-1.5 rounded-none bg-emerald-500" />
+                                <span>Aktif</span>
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1.5 text-[10.5px] px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-400 font-semibold">
-                                <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                                <span>{isId ? 'Dinonaktifkan' : 'Revoked'}</span>
+                              <span className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-[2px] bg-rose-500/15 text-rose-700 dark:text-rose-400 font-semibold">
+                                <span className="w-1.5 h-1.5 rounded-none bg-rose-500" />
+                                <span>Dinonaktifkan</span>
                               </span>
                             )}
                           </td>
 
                           {/* Notes */}
-                          <td className="py-3.5 px-4 align-middle text-xs text-[#7B6F63] dark:text-[#9F9184] max-w-[220px]">
+                          <td className="py-3.5 px-4 align-middle text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] max-w-[220px]">
                             {u.notes ? (
                               <span className="italic line-clamp-2" title={u.notes}>
                                 {u.notes}
@@ -785,7 +746,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
 
                           {/* Joined Date */}
                           <td className="py-3.5 px-4 align-middle font-mono text-xs tabular-nums text-[#7B6F63] dark:text-[#9F9184] whitespace-nowrap">
-                            {new Date(u.createdAt).toLocaleDateString(isId ? 'id-ID' : 'en-US', {
+                            {new Date(u.createdAt).toLocaleDateString('id-ID', {
                               year: 'numeric',
                               month: 'short',
                               day: 'numeric',
@@ -802,19 +763,19 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
                                   onClick={() =>
                                     openNativeGmailApp(u.email, inviteContent.subject, inviteContent.body)
                                   }
-                                  className="min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] px-3 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA] flex items-center justify-center gap-1.5 cursor-pointer transition-colors shadow-2xs touch-manipulation"
-                                  title={isId ? 'Buka aplikasi Gmail untuk kirim surat undangan' : 'Open Gmail app to send invite'}
+                                  className="min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] px-3 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA] flex items-center justify-center gap-1.5 cursor-pointer transition-colors shadow-2xs touch-manipulation"
+                                  title="Buka aplikasi Gmail untuk kirim surat undangan"
                                 >
                                   <Mail className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#C85A32]" />
-                                  <span className="hidden lg:inline">{isId ? 'Kirim Gmail' : 'Send Gmail'}</span>
+                                  <span className="hidden lg:inline">Kirim Gmail</span>
                                 </button>
 
                                 {/* Copy Invite Message to clipboard */}
                                 <button
                                   type="button"
                                   onClick={() => handleCopyInviteMessage(u.email, u.id, u.fullName)}
-                                  className="min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] px-3 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA] flex items-center justify-center gap-1.5 cursor-pointer transition-colors shadow-2xs touch-manipulation"
-                                  title={isId ? 'Salin surat undangan untuk dikirim via WhatsApp/Chat' : 'Copy invite letter text'}
+                                  className="min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] px-3 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA] flex items-center justify-center gap-1.5 cursor-pointer transition-colors shadow-2xs touch-manipulation"
+                                  title="Salin surat undangan untuk dikirim via WhatsApp/Chat"
                                 >
                                   {copiedInviteId === u.id ? (
                                     <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-emerald-600" />
@@ -822,7 +783,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
                                     <Copy className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#8F8275]" />
                                   )}
                                   <span className="hidden lg:inline">
-                                    {copiedInviteId === u.id ? (isId ? 'Disalin!' : 'Copied!') : (isId ? 'Salin Surat' : 'Copy Letter')}
+                                    {copiedInviteId === u.id ? 'Disalin!' : 'Salin Surat'}
                                   </span>
                                 </button>
 
@@ -830,7 +791,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
                                 <button
                                   type="button"
                                   onClick={() => onUpdateStatus(u.id, u.status === 'active' ? 'revoked' : 'active')}
-                                  className={`min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] p-2.5 sm:p-2 rounded-xl border text-xs font-semibold flex items-center justify-center cursor-pointer transition-colors shadow-2xs touch-manipulation ${
+                                  className={`min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] p-2.5 sm:p-2 rounded-[2px] border text-xs font-semibold flex items-center justify-center cursor-pointer transition-colors shadow-2xs touch-manipulation ${
                                     u.status === 'active'
                                       ? 'border-amber-200 dark:border-amber-900/50 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30'
                                       : 'border-emerald-200 dark:border-emerald-900/50 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30'
@@ -850,8 +811,8 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
                                       name: u.fullName,
                                     })
                                   }
-                                  className="min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] p-2.5 sm:p-2 rounded-xl border border-rose-200 dark:border-rose-900/40 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center justify-center cursor-pointer transition-colors shadow-2xs touch-manipulation"
-                                  title={isId ? 'Hapus akun dari whitelist' : 'Delete user from whitelist'}
+                                  className="min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] p-2.5 sm:p-2 rounded-[2px] border border-rose-200 dark:border-rose-900/40 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center justify-center cursor-pointer transition-colors shadow-2xs touch-manipulation"
+                                  title="Hapus akun dari whitelist"
                                 >
                                   <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                                 </button>
@@ -871,21 +832,19 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
 
       {/* TAB 2: REGISTER NEW MEMBER */}
       {tab === 'add' && (
-        <div className="max-w-2xl mx-auto p-5 sm:p-6 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs space-y-5">
+        <div className="max-w-2xl mx-auto p-5 sm:p-6 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs space-y-5">
           <div className="space-y-1">
-            <h3 className="font-serif text-lg font-bold text-[#2B241E] dark:text-[#EFE9E2] flex items-center gap-2">
+            <h3 className="text-lg sm:text-xl font-bold text-[#2B241E] dark:text-[#EFE9E2] flex items-center gap-2">
               <UserPlus className="w-5 h-5 text-[#C85A32]" />
-              <span>{isId ? 'Otorisasi & Daftarkan Anggota Baru' : 'Authorize New Member Account'}</span>
+              <span>Otorisasi & Daftarkan Anggota Baru</span>
             </h3>
-            <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
-              {isId
-                ? 'Setelah didaftarkan, alamat Gmail ini akan langsung diizinkan masuk ke santuari Notomee menggunakan tombol Sign-in Google.'
-                : 'Once registered, this Gmail address will be immediately whitelisted to sign in to Notomee using Google OAuth.'}
+            <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
+              Setelah didaftarkan, alamat Gmail ini akan langsung diizinkan masuk ke santuari Notomee menggunakan tombol Sign-in Google.
             </p>
           </div>
 
           {errorMsg && (
-            <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/40 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
+            <div className="p-3.5 rounded-[2px] bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/40 text-rose-700 dark:text-rose-300 text-xs sm:text-sm flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>{errorMsg}</span>
             </div>
@@ -893,8 +852,8 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
 
           <form onSubmit={handleAddSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA] mb-1.5">
-                {isId ? 'Alamat Gmail Anggota *' : 'Member Gmail Address *'}
+              <label className="block text-xs sm:text-sm font-semibold text-[#594E44] dark:text-[#C5B8AA] mb-1.5">
+                Alamat Gmail Anggota *
               </label>
               <input
                 type="email"
@@ -902,54 +861,52 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
                 placeholder="nama@gmail.com"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm font-mono focus:outline-hidden focus:border-[#C85A32]"
+                className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm font-mono focus:outline-hidden focus:border-[#C85A32]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA] mb-1.5">
-                {isId ? 'Nama Lengkap / Panggilan (Opsional)' : 'Full Name / Nickname (Optional)'}
+              <label className="block text-xs sm:text-sm font-semibold text-[#594E44] dark:text-[#C5B8AA] mb-1.5">
+                Nama Lengkap / Panggilan (Opsional)
               </label>
               <input
                 type="text"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="Budi Pratama"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#C85A32]"
+                className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#C85A32]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA] mb-1.5">
-                {isId ? 'Catatan Internal / Relasi (Opsional)' : 'Internal Notes / Relationship (Optional)'}
+              <label className="block text-xs sm:text-sm font-semibold text-[#594E44] dark:text-[#C5B8AA] mb-1.5">
+                Catatan Internal / Relasi (Opsional)
               </label>
               <input
                 type="text"
                 value={newNotes}
                 onChange={(e) => setNewNotes(e.target.value)}
                 placeholder="Sahabat dekat / Kolega riset"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#C85A32]"
+                className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#C85A32]"
               />
             </div>
 
             {/* Auto Gmail Notification Option */}
-            <div className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#25201C] border border-[#E0D7CB] dark:border-[#38312B]">
+            <div className="p-3.5 rounded-[2px] bg-[#FAF7F2] dark:bg-[#25201C] border border-[#E0D7CB] dark:border-[#38312B]">
               <label className="flex items-start gap-3 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={autoNotifyGmail}
                   onChange={(e) => setAutoNotifyGmail(e.target.checked)}
-                  className="mt-0.5 accent-[#C85A32] rounded w-4 h-4"
+                  className="mt-0.5 accent-[#C85A32] rounded-[2px] w-4 h-4"
                 />
                 <div className="space-y-0.5">
-                  <span className="text-xs font-semibold text-[#2B241E] dark:text-[#EFE9E2] flex items-center gap-1.5">
+                  <span className="text-xs sm:text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] flex items-center gap-1.5">
                     <Mail className="w-3.5 h-3.5 text-[#C85A32]" />
-                    <span>{isId ? 'Buka Gmail otomatis untuk mengirim surat undangan resmi' : 'Automatically open Gmail with official invite draft'}</span>
+                    <span>Buka Gmail otomatis untuk mengirim surat undangan resmi</span>
                   </span>
-                  <p className="text-[11px] text-[#7B6F63] dark:text-[#9F9184]">
-                    {isId
-                      ? 'Setelah tombol didaftarkan, tab Gmail akan terbuka dengan subjek dan surat sambutan personal Notomee yang sudah terisi rapi.'
-                      : 'After registration, a Gmail compose window opens with prefilled greeting and login link.'}
+                  <p className="text-xs text-[#7B6F63] dark:text-[#9F9184]">
+                    Setelah tombol didaftarkan, tab Gmail akan terbuka dengan subjek dan surat sambutan personal Notomee yang sudah terisi rapi.
                   </p>
                 </div>
               </label>
@@ -959,26 +916,18 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
               <button
                 type="button"
                 onClick={() => setTab('members')}
-                className="flex-1 py-2.5 px-4 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] transition-colors cursor-pointer"
+                className="flex-1 py-2.5 px-4 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-semibold text-[#594E44] dark:text-[#C5B8AA] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] transition-colors cursor-pointer"
               >
-                {isId ? 'Batal' : 'Cancel'}
+                Batal
               </button>
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-[#C85A32] text-white text-xs font-semibold hover:bg-[#B34B25] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
+                className="flex-1 py-2.5 px-4 rounded-[2px] bg-[#C85A32] text-white text-xs sm:text-sm font-semibold hover:bg-[#B34B25] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
               >
                 <Sparkles className="w-4 h-4" />
-                <span>
-                  {submitting
-                    ? isId
-                      ? 'Mendaftarkan...'
-                      : 'Authorizing...'
-                    : isId
-                    ? 'Daftarkan & Buka Notifikasi'
-                    : 'Authorize & Notify'}
-                </span>
+                <span>{submitting ? 'Mendaftarkan...' : 'Daftarkan & Buka Notifikasi'}</span>
               </button>
             </div>
           </form>
@@ -990,7 +939,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
         <div className="space-y-5">
           {/* Main Pause Toggle Card */}
           <div
-            className={`p-5 sm:p-6 rounded-2xl border transition-all shadow-xs ${
+            className={`p-5 sm:p-6 rounded-[2px] border transition-all shadow-xs ${
               isMaintenance
                 ? 'bg-rose-50/50 dark:bg-rose-950/20 border-rose-300 dark:border-rose-900/60'
                 : 'bg-[#FFFDF9] dark:bg-[#1C1815] border-[#E4DCDB] dark:border-[#352F2B]'
@@ -998,33 +947,25 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
           >
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1.5">
-                <span className="text-[10px] uppercase font-mono font-bold tracking-wider text-[#7B6F63] block">
-                  {isId ? 'Kontrol Status Global Santuari' : 'Global Sanctuary Availability'}
+                <span className="text-xs uppercase font-mono font-bold tracking-wider text-[#7B6F63] block">
+                  Kontrol Status Global Santuari
                 </span>
                 <div className="flex items-center gap-2.5">
                   <span
-                    className={`w-3 h-3 rounded-full shrink-0 ${
+                    className={`w-3 h-3 rounded-none shrink-0 ${
                       isMaintenance ? 'bg-rose-600 animate-pulse' : 'bg-emerald-500'
                     }`}
                   />
-                  <h3 className="font-serif text-lg sm:text-xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+                  <h3 className="text-lg sm:text-xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
                     {isMaintenance
-                      ? isId
-                        ? 'Mode Pemeliharaan AKTIF (Aplikasi Dijeda)'
-                        : 'Maintenance Mode ACTIVE (App Paused)'
-                      : isId
-                      ? 'Sistem Berjalan Normal (Akses Terbuka)'
-                      : 'System Running Normally (Open Access)'}
+                      ? 'Mode Pemeliharaan AKTIF (Aplikasi Dijeda)'
+                      : 'Sistem Berjalan Normal (Akses Terbuka)'}
                   </h3>
                 </div>
-                <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] leading-relaxed max-w-2xl">
+                <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] leading-relaxed max-w-2xl">
                   {isMaintenance
-                    ? isId
-                      ? 'Seluruh pengguna umum dan anggota terdaftar akan tertahan di layar Maintenance. Anda sebagai Primary Admin tetap memiliki akses penuh tanpa gangguan.'
-                      : 'All non-admin members are held on the Maintenance holding screen. You maintain unrestricted administrative access.'
-                    : isId
-                    ? 'Seluruh modul (Serial & Film, Nutrisi, Peliharaan, Kalender, Catatan, Mimpi) dapat diakses dengan normal oleh anggota whitelist.'
-                    : 'All application pillars are openly accessible by whitelisted users.'}
+                    ? 'Seluruh pengguna umum dan anggota terdaftar akan tertahan di layar Maintenance. Anda sebagai Primary Admin tetap memiliki akses penuh tanpa gangguan.'
+                    : 'Seluruh modul dapat diakses dengan normal oleh anggota whitelist.'}
                 </p>
               </div>
 
@@ -1035,17 +976,13 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
                     onToggleMaintenance(!isMaintenance, customReason);
                     setStatusMessage(
                       !isMaintenance
-                        ? isId
-                          ? 'Mode Pemeliharaan aktif & tersinkronisasi ke Cloud. Semua perangkat anggota kini tertahan di layar maintenance.'
-                          : 'Maintenance Mode activated. Member access paused.'
-                        : isId
-                        ? 'Mode Pemeliharaan dinonaktifkan. Akses santuari kembali dibuka normal.'
-                        : 'Maintenance Mode disabled. Sanctuary resumed.'
+                        ? 'Mode Pemeliharaan aktif & tersinkronisasi ke Cloud. Semua perangkat anggota kini tertahan di layar maintenance.'
+                        : 'Mode Pemeliharaan dinonaktifkan. Akses santuari kembali dibuka normal.'
                     );
                     setTimeout(() => setStatusMessage(null), 4000);
                   }
                 }}
-                className={`py-3 px-5 rounded-xl text-xs sm:text-[13px] font-bold shadow-xs transition-all active:scale-95 shrink-0 cursor-pointer flex items-center justify-center gap-2 ${
+                className={`py-3 px-5 rounded-[2px] text-xs sm:text-sm font-bold shadow-xs transition-all active:scale-95 shrink-0 cursor-pointer flex items-center justify-center gap-2 ${
                   isMaintenance
                     ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
                     : 'bg-rose-600 hover:bg-rose-700 text-white'
@@ -1053,26 +990,20 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
               >
                 <Power className="w-4 h-4" />
                 <span>
-                  {isMaintenance
-                    ? isId
-                      ? 'Buka Kembali Akses Normal'
-                      : 'Resume Open Access'
-                    : isId
-                    ? 'Jeda Akses Santuari Sekarang'
-                    : 'Pause Sanctuary Now'}
+                  {isMaintenance ? 'Buka Kembali Akses Normal' : 'Jeda Akses Santuari Sekarang'}
                 </span>
               </button>
             </div>
           </div>
 
           {/* Announcement Message Editor & Quick Presets */}
-          <div className="p-5 sm:p-6 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs space-y-4">
+          <div className="p-5 sm:p-6 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs space-y-4">
             <div className="flex items-center justify-between">
-              <label className="block text-xs sm:text-[13px] font-bold text-[#2B241E] dark:text-[#EFE9E2]">
-                {isId ? 'Teks Pengumuman untuk Anggota' : 'Announcement Notice for Members'}
+              <label className="block text-sm font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+                Teks Pengumuman untuk Anggota
               </label>
-              <span className="text-[11px] text-[#8F8275] font-mono">
-                {isId ? 'Pesan siaran langsung' : 'Live broadcast text'}
+              <span className="text-xs text-[#8F8275] font-mono">
+                Pesan siaran langsung
               </span>
             </div>
 
@@ -1080,57 +1011,41 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
               rows={3}
               value={customReason}
               onChange={(e) => setCustomReason(e.target.value)}
-              placeholder={
-                isId
-                  ? 'Contoh: Notomee sedang menjalani pembaruan sistem dan optimalisasi basis data. Akses akan segera dipulihkan.'
-                  : 'e.g., Notomee is undergoing scheduled performance upgrades. We will be back shortly.'
-              }
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#C85A32] leading-relaxed"
+              placeholder="Contoh: Notomee sedang menjalani pembaruan sistem dan optimalisasi basis data. Akses akan segera dipulihkan."
+              className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#C85A32] leading-relaxed"
             />
 
             {/* Quick Preset Buttons */}
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="text-[11px] font-semibold text-[#8F8275]">
-                {isId ? 'Pilihan Cepat:' : 'Quick Presets:'}
+              <span className="text-xs font-semibold text-[#8F8275]">
+                Pilihan Cepat:
               </span>
               <button
                 type="button"
                 onClick={() =>
-                  setCustomReason(
-                    isId
-                      ? 'Pembaruan fitur baru dan peningkatan kinerja database sedang berlangsung.'
-                      : 'Scheduled updates and performance optimizations currently in progress.'
-                  )
+                  setCustomReason('Pembaruan fitur baru dan peningkatan kinerja database sedang berlangsung.')
                 }
-                className="px-2.5 py-1 rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] text-[11px] text-[#594E44] dark:text-[#C5B8AA] cursor-pointer transition-colors"
+                className="px-2.5 py-1 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] text-xs text-[#594E44] dark:text-[#C5B8AA] cursor-pointer transition-colors"
               >
-                {isId ? 'Pembaruan Fitur' : 'Feature Update'}
+                Pembaruan Fitur
               </button>
               <button
                 type="button"
                 onClick={() =>
-                  setCustomReason(
-                    isId
-                      ? 'Pemeliharaan server berkala untuk menjaga stabilitas dan kecepatan santuari Anda.'
-                      : 'Routine server maintenance to ensure fast and private sanctuary experience.'
-                  )
+                  setCustomReason('Pemeliharaan server berkala untuk menjaga stabilitas dan kecepatan santuari Anda.')
                 }
-                className="px-2.5 py-1 rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] text-[11px] text-[#594E44] dark:text-[#C5B8AA] cursor-pointer transition-colors"
+                className="px-2.5 py-1 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] text-xs text-[#594E44] dark:text-[#C5B8AA] cursor-pointer transition-colors"
               >
-                {isId ? 'Pemeliharaan Rutin' : 'Routine Maintenance'}
+                Pemeliharaan Rutin
               </button>
               <button
                 type="button"
                 onClick={() =>
-                  setCustomReason(
-                    isId
-                      ? 'Pencadangan data arsip tahunan sedang diselesaikan. Mohon tunggu beberapa saat.'
-                      : 'Annual database backup in progress. Please check back shortly.'
-                  )
+                  setCustomReason('Pencadangan data arsip tahunan sedang diselesaikan. Mohon tunggu beberapa saat.')
                 }
-                className="px-2.5 py-1 rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] text-[11px] text-[#594E44] dark:text-[#C5B8AA] cursor-pointer transition-colors"
+                className="px-2.5 py-1 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] text-xs text-[#594E44] dark:text-[#C5B8AA] cursor-pointer transition-colors"
               >
-                {isId ? 'Cadangan Arsip' : 'Archive Backup'}
+                Cadangan Arsip
               </button>
             </div>
 
@@ -1141,42 +1056,40 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
                 onClick={() => {
                   if (onToggleMaintenance) {
                     onToggleMaintenance(isMaintenance, customReason);
-                    setStatusMessage(isId ? 'Pesan pemeliharaan berhasil disimpan.' : 'Maintenance announcement saved.');
+                    setStatusMessage('Pesan pemeliharaan berhasil disimpan.');
                     setTimeout(() => setStatusMessage(null), 3000);
                   }
                 }}
-                className="px-4 py-2 rounded-xl bg-[#8C6D4F] hover:bg-[#785C42] text-white text-xs font-semibold cursor-pointer transition-all shadow-2xs"
+                className="px-4 py-2 rounded-[2px] bg-[#8C6D4F] hover:bg-[#785C42] text-white text-xs sm:text-sm font-semibold cursor-pointer transition-all shadow-2xs"
               >
-                {isId ? 'Simpan Pesan Pengumuman' : 'Save Notice Text'}
+                Simpan Pesan Pengumuman
               </button>
             </div>
           </div>
 
           {/* Crucial New Feature: Live Broadcast Announcement Preview */}
-          <div className="p-5 sm:p-6 rounded-2xl border border-rose-200/80 dark:border-rose-950/80 bg-rose-50/20 dark:bg-rose-950/10 space-y-3">
-            <div className="flex items-center gap-2 text-xs font-bold text-rose-800 dark:text-rose-300">
+          <div className="p-5 sm:p-6 rounded-[2px] border border-rose-200/80 dark:border-rose-950/80 bg-rose-50/20 dark:bg-rose-950/10 space-y-3">
+            <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-rose-800 dark:text-rose-300">
               <Radio className="w-4 h-4 text-rose-600 animate-pulse" />
-              <span>{isId ? 'Pratinjau Langsung Tampilan Anggota (Live Broadcast Preview)' : 'Live Member Screen Preview'}</span>
+              <span>Pratinjau Langsung Tampilan Anggota (Live Broadcast Preview)</span>
             </div>
-            <p className="text-[11px] text-[#7B6F63] dark:text-[#9F9184]">
-              {isId
-                ? 'Berikut adalah simulasi persis tampilan kartu yang akan dilihat anggota pada layar mereka saat aplikasi dijeda:'
-                : 'This is the exact simulation of what members will see on their holding screen:'}
+            <p className="text-xs text-[#7B6F63] dark:text-[#9F9184]">
+              Berikut adalah simulasi persis tampilan kartu yang akan dilihat anggota pada layar mereka saat aplikasi dijeda:
             </p>
 
             {/* Simulated Member Maintenance Holding Box */}
-            <div className="p-5 rounded-xl border border-rose-300/80 dark:border-rose-900/60 bg-white dark:bg-[#1A1613] shadow-md space-y-2 text-center max-w-lg mx-auto">
-              <div className="w-10 h-10 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-600 mx-auto flex items-center justify-center">
+            <div className="p-5 rounded-[2px] border border-rose-300/80 dark:border-rose-900/60 bg-white dark:bg-[#1A1613] shadow-md space-y-2 text-center max-w-lg mx-auto">
+              <div className="w-10 h-10 rounded-[2px] bg-rose-100 dark:bg-rose-950/60 text-rose-600 mx-auto flex items-center justify-center">
                 <ShieldAlert className="w-5 h-5" />
               </div>
-              <h4 className="font-serif font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
-                {isId ? 'Sistem Sedang Dalam Pemeliharaan' : 'System Under Maintenance'}
+              <h4 className="font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
+                Sistem Sedang Dalam Pemeliharaan
               </h4>
-              <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] leading-relaxed italic">
-                "{customReason.trim() || (isId ? 'Notomee sedang menjalani pemeliharaan sistem berkala.' : 'Notomee is undergoing routine maintenance.')}"
+              <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] leading-relaxed italic">
+                "{customReason.trim() || 'Notomee sedang menjalani pemeliharaan sistem berkala.'}"
               </p>
-              <div className="pt-2 text-[10px] font-mono text-[#8F8275]">
-                {isId ? 'Waktu aktivasi: Real-time Supabase Synchronized' : 'Activation status: Real-time Cloud Synced'}
+              <div className="pt-2 text-xs font-mono text-[#8F8275]">
+                Waktu aktivasi: Real-time Supabase Synchronized
               </div>
             </div>
           </div>
@@ -1186,37 +1099,35 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
       {/* TAB 4: DATABASE & SUPABASE SECURITY */}
       {tab === 'database' && (
         <div className="space-y-4">
-          <div className="p-5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs space-y-2">
-            <div className="flex items-center justify-between">
-              <h3 className="font-serif font-bold text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2] flex items-center gap-2">
+          <div className="p-5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs space-y-2">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <h3 className="font-bold text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2] flex items-center gap-2">
                 <Database className="w-4.5 h-4.5 text-[#C85A32]" />
-                <span>{isId ? 'Skrip SQL Migrasi & Keamanan Supabase' : 'Supabase SQL Migration & RLS Security'}</span>
+                <span>Skrip SQL Migrasi & Keamanan Supabase</span>
               </h3>
               <a
                 href="https://supabase.com/dashboard/project/zkakakhaorbdwvnvjtco/sql"
                 target="_blank"
                 rel="noreferrer"
-                className="text-xs font-semibold text-[#C85A32] hover:text-[#B34B25] flex items-center gap-1.5 underline"
+                className="text-xs sm:text-sm font-semibold text-[#C85A32] hover:text-[#B34B25] flex items-center gap-1.5 underline"
               >
-                <span>{isId ? 'Buka Supabase SQL Editor' : 'Open Supabase SQL Editor'}</span>
+                <span>Buka Supabase SQL Editor</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>
-            <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
-              {isId
-                ? 'Skrip SQL di bawah ini mengunci hak akses Row Level Security (RLS) sehingga hanya mike777rafael@gmail.com yang berhak mengelola pendaftaran anggota dan mengubah mode pemeliharaan.'
-                : 'The SQL code below enforces Row Level Security (RLS) policies ensuring only the Primary Admin can manage whitelists and toggle maintenance mode.'}
+            <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
+              Skrip SQL di bawah ini mengunci hak akses Row Level Security (RLS) sehingga hanya mike777rafael@gmail.com yang berhak mengelola pendaftaran anggota dan mengubah mode pemeliharaan.
             </p>
           </div>
 
-          <div className="relative rounded-2xl overflow-hidden border border-[#38312B] bg-[#1E1B18] text-[#F3EFEA] shadow-lg">
+          <div className="relative rounded-[2px] overflow-hidden border border-[#38312B] bg-[#1E1B18] text-[#F3EFEA] shadow-lg">
             <button
               type="button"
               onClick={handleCopySql}
-              className="absolute right-3.5 top-3.5 px-3 py-1.5 rounded-xl bg-[#2B241E] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:bg-[#403832] transition-colors border border-white/10 shadow-xs"
+              className="absolute right-3.5 top-3.5 px-3 py-1.5 rounded-[2px] bg-[#2B241E] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:bg-[#403832] transition-colors border border-white/10 shadow-xs"
             >
               {copiedSql ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedSql ? (isId ? 'Tersalin!' : 'Copied!') : (isId ? 'Salin Skrip SQL' : 'Copy SQL Script')}</span>
+              <span>{copiedSql ? 'Tersalin!' : 'Salin Skrip SQL'}</span>
             </button>
             <pre className="p-5 font-mono text-xs overflow-x-auto leading-relaxed text-[#E0D7CB]">
               {sqlMigrationCode}
@@ -1228,50 +1139,47 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
       {/* Deletion Confirmation Modal */}
       {deletionCandidate && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-[#FAF7F2] dark:bg-[#1A1613] text-[#2D2823] dark:text-[#EAE3DA] rounded-t-3xl sm:rounded-2xl border border-[#E5DDD2] dark:border-[#38312B] p-5 sm:p-6 sm:max-w-md w-full shadow-2xl space-y-4">
-            <div className="w-10 h-1 rounded-full bg-[#DED4C7] dark:bg-[#3A332C] mx-auto mb-1 sm:hidden" />
+          <div className="bg-[#FAF7F2] dark:bg-[#1A1613] text-[#2D2823] dark:text-[#EAE3DA] rounded-none sm:rounded-[2px] border border-[#E5DDD2] dark:border-[#38312B] p-5 sm:p-6 sm:max-w-md w-full shadow-2xl space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-[2px] bg-rose-100 dark:bg-rose-950/60 text-rose-600 flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <h3 className="font-serif font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
-                  {isId ? 'Hapus Akses Anggota?' : 'Remove Member Access?'}
+                <h3 className="font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
+                  Hapus Akses Anggota?
                 </h3>
-                <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] truncate">
+                <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] truncate">
                   {deletionCandidate.email}
                 </p>
               </div>
             </div>
 
-            <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
-              {isId
-                ? 'Setelah dihapus, akun Google ini tidak lagi dapat masuk ke Notomee. Anda dapat memilih untuk mengirimkan notifikasi via Gmail atau menghapus tanpa pesan.'
-                : 'Once removed, this account can no longer sign in. You can choose to notify them via Gmail or delete quietly.'}
+            <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
+              Setelah dihapus, akun Google ini tidak lagi dapat masuk ke Notomee. Anda dapat memilih untuk mengirimkan notifikasi via Gmail atau menghapus tanpa pesan.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={() => setDeletionCandidate(null)}
-                className="w-full sm:w-auto flex-1 min-h-[44px] py-2.5 px-4 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA] hover:bg-[#F4ECE3] transition-colors cursor-pointer"
+                className="w-full sm:w-auto flex-1 min-h-[44px] py-2.5 px-4 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-semibold text-[#594E44] dark:text-[#C5B8AA] hover:bg-[#F4ECE3] transition-colors cursor-pointer"
               >
-                {isId ? 'Batal' : 'Cancel'}
+                Batal
               </button>
               <button
                 type="button"
                 onClick={() => handleConfirmDelete(false)}
-                className="w-full sm:w-auto flex-1 min-h-[44px] py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors cursor-pointer shadow-2xs"
+                className="w-full sm:w-auto flex-1 min-h-[44px] py-2.5 px-4 rounded-[2px] bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer shadow-2xs"
               >
-                {isId ? 'Hapus Langsung' : 'Delete Quietly'}
+                Hapus Langsung
               </button>
               <button
                 type="button"
                 onClick={() => handleConfirmDelete(true)}
-                className="w-full sm:w-auto flex-1 min-h-[44px] py-2.5 px-4 rounded-xl bg-[#C85A32] hover:bg-[#B34B25] text-white text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
+                className="w-full sm:w-auto flex-1 min-h-[44px] py-2.5 px-4 rounded-[2px] bg-[#C85A32] hover:bg-[#B34B25] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
               >
                 <Mail className="w-3.5 h-3.5" />
-                <span>{isId ? 'Hapus & Gmail' : 'Delete & Email'}</span>
+                <span>Hapus & Gmail</span>
               </button>
             </div>
           </div>

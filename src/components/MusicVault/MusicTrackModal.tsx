@@ -278,7 +278,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
     onSave({
       trackUri: resolvedUri,
       title: title.trim(),
-      artist: artist.trim() || 'Unknown Artist',
+      artist: artist.trim() || 'Artis Tidak Diketahui',
       album: album.trim(),
       releaseDate: releaseDate.trim(),
       durationMs: parseDurationInputToMs(durationText),
@@ -303,7 +303,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
       title={initialTrack ? t.modalTitleEdit : t.modalTitleAdd}
       subtitle={title ? `${title}${artist ? ` · ${artist}` : ''}` : undefined}
       icon={
-        <div className="w-10 h-10 rounded-xl overflow-hidden bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E5DDD2] dark:border-[#38312B] flex items-center justify-center">
+        <div className="w-10 h-10 rounded-[2px] overflow-hidden bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E5DDD2] dark:border-[#38312B] flex items-center justify-center">
           {coverUrl && !coverImgError ? (
             <img
               src={coverUrl}
@@ -323,7 +323,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
           onClick={() => setIsPinned((v) => !v)}
           title={isPinned ? t.unpinTooltip : t.pinTooltip}
           aria-label={isPinned ? t.unpinTooltip : t.pinTooltip}
-          className={`min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl border transition-colors cursor-pointer ${
+          className={`min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[2px] border transition-colors cursor-pointer ${
             isPinned
               ? 'bg-[#C85A32]/15 border-[#C85A32]/40 text-[#C85A32]'
               : 'border-[#E0D7CB] dark:border-[#38312B] text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
@@ -345,7 +345,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                   onClose();
                   onRequestDelete(initialTrack);
                 }}
-                className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="min-h-[44px] px-3.5 py-2 rounded-[2px] text-xs sm:text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" />
                 <span>{t.deleteTrackBtn}</span>
@@ -357,13 +357,13 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
+              className="min-h-[44px] px-4 py-2 rounded-[2px] text-xs sm:text-sm font-medium text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
             >
               {t.cancelBtn}
             </button>
             <button
               type="submit"
-              className="min-h-[44px] px-5 py-2 rounded-xl bg-[#C85A32] hover:bg-[#B24E29] active:scale-95 text-white text-xs sm:text-sm font-semibold shadow-xs transition-all cursor-pointer"
+              className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] active:scale-95 text-white text-xs sm:text-sm font-semibold shadow-xs transition-all cursor-pointer"
             >
               {t.saveTrackBtn}
             </button>
@@ -373,7 +373,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
     >
       <div className="space-y-5">
           {/* Spotify Link + oEmbed Fetch */}
-          <div className="p-4 rounded-2xl bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E5DDD2] dark:border-[#2E2823] space-y-3">
+          <div className="p-4 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E5DDD2] dark:border-[#2E2823] space-y-3">
             <label className="block text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA]">
               {t.spotifyLinkLabel}
             </label>
@@ -385,14 +385,14 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                   value={spotifyInput}
                   onChange={(e) => setSpotifyInput(e.target.value)}
                   placeholder={t.spotifyLinkPlaceholder}
-                  className="w-full min-h-[44px] pl-9 pr-3 rounded-xl bg-[#FFFDF9] dark:bg-[#1C1815] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
+                  className="w-full min-h-[44px] pl-9 pr-3 rounded-[2px] bg-[#FFFDF9] dark:bg-[#1C1815] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
                 />
               </div>
               <button
                 type="button"
                 onClick={handleFetchSpotifyInfo}
                 disabled={isFetchingOembed}
-                className="min-h-[44px] px-4 rounded-xl bg-[#C85A32] hover:bg-[#B24E29] disabled:opacity-60 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
+                className="min-h-[44px] px-4 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] disabled:opacity-60 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
               >
                 {isFetchingOembed ? (
                   <>
@@ -410,7 +410,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
 
             {oembedStatus && (
               <div
-                className={`flex items-center gap-2 text-xs px-3 py-2 rounded-xl border ${
+                className={`flex items-center gap-2 text-xs px-3 py-2 rounded-[2px] border ${
                   oembedStatus.type === 'success'
                     ? 'bg-[#5B7A58]/15 border-[#5B7A58]/35 text-[#3F5C3D] dark:text-[#A4C6A0]'
                     : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/40 text-rose-700 dark:text-rose-300'
@@ -435,7 +435,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                   allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
                   loading="lazy"
                   title={title ? `Spotify player: ${title}` : 'Spotify Player'}
-                  className="rounded-xl border border-[#E5DDD2] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]"
+                  className="rounded-[2px] border border-[#E5DDD2] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]"
                 />
               </div>
             )}
@@ -445,7 +445,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                 href={youtubeSearchUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[40px] px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shadow-2xs"
+                className="min-h-[40px] px-3.5 py-2 rounded-[2px] bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shadow-2xs"
               >
                 <Youtube className="w-4 h-4" />
                 <span>{t.youtubeBackupBtn}</span>
@@ -457,7 +457,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                   href={normalizedSpotifyUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="min-h-[40px] px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] text-[#2B241E] dark:text-[#EFE9E2] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                  className="min-h-[40px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] text-[#2B241E] dark:text-[#EFE9E2] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
                 >
                   <Disc3 className="w-4 h-4 text-[#5B7A58]" />
                   <span>{t.openSpotifyBtn}</span>
@@ -479,7 +479,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={t.titlePlaceholder}
-                className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
+                className="w-full min-h-[44px] px-3.5 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
               />
             </div>
 
@@ -493,7 +493,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                 value={artist}
                 onChange={(e) => setArtist(e.target.value)}
                 placeholder={t.artistPlaceholder}
-                className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
+                className="w-full min-h-[44px] px-3.5 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
               />
             </div>
 
@@ -506,7 +506,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                 value={album}
                 onChange={(e) => setAlbum(e.target.value)}
                 placeholder={t.albumPlaceholder}
-                className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
+                className="w-full min-h-[44px] px-3.5 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
               />
             </div>
 
@@ -520,7 +520,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                   value={releaseDate}
                   onChange={(e) => setReleaseDate(e.target.value)}
                   placeholder="YYYY-MM-DD"
-                  className="w-full min-h-[44px] px-3 rounded-xl bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm font-mono text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
+                  className="w-full min-h-[44px] px-3 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm font-mono text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
                 />
               </div>
 
@@ -533,7 +533,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                   value={durationText}
                   onChange={(e) => setDurationText(e.target.value)}
                   placeholder="4:03"
-                  className="w-full min-h-[44px] px-3 rounded-xl bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm font-mono text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
+                  className="w-full min-h-[44px] px-3 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm font-mono text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
                 />
               </div>
             </div>
@@ -550,7 +550,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                 value={playlistsText}
                 onChange={(e) => setPlaylistsText(e.target.value)}
                 placeholder={t.playlistsPlaceholder}
-                className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
+                className="w-full min-h-[44px] px-3.5 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
               />
             </div>
 
@@ -563,13 +563,13 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                 value={genresText}
                 onChange={(e) => setGenresText(e.target.value)}
                 placeholder={t.genresPlaceholder}
-                className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
+                className="w-full min-h-[44px] px-3.5 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
               />
             </div>
           </div>
 
           {/* Mood Tags + Personal Rating */}
-          <div className="p-4 rounded-2xl bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E5DDD2] dark:border-[#2E2823] space-y-4">
+          <div className="p-4 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E5DDD2] dark:border-[#2E2823] space-y-4">
             <div>
               <label className="flex items-center gap-1.5 text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA] mb-2">
                 <Sparkles className="w-3.5 h-3.5 text-[#C85A32]" />
@@ -585,7 +585,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                       key={preset}
                       type="button"
                       onClick={() => toggleMoodTag(preset)}
-                      className={`min-h-[34px] px-3 py-1 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+                      className={`min-h-[34px] px-3 py-1 rounded-[2px] text-xs font-medium border transition-colors cursor-pointer ${
                         active
                           ? 'bg-[#C85A32] border-[#C85A32] text-white'
                           : 'bg-[#FFFDF9] dark:bg-[#1C1815] border-[#E0D7CB] dark:border-[#38312B] text-[#594E44] dark:text-[#C5B8AA] hover:border-[#C85A32]/50'
@@ -605,7 +605,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                       key={custom}
                       type="button"
                       onClick={() => toggleMoodTag(custom)}
-                      className="min-h-[34px] px-3 py-1 rounded-xl text-xs font-medium bg-[#C85A32] border border-[#C85A32] text-white inline-flex items-center gap-1 cursor-pointer"
+                      className="min-h-[34px] px-3 py-1 rounded-[2px] text-xs font-medium bg-[#C85A32] border border-[#C85A32] text-white inline-flex items-center gap-1 cursor-pointer"
                     >
                       <span>{custom}</span>
                       <X className="w-3 h-3" />
@@ -619,7 +619,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                 onKeyDown={handleMoodKeyDown}
                 onBlur={() => addCustomMood(moodInput)}
                 placeholder={t.moodCustomPlaceholder}
-                className="w-full min-h-[40px] px-3 rounded-xl bg-[#FFFDF9] dark:bg-[#1C1815] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
+                className="w-full min-h-[40px] px-3 rounded-[2px] bg-[#FFFDF9] dark:bg-[#1C1815] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
               />
             </div>
 
@@ -652,7 +652,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                   onChange={(e) =>
                     setRating(Math.max(0, Math.min(10, Number(e.target.value) || 0)))
                   }
-                  className="w-20 min-h-[40px] px-2.5 rounded-xl bg-[#FFFDF9] dark:bg-[#1C1815] border border-[#E0D7CB] dark:border-[#38312B] text-sm font-mono text-center text-[#2B241E] dark:text-[#EFE9E2] tabular-nums"
+                  className="w-20 min-h-[40px] px-2.5 rounded-[2px] bg-[#FFFDF9] dark:bg-[#1C1815] border border-[#E0D7CB] dark:border-[#38312B] text-sm font-mono text-center text-[#2B241E] dark:text-[#EFE9E2] tabular-nums"
                 />
               </div>
             </div>
@@ -670,7 +670,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                 value={favoriteLyric}
                 onChange={(e) => setFavoriteLyric(e.target.value)}
                 placeholder={t.favoriteLyricPlaceholder}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm italic text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40 resize-y"
+                className="w-full px-3.5 py-2.5 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm italic text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40 resize-y"
               />
             </div>
 
@@ -684,7 +684,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                 value={memoryNotes}
                 onChange={(e) => setMemoryNotes(e.target.value)}
                 placeholder={t.memoryNotesPlaceholder}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm text-[#2B241E] dark:text-[#EFE9E2] leading-relaxed focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40 resize-y"
+                className="w-full px-3.5 py-2.5 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm text-[#2B241E] dark:text-[#EFE9E2] leading-relaxed focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40 resize-y"
               />
             </div>
 
@@ -693,7 +693,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                 type="checkbox"
                 checked={isPinned}
                 onChange={(e) => setIsPinned(e.target.checked)}
-                className="w-4 h-4 rounded accent-[#C85A32]"
+                className="w-4 h-4 rounded-[2px] accent-[#C85A32]"
               />
               <span className="text-xs sm:text-sm font-medium text-[#594E44] dark:text-[#C5B8AA]">
                 {t.pinTrackLabel}

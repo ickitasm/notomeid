@@ -211,7 +211,7 @@ export const NoteContentRenderer: React.FC<NoteContentRendererProps> = ({
         return (
           <code
             key={index}
-            className="px-1.5 py-0.5 rounded-md bg-[#EFE8DF] dark:bg-[#2A231E] text-[#D97706] font-mono text-xs"
+            className="px-1.5 py-0.5 rounded-[2px] bg-[#EFE8DF] dark:bg-[#2A231E] text-[#D97706] font-mono text-xs sm:text-sm"
           >
             {inner}
           </code>
@@ -225,7 +225,7 @@ export const NoteContentRenderer: React.FC<NoteContentRendererProps> = ({
           return (
             <sup
               key={index}
-              className="mx-0.5 font-mono font-bold text-[10.5px] text-[#D97706]"
+              className="mx-0.5 font-mono font-bold text-xs text-[#D97706]"
             >
               [{fnIndex}]
             </sup>
@@ -238,9 +238,9 @@ export const NoteContentRenderer: React.FC<NoteContentRendererProps> = ({
             key={index}
             type="button"
             onClick={(e) => handleToggleFootnote(e, fnIndex)}
-            aria-label={`${t.footnoteLabelPrefix || 'Footnote'} ${fnIndex}`}
+            aria-label={`${t.footnoteLabelPrefix || 'Catatan kaki'} ${fnIndex}`}
             aria-expanded={isSelected}
-            className={`inline-flex items-center justify-center align-baseline mx-0.5 px-1.5 py-0.5 rounded-md font-mono font-bold text-[11px] leading-none transition-colors cursor-pointer touch-manipulation ${
+            className={`inline-flex items-center justify-center align-baseline mx-0.5 px-1.5 py-0.5 rounded-[2px] font-mono font-bold text-xs leading-none transition-colors cursor-pointer touch-manipulation ${
               isSelected
                 ? 'bg-[#D97706] text-white shadow-xs'
                 : 'bg-[#D97706]/15 text-[#D97706] hover:bg-[#D97706]/25'
@@ -269,8 +269,8 @@ export const NoteContentRenderer: React.FC<NoteContentRendererProps> = ({
   const lines = content.split('\n');
   const blocks: React.ReactNode[] = [];
   const proseTextClass = clamp
-    ? 'text-xs sm:text-sm leading-relaxed'
-    : 'text-sm sm:text-[15.5px] leading-[1.75]';
+    ? 'text-sm leading-relaxed'
+    : 'text-sm sm:text-base leading-[1.75]';
 
   let i = 0;
   while (i < lines.length) {
@@ -287,7 +287,7 @@ export const NoteContentRenderer: React.FC<NoteContentRendererProps> = ({
       blocks.push(
         <h4
           key={`h4-${i}`}
-          className="font-serif font-bold text-base sm:text-lg text-[#2B241E] dark:text-[#EFE9E2] mt-4 mb-1.5"
+          className="font-bold text-base sm:text-lg text-[#2B241E] dark:text-[#EFE9E2] mt-4 mb-1.5"
         >
           {parseInline(trimmed.slice(4))}
         </h4>
@@ -300,7 +300,7 @@ export const NoteContentRenderer: React.FC<NoteContentRendererProps> = ({
       blocks.push(
         <h3
           key={`h3-${i}`}
-          className="font-serif font-bold text-lg sm:text-xl text-[#2B241E] dark:text-[#EFE9E2] border-b border-[#EAE2D8] dark:border-[#2E2822] pb-1.5 mt-4 mb-2"
+          className="font-bold text-lg sm:text-xl text-[#2B241E] dark:text-[#EFE9E2] border-b border-[#EAE2D8] dark:border-[#2E2823] pb-1.5 mt-4 mb-2"
         >
           {parseInline(trimmed.slice(3))}
         </h3>
@@ -318,7 +318,7 @@ export const NoteContentRenderer: React.FC<NoteContentRendererProps> = ({
       blocks.push(
         <blockquote
           key={`quote-${i}`}
-          className={`border border-[#E5DDD2] dark:border-[#2D2722] bg-[#FAF7F2] dark:bg-[#14110F] rounded-xl px-4 py-2.5 my-3 italic text-[#594E44] dark:text-[#C5B8AA] ${proseTextClass}`}
+          className={`border border-[#E5DDD2] dark:border-[#2D2722] bg-[#FAF7F2] dark:bg-[#14110F] rounded-[2px] px-4 py-2.5 my-3 italic text-[#594E44] dark:text-[#C5B8AA] ${proseTextClass}`}
         >
           {quoteLines.map((ql, qIdx) => (
             <p key={qIdx} className={qIdx > 0 ? 'mt-1.5' : ''}>
@@ -401,35 +401,35 @@ export const NoteContentRenderer: React.FC<NoteContentRendererProps> = ({
         <div
           ref={popoverRef}
           role="dialog"
-          aria-label={`${t.footnoteLabelPrefix || 'Footnote'} ${activePopover.index}`}
-          className="fixed z-[70] left-[var(--fn-pop-left,12px)] top-[var(--fn-pop-top,80px)] w-[var(--fn-pop-width,calc(100vw-24px))] max-h-[var(--fn-pop-max-h,60vh)] overflow-y-auto rounded-2xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] p-3.5 shadow-2xl animate-in fade-in duration-150"
+          aria-label={`${t.footnoteLabelPrefix || 'Catatan kaki'} ${activePopover.index}`}
+          className="fixed z-[70] left-[var(--fn-pop-left,12px)] top-[var(--fn-pop-top,80px)] w-[var(--fn-pop-width,calc(100vw-24px))] max-h-[var(--fn-pop-max-h,60vh)] overflow-y-auto rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] p-3.5 shadow-2xl animate-in fade-in duration-150"
         >
           <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#EAE2D8] dark:border-[#2E2823]">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="px-1.5 py-0.5 rounded-md bg-[#D97706]/15 text-[#D97706] font-mono font-bold text-[11px] shrink-0">
+              <span className="px-1.5 py-0.5 rounded-[2px] bg-[#D97706]/15 text-[#D97706] font-mono font-bold text-xs shrink-0">
                 [{activePopover.index}]
               </span>
-              <span className="text-xs font-serif font-bold text-[#2B241E] dark:text-[#EFE9E2] truncate">
+              <span className="text-xs sm:text-sm font-bold text-[#2B241E] dark:text-[#EFE9E2] truncate">
                 {matchedFootnote?.label ||
-                  `${t.footnoteLabelPrefix || 'Footnote'} #${activePopover.index}`}
+                  `${t.footnoteLabelPrefix || 'Catatan kaki'} #${activePopover.index}`}
               </span>
             </div>
             <button
               type="button"
               onClick={() => setActivePopover(null)}
-              aria-label={t.closePopover || 'Close'}
-              className="p-1 rounded-lg text-[#8F8275] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer shrink-0"
+              aria-label={t.closePopover || 'Tutup'}
+              className="p-1 rounded-[2px] text-[#8F8275] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer shrink-0"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          <div className="pt-2.5 text-xs leading-relaxed text-[#594E44] dark:text-[#C5B8AA]">
+          <div className="pt-2.5 text-xs sm:text-sm leading-relaxed text-[#594E44] dark:text-[#C5B8AA]">
             {matchedFootnote?.content ? (
               <p>{matchedFootnote.content}</p>
             ) : (
               <p className="italic text-[#8F8275]">
-                {t.footnoteMissing || 'No details added for this footnote yet.'}
+                {t.footnoteMissing || 'Belum ada detail untuk catatan kaki ini.'}
               </p>
             )}
           </div>
@@ -443,9 +443,9 @@ export const NoteContentRenderer: React.FC<NoteContentRendererProps> = ({
                   setActivePopover(null);
                   onJumpToFootnote(targetIndex);
                 }}
-                className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#F4ECE3] dark:bg-[#25201C] hover:bg-[#EFE8DD] dark:hover:bg-[#2A231D] text-xs font-semibold text-[#D97706] transition-colors cursor-pointer"
+                className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-[2px] bg-[#F4ECE3] dark:bg-[#25201C] hover:bg-[#EFE8DD] dark:hover:bg-[#2A231D] text-xs sm:text-sm font-semibold text-[#D97706] transition-colors cursor-pointer"
               >
-                <span>{t.jumpToFootnote || 'Scroll to footnote'}</span>
+                <span>{t.jumpToFootnote || 'Gulir ke catatan kaki'}</span>
                 <ArrowDownRight className="w-3.5 h-3.5 shrink-0" />
               </button>
             </div>

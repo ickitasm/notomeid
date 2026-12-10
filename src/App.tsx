@@ -5,7 +5,7 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { CheckCircle2, AlertCircle, X } from 'lucide-react';
-import { useStorage } from './hooks/useStorage';
+import { useStorage, ALL_MODULE_IDS } from './hooks/useStorage';
 import { useAuth } from './hooks/useAuth';
 import { Navigation, ActiveTab } from './components/Navigation';
 import { MediaView } from './components/MediaTracker/MediaView';
@@ -24,15 +24,44 @@ import { useUpdateLogs } from './hooks/useUpdateLogs';
 import { getUpcomingAlerts } from './lib/notifications';
 import { translations, Language } from './lib/translations';
 import { ChristmasSnowEffect } from './components/ChristmasSnowEffect';
-import { HalloweenEffect } from './components/Themes/HalloweenEffect';
-import { RetroPixelEffect } from './components/Themes/RetroPixelEffect';
 import { useMaintenance } from './hooks/useMaintenance';
 import { MaintenanceView } from './components/Maintenance/MaintenanceView';
 import { BrandLogo } from './components/Brand/BrandLogo';
 import { useDeviceDetection } from './hooks/useDeviceDetection';
+import { ModuleId } from './types';
+
+export const MODULE_TO_TAB: Record<ModuleId, ActiveTab> = {
+  notes: 'notes',
+  calendar: 'calendar',
+  media: 'media',
+  nutrition: 'nutrition',
+  pet: 'pets',
+  dream: 'dreams',
+  music: 'music',
+};
+
+export const TAB_TO_MODULE: Record<ActiveTab, ModuleId> = {
+  notes: 'notes',
+  calendar: 'calendar',
+  media: 'media',
+  nutrition: 'nutrition',
+  pets: 'pet',
+  dreams: 'dream',
+  music: 'music',
+};
+
+const TAB_LABELS_ID: Record<ActiveTab, string> = {
+  media: 'Serial & Film',
+  nutrition: 'Nutrisi',
+  pets: 'Peliharaan',
+  calendar: 'Kalender',
+  notes: 'Catatan',
+  music: 'Music Vault',
+  dreams: 'Mimpi',
+};
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('media');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('notes');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isUpdateLogsOpen, setIsUpdateLogsOpen] = useState(false);
@@ -55,20 +84,37 @@ export default function App() {
   const isSidebarCollapsed =
     manualSidebarCollapsed !== null ? manualSidebarCollapsed : device.isTablet;
 
+  const enabledModules: ModuleId[] = useMemo(() => {
+    const raw = storage.preferences.enabledModules;
+    if (!Array.isArray(raw) || raw.length === 0) {
+      return ALL_MODULE_IDS;
+    }
+    return raw;
+  }, [storage.preferences.enabledModules]);
+
+  // Ensure activeTab always points to an enabled module
+  useEffect(() => {
+    const currentModuleId = TAB_TO_MODULE[activeTab];
+    if (!enabledModules.includes(currentModuleId)) {
+      const firstEnabled = enabledModules[0] || 'notes';
+      setActiveTab(MODULE_TO_TAB[firstEnabled]);
+    }
+  }, [activeTab, enabledModules]);
+
   const handleTabSelect = (targetTab: ActiveTab) => {
+    const targetModule = TAB_TO_MODULE[targetTab];
+    if (!enabledModules.includes(targetModule)) {
+      const fallback = MODULE_TO_TAB[enabledModules[0] || 'notes'];
+      setActiveTab(fallback);
+    } else {
+      setActiveTab(targetTab);
+    }
     setIsSettingsOpen(false);
     setIsAdminOpen(false);
-    setActiveTab(targetTab);
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
-  const currentLanguage: Language = storage.preferences.language || 'id';
-  const currentFontFamily = storage.preferences.fontFamily || 'default';
-
-  // Apply selected global font family to document root
-  useEffect(() => {
-    document.documentElement.setAttribute('data-font', currentFontFamily);
-  }, [currentFontFamily]);
+  const currentLanguage: Language = 'id';
 
   // Auto-dismiss notice after 7 seconds
   useEffect(() => {
@@ -91,11 +137,7 @@ export default function App() {
     );
   }, [storage.mediaItems, storage.medicalRecords, storage.pets, storage.calendarEvents]);
 
-  const handleSelectLanguage = (lang: Language) => {
-    storage.updatePreferences({ language: lang });
-  };
-
-  // If user is not authenticated, render pure Google Invite-Only Login Screen
+  // If user is not authenticated, render Google Invite-Only Login Screen
   if (!auth.user) {
     return (
       <AuthView
@@ -103,8 +145,6 @@ export default function App() {
         isSupabaseConfigured={auth.isSupabaseConfigured}
         theme={storage.preferences.theme}
         onToggleTheme={storage.toggleTheme}
-        language={currentLanguage}
-        onSelectLanguage={handleSelectLanguage}
         error={auth.error}
         notice={auth.notice}
         onClearNotice={auth.clearNotice}
@@ -119,8 +159,8 @@ export default function App() {
         <div className="mb-4">
           <BrandLogo size="lg" animatePulse />
         </div>
-        <p className="text-xs font-mono text-[#8F8275]">
-          {currentLanguage === 'id' ? 'Memeriksa otorisasi akses whitelist...' : 'Checking whitelist authorization...'}
+        <p className="text-sm font-mono text-[#8F8275]">
+          Memeriksa otorisasi akses whitelist...
         </p>
       </div>
     );
@@ -134,8 +174,6 @@ export default function App() {
         reason={maintenance.reason}
         activatedAt={maintenance.activatedAt}
         onSignOut={auth.signOut}
-        language={currentLanguage}
-        onSelectLanguage={handleSelectLanguage}
         theme={storage.preferences.theme}
         onToggleTheme={storage.toggleTheme}
       />
@@ -148,46 +186,44 @@ export default function App() {
       <AccessDeniedView
         user={auth.user}
         onSignOut={auth.signOut}
-        language={currentLanguage}
-        onSelectLanguage={handleSelectLanguage}
         theme={storage.preferences.theme}
         onToggleTheme={storage.toggleTheme}
       />
     );
   }
 
-  const tNav = translations[currentLanguage].nav;
+  const tNav = translations.id.nav;
+  const firstActiveTab = MODULE_TO_TAB[enabledModules[0] || 'notes'];
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF7F2] text-[#2D2823] dark:bg-[#161311] dark:text-[#EAE3DA] transition-colors duration-200">
       {storage.preferences.theme === 'christmas' && <ChristmasSnowEffect />}
-      {storage.preferences.theme === 'halloween' && <HalloweenEffect />}
-      {storage.preferences.theme === 'retro' && <RetroPixelEffect />}
+
       {/* Primary Admin Active Maintenance Indicator Banner */}
       {maintenance.isMaintenance && auth.isPrimaryAdmin && (
-        <div className="bg-rose-600 text-white px-4 py-2 text-xs font-semibold flex items-center justify-between gap-3 shadow-sm sticky top-0 z-40">
+        <div className="bg-rose-600 text-white px-4 py-2 text-sm font-semibold flex items-center justify-between gap-3 border-b border-rose-700 sticky top-0 z-40">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="w-2.5 h-2.5 rounded-full bg-white animate-pulse shrink-0" />
+            <span className="w-2.5 h-2.5 rounded-[2px] bg-white animate-pulse shrink-0" />
             <span className="truncate">
-              {currentLanguage === 'id'
-                ? 'Mode Pemeliharaan Aktif — Pengguna umum tertahan di layar maintenance. Anda memiliki akses penuh sebagai Primary Admin.'
-                : 'Maintenance Mode Active — Members held on maintenance screen. You have full admin access.'}
+              Mode Pemeliharaan Aktif — Pengguna umum tertahan di layar maintenance. Anda memiliki akses penuh sebagai Primary Admin.
             </span>
           </div>
           <button
             type="button"
             onClick={() => maintenance.setMaintenanceMode(false, '', auth.user?.email)}
-            className="px-3 py-1 rounded-lg bg-white text-rose-700 text-xs font-bold hover:bg-rose-50 transition-colors shadow-2xs shrink-0 cursor-pointer"
+            className="px-3 py-1 rounded-[2px] bg-white text-rose-700 text-sm font-bold hover:bg-rose-50 transition-colors shrink-0 cursor-pointer border border-rose-200"
           >
-            {currentLanguage === 'id' ? 'Buka Akses Normal' : 'Resume Access'}
+            Buka Akses Normal
           </button>
         </div>
       )}
+
       {/* Responsive Shell: Left Collapsible Sidebar (Tablet/Desktop) + Mobile Bottom Nav */}
       <Navigation
         activeTab={activeTab}
         onTabChange={handleTabSelect}
         activeOverlay={isAdminOpen ? 'admin' : isSettingsOpen ? 'settings' : null}
+        enabledModules={enabledModules}
         theme={storage.preferences.theme}
         onToggleTheme={storage.toggleTheme}
         onSetTheme={storage.setTheme}
@@ -202,326 +238,249 @@ export default function App() {
         onOpenUpdateLogs={() => setIsUpdateLogsOpen(true)}
         isPrimaryAdmin={auth.isPrimaryAdmin}
         language={currentLanguage}
-        onSelectLanguage={handleSelectLanguage}
         user={auth.user}
         onSignOut={auth.signOut}
         alerts={upcomingAlerts}
         isSidebarCollapsed={isSidebarCollapsed}
         onToggleSidebar={() => setManualSidebarCollapsed(!isSidebarCollapsed)}
+        homeTab={firstActiveTab}
       >
         {/* Main Content Area - Centered max-w-7xl container */}
         <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 pb-28 sm:pb-32 md:pb-12 min-w-0">
-        {/* Verification / Auth Alert Banner */}
-        {auth.notice && (
-          <div
-            className={`mb-6 p-4 rounded-xl border flex items-center justify-between gap-3 shadow-xs transition-all ${
-              auth.notice.type === 'success'
-                ? 'bg-[#5B7A58]/15 border-[#5B7A58]/35 text-[#2D2823] dark:text-[#EAE3DA]'
-                : auth.notice.type === 'error'
-                ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/40 text-rose-800 dark:text-rose-200'
-                : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/40 text-amber-800 dark:text-amber-200'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              {auth.notice.type === 'success' ? (
-                <CheckCircle2 className="w-5 h-5 text-[#5B7A58] shrink-0" />
-              ) : (
-                <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+          {/* Verification / Auth Alert Banner */}
+          {auth.notice && (
+            <div
+              className={`mb-6 p-4 rounded-[2px] border flex items-center justify-between gap-3 transition-all ${
+                auth.notice.type === 'success'
+                  ? 'bg-[#5B7A58]/15 border-[#5B7A58]/40 text-[#2D2823] dark:text-[#EAE3DA]'
+                  : auth.notice.type === 'error'
+                  ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-900/60 text-rose-800 dark:text-rose-200'
+                  : 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-900/60 text-amber-800 dark:text-amber-200'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                {auth.notice.type === 'success' ? (
+                  <CheckCircle2 className="w-5 h-5 text-[#5B7A58] shrink-0" />
+                ) : (
+                  <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+                )}
+                <span className="text-sm font-medium leading-relaxed">
+                  {auth.notice.message}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={auth.clearNotice}
+                className="p-1.5 rounded-[2px] text-[#8F8275] hover:text-[#2D2823] dark:hover:text-[#EAE3DA] cursor-pointer"
+                title="Tutup pemberitahuan"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {isAdminOpen ? (
+            <AdminDashboardView
+              onBack={() => setIsAdminOpen(false)}
+              previousTabName={TAB_LABELS_ID[activeTab]}
+              invitedUsers={auth.invitedUsers}
+              onAddUser={auth.addInvitedUser}
+              onUpdateStatus={auth.updateInvitedUserStatus}
+              onDeleteUser={auth.deleteInvitedUser}
+              onRefresh={auth.fetchInvitedUsers}
+              language={currentLanguage}
+              isMaintenance={maintenance.isMaintenance}
+              maintenanceReason={maintenance.reason}
+              onToggleMaintenance={(enabled, reason) =>
+                maintenance.setMaintenanceMode(enabled, reason, auth.user?.email)
+              }
+              adminEmail={auth.user?.email}
+            />
+          ) : isSettingsOpen ? (
+            <SettingsView
+              onBack={() => setIsSettingsOpen(false)}
+              previousTabName={TAB_LABELS_ID[activeTab]}
+              preferences={storage.preferences}
+              onUpdatePreferences={storage.updatePreferences}
+              onExportData={storage.exportAllData}
+              onImportData={storage.importAllData}
+              onClearAllData={storage.clearAllData}
+            />
+          ) : (
+            <>
+              {activeTab === 'media' && enabledModules.includes('media') && (
+                <MediaView
+                  mediaItems={storage.mediaItems}
+                  onAddItem={storage.addMediaItem}
+                  onUpdateItem={storage.updateMediaItem}
+                  onDeleteItem={storage.deleteMediaItem}
+                  onIncrementEpisode={storage.incrementEpisode}
+                  onDecrementEpisode={storage.decrementEpisode}
+                  language={currentLanguage}
+                />
               )}
-              <span className="text-xs sm:text-sm font-medium leading-relaxed">
-                {auth.notice.message}
+
+              {activeTab === 'nutrition' && enabledModules.includes('nutrition') && (
+                <NutritionView
+                  logs={storage.nutritionLogs}
+                  getLogForDate={storage.getLogForDate}
+                  onAddMeal={storage.addMealToDate}
+                  onUpdateMeal={storage.updateMealInDate}
+                  onDeleteMeal={storage.deleteMealFromDate}
+                  onUpdateWeight={storage.updateWeightForDate}
+                  onUpdateWater={storage.updateWaterForDate}
+                  calorieGoal={storage.preferences.defaultCalorieGoal}
+                  sugarLimit={storage.preferences.defaultSugarLimit}
+                  language={currentLanguage}
+                />
+              )}
+
+              {activeTab === 'pets' && enabledModules.includes('pet') && (
+                <PetView
+                  pets={storage.pets}
+                  medicalRecords={storage.medicalRecords}
+                  medications={storage.medications}
+                  onAddPet={storage.addPet}
+                  onUpdatePet={storage.updatePet}
+                  onDeletePet={storage.deletePet}
+                  onAddMedicalRecord={storage.addMedicalRecord}
+                  onUpdateMedicalRecord={storage.updateMedicalRecord}
+                  onDeleteMedicalRecord={storage.deleteMedicalRecord}
+                  onAddMedication={storage.addMedication}
+                  onUpdateMedication={storage.updateMedication}
+                  onDeleteMedication={storage.deleteMedication}
+                  language={currentLanguage}
+                />
+              )}
+
+              {activeTab === 'calendar' && enabledModules.includes('calendar') && (
+                <MasterCalendarView
+                  customEvents={storage.calendarEvents}
+                  mediaItems={storage.mediaItems}
+                  nutritionLogs={storage.nutritionLogs}
+                  medicalRecords={storage.medicalRecords}
+                  pets={storage.pets}
+                  onAddEvent={storage.addCalendarEvent}
+                  onUpdateEvent={storage.updateCalendarEvent}
+                  onDeleteEvent={storage.deleteCalendarEvent}
+                  language={currentLanguage}
+                />
+              )}
+
+              {activeTab === 'notes' && enabledModules.includes('notes') && (
+                <NotesView
+                  notes={storage.notes}
+                  onAddNote={storage.addNote}
+                  onUpdateNote={storage.updateNote}
+                  onDeleteNote={storage.deleteNote}
+                  onTogglePin={storage.togglePinNote}
+                  language={currentLanguage}
+                />
+              )}
+
+              {activeTab === 'dreams' && enabledModules.includes('dream') && (
+                <DreamCatcherView
+                  dreams={storage.dreamLogs}
+                  onAddDream={storage.addDreamLog}
+                  onUpdateDream={storage.updateDreamLog}
+                  onDeleteDream={storage.deleteDreamLog}
+                  language={currentLanguage}
+                />
+              )}
+
+              {activeTab === 'music' && enabledModules.includes('music') && (
+                <MusicVaultView
+                  tracks={storage.musicTracks}
+                  onAddTrack={storage.addMusicTrack}
+                  onUpdateTrack={storage.updateMusicTrack}
+                  onDeleteTrack={storage.deleteMusicTrack}
+                  onTogglePin={storage.togglePinMusicTrack}
+                  onImportBatch={storage.importMusicTracksBatch}
+                  language={currentLanguage}
+                />
+              )}
+            </>
+          )}
+        </main>
+
+        {/* Quiet Footer - Hidden on mobile screens */}
+        <footer className="hidden md:block border-t border-[#E5DDD2] dark:border-[#2D2722] py-6 mt-auto text-sm text-[#8F8275] dark:text-[#7A7067]">
+          <div className="max-w-7xl mx-auto px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-[#2D2823] dark:text-[#EAE3DA]">Notome</span>
+              <span>·</span>
+              <span>
+                Ruang Pribadi Catatan, Kalender, Hiburan, Nutrisi, Hewan, Mimpi & Musik
               </span>
             </div>
-            <button
-              type="button"
-              onClick={auth.clearNotice}
-              className="p-1 rounded-md text-[#8F8275] hover:text-[#2D2823] dark:hover:text-[#EAE3DA] cursor-pointer"
-              title="Tutup pemberitahuan"
-            >
-              <X className="w-4 h-4" />
-            </button>
+
+            <div className="flex flex-wrap items-center gap-4">
+              {enabledModules.includes('media') && (
+                <button
+                  type="button"
+                  onClick={() => handleTabSelect('media')}
+                  className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
+                >
+                  {tNav.media}
+                </button>
+              )}
+              {enabledModules.includes('nutrition') && (
+                <button
+                  type="button"
+                  onClick={() => handleTabSelect('nutrition')}
+                  className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
+                >
+                  {tNav.nutrition}
+                </button>
+              )}
+              {enabledModules.includes('pet') && (
+                <button
+                  type="button"
+                  onClick={() => handleTabSelect('pets')}
+                  className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
+                >
+                  {tNav.pets}
+                </button>
+              )}
+              {enabledModules.includes('calendar') && (
+                <button
+                  type="button"
+                  onClick={() => handleTabSelect('calendar')}
+                  className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
+                >
+                  {tNav.calendar}
+                </button>
+              )}
+              {enabledModules.includes('notes') && (
+                <button
+                  type="button"
+                  onClick={() => handleTabSelect('notes')}
+                  className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
+                >
+                  {tNav.notes}
+                </button>
+              )}
+              {enabledModules.includes('dream') && (
+                <button
+                  type="button"
+                  onClick={() => handleTabSelect('dreams')}
+                  className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
+                >
+                  {tNav.dreams}
+                </button>
+              )}
+              {enabledModules.includes('music') && (
+                <button
+                  type="button"
+                  onClick={() => handleTabSelect('music')}
+                  className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
+                >
+                  {tNav.music}
+                </button>
+              )}
+            </div>
           </div>
-        )}
-
-        {isAdminOpen ? (
-          <AdminDashboardView
-            onBack={() => setIsAdminOpen(false)}
-            previousTabName={
-              currentLanguage === 'id'
-                ? activeTab === 'media'
-                  ? 'Serial & Film'
-                  : activeTab === 'nutrition'
-                  ? 'Nutrisi'
-                  : activeTab === 'pets'
-                  ? 'Peliharaan'
-                  : activeTab === 'calendar'
-                  ? 'Kalender'
-                  : activeTab === 'notes'
-                  ? 'Catatan'
-                  : activeTab === 'music'
-                  ? 'Music Vault'
-                  : 'Mimpi'
-                : activeTab === 'media'
-                ? 'Series & Film'
-                : activeTab === 'nutrition'
-                ? 'Nutrition'
-                : activeTab === 'pets'
-                ? 'Pets'
-                : activeTab === 'calendar'
-                ? 'Calendar'
-                : activeTab === 'notes'
-                ? 'Notes'
-                : activeTab === 'music'
-                ? 'Music Vault'
-                : 'Dreams'
-            }
-            invitedUsers={auth.invitedUsers}
-            onAddUser={auth.addInvitedUser}
-            onUpdateStatus={auth.updateInvitedUserStatus}
-            onDeleteUser={auth.deleteInvitedUser}
-            onRefresh={auth.fetchInvitedUsers}
-            language={currentLanguage}
-            isMaintenance={maintenance.isMaintenance}
-            maintenanceReason={maintenance.reason}
-            onToggleMaintenance={(enabled, reason) =>
-              maintenance.setMaintenanceMode(enabled, reason, auth.user?.email)
-            }
-            adminEmail={auth.user?.email}
-          />
-        ) : isSettingsOpen ? (
-          <SettingsView
-            onBack={() => setIsSettingsOpen(false)}
-            previousTabName={
-              currentLanguage === 'id'
-                ? activeTab === 'media'
-                  ? 'Serial & Film'
-                  : activeTab === 'nutrition'
-                  ? 'Nutrisi'
-                  : activeTab === 'pets'
-                  ? 'Peliharaan'
-                  : activeTab === 'calendar'
-                  ? 'Kalender'
-                  : activeTab === 'notes'
-                  ? 'Catatan'
-                  : activeTab === 'music'
-                  ? 'Music Vault'
-                  : 'Mimpi'
-                : activeTab === 'media'
-                ? 'Series & Film'
-                : activeTab === 'nutrition'
-                ? 'Nutrition'
-                : activeTab === 'pets'
-                ? 'Pets'
-                : activeTab === 'calendar'
-                ? 'Calendar'
-                : activeTab === 'notes'
-                ? 'Notes'
-                : activeTab === 'music'
-                ? 'Music Vault'
-                : 'Dreams'
-            }
-            preferences={storage.preferences}
-            onUpdatePreferences={storage.updatePreferences}
-            onExportData={storage.exportAllData}
-            onImportData={storage.importAllData}
-            onResetSeed={storage.resetToSeed}
-            onClearAllData={storage.clearAllData}
-            language={currentLanguage}
-            onSelectLanguage={handleSelectLanguage}
-          />
-        ) : (
-          <>
-            {activeTab === 'media' && (
-              <MediaView
-                mediaItems={storage.mediaItems}
-                onAddItem={storage.addMediaItem}
-                onUpdateItem={storage.updateMediaItem}
-                onDeleteItem={storage.deleteMediaItem}
-                onIncrementEpisode={storage.incrementEpisode}
-                onDecrementEpisode={storage.decrementEpisode}
-                language={currentLanguage}
-              />
-            )}
-
-            {activeTab === 'nutrition' && (
-              <NutritionView
-                logs={storage.nutritionLogs}
-                getLogForDate={storage.getLogForDate}
-                onAddMeal={storage.addMealToDate}
-                onUpdateMeal={storage.updateMealInDate}
-                onDeleteMeal={storage.deleteMealFromDate}
-                onUpdateWeight={storage.updateWeightForDate}
-                onUpdateWater={storage.updateWaterForDate}
-                calorieGoal={storage.preferences.defaultCalorieGoal}
-                sugarLimit={storage.preferences.defaultSugarLimit}
-                language={currentLanguage}
-              />
-            )}
-
-            {activeTab === 'pets' && (
-              <PetView
-                pets={storage.pets}
-                medicalRecords={storage.medicalRecords}
-                medications={storage.medications}
-                onAddPet={storage.addPet}
-                onUpdatePet={storage.updatePet}
-                onDeletePet={storage.deletePet}
-                onAddMedicalRecord={storage.addMedicalRecord}
-                onUpdateMedicalRecord={storage.updateMedicalRecord}
-                onDeleteMedicalRecord={storage.deleteMedicalRecord}
-                onAddMedication={storage.addMedication}
-                onUpdateMedication={storage.updateMedication}
-                onDeleteMedication={storage.deleteMedication}
-                language={currentLanguage}
-              />
-            )}
-
-            {activeTab === 'calendar' && (
-              <MasterCalendarView
-                customEvents={storage.calendarEvents}
-                mediaItems={storage.mediaItems}
-                nutritionLogs={storage.nutritionLogs}
-                medicalRecords={storage.medicalRecords}
-                pets={storage.pets}
-                onAddEvent={storage.addCalendarEvent}
-                onUpdateEvent={storage.updateCalendarEvent}
-                onDeleteEvent={storage.deleteCalendarEvent}
-                language={currentLanguage}
-              />
-            )}
-
-            {activeTab === 'notes' && (
-              <NotesView
-                notes={storage.notes}
-                onAddNote={storage.addNote}
-                onUpdateNote={storage.updateNote}
-                onDeleteNote={storage.deleteNote}
-                onTogglePin={storage.togglePinNote}
-                language={currentLanguage}
-              />
-            )}
-
-            {activeTab === 'dreams' && (
-              <DreamCatcherView
-                dreams={storage.dreamLogs}
-                onAddDream={storage.addDreamLog}
-                onUpdateDream={storage.updateDreamLog}
-                onDeleteDream={storage.deleteDreamLog}
-                language={currentLanguage}
-              />
-            )}
-
-            {activeTab === 'music' && (
-              <MusicVaultView
-                tracks={storage.musicTracks}
-                onAddTrack={storage.addMusicTrack}
-                onUpdateTrack={storage.updateMusicTrack}
-                onDeleteTrack={storage.deleteMusicTrack}
-                onTogglePin={storage.togglePinMusicTrack}
-                onImportBatch={storage.importMusicTracksBatch}
-                language={currentLanguage}
-              />
-            )}
-          </>
-        )}
-      </main>
-
-      {/* Quiet Editorial Footer - Hidden on mobile screens to preserve native mobile app feel */}
-      <footer className="hidden md:block border-t border-[#E5DDD2] dark:border-[#2D2722] py-6 mt-auto text-xs text-[#8F8275] dark:text-[#7A7067]">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <span className="font-serif font-semibold text-[#2D2823] dark:text-[#EAE3DA]">
-              Notome
-            </span>
-            <span>·</span>
-            <span>
-              {currentLanguage === 'id'
-                ? 'Santuari Pribadi Hiburan, Nutrisi, Hewan, Catatan, Mimpi & Musik'
-                : 'Personal Hub for Cinema, Nutrition, Pets, Notes, Dreams & Music'}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-4">
-            <button
-              type="button"
-              onClick={() => {
-                setIsSettingsOpen(false);
-                setIsAdminOpen(false);
-                setActiveTab('media');
-              }}
-              className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
-            >
-              {tNav.media}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIsSettingsOpen(false);
-                setIsAdminOpen(false);
-                setActiveTab('nutrition');
-              }}
-              className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
-            >
-              {tNav.nutrition}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIsSettingsOpen(false);
-                setIsAdminOpen(false);
-                setActiveTab('pets');
-              }}
-              className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
-            >
-              {tNav.pets}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIsSettingsOpen(false);
-                setIsAdminOpen(false);
-                setActiveTab('calendar');
-              }}
-              className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
-            >
-              {tNav.calendar}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIsSettingsOpen(false);
-                setIsAdminOpen(false);
-                setActiveTab('notes');
-              }}
-              className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
-            >
-              {tNav.notes}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIsSettingsOpen(false);
-                setIsAdminOpen(false);
-                setActiveTab('dreams');
-              }}
-              className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
-            >
-              {tNav.dreams}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIsSettingsOpen(false);
-                setIsAdminOpen(false);
-                setActiveTab('music');
-              }}
-              className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
-            >
-              {tNav.music}
-            </button>
-          </div>
-        </div>
-      </footer>
+        </footer>
       </Navigation>
 
       {/* Public Update Logs & Roadmap Modal with Interactive Likes */}

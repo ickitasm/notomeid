@@ -95,10 +95,10 @@ export const PetModal: React.FC<PetModalProps> = ({
     <AdaptiveModalShell
       isOpen={isOpen}
       onClose={onClose}
-      title={initialPet ? `Edit ${initialPet.name}'s Profile` : 'Register New Pet'}
-      subtitle="Store identity details, microchip ID, and dietary specifications."
+      title={initialPet ? `Edit Profil ${initialPet.name}` : 'Daftarkan Hewan Baru'}
+      subtitle="Simpan detail identitas, ID microchip, dan catatan diet."
       icon={
-        <div className="w-9 h-9 rounded-xl bg-[#A86438]/15 text-[#A86438] flex items-center justify-center">
+        <div className="w-9 h-9 rounded-[2px] bg-[#A86438]/15 text-[#A86438] flex items-center justify-center">
           <HeartPulse className="w-4.5 h-4.5" />
         </div>
       }
@@ -109,15 +109,15 @@ export const PetModal: React.FC<PetModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-4 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-medium hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-medium hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
           >
-            Cancel
+            Batal
           </button>
           <button
             type="submit"
-            className="min-h-[44px] px-5 py-2 rounded-xl bg-[#A86438] text-white text-xs sm:text-sm font-semibold hover:bg-[#92542B] transition-colors shadow-xs active:scale-95 cursor-pointer"
+            className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#A86438] text-white text-xs sm:text-sm font-semibold hover:bg-[#92542B] transition-colors shadow-xs active:scale-95 cursor-pointer"
           >
-            {initialPet ? 'Save Changes' : 'Register Pet'}
+            {initialPet ? 'Simpan Perubahan' : 'Daftarkan Hewan'}
           </button>
         </div>
       }
@@ -127,31 +127,31 @@ export const PetModal: React.FC<PetModalProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label className="block text-xs font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-              Pet Name <span className="text-[#C85A32]">*</span>
+              Nama Hewan <span className="text-[#C85A32]">*</span>
             </label>
             <input
               type="text"
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Kopi, Luna"
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#A86438]"
+              placeholder="cth. Kopi, Luna"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#A86438]"
             />
           </div>
           <div>
             <label className="block text-xs font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-              Species
+              Jenis Hewan
             </label>
             <select
               value={species}
               onChange={(e) => setSpecies(e.target.value as PetSpecies)}
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438] cursor-pointer"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438] cursor-pointer"
             >
-              <option value="dog">Dog 🐕</option>
-              <option value="cat">Cat 🐈</option>
-              <option value="bird">Bird 🦜</option>
-              <option value="rabbit">Rabbit 🐇</option>
-              <option value="other">Other Pet</option>
+              <option value="dog">Anjing 🐕</option>
+              <option value="cat">Kucing 🐈</option>
+              <option value="bird">Burung 🦜</option>
+              <option value="rabbit">Kelinci 🐇</option>
+              <option value="other">Hewan Lainnya</option>
             </select>
           </div>
         </div>
@@ -160,33 +160,36 @@ export const PetModal: React.FC<PetModalProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label className="block text-xs font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-              Breed
+              Ras / Breed
             </label>
             <input
               type="text"
               value={breed}
               onChange={(e) => setBreed(e.target.value)}
-              placeholder="e.g. Golden Retriever"
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
+              placeholder="cth. Golden Retriever"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
             />
           </div>
           <div>
             <label className="block text-xs font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-              Gender
+              Jenis Kelamin
             </label>
             <div className="flex gap-2">
-              {(['male', 'female'] as const).map((g) => (
+              {([
+                { id: 'male', label: 'Jantan' },
+                { id: 'female', label: 'Betina' },
+              ] as const).map((g) => (
                 <button
-                  key={g}
+                  key={g.id}
                   type="button"
-                  onClick={() => setGender(g)}
-                  className={`flex-1 min-h-[44px] py-2 rounded-xl border capitalize transition-colors text-xs sm:text-sm font-medium cursor-pointer ${
-                    gender === g
+                  onClick={() => setGender(g.id)}
+                  className={`flex-1 min-h-[44px] py-2 rounded-[2px] border transition-colors text-xs sm:text-sm font-medium cursor-pointer ${
+                    gender === g.id
                       ? 'border-[#A86438] bg-[#A86438]/10 text-[#A86438] font-semibold'
                       : 'border-[#E0D7CB] dark:border-[#38312B] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C]'
                   }`}
                 >
-                  {g}
+                  {g.label}
                 </button>
               ))}
             </div>
@@ -197,19 +200,19 @@ export const PetModal: React.FC<PetModalProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label className="block text-xs font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-              Birth Date / Adoption Day
+              Tanggal Lahir / Adopsi
             </label>
             <input
               type="date"
               required
               value={birthDate}
               onChange={(e) => setBirthDate(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
             />
           </div>
           <div>
             <label className="block text-xs font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-              Current Weight (kg)
+              Berat Saat Ini (kg)
             </label>
             <input
               type="number"
@@ -218,7 +221,7 @@ export const PetModal: React.FC<PetModalProps> = ({
               required
               value={weightKg}
               onChange={(e) => setWeightKg(parseFloat(e.target.value) || 0)}
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
             />
           </div>
         </div>
@@ -227,26 +230,26 @@ export const PetModal: React.FC<PetModalProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label className="block text-xs font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-              Microchip ID #
+              ID Microchip #
             </label>
             <input
               type="text"
               value={microchipId}
               onChange={(e) => setMicrochipId(e.target.value)}
-              placeholder="15-digit ISO microchip code"
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
+              placeholder="Kode microchip ISO 15 digit"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
             />
           </div>
           <div>
             <label className="block text-xs font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-              Primary Vet Clinic
+              Klinik Hewan Utama
             </label>
             <input
               type="text"
               value={vetClinicName}
               onChange={(e) => setVetClinicName(e.target.value)}
-              placeholder="e.g. City Vet Care Hospital"
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
+              placeholder="cth. Klinik Hewan Harmoni"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
             />
           </div>
         </div>
@@ -254,41 +257,41 @@ export const PetModal: React.FC<PetModalProps> = ({
         {/* Avatar URL */}
         <div>
           <label className="block text-xs font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-            Photo URL (optional)
+            URL Foto (opsional)
           </label>
           <input
             type="url"
             value={avatarUrl}
             onChange={(e) => setAvatarUrl(e.target.value)}
             placeholder="https://..."
-            className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
+            className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
           />
         </div>
 
         {/* Allergies & Dietary */}
         <div>
           <label className="block text-xs font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-            Known Allergies (comma-separated)
+            Riwayat Alergi (pisahkan koma)
           </label>
           <input
             type="text"
             value={allergiesInput}
             onChange={(e) => setAllergiesInput(e.target.value)}
-            placeholder="e.g. Chicken protein, Bee stings"
-            className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
+            placeholder="cth. Protein ayam, Sengatan lebah"
+            className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
           />
         </div>
 
         <div>
           <label className="block text-xs font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-            Dietary Instructions & Emergency Contact
+            Catatan Diet & Kontak Darurat
           </label>
           <textarea
             rows={2}
             value={dietaryNotes}
             onChange={(e) => setDietaryNotes(e.target.value)}
-            placeholder="Feeding schedule, prescription food brand, emergency phone..."
-            className="w-full px-3.5 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
+            placeholder="Jadwal makan, merek pakan khusus, nomor darurat..."
+            className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
           />
         </div>
       </div>

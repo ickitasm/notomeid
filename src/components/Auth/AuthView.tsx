@@ -5,40 +5,29 @@
 
 import React, { useState } from 'react';
 import {
-  Film,
   Sun,
   Moon,
   ShieldCheck,
-  Sparkles,
   Mail,
   Copy,
   Check,
-  Globe,
   CheckCircle2,
   AlertTriangle,
   Trees,
   ChevronDown,
-  Ghost,
-  Gamepad2,
   HelpCircle,
 } from 'lucide-react';
-import { translations, Language } from '../../lib/translations';
+import { translations } from '../../lib/translations';
 import { ThemeMode } from '../../types';
 import { ChristmasSnowEffect } from '../ChristmasSnowEffect';
-import { HalloweenEffect } from '../Themes/HalloweenEffect';
-import { RetroPixelEffect } from '../Themes/RetroPixelEffect';
 import { BrandLogo } from '../Brand/BrandLogo';
 import { BumperVideoCard } from './BumperVideoCard';
-
-// Notome Private Life Hub · Pure Google Invite-Only Authentication System
 
 interface AuthViewProps {
   onSignInWithGoogle: () => Promise<{ success: boolean; error?: string }>;
   isSupabaseConfigured: boolean;
   theme: ThemeMode;
   onToggleTheme: () => void;
-  language: Language;
-  onSelectLanguage: (lang: Language) => void;
   error?: string | null;
   notice?: { type: 'success' | 'error' | 'info'; message: string } | null;
   onClearNotice?: () => void;
@@ -48,8 +37,6 @@ export const AuthView: React.FC<AuthViewProps> = ({
   onSignInWithGoogle,
   theme,
   onToggleTheme,
-  language,
-  onSelectLanguage,
   error: externalError,
   notice,
   onClearNotice,
@@ -60,8 +47,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
   const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
   const [isHowToLoginOpen, setIsHowToLoginOpen] = useState(false);
 
-  const t = translations[language].auth;
-  const isId = language === 'id';
+  const t = translations.id.auth;
   const errorMessage = localError || externalError;
   const adminEmail = 'mike777rafael@gmail.com';
 
@@ -84,8 +70,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
   return (
     <div className="min-h-screen flex flex-col justify-between bg-[#FAF7F2] text-[#2D2823] dark:bg-[#161311] dark:text-[#EAE3DA] transition-colors duration-200">
       {theme === 'christmas' && <ChristmasSnowEffect />}
-      {theme === 'halloween' && <HalloweenEffect />}
-      {theme === 'retro' && <RetroPixelEffect />}
+
       {/* Top Brand Bar */}
       <header className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         <div className="flex items-center">
@@ -93,39 +78,19 @@ export const AuthView: React.FC<AuthViewProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Language Switcher */}
-          <button
-            type="button"
-            onClick={() => onSelectLanguage(language === 'id' ? 'en' : 'id')}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] transition-colors touch-manipulation cursor-pointer"
-            title="Switch Language / Ganti Bahasa"
-          >
-            <Globe className="w-3.5 h-3.5 text-[#8C6D4F]" />
-            <span>{language === 'id' ? 'ID' : 'EN'}</span>
-          </button>
-
-          {/* Theme Toggle */}
           <button
             type="button"
             onClick={onToggleTheme}
-            aria-label="Toggle theme"
-            className="p-2 rounded-lg text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] transition-colors touch-manipulation cursor-pointer"
+            aria-label="Ganti tema"
+            className="p-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] transition-colors touch-manipulation cursor-pointer"
             title={`Tema saat ini: ${theme}. Klik untuk beralih.`}
           >
-            {theme === 'halloween' ? (
-              <Ghost className="w-4 h-4 text-[#FF7518]" />
-            ) : theme === 'retro' ? (
-              <Gamepad2 className="w-4 h-4 text-[#00F5D4]" />
-            ) : theme === 'christmas' ? (
-              <Trees className="w-4 h-4 text-[#10B981]" />
-            ) : theme === 'cinema' ? (
-              <Film className="w-4 h-4 text-[#FB7185]" />
-            ) : theme === 'romantic' ? (
-              <Sparkles className="w-4 h-4 text-[#DB2777]" />
+            {theme === 'christmas' ? (
+              <Trees className="w-4.5 h-4.5 text-[#10B981]" />
             ) : theme === 'dark' ? (
-              <Moon className="w-4 h-4 text-[#D9822B]" />
+              <Moon className="w-4.5 h-4.5 text-[#D9822B]" />
             ) : (
-              <Sun className="w-4 h-4 text-[#C85A32]" />
+              <Sun className="w-4.5 h-4.5 text-[#C85A32]" />
             )}
           </button>
         </div>
@@ -134,10 +99,10 @@ export const AuthView: React.FC<AuthViewProps> = ({
       {/* Main Authentication Grid */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-12 flex items-center justify-center">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 w-full items-center">
-          {/* Left Column: Brand Story & 4 Pillars */}
+          {/* Left Column: Brand Story */}
           <div className="lg:col-span-6 space-y-6">
             <div>
-              <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-[#2B241E] dark:text-[#EFE9E2] leading-tight">
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-[#2B241E] dark:text-[#EFE9E2] leading-tight">
                 {t.headline.split(',').map((part, idx, arr) => (
                   <span
                     key={idx}
@@ -147,36 +112,33 @@ export const AuthView: React.FC<AuthViewProps> = ({
                   </span>
                 ))}
               </h1>
-              <p className="text-sm sm:text-base text-[#7B6F63] dark:text-[#9F9184] mt-3 leading-relaxed hidden lg:block">
+              <p className="text-base text-[#7B6F63] dark:text-[#9F9184] mt-3 leading-relaxed hidden lg:block">
                 {t.subheadline}
               </p>
-              <p className="text-sm text-[#7B6F63] dark:text-[#9F9184] mt-3 leading-relaxed block lg:hidden">
-                Pantau progres mulai dengan Serial, Nutrisi, Peliharaan bahkan Mimpimu sendiri!
+              <p className="text-base text-[#7B6F63] dark:text-[#9F9184] mt-3 leading-relaxed block lg:hidden">
+                Pantau progres mulai dengan Serial, Nutrisi, Peliharaan, Musik hingga Mimpimu sendiri.
               </p>
             </div>
 
-            {/* Notome 6 Life Pillars Animated Bumper Video Looping */}
             <BumperVideoCard className="pt-1 shadow-md" />
           </div>
 
-          {/* Right Column: Pure Google OAuth Invite-Only Card */}
+          {/* Right Column: Google OAuth Card */}
           <div className="lg:col-span-6 max-w-md w-full mx-auto">
-            <div className="rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-6 sm:p-8 shadow-xl space-y-5">
-              {/* Card Header */}
+            <div className="rounded-[2px] border border-[#D8CEC1] dark:border-[#3D352E] bg-[#FFFDF9] dark:bg-[#1C1815] p-6 sm:p-8 shadow-xl space-y-5">
               <div className="space-y-2">
-                <h2 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-[#2B241E] dark:text-[#EFE9E2]">
+                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#2B241E] dark:text-[#EFE9E2]">
                   <span className="lg:hidden">Masuk</span>
                   <span className="hidden lg:inline">{t.signInTitle}</span>
                 </h2>
-                <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] leading-relaxed hidden lg:block">
+                <p className="text-sm text-[#7B6F63] dark:text-[#9F9184] leading-relaxed hidden lg:block">
                   {t.inviteOnlyDesc}
                 </p>
               </div>
 
-              {/* Status messages */}
               {notice && (
                 <div
-                  className={`p-3.5 rounded-xl border text-xs flex items-start justify-between gap-2.5 ${
+                  className={`p-3.5 rounded-[2px] border text-sm flex items-start justify-between gap-2.5 ${
                     notice.type === 'success'
                       ? 'bg-[#5B7A58]/15 border-[#5B7A58]/35 text-[#426140] dark:text-[#88B884]'
                       : notice.type === 'error'
@@ -185,7 +147,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
                   }`}
                 >
                   <div className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                    <CheckCircle2 className="w-4.5 h-4.5 shrink-0 mt-0.5" />
                     <span className="font-medium leading-relaxed">{notice.message}</span>
                   </div>
                   {onClearNotice && (
@@ -201,21 +163,19 @@ export const AuthView: React.FC<AuthViewProps> = ({
               )}
 
               {errorMessage && (
-                <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-xs flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <div className="p-3.5 rounded-[2px] bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-sm flex items-start gap-2">
+                  <AlertTriangle className="w-4.5 h-4.5 shrink-0 mt-0.5" />
                   <p className="leading-relaxed">{errorMessage}</p>
                 </div>
               )}
 
-              {/* The ONLY Login Action: One-Click Google Sign In */}
               <div className="space-y-3 pt-1">
                 <button
                   type="button"
                   onClick={handleGoogleClick}
                   disabled={loading}
-                  className="w-full min-h-[50px] px-5 py-3 rounded-xl border border-[#D5CBC0] dark:border-[#403832] bg-white dark:bg-[#25201C] hover:bg-[#F9F5EF] dark:hover:bg-[#2E2823] active:scale-[0.98] transition-all flex items-center justify-center gap-3.5 font-semibold text-sm text-[#2B241E] dark:text-[#EFE9E2] shadow-sm hover:shadow-md touch-manipulation cursor-pointer"
+                  className="w-full min-h-[50px] px-5 py-3 rounded-[2px] border border-[#D5CBC0] dark:border-[#403832] bg-white dark:bg-[#25201C] hover:bg-[#F9F5EF] dark:hover:bg-[#2E2823] active:scale-[0.98] transition-all flex items-center justify-center gap-3.5 font-semibold text-base text-[#2B241E] dark:text-[#EFE9E2] shadow-sm touch-manipulation cursor-pointer"
                 >
-                  {/* Official Google G Logo SVG */}
                   <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
                     <path
                       fill="#4285F4"
@@ -236,45 +196,41 @@ export const AuthView: React.FC<AuthViewProps> = ({
                   </svg>
                   <span>
                     {loading ? (
-                      isId ? 'Membuka Google...' : 'Connecting to Google...'
+                      'Membuka Google...'
                     ) : (
                       <>
-                        <span className="lg:hidden">{isId ? 'Lanjutkan dengan Google' : 'Continue with Google'}</span>
+                        <span className="lg:hidden">Lanjutkan dengan Google</span>
                         <span className="hidden lg:inline">{t.continueWithGoogle}</span>
                       </>
                     )}
                   </span>
                 </button>
 
-                <p className="text-[11px] text-center text-[#8F8275] dark:text-[#7A7067] hidden lg:block">
-                  {isId
-                    ? 'Login instan aman dengan identitas Google Anda tanpa perlu mengingat kata sandi.'
-                    : 'Instant secure login with your Google identity without passwords.'}
+                <p className="text-xs text-center text-[#8F8275] dark:text-[#7A7067] hidden lg:block">
+                  Login instan aman dengan identitas Google Anda tanpa perlu mengingat kata sandi.
                 </p>
               </div>
 
-              {/* Admin Contact Box for Uninvited Users */}
-              <div className="p-4 rounded-xl border border-dashed border-[#D5CBC0] dark:border-[#403832] bg-[#FAF7F2]/60 dark:bg-[#161311]/60 text-xs space-y-2">
-                <div className="text-[#594E44] dark:text-[#C5B8AA] font-medium text-[11px]">
+              {/* Admin Contact Box */}
+              <div className="p-4 rounded-[2px] border border-dashed border-[#D5CBC0] dark:border-[#403832] bg-[#FAF7F2]/60 dark:bg-[#161311]/60 text-sm space-y-2">
+                <div className="text-[#594E44] dark:text-[#C5B8AA] font-medium text-xs">
                   {t.adminContactNotice}
                 </div>
-                <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-[#1E1916] border border-[#E0D7CB] dark:border-[#38312B]">
-                  <div className="flex items-center gap-2 text-xs font-mono text-[#C85A32] font-semibold truncate">
-                    <Mail className="w-3.5 h-3.5 shrink-0" />
+                <div className="flex items-center justify-between gap-2 p-2 rounded-[2px] bg-white dark:bg-[#1E1916] border border-[#E0D7CB] dark:border-[#38312B]">
+                  <div className="flex items-center gap-2 text-sm font-mono text-[#C85A32] font-semibold truncate">
+                    <Mail className="w-4 h-4 shrink-0" />
                     <span className="truncate">{adminEmail}</span>
                   </div>
                   <button
                     type="button"
                     onClick={handleCopyAdmin}
-                    className="shrink-0 px-2.5 py-1 rounded-md bg-[#FAF7F2] dark:bg-[#25201C] border border-[#E0D7CB] dark:border-[#38312B] hover:bg-[#EFE8DD] text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                    className="shrink-0 px-3 py-1.5 rounded-[2px] bg-[#FAF7F2] dark:bg-[#25201C] border border-[#E0D7CB] dark:border-[#38312B] hover:bg-[#EFE8DD] text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
                   >
-                    {copiedAdmin ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3 text-[#8F8275]" />}
-                    <span>{copiedAdmin ? (isId ? 'Disalin' : 'Copied') : (isId ? 'Salin' : 'Copy')}</span>
+                    {copiedAdmin ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-[#8F8275]" />}
+                    <span>{copiedAdmin ? 'Disalin' : 'Salin'}</span>
                   </button>
                 </div>
               </div>
-
-
             </div>
           </div>
         </div>
@@ -282,18 +238,17 @@ export const AuthView: React.FC<AuthViewProps> = ({
 
       {/* Collapsible Info Accordions above Footer */}
       <section className="w-full max-w-xl mx-auto px-4 pb-6 space-y-2.5">
-        {/* Dropdown 1: Cara Login? */}
-        <div className="rounded-xl border border-[#E0D7CB] dark:border-[#332C26] bg-[#FFFDF9]/90 dark:bg-[#1C1815]/90 backdrop-blur-xs transition-all overflow-hidden shadow-2xs">
+        <div className="rounded-[2px] border border-[#E0D7CB] dark:border-[#332C26] bg-[#FFFDF9]/90 dark:bg-[#1C1815]/90 backdrop-blur-xs transition-all overflow-hidden">
           <button
             type="button"
             onClick={() => setIsHowToLoginOpen(!isHowToLoginOpen)}
-            className="w-full px-4 py-3 flex items-center justify-between gap-3 text-xs font-medium text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] cursor-pointer transition-colors"
+            className="w-full px-4 py-3 flex items-center justify-between gap-3 text-sm font-medium text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] cursor-pointer transition-colors"
             aria-expanded={isHowToLoginOpen}
           >
             <div className="flex items-center gap-2.5 min-w-0">
-              <HelpCircle className="w-4 h-4 text-[#C85A32] shrink-0" />
+              <HelpCircle className="w-4.5 h-4.5 text-[#C85A32] shrink-0" />
               <span className="font-semibold text-[#3D342C] dark:text-[#E2D8CC] truncate">
-                {isId ? 'Cara Login?' : 'How to Login?'}
+                Cara Login?
               </span>
             </div>
             <ChevronDown
@@ -303,46 +258,31 @@ export const AuthView: React.FC<AuthViewProps> = ({
             />
           </button>
           {isHowToLoginOpen && (
-            <div className="px-4 pb-3.5 pt-0 text-xs leading-relaxed text-[#7B6F63] dark:text-[#9F9184] border-t border-[#EAE2D7] dark:border-[#2A231D]">
+            <div className="px-4 pb-3.5 pt-0 text-sm leading-relaxed text-[#7B6F63] dark:text-[#9F9184] border-t border-[#EAE2D7] dark:border-[#2A231D]">
               <p className="mt-2.5">
-                {isId ? (
-                  <>
-                    Notome merupakan platform privat. Login dengan Akun Google Anda yang telah didaftarkan oleh Admin{' '}
-                    <a
-                      href={`mailto:${adminEmail}`}
-                      className="text-[#C85A32] dark:text-[#E07A52] font-semibold underline hover:opacity-85 transition-opacity"
-                    >
-                      {adminEmail}
-                    </a>
-                  </>
-                ) : (
-                  <>
-                    Notome is a private platform. Sign in with your Google Account that has been registered by Admin{' '}
-                    <a
-                      href={`mailto:${adminEmail}`}
-                      className="text-[#C85A32] dark:text-[#E07A52] font-semibold underline hover:opacity-85 transition-opacity"
-                    >
-                      {adminEmail}
-                    </a>
-                  </>
-                )}
+                Notome merupakan platform privat. Login dengan Akun Google Anda yang telah didaftarkan oleh Admin{' '}
+                <a
+                  href={`mailto:${adminEmail}`}
+                  className="text-[#C85A32] dark:text-[#E07A52] font-semibold underline hover:opacity-85 transition-opacity"
+                >
+                  {adminEmail}
+                </a>
               </p>
             </div>
           )}
         </div>
 
-        {/* Dropdown 2: Akses Privat Terjamin */}
-        <div className="rounded-xl border border-[#E0D7CB] dark:border-[#332C26] bg-[#FFFDF9]/90 dark:bg-[#1C1815]/90 backdrop-blur-xs transition-all overflow-hidden shadow-2xs">
+        <div className="rounded-[2px] border border-[#E0D7CB] dark:border-[#332C26] bg-[#FFFDF9]/90 dark:bg-[#1C1815]/90 backdrop-blur-xs transition-all overflow-hidden">
           <button
             type="button"
             onClick={() => setIsPrivacyOpen(!isPrivacyOpen)}
-            className="w-full px-4 py-3 flex items-center justify-between gap-3 text-xs font-medium text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] cursor-pointer transition-colors"
+            className="w-full px-4 py-3 flex items-center justify-between gap-3 text-sm font-medium text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] cursor-pointer transition-colors"
             aria-expanded={isPrivacyOpen}
           >
             <div className="flex items-center gap-2.5 min-w-0">
-              <ShieldCheck className="w-4 h-4 text-[#5B7A58] shrink-0" />
+              <ShieldCheck className="w-4.5 h-4.5 text-[#5B7A58] shrink-0" />
               <span className="font-semibold text-[#3D342C] dark:text-[#E2D8CC] truncate">
-                {isId ? 'Akses Privat Terjamin' : 'Guaranteed Private Access'}
+                Akses Privat Terjamin
               </span>
             </div>
             <ChevronDown
@@ -352,17 +292,16 @@ export const AuthView: React.FC<AuthViewProps> = ({
             />
           </button>
           {isPrivacyOpen && (
-            <div className="px-4 pb-3.5 pt-0 text-xs leading-relaxed text-[#7B6F63] dark:text-[#9F9184] border-t border-[#EAE2D7] dark:border-[#2A231D]">
+            <div className="px-4 pb-3.5 pt-0 text-sm leading-relaxed text-[#7B6F63] dark:text-[#9F9184] border-t border-[#EAE2D7] dark:border-[#2A231D]">
               <p className="mt-2.5">{t.freeGuarantee}</p>
             </div>
           )}
         </div>
       </section>
 
-      {/* Quiet Footer */}
-      <footer className="border-t border-[#E5DDD2] dark:border-[#2D2722] py-4 text-xs text-[#8F8275] text-center">
+      <footer className="border-t border-[#E5DDD2] dark:border-[#2D2722] py-4 text-sm text-[#8F8275] text-center">
         <div className="max-w-7xl mx-auto px-4">
-          Notome · Private Life Hub · Invite-Only Access
+          Notome · Ruang Pribadi · Akses Undangan
         </div>
       </footer>
     </div>

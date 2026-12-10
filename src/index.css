@@ -3,50 +3,36 @@
 
 @layer base {
   html {
-    font-size: 16px;
+    font-size: 16.5px;
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
   }
 
+  @media (min-width: 768px) {
+    html {
+      font-size: 17px;
+    }
+  }
+
   :root {
-    --font-serif: 'Playfair Display', Georgia, serif;
     --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    --font-fun: 'Quicksand', -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', monospace;
   }
 
-  /* Default (Editorial Serif + Sans) */
-  html[data-font="default"] body,
-  html:not([data-font]) body {
-    font-family: var(--font-sans);
-  }
-  html[data-font="default"] h1,
-  html[data-font="default"] h2,
-  html[data-font="default"] h3,
-  html[data-font="default"] .font-serif,
-  html:not([data-font]) h1,
-  html:not([data-font]) h2,
-  html:not([data-font]) h3,
-  html:not([data-font]) .font-serif {
-    font-family: var(--font-serif);
-  }
-
-  /* Sans (Clean Modern Sans for everything) */
-  html[data-font="sans"] body,
-  html[data-font="sans"] h1,
-  html[data-font="sans"] h2,
-  html[data-font="sans"] h3,
-  html[data-font="sans"] .font-serif {
+  html,
+  body,
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  button,
+  input,
+  select,
+  textarea,
+  .font-serif {
     font-family: var(--font-sans) !important;
-  }
-
-  /* Fun (Playful Rounded Font for everything) */
-  html[data-font="fun"] body,
-  html[data-font="fun"] h1,
-  html[data-font="fun"] h2,
-  html[data-font="fun"] h3,
-  html[data-font="fun"] .font-serif {
-    font-family: var(--font-fun) !important;
   }
 
   body {
@@ -54,16 +40,21 @@
     line-height: 1.6;
   }
 
-  h1, h2, h3, .font-serif {
+  h1,
+  h2,
+  h3,
+  .font-serif {
     line-height: 1.25;
   }
 
-  .font-mono, .tabular-nums {
-    font-family: var(--font-mono);
+  .font-mono,
+  .tabular-nums {
+    font-family: var(--font-mono) !important;
+    font-variant-numeric: tabular-nums;
   }
 }
 
-/* Custom subtle scrollbar */
+/* Custom sharp subtle scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -73,7 +64,7 @@
 }
 ::-webkit-scrollbar-thumb {
   background: rgba(160, 140, 120, 0.25);
-  border-radius: 9999px;
+  border-radius: 0px;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(160, 140, 120, 0.45);
@@ -88,143 +79,19 @@
   padding-top: max(0.5rem, env(safe-area-inset-top, 0px));
 }
 
-html, body {
+html,
+body {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
 
-/* Horizontal scroll utility for clean swipeable pill bars */
+/* Horizontal scroll utility */
 .scrollbar-none::-webkit-scrollbar {
   display: none;
 }
 .scrollbar-none {
   -ms-overflow-style: none;
   scrollbar-width: none;
-}
-
-/* ==========================================================================
-   THEME: CINEMA VELVET (Noir Crimson Red / Bioskop)
-   ========================================================================== */
-html[data-theme="cinema"],
-html[data-theme="cinema"] body {
-  background-color: #120406 !important;
-  color: #FDF2F4 !important;
-}
-
-html[data-theme="cinema"] [class*="bg-[#FAF7F2]"],
-html[data-theme="cinema"] [class*="bg-[#161311]"],
-html[data-theme="cinema"] [class*="bg-[#1C1815]"],
-html[data-theme="cinema"] [class*="bg-[#FFFDF9]"] {
-  background-color: #1B0609 !important;
-}
-
-html[data-theme="cinema"] [class*="bg-[#25201C]"],
-html[data-theme="cinema"] [class*="bg-[#2A231D]"],
-html[data-theme="cinema"] [class*="bg-[#28221D]"],
-html[data-theme="cinema"] [class*="bg-[#F4ECE3]"],
-html[data-theme="cinema"] [class*="bg-[#EAE2D7]"] {
-  background-color: #26090D !important;
-}
-
-html[data-theme="cinema"] [class*="border-[#E4DCDB]"],
-html[data-theme="cinema"] [class*="border-[#E5DDD2]"],
-html[data-theme="cinema"] [class*="border-[#352F2B]"],
-html[data-theme="cinema"] [class*="border-[#2D2722]"],
-html[data-theme="cinema"] [class*="border-[#38312B]"] {
-  border-color: #3F1017 !important;
-}
-
-html[data-theme="cinema"] [class*="text-[#2D2823]"],
-html[data-theme="cinema"] [class*="text-[#2B241E]"],
-html[data-theme="cinema"] [class*="text-[#EAE3DA]"],
-html[data-theme="cinema"] [class*="text-[#EFE9E2]"] {
-  color: #FDF2F4 !important;
-}
-
-html[data-theme="cinema"] [class*="text-[#7B6F63]"],
-html[data-theme="cinema"] [class*="text-[#8F8275]"],
-html[data-theme="cinema"] [class*="text-[#9F9184]"],
-html[data-theme="cinema"] [class*="text-[#A89C90]"] {
-  color: #D4A5AC !important;
-}
-
-html[data-theme="cinema"] [class*="text-[#C85A32]"],
-html[data-theme="cinema"] [class*="text-[#A86438]"] {
-  color: #FB7185 !important;
-}
-
-html[data-theme="cinema"] [class*="bg-[#C85A32]"],
-html[data-theme="cinema"] [class*="bg-[#A86438]"] {
-  background-color: #BE123C !important;
-}
-
-html[data-theme="cinema"] [class*="bg-[#C85A32]/10"],
-html[data-theme="cinema"] [class*="bg-[#A86438]/10"] {
-  background-color: rgba(225, 29, 72, 0.18) !important;
-}
-
-/* ==========================================================================
-   THEME: ROMANTIC ROSE (Pink Romantis Lembut)
-   ========================================================================== */
-html[data-theme="romantic"],
-html[data-theme="romantic"] body {
-  background-color: #FDF7F8 !important;
-  color: #381A22 !important;
-}
-
-html[data-theme="romantic"] [class*="bg-[#FAF7F2]"],
-html[data-theme="romantic"] [class*="bg-[#161311]"] {
-  background-color: #FDF7F8 !important;
-}
-
-html[data-theme="romantic"] [class*="bg-[#FFFDF9]"],
-html[data-theme="romantic"] [class*="bg-[#1C1815]"],
-html[data-theme="romantic"] [class*="bg-white"] {
-  background-color: #FFF9FA !important;
-}
-
-html[data-theme="romantic"] [class*="bg-[#F4ECE3]"],
-html[data-theme="romantic"] [class*="bg-[#25201C]"],
-html[data-theme="romantic"] [class*="bg-[#EAE2D7]"],
-html[data-theme="romantic"] [class*="bg-[#2A231D]"] {
-  background-color: #F8E8EB !important;
-}
-
-html[data-theme="romantic"] [class*="border-[#E4DCDB]"],
-html[data-theme="romantic"] [class*="border-[#E5DDD2]"],
-html[data-theme="romantic"] [class*="border-[#352F2B]"],
-html[data-theme="romantic"] [class*="border-[#2D2722]"],
-html[data-theme="romantic"] [class*="border-[#38312B]"] {
-  border-color: #F0D0D7 !important;
-}
-
-html[data-theme="romantic"] [class*="text-[#2D2823]"],
-html[data-theme="romantic"] [class*="text-[#2B241E]"],
-html[data-theme="romantic"] [class*="text-[#EAE3DA]"],
-html[data-theme="romantic"] [class*="text-[#EFE9E2]"] {
-  color: #381A22 !important;
-}
-
-html[data-theme="romantic"] [class*="text-[#7B6F63]"],
-html[data-theme="romantic"] [class*="text-[#8F8275]"],
-html[data-theme="romantic"] [class*="text-[#9F9184]"],
-html[data-theme="romantic"] [class*="text-[#A89C90]"] {
-  color: #9E707D !important;
-}
-
-html[data-theme="romantic"] [class*="text-[#C85A32]"],
-html[data-theme="romantic"] [class*="text-[#A86438]"] {
-  color: #DB2777 !important;
-}
-
-html[data-theme="romantic"] [class*="bg-[#C85A32]"],
-html[data-theme="romantic"] [class*="bg-[#A86438]"] {
-  background-color: #DB2777 !important;
-}
-
-html[data-theme="romantic"] [class*="bg-[#C85A32]/10"],
-html[data-theme="romantic"] [class*="bg-[#A86438]/10"] {
-  background-color: rgba(219, 39, 119, 0.12) !important;
 }
 
 /* ==========================================================================
@@ -320,7 +187,7 @@ html[data-theme="christmas"] ::-webkit-scrollbar-thumb:hover {
   position: absolute;
   top: 0;
   background-color: #FFFFFF;
-  border-radius: 9999px;
+  border-radius: 0px;
   pointer-events: none;
   will-change: transform;
   animation-name: snowfall;
@@ -329,240 +196,7 @@ html[data-theme="christmas"] ::-webkit-scrollbar-thumb:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .snow-particle,
-  .halloween-ember,
-  .halloween-bat,
-  .retro-pixel-bit {
+  .snow-particle {
     display: none !important;
   }
 }
-
-/* ==========================================================================
-   HALLOWEEN THEME (Midnight Purple Horror & Ghostly Glow)
-   ========================================================================== */
-html[data-theme="halloween"],
-html[data-theme="halloween"] body {
-  background-color: #0D0914 !important;
-  color: #EDE8F5 !important;
-}
-
-html[data-theme="halloween"] [class*="bg-[#FAF7F2]"],
-html[data-theme="halloween"] [class*="bg-[#161311]"],
-html[data-theme="halloween"] [class*="bg-[#1C1815]"],
-html[data-theme="halloween"] [class*="bg-[#FFFDF9]"] {
-  background-color: #161022 !important;
-}
-
-html[data-theme="halloween"] [class*="bg-[#25201C]"],
-html[data-theme="halloween"] [class*="bg-[#2A231D]"],
-html[data-theme="halloween"] [class*="bg-[#28221D]"],
-html[data-theme="halloween"] [class*="bg-[#F4ECE3]"],
-html[data-theme="halloween"] [class*="bg-[#EAE2D7]"] {
-  background-color: #211733 !important;
-}
-
-html[data-theme="halloween"] [class*="border-[#E4DCDB]"],
-html[data-theme="halloween"] [class*="border-[#E5DDD2]"],
-html[data-theme="halloween"] [class*="border-[#352F2B]"],
-html[data-theme="halloween"] [class*="border-[#2D2722]"],
-html[data-theme="halloween"] [class*="border-[#38312B]"] {
-  border-color: #38244D !important;
-}
-
-html[data-theme="halloween"] [class*="text-[#2D2823]"],
-html[data-theme="halloween"] [class*="text-[#2B241E]"],
-html[data-theme="halloween"] [class*="text-[#EAE3DA]"],
-html[data-theme="halloween"] [class*="text-[#EFE9E2]"] {
-  color: #EDE8F5 !important;
-}
-
-html[data-theme="halloween"] [class*="text-[#7B6F63]"],
-html[data-theme="halloween"] [class*="text-[#8F8275]"],
-html[data-theme="halloween"] [class*="text-[#9F9184]"],
-html[data-theme="halloween"] [class*="text-[#A89C90]"] {
-  color: #9D8BB0 !important;
-}
-
-html[data-theme="halloween"] [class*="text-[#C85A32]"],
-html[data-theme="halloween"] [class*="text-[#A86438]"] {
-  color: #FF7518 !important;
-}
-
-html[data-theme="halloween"] [class*="bg-[#C85A32]"],
-html[data-theme="halloween"] [class*="bg-[#A86438]"] {
-  background-color: #FF7518 !important;
-}
-
-html[data-theme="halloween"] [class*="bg-[#C85A32]/10"],
-html[data-theme="halloween"] [class*="bg-[#A86438]/10"] {
-  background-color: rgba(255, 117, 24, 0.16) !important;
-}
-
-html[data-theme="halloween"] ::-webkit-scrollbar-thumb {
-  background: rgba(168, 85, 247, 0.28);
-}
-html[data-theme="halloween"] ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 117, 24, 0.48);
-}
-
-/* ==========================================================================
-   RETRO THEME (8-Bit Arcade CRT & Phosphor Cyan)
-   ========================================================================== */
-html[data-theme="retro"],
-html[data-theme="retro"] body {
-  background-color: #080B10 !important;
-  color: #E2F1F8 !important;
-}
-
-html[data-theme="retro"] [class*="bg-[#FAF7F2]"],
-html[data-theme="retro"] [class*="bg-[#161311]"],
-html[data-theme="retro"] [class*="bg-[#1C1815]"],
-html[data-theme="retro"] [class*="bg-[#FFFDF9]"] {
-  background-color: #0F1624 !important;
-}
-
-html[data-theme="retro"] [class*="bg-[#25201C]"],
-html[data-theme="retro"] [class*="bg-[#2A231D]"],
-html[data-theme="retro"] [class*="bg-[#28221D]"],
-html[data-theme="retro"] [class*="bg-[#F4ECE3]"],
-html[data-theme="retro"] [class*="bg-[#EAE2D7]"] {
-  background-color: #172238 !important;
-}
-
-html[data-theme="retro"] [class*="border-[#E4DCDB]"],
-html[data-theme="retro"] [class*="border-[#E5DDD2]"],
-html[data-theme="retro"] [class*="border-[#352F2B]"],
-html[data-theme="retro"] [class*="border-[#2D2722]"],
-html[data-theme="retro"] [class*="border-[#38312B]"] {
-  border-color: #223554 !important;
-}
-
-html[data-theme="retro"] [class*="text-[#2D2823]"],
-html[data-theme="retro"] [class*="text-[#2B241E]"],
-html[data-theme="retro"] [class*="text-[#EAE3DA]"],
-html[data-theme="retro"] [class*="text-[#EFE9E2]"] {
-  color: #E2F1F8 !important;
-}
-
-html[data-theme="retro"] [class*="text-[#7B6F63]"],
-html[data-theme="retro"] [class*="text-[#8F8275]"],
-html[data-theme="retro"] [class*="text-[#9F9184]"],
-html[data-theme="retro"] [class*="text-[#A89C90]"] {
-  color: #799AB8 !important;
-}
-
-html[data-theme="retro"] [class*="text-[#C85A32]"],
-html[data-theme="retro"] [class*="text-[#A86438]"] {
-  color: #00F5D4 !important;
-}
-
-html[data-theme="retro"] [class*="bg-[#C85A32]"],
-html[data-theme="retro"] [class*="bg-[#A86438]"] {
-  background-color: #00F5D4 !important;
-  color: #080B10 !important;
-}
-
-html[data-theme="retro"] [class*="bg-[#C85A32]/10"],
-html[data-theme="retro"] [class*="bg-[#A86438]/10"] {
-  background-color: rgba(0, 245, 212, 0.16) !important;
-}
-
-html[data-theme="retro"] ::-webkit-scrollbar-thumb {
-  background: rgba(0, 245, 212, 0.28);
-}
-html[data-theme="retro"] ::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 245, 212, 0.5);
-}
-
-/* ==========================================================================
-   HALLOWEEN GPU ANIMATIONS (Floating Embers & Gliding Bats)
-   ========================================================================== */
-@keyframes ember-rise {
-  0% {
-    transform: translate3d(0, 105vh, 0);
-    opacity: 0;
-  }
-  20% {
-    opacity: var(--ember-opacity, 0.6);
-  }
-  80% {
-    opacity: var(--ember-opacity, 0.6);
-  }
-  100% {
-    transform: translate3d(var(--ember-drift, 20px), -20px, 0);
-    opacity: 0;
-  }
-}
-
-.halloween-ember {
-  position: absolute;
-  bottom: 0;
-  border-radius: 9999px;
-  pointer-events: none;
-  will-change: transform, opacity;
-  animation-name: ember-rise;
-  animation-timing-function: ease-out;
-  animation-iteration-count: infinite;
-}
-
-@keyframes bat-glide {
-  0% {
-    transform: translate3d(-60px, 0, 0);
-    opacity: 0;
-  }
-  10% {
-    opacity: 0.85;
-  }
-  90% {
-    opacity: 0.85;
-  }
-  100% {
-    transform: translate3d(calc(100vw + 60px), 18px, 0);
-    opacity: 0;
-  }
-}
-
-.halloween-bat {
-  position: absolute;
-  left: 0;
-  pointer-events: none;
-  will-change: transform, opacity;
-  animation-name: bat-glide;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-}
-
-/* ==========================================================================
-   RETRO 8-BIT GPU ANIMATIONS (Scanlines & Twinkling Pixel Bits)
-   ========================================================================== */
-.retro-crt-scanlines {
-  background: repeating-linear-gradient(
-    to bottom,
-    transparent 0px,
-    transparent 2px,
-    rgba(0, 0, 0, 0.3) 3px,
-    rgba(0, 0, 0, 0.3) 4px
-  );
-}
-
-@keyframes pixel-twinkle {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-    opacity: 0.25;
-  }
-  50% {
-    transform: translate3d(0, -6px, 0) scale(1.3);
-    opacity: 0.95;
-  }
-}
-
-.retro-pixel-bit {
-  position: absolute;
-  pointer-events: none;
-  border-radius: 1px;
-  will-change: transform, opacity;
-  animation-name: pixel-twinkle;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-}
-

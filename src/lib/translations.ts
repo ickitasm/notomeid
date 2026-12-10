@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export type Language = 'id' | 'en';
+export type Language = 'id';
 
 export const translations = {
   id: {
@@ -238,12 +238,13 @@ export const translations = {
       title: 'Pengaturan & Sinkronisasi',
       generalTab: 'Umum & Cadangan',
       cloudTab: 'Sinkronisasi Cloud',
-      languageLabel: 'Bahasa Tampilan (Language)',
       themeLabel: 'Tema Tampilan Aplikasi',
       themeWarmPaper: 'Warm Paper (Kertas Hangat)',
       themeRoastDark: 'Roast Dark (Kopi Sangrai)',
-      themeCinema: 'Cinema Velvet (Merah Bioskop)',
-      themeRomantic: 'Romantic Rose (Pink Romantis)',
+      themeChristmas: 'Christmas Eve (Malam Natal)',
+      modulesTitle: 'Pengaturan Modul',
+      modulesDesc: 'Aktifkan atau sembunyikan modul dari navigasi. Data modul yang dimatikan tetap aman tersimpan.',
+      modulesMinLocked: 'Minimal 1 modul harus tetap aktif.',
       nutritionalBaseline: 'Target Nutrisi Harian',
       dailyCalorieTarget: 'Target Kalori Harian (kcal)',
       dailySugarLimit: 'Batas Aman Gula Harian (g)',

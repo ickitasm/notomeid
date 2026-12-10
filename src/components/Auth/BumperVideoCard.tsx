@@ -66,7 +66,7 @@ export const BumperVideoCard: React.FC<BumperVideoCardProps> = ({ className = ''
 
   return (
     <div
-      className={`relative w-full rounded-2xl overflow-hidden border border-[#E4DCDB] dark:border-[#352F2B] bg-[#F8F5F0] dark:bg-[#181412] shadow-md group transition-all ${className}`}
+      className={`relative w-full rounded-[2px] overflow-hidden border border-[#D8CEC1] dark:border-[#3D352E] bg-[#F8F5F0] dark:bg-[#181412] shadow-md group transition-all ${className}`}
     >
       {/* Video Player */}
       <div className="relative aspect-video w-full overflow-hidden bg-[#F8F5F0] dark:bg-[#181412]">
@@ -86,17 +86,17 @@ export const BumperVideoCard: React.FC<BumperVideoCardProps> = ({ className = ''
         <button
           type="button"
           onClick={toggleSound}
-          className="absolute top-3 right-3 z-10 p-2 rounded-xl bg-black/40 hover:bg-black/60 backdrop-blur-md text-white transition-all duration-200 active:scale-90 cursor-pointer shadow-sm flex items-center gap-1.5"
+          className="absolute top-3 right-3 z-10 p-2 rounded-[2px] border border-white/20 bg-black/50 hover:bg-black/70 backdrop-blur-md text-white transition-all duration-200 active:scale-90 cursor-pointer flex items-center gap-1.5"
           title={isMuted ? 'Aktifkan Suara' : 'Matikan Suara'}
-          aria-label={isMuted ? 'Unmute video' : 'Mute video'}
+          aria-label={isMuted ? 'Aktifkan suara video' : 'Matikan suara video'}
         >
           {isMuted ? (
             <VolumeX className="w-4 h-4 text-white/90" />
           ) : (
             <Volume2 className="w-4 h-4 text-emerald-400 animate-pulse" />
           )}
-          <span className="text-[10px] font-mono font-medium hidden sm:inline">
-            {isMuted ? 'Muted' : 'Audio On'}
+          <span className="text-xs font-mono font-medium hidden sm:inline">
+            {isMuted ? 'Bisukan' : 'Suara Aktif'}
           </span>
         </button>
       </div>

@@ -16,10 +16,19 @@ import {
   CheckCircle2,
   Utensils,
   Database,
+  LayoutGrid,
+  BookOpen,
+  Calendar,
+  Film,
+  HeartPulse,
+  MoonStar,
+  Disc3,
+  Lock,
 } from 'lucide-react';
-import { UserPreferences, ThemeMode } from '../../types';
+import { UserPreferences, ThemeMode, ModuleId } from '../../types';
 import { isSupabaseConfigured, testSupabaseConnection } from '../../lib/supabase';
-import { translations, Language } from '../../lib/translations';
+import { translations } from '../../lib/translations';
+import { ALL_MODULE_IDS } from '../../hooks/useStorage';
 import { MassiveResetModal } from './MassiveResetModal';
 
 export interface SettingsViewProps {
@@ -29,11 +38,23 @@ export interface SettingsViewProps {
   onUpdatePreferences: (updates: Partial<UserPreferences>) => void;
   onExportData: () => void;
   onImportData: (jsonStr: string) => boolean;
-  onResetSeed: () => void;
-  onClearAllData?: (mode: 'empty' | 'seed') => void;
-  language: Language;
-  onSelectLanguage: (lang: Language) => void;
+  onClearAllData: () => void;
 }
+
+const MODULE_META: {
+  id: ModuleId;
+  label: string;
+  desc: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'notes', label: 'Catatan & Footnotes', desc: 'Memo, ide, dan catatan kaki', icon: BookOpen },
+  { id: 'calendar', label: 'Kalender Utama', desc: 'Agenda terpadu lintas modul', icon: Calendar },
+  { id: 'media', label: 'Film & Serial', desc: 'Pelacak tontonan & episode', icon: Film },
+  { id: 'nutrition', label: 'Nutrisi & Kalori', desc: 'Asupan makanan, gula, berat badan', icon: Utensils },
+  { id: 'pet', label: 'Kesehatan Hewan', desc: 'Profil, vaksin, dan obat peliharaan', icon: HeartPulse },
+  { id: 'dream', label: 'Dream Catcher', desc: 'Jurnal mimpi & skor kesadaran', icon: MoonStar },
+  { id: 'music', label: 'Music Vault', desc: 'Arsip playlist Exportify & lirik', icon: Disc3 },
+];
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   onBack,
@@ -42,12 +63,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onUpdatePreferences,
   onExportData,
   onImportData,
-  onResetSeed,
   onClearAllData,
-  language = 'id',
-  onSelectLanguage,
 }) => {
-  const [calorieGoal, setCalorieGoal] = useState<number>(preferences?.defaultCalorieGoal ?? 2000);
+  const [calorieGoal, setCalorieGoal] = useState<number>(preferences?.defaultCalorieGoal ?? 2100);
   const [sugarLimit, setSugarLimit] = useState<number>(preferences?.defaultSugarLimit ?? 36);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [isTestingSupabase, setIsTestingSupabase] = useState(false);
@@ -55,20 +73,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isMassiveResetOpen, setIsMassiveResetOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const activeLang: Language = language === 'en' ? 'en' : 'id';
-  const t = translations[activeLang]?.settings || translations.id.settings;
+  const t = translations.id.settings;
+
+  const enabledModules: ModuleId[] =
+    Array.isArray(preferences?.enabledModules) && preferences.enabledModules.length > 0
+      ? preferences.enabledModules
+      : ALL_MODULE_IDS;
+
+  const handleToggleModule = (moduleId: ModuleId) => {
+    const isCurrentlyEnabled = enabledModules.includes(moduleId);
+    if (isCurrentlyEnabled) {
+      if (enabledModules.length <= 1) {
+        return; // Lock at least 1 active module
+      }
+      const next = enabledModules.filter((id) => id !== moduleId);
+      onUpdatePreferences({ enabledModules: next });
+    } else {
+      const nextSet = new Set([...enabledModules, moduleId]);
+      const ordered = ALL_MODULE_IDS.filter((id) => nextSet.has(id));
+      onUpdatePreferences({ enabledModules: ordered });
+    }
+  };
 
   const handleSaveGoals = (e: React.FormEvent) => {
     e.preventDefault();
     onUpdatePreferences({
-      defaultCalorieGoal: Number(calorieGoal) || 2000,
+      defaultCalorieGoal: Number(calorieGoal) || 2100,
       defaultSugarLimit: Number(sugarLimit) || 36,
     });
-    setStatusMessage(
-      activeLang === 'id'
-        ? 'Target nutrisi berhasil diperbarui.'
-        : 'Nutritional baseline targets updated.'
-    );
+    setStatusMessage('Target nutrisi berhasil diperbarui.');
     setTimeout(() => setStatusMessage(null), 2500);
   };
 
@@ -81,17 +114,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       const content = event.target?.result as string;
       const success = onImportData(content);
       if (success) {
-        setStatusMessage(
-          activeLang === 'id'
-            ? 'Cadangan Notome berhasil dipulihkan!'
-            : 'Notome backup successfully restored!'
-        );
+        setStatusMessage('Cadangan Notome berhasil dipulihkan!');
       } else {
-        setStatusMessage(
-          activeLang === 'id'
-            ? 'Gagal: Format file cadangan JSON tidak valid.'
-            : 'Error: Invalid JSON backup file.'
-        );
+        setStatusMessage('Gagal: Format file cadangan JSON tidak valid.');
       }
       setTimeout(() => setStatusMessage(null), 3000);
     };
@@ -104,12 +129,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setIsTestingSupabase(false);
     setStatusMessage(
       ok
-        ? activeLang === 'id'
-          ? 'Koneksi Cloud Notome aktif & responsif.'
-          : 'Notome Cloud database connection responsive.'
-        : activeLang === 'id'
-        ? 'Koneksi database Cloud tidak dapat dihubungi.'
-        : 'Failed to reach cloud database.'
+        ? 'Koneksi Cloud Notome aktif & responsif.'
+        : 'Koneksi database Cloud tidak dapat dihubungi.'
     );
     setTimeout(() => setStatusMessage(null), 3500);
   };
@@ -124,98 +145,64 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     {
       id: 'light',
       name: 'Warm Paper',
-      sub: activeLang === 'id' ? 'Krem Arsip Lembut' : 'Archival Warm Paper',
+      sub: 'Krem Arsip Hangat',
       bg: '#FAF7F2',
       accent: '#C85A32',
     },
     {
       id: 'dark',
       name: 'Roast Dark',
-      sub: activeLang === 'id' ? 'Kopi Sangrai Tenang' : 'Espresso Dark Roast',
+      sub: 'Kopi Sangrai Gelap',
       bg: '#161311',
       accent: '#D9822B',
     },
     {
-      id: 'cinema',
-      name: 'Cinema Velvet',
-      sub: activeLang === 'id' ? 'Merah Bioskop Klasik' : 'Noir Crimson Cinema',
-      bg: '#120406',
-      accent: '#E11D48',
-    },
-    {
-      id: 'romantic',
-      name: 'Romantic Rose',
-      sub: activeLang === 'id' ? 'Pink Bunga Mawar' : 'Blush Pink Elegance',
-      bg: '#FDF7F8',
-      accent: '#DB2777',
-    },
-    {
       id: 'christmas',
       name: 'Christmas Eve',
-      sub: activeLang === 'id' ? 'Malam Natal & Pinus Salju' : 'Festive Pine & Berry',
+      sub: 'Pinus Natal & Salju',
       bg: '#071911',
       accent: '#DC2626',
-    },
-    {
-      id: 'halloween',
-      name: 'Halloween Horror',
-      sub: activeLang === 'id' ? 'Labu Horor & Kabut Gelap' : 'Spooky Pumpkin Mist',
-      bg: '#0D0914',
-      accent: '#FF7518',
-    },
-    {
-      id: 'retro',
-      name: 'Arcade 8-Bit',
-      sub: activeLang === 'id' ? 'Konsol Piksel Nostalgia' : 'Retro Neon Cyber Arcade',
-      bg: '#080B10',
-      accent: '#00F5D4',
     },
   ];
 
   return (
     <div className="max-w-6xl w-full mx-auto pb-16 space-y-6 animate-in fade-in duration-200">
-      {/* Top Navigation & Return Bar - Full Width Horizontal */}
-      <div className="pb-4 border-b border-[#E0D7CB] dark:border-[#38312B]">
+      {/* Top Navigation & Return Bar */}
+      <div className="pb-4 border-b border-[#D8CEC1] dark:border-[#38312B]">
         <button
           type="button"
           onClick={onBack}
-          className="w-full flex items-center justify-center gap-2.5 py-3 px-4 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] text-[#594E44] dark:text-[#C5B8AA] font-semibold text-sm transition-all active:scale-[0.99] cursor-pointer shadow-2xs"
+          className="w-full flex items-center justify-center gap-2.5 py-3 px-4 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] text-[#594E44] dark:text-[#C5B8AA] font-semibold text-base transition-all active:scale-[0.99] cursor-pointer"
         >
-          <ArrowLeft className="w-4 h-4 text-[#C85A32] shrink-0" />
-          <span>
-            {activeLang === 'id'
-              ? `Kembali ke ${previousTabName || 'Modul'}`
-              : `Back to ${previousTabName || 'Module'}`}
-          </span>
+          <ArrowLeft className="w-4.5 h-4.5 text-[#C85A32] shrink-0" />
+          <span>Kembali ke {previousTabName || 'Modul'}</span>
         </button>
       </div>
 
-      {/* Page Title & Editorial Header */}
+      {/* Page Title */}
       <div>
-        <h1 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-[#2B241E] dark:text-[#EFE9E2]">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#2B241E] dark:text-[#EFE9E2]">
           {t.title}
         </h1>
-        <p className="text-[13.5px] sm:text-sm text-[#7B6F63] dark:text-[#9F9184] mt-1.5 leading-relaxed">
-          {activeLang === 'id'
-            ? 'Kelola preferensi personal, integrasi cloud, tema tampilan, dan cadangan data privat Anda.'
-            : 'Manage your personal preferences, cloud sync status, visual theme, and private offline backups.'}
+        <p className="text-sm sm:text-base text-[#7B6F63] dark:text-[#9F9184] mt-1.5 leading-relaxed">
+          Kelola tema tampilan, modul aktif, target nutrisi, sinkronisasi cloud, serta cadangan data pribadi Anda.
         </p>
       </div>
 
       {/* Status Feedback Toast */}
       {statusMessage && (
-        <div className="p-3.5 rounded-xl border border-[#5B7A58]/35 bg-[#5B7A58]/15 text-[#324C30] dark:text-[#92C48E] text-[13px] flex items-center gap-2.5 shadow-xs">
-          <CheckCircle2 className="w-4 h-4 shrink-0 text-[#5B7A58]" />
+        <div className="p-3.5 rounded-[2px] border border-[#5B7A58]/45 bg-[#5B7A58]/15 text-[#324C30] dark:text-[#92C48E] text-sm flex items-center gap-2.5">
+          <CheckCircle2 className="w-4.5 h-4.5 shrink-0 text-[#5B7A58]" />
           <span className="font-medium">{statusMessage}</span>
         </div>
       )}
 
       {/* Tab Segment Controls */}
-      <div className="flex border-b border-[#E0D7CB] dark:border-[#38312B] gap-6">
+      <div className="flex border-b border-[#D8CEC1] dark:border-[#38312B] gap-6">
         <button
           type="button"
           onClick={() => setActiveTab('general')}
-          className={`pb-3 font-semibold text-[14px] sm:text-[15px] transition-colors border-b-2 cursor-pointer ${
+          className={`pb-3 font-semibold text-base transition-colors border-b-2 cursor-pointer ${
             activeTab === 'general'
               ? 'border-[#C85A32] text-[#C85A32]'
               : 'border-transparent text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
@@ -226,7 +213,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <button
           type="button"
           onClick={() => setActiveTab('cloud')}
-          className={`pb-3 font-semibold text-[14px] sm:text-[15px] transition-colors border-b-2 cursor-pointer flex items-center gap-2 ${
+          className={`pb-3 font-semibold text-base transition-colors border-b-2 cursor-pointer flex items-center gap-2 ${
             activeTab === 'cloud'
               ? 'border-[#C85A32] text-[#C85A32]'
               : 'border-transparent text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
@@ -240,21 +227,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* Tab Content */}
       {activeTab === 'general' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Primary Left Column (Theme & Nutrition Baselines) */}
+          {/* Primary Left Column (Themes, Modules, Nutrition Baselines) */}
           <div className="lg:col-span-7 space-y-5">
-            {/* Section 2: Complete 7-Theme Visual Theme Selector */}
-            <div className="p-4 sm:p-5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] space-y-3.5 shadow-xs">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 font-serif font-bold text-[14px] sm:text-[15px] text-[#2B241E] dark:text-[#EFE9E2]">
+            {/* Section 1: 3-Theme Selector */}
+            <div className="p-4 sm:p-5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] space-y-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
                   <Sparkles className="w-4.5 h-4.5 text-[#C85A32]" />
-                  <span>{t.themeLabel || 'Tema Tampilan Aplikasi'}</span>
+                  <span>{t.themeLabel}</span>
                 </div>
-                <span className="text-xs text-[#7B6F63] uppercase tracking-wider font-mono font-medium">
+                <span className="text-xs text-[#7B6F63] uppercase tracking-wider font-mono font-semibold">
                   {preferences.theme}
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5 pt-1">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
                 {allThemes.map((th) => {
                   const isSelected = preferences.theme === th.id;
                   return (
@@ -262,35 +249,110 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       key={th.id}
                       type="button"
                       onClick={() => onUpdatePreferences({ theme: th.id })}
-                      className={`p-3 rounded-xl border text-left transition-all active:scale-[0.98] touch-manipulation cursor-pointer flex items-center justify-between gap-2.5 ${
+                      className={`p-3 rounded-[2px] border text-left transition-all active:scale-[0.98] touch-manipulation cursor-pointer flex items-center justify-between gap-2.5 ${
                         isSelected
-                          ? 'border-[#C85A32] bg-[#C85A32]/10 ring-1.5 ring-[#C85A32]/40 shadow-xs font-semibold'
-                          : 'border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#201B17]'
+                          ? 'border-[#C85A32] bg-[#C85A32]/10 font-bold'
+                          : 'border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#201B17]'
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span
-                          className="w-5 h-5 rounded-full border border-black/20 shrink-0 shadow-2xs flex items-center justify-center"
+                          className="w-5 h-5 rounded-[2px] border border-black/25 shrink-0 flex items-center justify-center"
                           style={{ backgroundColor: th.bg }}
                         >
                           <span
-                            className="w-2 h-2 rounded-full"
+                            className="w-2.5 h-2.5 rounded-[1px]"
                             style={{ backgroundColor: th.accent }}
                           />
                         </span>
                         <div className="min-w-0">
-                          <div className="text-[13px] font-semibold text-[#2B241E] dark:text-[#EFE9E2] truncate">
+                          <div className="text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] truncate">
                             {th.name}
                           </div>
-                          <div className="text-[11px] text-[#7B6F63] dark:text-[#9F9184] truncate">
+                          <div className="text-xs text-[#7B6F63] dark:text-[#9F9184] truncate">
                             {th.sub}
                           </div>
                         </div>
                       </div>
-                      {isSelected && (
-                        <Check className="w-4 h-4 text-[#C85A32] shrink-0" />
-                      )}
+                      {isSelected && <Check className="w-4 h-4 text-[#C85A32] shrink-0" />}
                     </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Section 2: Pengaturan Modul (Modular Switch) */}
+            <div className="p-4 sm:p-5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] space-y-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
+                  <LayoutGrid className="w-4.5 h-4.5 text-[#C85A32]" />
+                  <span>{t.modulesTitle}</span>
+                </div>
+                <span className="text-xs font-mono font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+                  {enabledModules.length}/7 aktif
+                </span>
+              </div>
+
+              <p className="text-sm text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
+                {t.modulesDesc}
+              </p>
+
+              <div className="divide-y divide-[#EAE2D8] dark:divide-[#2E2823] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#221D19]">
+                {MODULE_META.map((mod) => {
+                  const Icon = mod.icon;
+                  const isEnabled = enabledModules.includes(mod.id);
+                  const isLockedLast = isEnabled && enabledModules.length <= 1;
+
+                  return (
+                    <div
+                      key={mod.id}
+                      className="flex items-center justify-between gap-3 px-3.5 py-3"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className={`w-9 h-9 rounded-[2px] border flex items-center justify-center shrink-0 ${
+                            isEnabled
+                              ? 'border-[#C85A32]/40 bg-[#C85A32]/10 text-[#C85A32]'
+                              : 'border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#161311] text-[#8F8275]'
+                          }`}
+                        >
+                          <Icon className="w-4.5 h-4.5" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] truncate">
+                            {mod.label}
+                          </div>
+                          <div className="text-xs text-[#7B6F63] dark:text-[#9F9184] truncate flex items-center gap-1.5">
+                            <span>{isLockedLast ? t.modulesMinLocked : mod.desc}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={isEnabled}
+                        aria-label={`Aktifkan modul ${mod.label}`}
+                        disabled={isLockedLast}
+                        onClick={() => handleToggleModule(mod.id)}
+                        title={isLockedLast ? t.modulesMinLocked : mod.label}
+                        className={`relative inline-flex items-center w-14 h-8 p-1 rounded-[2px] border transition-colors shrink-0 ${
+                          isLockedLast
+                            ? 'cursor-not-allowed opacity-70 bg-[#C85A32] border-[#A84824]'
+                            : isEnabled
+                            ? 'cursor-pointer bg-[#C85A32] border-[#A84824]'
+                            : 'cursor-pointer bg-[#EAE2D7] dark:bg-[#161311] border-[#C9BEB0] dark:border-[#3D352E]'
+                        }`}
+                      >
+                        <span
+                          className={`w-5 h-5 rounded-[2px] bg-white border border-black/15 flex items-center justify-center transition-transform duration-150 ${
+                            isEnabled ? 'translate-x-6' : 'translate-x-0'
+                          }`}
+                        >
+                          {isLockedLast && <Lock className="w-3 h-3 text-[#C85A32]" />}
+                        </span>
+                      </button>
+                    </div>
                   );
                 })}
               </div>
@@ -299,16 +361,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             {/* Section 3: Nutritional Baseline Targets */}
             <form
               onSubmit={handleSaveGoals}
-              className="space-y-4 p-4 sm:p-5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs"
+              className="space-y-4 p-4 sm:p-5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815]"
             >
-              <div className="flex items-center gap-2 font-serif font-bold text-[14px] sm:text-[15px] text-[#2B241E] dark:text-[#EFE9E2]">
+              <div className="flex items-center gap-2 font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
                 <Utensils className="w-4.5 h-4.5 text-[#C85A32]" />
                 <span>{t.nutritionalBaseline}</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-[#7B6F63] dark:text-[#9F9184] mb-1.5">
+                  <label className="block text-sm font-medium text-[#7B6F63] dark:text-[#9F9184] mb-1.5">
                     {t.dailyCalorieTarget}
                   </label>
                   <input
@@ -317,13 +379,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     max="5000"
                     step="50"
                     value={calorieGoal}
-                    onChange={(e) => setCalorieGoal(parseInt(e.target.value, 10) || 2000)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#1C1815] font-mono tabular-nums text-sm text-[#2B241E] dark:text-[#EFE9E2]"
+                    onChange={(e) => setCalorieGoal(parseInt(e.target.value, 10) || 2100)}
+                    className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#1C1815] font-mono tabular-nums text-base text-[#2B241E] dark:text-[#EFE9E2]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[#7B6F63] dark:text-[#9F9184] mb-1.5">
+                  <label className="block text-sm font-medium text-[#7B6F63] dark:text-[#9F9184] mb-1.5">
                     {t.dailySugarLimit}
                   </label>
                   <input
@@ -333,119 +395,36 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     step="1"
                     value={sugarLimit}
                     onChange={(e) => setSugarLimit(parseInt(e.target.value, 10) || 36)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#1C1815] font-mono tabular-nums text-sm text-[#2B241E] dark:text-[#EFE9E2]"
+                    className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#1C1815] font-mono tabular-nums text-base text-[#2B241E] dark:text-[#EFE9E2]"
                   />
                 </div>
               </div>
 
               <button
                 type="submit"
-                className="min-h-[44px] py-2.5 px-5 rounded-xl bg-[#8C6D4F] text-white text-[13.5px] font-semibold hover:bg-[#785C42] active:scale-[0.98] transition-all touch-manipulation cursor-pointer"
+                className="min-h-[44px] py-2.5 px-5 rounded-[2px] border border-[#72573D] bg-[#8C6D4F] text-white text-sm font-semibold hover:bg-[#785C42] active:scale-[0.98] transition-all touch-manipulation cursor-pointer"
               >
                 {t.saveBaselines}
               </button>
             </form>
           </div>
 
-          {/* Secondary Right Column (Language/Typography, Backup, Reset) */}
+          {/* Secondary Right Column (Backup & Wipe-Only Reset) */}
           <div className="lg:col-span-5 space-y-5">
-            {/* Section 1: Display Language (Clean Flags Only) & Typography Options (Clean Symbols Only) */}
-            <div className="p-4 sm:p-5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs space-y-4">
-              {/* Language Selection Row */}
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => onSelectLanguage('id')}
-                  title="Bahasa Indonesia"
-                  aria-label="Bahasa Indonesia"
-                  className={`min-h-[50px] min-w-[70px] px-4 py-2 rounded-xl border text-2xl transition-all active:scale-95 touch-manipulation cursor-pointer flex items-center justify-center ${
-                    language === 'id'
-                      ? 'border-[#C85A32] bg-[#C85A32]/10 ring-2 ring-[#C85A32]/40 shadow-xs'
-                      : 'border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#2A231D] opacity-60 hover:opacity-100'
-                  }`}
-                >
-                  <span>🇮🇩</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onSelectLanguage('en')}
-                  title="English"
-                  aria-label="English"
-                  className={`min-h-[50px] min-w-[70px] px-4 py-2 rounded-xl border text-2xl transition-all active:scale-95 touch-manipulation cursor-pointer flex items-center justify-center ${
-                    language === 'en'
-                      ? 'border-[#C85A32] bg-[#C85A32]/10 ring-2 ring-[#C85A32]/40 shadow-xs'
-                      : 'border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#2A231D] opacity-60 hover:opacity-100'
-                  }`}
-                >
-                  <span>🇬🇧</span>
-                </button>
-              </div>
-
-              {/* Font Family Options (Directly Under Language - Clean Typography Symbols Only) */}
-              <div className="pt-3 border-t border-[#EAE2D8] dark:border-[#2E2823] flex flex-wrap items-center gap-3">
-                {/* Option 1: Saat ini (Default Serif & Editorial) */}
-                <button
-                  type="button"
-                  onClick={() => onUpdatePreferences({ fontFamily: 'default' })}
-                  title="Serif"
-                  aria-label="Font Serif"
-                  className={`min-h-[50px] min-w-[70px] px-4 py-2 rounded-xl border transition-all active:scale-95 touch-manipulation cursor-pointer flex items-center justify-center ${
-                    (preferences?.fontFamily || 'default') === 'default'
-                      ? 'border-[#C85A32] bg-[#C85A32]/10 ring-2 ring-[#C85A32]/40 text-[#C85A32] shadow-xs'
-                      : 'border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-[#2B241E] dark:text-[#EFE9E2] hover:bg-[#F3ECE4] dark:hover:bg-[#2A231D] opacity-60 hover:opacity-100'
-                  }`}
-                >
-                  <span className="font-serif text-xl font-bold tracking-tight">Aa</span>
-                </button>
-
-                {/* Option 2: Sans (Clean Modern) */}
-                <button
-                  type="button"
-                  onClick={() => onUpdatePreferences({ fontFamily: 'sans' })}
-                  title="Sans"
-                  aria-label="Font Sans"
-                  className={`min-h-[50px] min-w-[70px] px-4 py-2 rounded-xl border transition-all active:scale-95 touch-manipulation cursor-pointer flex items-center justify-center ${
-                    preferences?.fontFamily === 'sans'
-                      ? 'border-[#C85A32] bg-[#C85A32]/10 ring-2 ring-[#C85A32]/40 text-[#C85A32] shadow-xs'
-                      : 'border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-[#2B241E] dark:text-[#EFE9E2] hover:bg-[#F3ECE4] dark:hover:bg-[#2A231D] opacity-60 hover:opacity-100'
-                  }`}
-                >
-                  <span className="font-sans text-xl font-bold tracking-tight">Aa</span>
-                </button>
-
-                {/* Option 3: Fun (Playful Rounded) */}
-                <button
-                  type="button"
-                  onClick={() => onUpdatePreferences({ fontFamily: 'fun' })}
-                  title="Fun"
-                  aria-label="Font Fun"
-                  className={`min-h-[50px] min-w-[70px] px-4 py-2 rounded-xl border transition-all active:scale-95 touch-manipulation cursor-pointer flex items-center justify-center ${
-                    preferences?.fontFamily === 'fun'
-                      ? 'border-[#C85A32] bg-[#C85A32]/10 ring-2 ring-[#C85A32]/40 text-[#C85A32] shadow-xs'
-                      : 'border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-[#2B241E] dark:text-[#EFE9E2] hover:bg-[#F3ECE4] dark:hover:bg-[#2A231D] opacity-60 hover:opacity-100'
-                  }`}
-                  style={{ fontFamily: "'Quicksand', sans-serif" }}
-                >
-                  <span className="text-xl font-extrabold tracking-wide">Aa</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Section 4: Offline Data Backup & Recovery */}
-            <div className="space-y-3.5 p-4 sm:p-5 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs">
-              <div className="flex items-center gap-2 font-serif font-bold text-[14px] sm:text-[15px] text-[#2B241E] dark:text-[#EFE9E2]">
+            {/* Offline Data Backup & Recovery */}
+            <div className="space-y-3.5 p-4 sm:p-5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815]">
+              <div className="flex items-center gap-2 font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
                 <Database className="w-4.5 h-4.5 text-[#8C6D4F]" />
                 <span>{t.localBackupTitle}</span>
               </div>
-              <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
+              <p className="text-sm text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
                 {t.localBackupDesc}
               </p>
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <button
                   type="button"
                   onClick={onExportData}
-                  className="min-h-[44px] flex-1 flex items-center justify-center gap-2 py-2 px-4 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-xs sm:text-[13px] font-semibold transition-all active:scale-[0.98] touch-manipulation cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-sm font-semibold transition-all active:scale-[0.98] touch-manipulation cursor-pointer whitespace-nowrap"
                 >
                   <Download className="w-4 h-4 text-[#8C6D4F]" />
                   <span>{t.downloadBackup}</span>
@@ -454,7 +433,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="min-h-[44px] flex-1 flex items-center justify-center gap-2 py-2 px-4 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-xs sm:text-[13px] font-semibold transition-all active:scale-[0.98] touch-manipulation cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-sm font-semibold transition-all active:scale-[0.98] touch-manipulation cursor-pointer whitespace-nowrap"
                 >
                   <Upload className="w-4 h-4 text-[#8C6D4F]" />
                   <span>{t.restoreFile}</span>
@@ -469,49 +448,47 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
-            {/* Section 5: Reset / Clear Data */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl border border-rose-200/60 dark:border-rose-950/60 bg-rose-50/30 dark:bg-rose-950/15">
-              <div className="space-y-0.5">
-                <div className="text-[13px] font-semibold text-rose-700 dark:text-rose-400">
+            {/* Reset / Wipe All Data */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 rounded-[2px] border border-rose-300 dark:border-rose-900/70 bg-rose-50/40 dark:bg-rose-950/20">
+              <div className="space-y-1">
+                <div className="text-sm font-bold text-rose-700 dark:text-rose-400">
                   {t.clearData}
                 </div>
-                <div className="text-[11.5px] text-[#7B6F63] dark:text-[#9F9184]">
-                  {activeLang === 'id'
-                    ? 'Kembalikan data ke kondisi awal pabrik atau kosongkan total.'
-                    : 'Reset data to factory defaults or wipe clean.'}
+                <div className="text-xs text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
+                  Hapus seluruh catatan, kalender, media, nutrisi, hewan, mimpi, dan arsip musik hingga kosong bersih.
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsMassiveResetOpen(true)}
-                className="min-h-[44px] flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl border border-rose-300 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 bg-white dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/40 active:scale-95 transition-all touch-manipulation cursor-pointer shrink-0"
+                className="min-h-[44px] flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-semibold rounded-[2px] border border-rose-400 dark:border-rose-800 text-rose-600 dark:text-rose-400 bg-white dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/40 active:scale-95 transition-all touch-manipulation cursor-pointer shrink-0"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <RotateCcw className="w-4 h-4" />
                 <span>{t.clearData}</span>
               </button>
             </div>
           </div>
         </div>
       ) : (
-        /* Cloud Sync Tab (Only Cloud Sync Status as requested) */
+        /* Cloud Sync Tab */
         <div className="max-w-3xl space-y-4">
-          <div className="p-5 sm:p-6 rounded-2xl border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] space-y-4 shadow-xs">
+          <div className="p-5 sm:p-6 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] space-y-4">
             <div className="flex items-center justify-between">
-              <span className="font-serif font-bold text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2]">
+              <span className="font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
                 {t.cloudStatus}
               </span>
               <span
-                className={`text-xs px-3 py-1 rounded-full font-mono font-semibold ${
+                className={`text-xs px-3 py-1 rounded-[2px] border font-mono font-semibold ${
                   isSupabaseConfigured
-                    ? 'bg-[#5B7A58]/20 text-[#5B7A58]'
-                    : 'bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
+                    ? 'bg-[#5B7A58]/15 border-[#5B7A58]/40 text-[#5B7A58]'
+                    : 'bg-amber-100 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300'
                 }`}
               >
                 {isSupabaseConfigured ? t.connected : t.offline}
               </span>
             </div>
 
-            <p className="text-xs sm:text-[13.5px] text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
+            <p className="text-sm text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
               {isSupabaseConfigured ? t.cloudConnectedDesc : t.cloudOfflineDesc}
             </p>
 
@@ -520,7 +497,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="button"
                 onClick={handleTestSupabase}
                 disabled={isTestingSupabase}
-                className="min-h-[44px] flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] text-xs sm:text-[13px] font-semibold text-[#594E44] dark:text-[#C5B8AA] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] disabled:opacity-50 transition-colors cursor-pointer shadow-2xs"
+                className="min-h-[44px] flex items-center gap-2 px-4 py-2.5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#201B17] text-sm font-semibold text-[#594E44] dark:text-[#C5B8AA] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] disabled:opacity-50 transition-colors cursor-pointer"
               >
                 <RefreshCw className={`w-4 h-4 ${isTestingSupabase ? 'animate-spin' : ''}`} />
                 <span>{t.testConnection}</span>
@@ -530,28 +507,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       )}
 
-      {/* Massive Data Reset Modal */}
+      {/* Wipe-Only Massive Reset Modal */}
       <MassiveResetModal
         isOpen={isMassiveResetOpen}
         onClose={() => setIsMassiveResetOpen(false)}
-        onExecuteReset={(mode) => {
-          if (onClearAllData) {
-            onClearAllData(mode);
-          } else {
-            onResetSeed();
-          }
-          setStatusMessage(
-            activeLang === 'id'
-              ? mode === 'empty'
-                ? 'Seluruh data berhasil dikosongkan total.'
-                : 'Data awal bawaan Notome berhasil dipulihkan.'
-              : mode === 'empty'
-              ? 'All data completely wiped.'
-              : 'Default seed data restored.'
-          );
+        onExecuteReset={() => {
+          onClearAllData();
+          setStatusMessage('Seluruh data berhasil dihapus hingga kosong bersih.');
           setTimeout(() => setStatusMessage(null), 3000);
         }}
-        language={activeLang}
       />
     </div>
   );

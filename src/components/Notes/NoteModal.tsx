@@ -52,12 +52,12 @@ const CATEGORY_COLORS: Record<NoteCategory, string> = {
   archive: '#78716C',
 };
 
-const CATEGORY_NAMES: Record<NoteCategory, { id: string; en: string }> = {
-  idea: { id: 'Ide', en: 'Idea' },
-  project: { id: 'Proyek', en: 'Project' },
-  personal: { id: 'Pribadi', en: 'Personal' },
-  research: { id: 'Riset', en: 'Research' },
-  archive: { id: 'Arsip', en: 'Archive' },
+const CATEGORY_NAMES: Record<NoteCategory, string> = {
+  idea: 'Ide',
+  project: 'Proyek',
+  personal: 'Pribadi',
+  research: 'Riset',
+  archive: 'Arsip',
 };
 
 const CATEGORY_ACCENT: Record<NoteCategory, string> = {
@@ -246,7 +246,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
 
     switch (action) {
       case 'bold': {
-        const placeholder = language === 'id' ? 'teks tebal' : 'bold text';
+        const placeholder = 'teks tebal';
         if (selectedText) {
           if (selectedText.startsWith('**') && selectedText.endsWith('**')) {
             const unwrapped = selectedText.slice(2, -2);
@@ -267,7 +267,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
       }
 
       case 'italic': {
-        const placeholder = language === 'id' ? 'teks miring' : 'italic text';
+        const placeholder = 'teks miring';
         if (selectedText) {
           if (selectedText.startsWith('*') && selectedText.endsWith('*')) {
             const unwrapped = selectedText.slice(1, -1);
@@ -288,7 +288,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
       }
 
       case 'underline': {
-        const placeholder = language === 'id' ? 'teks garis bawah' : 'underlined text';
+        const placeholder = 'teks garis bawah';
         if (selectedText) {
           if (selectedText.startsWith('<u>') && selectedText.endsWith('</u>')) {
             const unwrapped = selectedText.slice(3, -4);
@@ -309,7 +309,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
       }
 
       case 'strike': {
-        const placeholder = language === 'id' ? 'teks coret' : 'strikethrough text';
+        const placeholder = 'teks coret';
         if (selectedText) {
           if (selectedText.startsWith('~~') && selectedText.endsWith('~~')) {
             const unwrapped = selectedText.slice(2, -2);
@@ -503,7 +503,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
     const newFn: FootnoteItem = {
       id: `fn-${Date.now()}-${nextIndex}`,
       index: nextIndex,
-      label: `${language === 'id' ? 'Sumber/Catatan' : 'Source/Note'} #${nextIndex}`,
+      label: `Sumber/Catatan #${nextIndex}`,
       content: '',
     };
     setFootnotes([...footnotes, newFn]);
@@ -540,7 +540,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
     const validFootnotes = footnotes.filter((fn) => fn.content.trim() || fn.label.trim());
     let textToCopy = `${title}\n\n${content}`;
     if (validFootnotes.length > 0) {
-      textToCopy += `\n\n--- ${language === 'id' ? 'Catatan Kaki' : 'Footnotes'} ---`;
+      textToCopy += `\n\n--- Catatan Kaki ---`;
       validFootnotes.forEach((fn) => {
         textToCopy += `\n[${fn.index}] ${fn.label}: ${fn.content}`;
       });
@@ -570,9 +570,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
       .filter(Boolean);
 
     onSave({
-      title:
-        title.trim() ||
-        (language === 'id' ? 'Catatan Tanpa Judul' : 'Untitled Note'),
+      title: title.trim() || 'Catatan Tanpa Judul',
       content: content.trim(),
       category,
       tags: parsedTags,
@@ -606,15 +604,15 @@ export const NoteModal: React.FC<NoteModalProps> = ({
   );
   const formattedDate = initialNote
     ? new Date(initialNote.updatedAt || initialNote.createdAt).toLocaleDateString(
-        language === 'id' ? 'id-ID' : 'en-US',
+        'id-ID',
         { month: 'short', day: 'numeric', year: 'numeric' }
       )
-    : new Date().toLocaleDateString(language === 'id' ? 'id-ID' : 'en-US', {
+    : new Date().toLocaleDateString('id-ID', {
         month: 'short',
         day: 'numeric',
         year: 'numeric',
       });
-  const categoryLabel = CATEGORY_NAMES[category]?.[language] || category;
+  const categoryLabel = CATEGORY_NAMES[category] || category;
   const accentClass = CATEGORY_ACCENT[category] || 'text-[#D97706]';
 
   const renderFormattingButtons = (isStickyMobile = false) => (
@@ -630,7 +628,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
           type="button"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => applyFormat('bold')}
-          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#FFFDF9] hover:bg-[#EAE0D4] dark:hover:bg-[#2D2621] transition-colors cursor-pointer"
+          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-[2px] text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#FFFDF9] hover:bg-[#EAE0D4] dark:hover:bg-[#2D2621] transition-colors cursor-pointer"
           title={t.toolbarBold || 'Tebal (Ctrl+B)'}
           aria-label="Bold"
         >
@@ -640,7 +638,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
           type="button"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => applyFormat('italic')}
-          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#FFFDF9] hover:bg-[#EAE0D4] dark:hover:bg-[#2D2621] transition-colors cursor-pointer"
+          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-[2px] text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#FFFDF9] hover:bg-[#EAE0D4] dark:hover:bg-[#2D2621] transition-colors cursor-pointer"
           title={t.toolbarItalic || 'Miring (Ctrl+I)'}
           aria-label="Italic"
         >
@@ -650,7 +648,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
           type="button"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => applyFormat('underline')}
-          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#FFFDF9] hover:bg-[#EAE0D4] dark:hover:bg-[#2D2621] transition-colors cursor-pointer"
+          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-[2px] text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#FFFDF9] hover:bg-[#EAE0D4] dark:hover:bg-[#2D2621] transition-colors cursor-pointer"
           title={t.toolbarUnderline || 'Garis Bawah (Ctrl+U)'}
           aria-label="Underline"
         >
@@ -660,7 +658,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
           type="button"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => applyFormat('strike')}
-          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#FFFDF9] hover:bg-[#EAE0D4] dark:hover:bg-[#2D2621] transition-colors cursor-pointer"
+          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-[2px] text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#FFFDF9] hover:bg-[#EAE0D4] dark:hover:bg-[#2D2621] transition-colors cursor-pointer"
           title={t.toolbarStrike || 'Coret'}
           aria-label="Strikethrough"
         >
@@ -675,7 +673,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
           type="button"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => applyFormat('bullet')}
-          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#FFFDF9] hover:bg-[#EAE0D4] dark:hover:bg-[#2D2621] transition-colors cursor-pointer"
+          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-[2px] text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#FFFDF9] hover:bg-[#EAE0D4] dark:hover:bg-[#2D2621] transition-colors cursor-pointer"
           title={t.toolbarBullet || 'Daftar Poin'}
           aria-label="Bulleted List"
         >
@@ -685,7 +683,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
           type="button"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => applyFormat('number')}
-          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#FFFDF9] hover:bg-[#EAE0D4] dark:hover:bg-[#2D2621] transition-colors cursor-pointer"
+          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-[2px] text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#FFFDF9] hover:bg-[#EAE0D4] dark:hover:bg-[#2D2621] transition-colors cursor-pointer"
           title={t.toolbarNumbered || 'Daftar Angka'}
           aria-label="Numbered List"
         >
@@ -695,7 +693,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
           type="button"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => applyFormat('heading')}
-          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#FFFDF9] hover:bg-[#EAE0D4] dark:hover:bg-[#2D2621] transition-colors cursor-pointer"
+          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-[2px] text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#FFFDF9] hover:bg-[#EAE0D4] dark:hover:bg-[#2D2621] transition-colors cursor-pointer"
           title={t.toolbarHeading || 'Judul Bagian'}
           aria-label="Section Heading"
         >
@@ -705,7 +703,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
           type="button"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => applyFormat('quote')}
-          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#FFFDF9] hover:bg-[#EAE0D4] dark:hover:bg-[#2D2621] transition-colors cursor-pointer"
+          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-[2px] text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#FFFDF9] hover:bg-[#EAE0D4] dark:hover:bg-[#2D2621] transition-colors cursor-pointer"
           title={t.toolbarQuote || 'Kutipan (Quote)'}
           aria-label="Blockquote"
         >
@@ -720,7 +718,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
           type="button"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => applyFormat('upper')}
-          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#FFFDF9] hover:bg-[#EAE0D4] dark:hover:bg-[#2D2621] transition-colors cursor-pointer"
+          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-[2px] text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#FFFDF9] hover:bg-[#EAE0D4] dark:hover:bg-[#2D2621] transition-colors cursor-pointer"
           title={t.toolbarCaseUpper || 'HURUF BESAR'}
           aria-label="UPPERCASE"
         >
@@ -730,7 +728,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
           type="button"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => applyFormat('lower')}
-          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#FFFDF9] hover:bg-[#EAE0D4] dark:hover:bg-[#2D2621] transition-colors cursor-pointer"
+          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-[2px] text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#FFFDF9] hover:bg-[#EAE0D4] dark:hover:bg-[#2D2621] transition-colors cursor-pointer"
           title={t.toolbarCaseLower || 'huruf kecil'}
           aria-label="lowercase"
         >
@@ -740,7 +738,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
           type="button"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => applyFormat('title')}
-          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#FFFDF9] hover:bg-[#EAE0D4] dark:hover:bg-[#2D2621] transition-colors cursor-pointer"
+          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-[2px] text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#FFFDF9] hover:bg-[#EAE0D4] dark:hover:bg-[#2D2621] transition-colors cursor-pointer"
           title={t.toolbarCaseTitle || 'Kapital Tiap Kata'}
           aria-label="Title Case"
         >
@@ -755,7 +753,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
           type="button"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => applyFormat('clear')}
-          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-[#8F8275] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-[2px] text-[#8F8275] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
           title={t.toolbarClear || 'Hapus Pemformatan'}
           aria-label="Clear formatting"
         >
@@ -775,44 +773,44 @@ export const NoteModal: React.FC<NoteModalProps> = ({
       className="fixed inset-0 z-50 md:flex md:items-center md:justify-center md:p-6 md:bg-black/60 md:backdrop-blur-xs"
     >
       {/* Adaptive Sheet (Mobile Full-Screen) / Centered Dialog (Tablet & Desktop max-w-3xl) */}
-      <div className="relative w-full h-[var(--note-sheet-height,100dvh)] md:h-auto md:max-w-3xl md:max-h-[90vh] bg-[#FFFDF9] dark:bg-[#1C1815] md:rounded-2xl md:border md:border-[#E5DDD2] dark:md:border-[#38312B] md:shadow-2xl flex flex-col overflow-hidden transition-colors">
+      <div className="relative w-full h-[var(--note-sheet-height,100dvh)] md:h-auto md:max-w-3xl md:max-h-[90vh] bg-[#FFFDF9] dark:bg-[#1C1815] md:rounded-[2px] md:border md:border-[#E5DDD2] dark:md:border-[#38312B] md:shadow-2xl flex flex-col overflow-hidden transition-colors">
         {/* Sticky Top Action Header */}
         <div className="shrink-0 flex items-center justify-between gap-2 px-4 sm:px-6 py-3.5 border-b border-[#EAE2D8] dark:border-[#2E2823] bg-[#FFFDF9] dark:bg-[#1C1815] safe-area-pt">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-[#D97706]/15 text-[#D97706] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-[2px] bg-[#D97706]/15 text-[#D97706] flex items-center justify-center shrink-0">
               <BookOpen className="w-4 h-4" />
             </div>
-            <h3 className="font-serif text-base sm:text-lg font-bold text-[#2B241E] dark:text-[#EFE9E2] truncate hidden sm:block">
+            <h3 className="text-base sm:text-lg font-bold text-[#2B241E] dark:text-[#EFE9E2] truncate hidden sm:block">
               {initialNote ? t.modalTitleEdit : t.modalTitleAdd}
             </h3>
           </div>
 
           {/* Read Mode / Edit Mode Segmented Toggle + Quick Actions */}
           <div className="flex items-center gap-2 shrink-0">
-            <div className="flex items-center p-0.5 rounded-xl bg-[#F0EAE1] dark:bg-[#25201C] border border-[#E2D8CC] dark:border-[#352D27]">
+            <div className="flex items-center p-0.5 rounded-[2px] bg-[#F0EAE1] dark:bg-[#25201C] border border-[#E2D8CC] dark:border-[#352D27]">
               <button
                 type="button"
                 onClick={() => setMode('read')}
-                className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-[2px] text-xs sm:text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   mode === 'read'
                     ? 'bg-[#FFFDF9] dark:bg-[#1C1815] text-[#D97706] shadow-xs'
                     : 'text-[#7B6F63] dark:text-[#9F9184] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
                 }`}
               >
                 <Eye className="w-3.5 h-3.5 shrink-0" />
-                <span>{t.readMode || 'Read Mode'}</span>
+                <span>{t.readMode || 'Mode Baca'}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setMode('edit')}
-                className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-[2px] text-xs sm:text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   mode === 'edit'
                     ? 'bg-[#FFFDF9] dark:bg-[#1C1815] text-[#D97706] shadow-xs'
                     : 'text-[#7B6F63] dark:text-[#9F9184] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
                 }`}
               >
                 <PenLine className="w-3.5 h-3.5 shrink-0" />
-                <span>{t.editMode || 'Edit Mode'}</span>
+                <span>{t.editMode || 'Mode Edit'}</span>
               </button>
             </div>
 
@@ -823,7 +821,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                   onClick={handlePinInReadMode}
                   title={isPinned ? t.unpinTooltip : t.pinTooltip}
                   aria-label={isPinned ? t.unpinTooltip : t.pinTooltip}
-                  className={`p-2 rounded-xl transition-colors cursor-pointer ${
+                  className={`p-2 rounded-[2px] transition-colors cursor-pointer ${
                     isPinned
                       ? 'text-[#D97706] bg-[#D97706]/10'
                       : 'text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C]'
@@ -836,7 +834,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                   onClick={handleCopyReadView}
                   title={t.copyNote}
                   aria-label={t.copyNote}
-                  className="p-2 rounded-xl text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
+                  className="p-2 rounded-[2px] text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
                 >
                   {isCopied ? (
                     <Check className="w-4 h-4 text-emerald-600" />
@@ -853,17 +851,17 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                 type="button"
                 onClick={saveCurrentNote}
                 disabled={!title.trim() && !content.trim()}
-                className="md:hidden px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#D97706] hover:bg-[#B45309] disabled:opacity-45 text-white shadow-xs transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                className="md:hidden px-3 py-1.5 rounded-[2px] text-xs sm:text-sm font-semibold bg-[#D97706] hover:bg-[#B45309] disabled:opacity-45 text-white shadow-xs transition-all whitespace-nowrap shrink-0 cursor-pointer"
               >
-                {language === 'id' ? 'Simpan' : 'Save'}
+                Simpan
               </button>
             )}
 
             <button
               type="button"
               onClick={handleAttemptClose}
-              className="p-2 rounded-xl text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer shrink-0"
-              aria-label="Close"
+              className="p-2 rounded-[2px] text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer shrink-0"
+              aria-label="Tutup"
             >
               <X className="w-5 h-5" />
             </button>
@@ -876,7 +874,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
             <div className="max-w-[70ch] mx-auto space-y-6">
               {/* Unboxed Editorial Metadata Header */}
               <div className="space-y-3 pb-5 border-b border-[#EAE2D8] dark:border-[#2E2823]">
-                <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-mono">
                   <span className={`uppercase tracking-wider font-semibold ${accentClass}`}>
                     {categoryLabel}
                   </span>
@@ -884,7 +882,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                     ·
                   </span>
                   <span className="text-[#8F8275] tabular-nums">
-                    {t.updatedLabel || 'Updated'} {formattedDate}
+                    {t.updatedLabel || 'Diperbarui'} {formattedDate}
                   </span>
                   <span className="text-[#A09384]" aria-hidden="true">
                     ·
@@ -892,9 +890,8 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                   <span className="text-[#8F8275] tabular-nums">{wordCountDisplay}</span>
                 </div>
 
-                <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B241E] dark:text-[#EFE9E2] leading-tight tracking-tight">
-                  {title.trim() ||
-                    (language === 'id' ? 'Catatan Tanpa Judul' : 'Untitled Note')}
+                <h2 className="text-2xl sm:text-3xl font-bold text-[#2B241E] dark:text-[#EFE9E2] leading-tight tracking-tight">
+                  {title.trim() || 'Catatan Tanpa Judul'}
                 </h2>
 
                 {parsedTags.length > 0 && (
@@ -902,7 +899,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                     {parsedTags.map((tag, idx) => (
                       <span
                         key={`${tag}-${idx}`}
-                        className="text-xs text-[#7B6F63] dark:text-[#9F9184] font-medium"
+                        className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] font-medium"
                       >
                         #{tag}
                         {idx < parsedTags.length - 1 && (
@@ -931,7 +928,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                   className="pt-6 mt-8 border-t border-[#EAE2D8] dark:border-[#2E2823] space-y-3"
                 >
                   <div className="flex items-center justify-between">
-                    <h4 className="font-serif text-sm sm:text-base font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+                    <h4 className="text-sm sm:text-base font-bold text-[#2B241E] dark:text-[#EFE9E2]">
                       {t.modalFootnotesTitle}
                     </h4>
                     <span className="text-xs font-mono text-[#8F8275] tabular-nums">
@@ -953,14 +950,14 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                               footnoteRefs.current.delete(fn.index);
                             }
                           }}
-                          className={`p-3.5 rounded-xl border transition-all duration-300 ${
+                          className={`p-3.5 rounded-[2px] border transition-all duration-300 ${
                             isHighlighted
                               ? 'border-[#D97706] bg-[#D97706]/10 ring-2 ring-[#D97706]/40'
                               : 'border-[#E0D7CB] dark:border-[#332C26] bg-[#FAF7F2] dark:bg-[#14110F]'
                           }`}
                         >
-                          <div className="flex items-start gap-2.5 text-xs sm:text-sm text-[#594E44] dark:text-[#C5B8AA]">
-                            <span className="px-1.5 py-0.5 rounded-md bg-[#D97706]/15 text-[#D97706] font-mono font-bold text-[11px] shrink-0 mt-0.5 tabular-nums">
+                          <div className="flex items-start gap-2.5 text-sm text-[#594E44] dark:text-[#C5B8AA]">
+                            <span className="px-1.5 py-0.5 rounded-[2px] bg-[#D97706]/15 text-[#D97706] font-mono font-bold text-xs shrink-0 mt-0.5 tabular-nums">
                               [{fn.index}]
                             </span>
                             <div className="space-y-0.5 leading-relaxed">
@@ -986,7 +983,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
             onSubmit={handleSubmit}
             className="flex-1 flex flex-col min-h-0"
           >
-            <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 sm:py-5 space-y-4 text-xs sm:text-sm">
+            <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 sm:py-5 space-y-4 text-sm">
               {/* Title */}
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-[#7B6F63] dark:text-[#9F9184] mb-1.5">
@@ -998,7 +995,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder={t.modalTitlePlaceholder}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#D97706]/30 font-medium"
+                  className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-sm text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#D97706]/30 font-medium"
                 />
               </div>
 
@@ -1016,7 +1013,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                       setCategory(newCat);
                       setColor(CATEGORY_COLORS[newCat]);
                     }}
-                    className="w-full px-3.5 py-2 rounded-xl border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#D97706]/30"
+                    className="w-full px-3.5 py-2 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#D97706]/30"
                   >
                     <option value="idea">{t.categoryIdea}</option>
                     <option value="project">{t.categoryProject}</option>
@@ -1027,19 +1024,19 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                 </div>
 
                 <div className="pt-1 sm:pt-5">
-                  <label className="flex items-center gap-2.5 p-2 rounded-xl border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] cursor-pointer hover:border-[#D97706]/50 transition-colors">
+                  <label className="flex items-center gap-2.5 p-2 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] cursor-pointer hover:border-[#D97706]/50 transition-colors">
                     <input
                       type="checkbox"
                       checked={isPinned}
                       onChange={(e) => setIsPinned(e.target.checked)}
-                      className="rounded text-[#D97706] focus:ring-[#D97706] w-4 h-4"
+                      className="rounded-none text-[#D97706] focus:ring-[#D97706] w-4 h-4"
                     />
                     <Pin
                       className={`w-4 h-4 ${
                         isPinned ? 'text-[#D97706] fill-[#D97706]' : 'text-[#7B6F63]'
                       }`}
                     />
-                    <span className="text-xs font-medium text-[#2B241E] dark:text-[#EFE9E2] select-none">
+                    <span className="text-xs sm:text-sm font-medium text-[#2B241E] dark:text-[#EFE9E2] select-none">
                       {t.modalPinLabel}
                     </span>
                   </label>
@@ -1050,14 +1047,14 @@ export const NoteModal: React.FC<NoteModalProps> = ({
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <span className="text-xs font-semibold uppercase tracking-wider text-[#7B6F63] dark:text-[#9F9184]">
-                    {t.writeTab || 'Write'}
+                    {t.writeTab || 'Tulis'}
                   </span>
-                  <span className="text-[11px] font-mono text-[#8F8275] tabular-nums">
+                  <span className="text-xs font-mono text-[#8F8275] tabular-nums">
                     {wordCountDisplay}
                   </span>
                 </div>
 
-                <div className="rounded-xl border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] overflow-hidden focus-within:ring-2 focus-within:ring-[#D97706]/30 transition-all">
+                <div className="rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] overflow-hidden focus-within:ring-2 focus-within:ring-[#D97706]/30 transition-all">
                   <div className="hidden md:block">{renderFormattingButtons(false)}</div>
 
                   <textarea
@@ -1068,7 +1065,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                     onChange={(e) => setContent(e.target.value)}
                     onKeyDown={handleKeyDown}
                     placeholder={t.modalContentPlaceholder}
-                    className="w-full px-3.5 py-3 bg-transparent text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden leading-relaxed resize-y min-h-[160px]"
+                    className="w-full px-3.5 py-3 bg-transparent text-sm text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden leading-relaxed resize-y min-h-[160px]"
                   />
                 </div>
               </div>
@@ -1084,7 +1081,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                   value={tagInput}
                   onChange={(e) => setTagInput(e.target.value)}
                   placeholder="Desain, Ide, Riset, Notome"
-                  className="w-full px-3.5 py-2 rounded-xl border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#D97706]/30"
+                  className="w-full px-3.5 py-2 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-sm text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#D97706]/30"
                 />
               </div>
 
@@ -1092,17 +1089,17 @@ export const NoteModal: React.FC<NoteModalProps> = ({
               <div className="pt-2 border-t border-[#EAE2D8] dark:border-[#2E2823]">
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-serif font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+                    <span className="text-xs sm:text-sm font-bold text-[#2B241E] dark:text-[#EFE9E2]">
                       {t.modalFootnotesTitle}
                     </span>
-                    <span className="text-[11px] font-mono text-[#8F8275] tabular-nums">
+                    <span className="text-xs font-mono text-[#8F8275] tabular-nums">
                       ({footnotes.length})
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={handleAddFootnote}
-                    className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-[#D97706] hover:bg-[#D97706]/10 rounded-lg transition-colors cursor-pointer"
+                    className="flex items-center gap-1.5 px-2.5 py-1 text-xs sm:text-sm font-semibold text-[#D97706] hover:bg-[#D97706]/10 rounded-[2px] transition-colors cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{t.modalAddFootnote}</span>
@@ -1110,21 +1107,19 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                 </div>
 
                 {footnotes.length === 0 ? (
-                  <p className="text-xs text-[#8F8275] italic py-2">
-                    {language === 'id'
-                      ? 'Belum ada catatan kaki. Tandai nomor [1] di teks lalu klik "+ Tambah Footnote".'
-                      : 'No footnotes yet. Reference [1] in your text and click "+ Add Footnote".'}
+                  <p className="text-xs sm:text-sm text-[#8F8275] italic py-2">
+                    Belum ada catatan kaki. Tandai nomor [1] di teks lalu klik "+ Tambah Footnote".
                   </p>
                 ) : (
                   <div className="space-y-3">
                     {footnotes.map((fn) => (
                       <div
                         key={fn.id}
-                        className="p-3 rounded-xl border border-[#E0D7CB] dark:border-[#36302A] bg-[#FAF7F2]/80 dark:bg-[#151210]/80 space-y-2"
+                        className="p-3 rounded-[2px] border border-[#E0D7CB] dark:border-[#36302A] bg-[#FAF7F2]/80 dark:bg-[#151210]/80 space-y-2"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 flex-1">
-                            <span className="w-5 h-5 rounded-md bg-[#D97706]/15 text-[#D97706] font-mono font-bold text-[11px] flex items-center justify-center shrink-0 tabular-nums">
+                            <span className="w-5 h-5 rounded-[2px] bg-[#D97706]/15 text-[#D97706] font-mono font-bold text-xs flex items-center justify-center shrink-0 tabular-nums">
                               [{fn.index}]
                             </span>
                             <input
@@ -1134,13 +1129,13 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                                 handleUpdateFootnote(fn.id, { label: e.target.value })
                               }
                               placeholder={t.modalFootnoteLabel}
-                              className="w-full px-2.5 py-1 text-xs rounded-lg border border-[#DED4C7] dark:border-[#3A332C] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#2B241E] dark:text-[#EFE9E2]"
+                              className="w-full px-2.5 py-1 text-xs sm:text-sm rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#2B241E] dark:text-[#EFE9E2]"
                             />
                           </div>
                           <button
                             type="button"
                             onClick={() => handleRemoveFootnote(fn.id)}
-                            className="p-1 rounded-md text-[#8F8275] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                            className="p-1 rounded-[2px] text-[#8F8275] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
                             title="Hapus Footnote"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1153,7 +1148,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                             handleUpdateFootnote(fn.id, { content: e.target.value })
                           }
                           placeholder={t.modalFootnoteContent}
-                          className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#DED4C7] dark:border-[#3A332C] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden"
+                          className="w-full px-2.5 py-1.5 text-xs sm:text-sm rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden"
                         />
                       </div>
                     ))}
@@ -1176,13 +1171,13 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                 <button
                   type="button"
                   onClick={handleAttemptClose}
-                  className="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-[2px] text-xs sm:text-sm font-medium text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
                 >
                   {t.modalCancel}
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#D97706] hover:bg-[#B45309] text-white shadow-xs active:scale-95 transition-all cursor-pointer"
+                  className="px-5 py-2 rounded-[2px] text-xs sm:text-sm font-semibold bg-[#D97706] hover:bg-[#B45309] text-white shadow-xs active:scale-95 transition-all cursor-pointer"
                 >
                   {t.modalSave}
                 </button>
@@ -1197,17 +1192,17 @@ export const NoteModal: React.FC<NoteModalProps> = ({
             <button
               type="button"
               onClick={handleAttemptClose}
-              className="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
+              className="px-4 py-2 rounded-[2px] text-xs sm:text-sm font-medium text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
             >
-              {t.closePopover || 'Close'}
+              {t.closePopover || 'Tutup'}
             </button>
             <button
               type="button"
               onClick={() => setMode('edit')}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#D97706] hover:bg-[#B45309] text-white shadow-xs active:scale-95 transition-all cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2 rounded-[2px] text-xs sm:text-sm font-semibold bg-[#D97706] hover:bg-[#B45309] text-white shadow-xs active:scale-95 transition-all cursor-pointer"
             >
               <PenLine className="w-4 h-4" />
-              <span>{t.switchToEdit || 'Edit Note'}</span>
+              <span>{t.switchToEdit || 'Edit Catatan'}</span>
             </button>
           </div>
         )}
@@ -1220,19 +1215,19 @@ export const NoteModal: React.FC<NoteModalProps> = ({
             aria-labelledby="unsaved-changes-title"
             className="absolute inset-0 z-30 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150"
           >
-            <div className="w-full max-w-sm rounded-2xl border border-[#E5DDD2] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 shadow-2xl space-y-4">
+            <div className="w-full max-w-sm rounded-[2px] border border-[#E5DDD2] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 shadow-2xl space-y-4">
               <div className="flex items-start gap-3">
-                <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-600 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-[2px] bg-amber-500/15 text-amber-600 flex items-center justify-center shrink-0">
                   <AlertTriangle className="w-5 h-5" />
                 </div>
                 <div>
                   <h4
                     id="unsaved-changes-title"
-                    className="font-serif text-base font-bold text-[#2B241E] dark:text-[#EFE9E2]"
+                    className="text-base font-bold text-[#2B241E] dark:text-[#EFE9E2]"
                   >
                     {t.unsavedChangesTitle}
                   </h4>
-                  <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] mt-1 leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] mt-1 leading-relaxed">
                     {t.unsavedChangesDesc}
                   </p>
                 </div>
@@ -1242,7 +1237,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowDiscardConfirm(false)}
-                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-[#594E44] dark:text-[#C5B8AA] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
+                  className="px-3.5 py-2 rounded-[2px] text-xs sm:text-sm font-semibold text-[#594E44] dark:text-[#C5B8AA] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
                 >
                   {t.keepEditing}
                 </button>
@@ -1252,7 +1247,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                     setShowDiscardConfirm(false);
                     onClose();
                   }}
-                  className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition-colors cursor-pointer"
+                  className="px-3.5 py-2 rounded-[2px] text-xs sm:text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition-colors cursor-pointer"
                 >
                   {t.discardChanges}
                 </button>

@@ -77,16 +77,16 @@ export const FloatingActionCluster: React.FC<FloatingActionClusterProps> = ({
         <div
           aria-hidden="true"
           onClick={() => setIsSpeedDialOpen(false)}
-          className="fixed inset-0 z-25 bg-black/25 backdrop-blur-[1px] animate-fade-in"
+          className="fixed inset-0 z-30 bg-black/25 backdrop-blur-[1px] animate-fade-in"
         />
       )}
 
-      {/* Bottom-Right Vertical FAB Stack */}
+      {/* Bottom-Right Vertical FAB Stack (Raised on mobile above bottom nav + safe-area) */}
       <div
         ref={clusterRef}
-        className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-30 flex flex-col items-end gap-3 pointer-events-none"
+        className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] right-4 md:bottom-6 md:right-6 z-40 flex flex-col items-end gap-3 pointer-events-none"
       >
-        {/* Speed Dial Menu Items (when open) */}
+        {/* Speed Dial Menu Items */}
         {hasSpeedDial && isSpeedDialOpen && speedDialOptions && (
           <div
             role="menu"
@@ -104,11 +104,11 @@ export const FloatingActionCluster: React.FC<FloatingActionClusterProps> = ({
                 }}
                 className="group flex items-center gap-2.5 cursor-pointer touch-manipulation focus-visible:outline-hidden"
               >
-                <span className="px-3 py-2 rounded-xl border border-[#E5DDD2] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-xs font-semibold text-[#2B241E] dark:text-[#EFE9E2] shadow-lg whitespace-nowrap group-hover:border-[#A86438]/60 transition-colors">
+                <span className="px-3.5 py-2 rounded-[2px] border border-[#D8CEC1] dark:border-[#3D352E] bg-[#FFFDF9] dark:bg-[#1C1815] text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] shadow-lg whitespace-nowrap group-hover:border-[#A86438] transition-colors">
                   {option.label}
                 </span>
                 <span
-                  className={`w-11 h-11 rounded-full flex items-center justify-center shadow-lg border border-white/20 dark:border-white/10 transition-transform group-hover:scale-105 group-active:scale-95 text-white shrink-0 ${
+                  className={`w-11 h-11 rounded-[2px] flex items-center justify-center shadow-lg border border-black/20 dark:border-white/15 transition-transform group-hover:scale-105 group-active:scale-95 text-white shrink-0 ${
                     option.accentClass || primaryAccentClass
                   }`}
                 >
@@ -119,16 +119,16 @@ export const FloatingActionCluster: React.FC<FloatingActionClusterProps> = ({
           </div>
         )}
 
-        {/* Secondary Smaller KPI Dialog Trigger FAB (hidden temporarily while speed dial is expanded) */}
+        {/* Secondary Smaller KPI Dialog Trigger FAB */}
         {(!hasSpeedDial || !isSpeedDialOpen) && (
           <button
             type="button"
             onClick={onKpiClick}
             aria-label={kpiLabel}
             title={kpiLabel}
-            className="pointer-events-auto w-11 h-11 md:w-12 md:h-12 rounded-full bg-[#FFFDF9] dark:bg-[#241E1A] text-[#594E44] dark:text-[#EFE9E2] border border-[#DED4C7] dark:border-[#3D352E] shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all flex items-center justify-center cursor-pointer touch-manipulation focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#C85A32]/50"
+            className="pointer-events-auto w-11 h-11 md:w-12 md:h-12 rounded-[2px] bg-[#FFFDF9] dark:bg-[#241E1A] text-[#594E44] dark:text-[#EFE9E2] border border-[#C9BEB0] dark:border-[#4A4038] shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all flex items-center justify-center cursor-pointer touch-manipulation focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#C85A32]/50"
           >
-            {kpiIcon || <BarChart3 className="w-4.5 h-4.5 md:w-5 md:h-5" />}
+            {kpiIcon || <BarChart3 className="w-5 h-5" />}
             <span className="sr-only">{kpiLabel}</span>
           </button>
         )}
@@ -140,7 +140,7 @@ export const FloatingActionCluster: React.FC<FloatingActionClusterProps> = ({
           aria-label={primaryLabel}
           title={primaryLabel}
           aria-expanded={hasSpeedDial ? isSpeedDialOpen : undefined}
-          className={`pointer-events-auto w-14 h-14 rounded-full text-white shadow-2xl hover:scale-105 active:scale-95 transition-all flex items-center justify-center cursor-pointer border-2 border-white/20 dark:border-white/10 group touch-manipulation focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#C85A32] ${primaryAccentClass}`}
+          className={`pointer-events-auto w-14 h-14 rounded-[2px] text-white shadow-2xl hover:scale-105 active:scale-95 transition-all flex items-center justify-center cursor-pointer border border-black/25 dark:border-white/20 group touch-manipulation focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#C85A32] ${primaryAccentClass}`}
         >
           {hasSpeedDial && isSpeedDialOpen ? (
             <X className="w-6 h-6 transition-transform duration-150" />

@@ -90,7 +90,7 @@ export const DreamCatcherView: React.FC<DreamCatcherViewProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t.searchPlaceholder}
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-xs sm:text-sm text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30 transition-all"
+            className="w-full pl-10 pr-4 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-xs sm:text-sm text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30 transition-all"
           />
         </div>
 
@@ -99,7 +99,7 @@ export const DreamCatcherView: React.FC<DreamCatcherViewProps> = ({
           <button
             type="button"
             onClick={() => setFilterMode('all')}
-            className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-colors touch-manipulation cursor-pointer shrink-0 ${
+            className={`px-3.5 py-2 rounded-[2px] text-xs sm:text-sm font-medium whitespace-nowrap transition-colors touch-manipulation cursor-pointer shrink-0 ${
               filterMode === 'all'
                 ? 'bg-[#EFE8DD] dark:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] font-semibold shadow-xs'
                 : 'text-[#7B6F63] dark:text-[#9F9184] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#201B17]'
@@ -110,7 +110,7 @@ export const DreamCatcherView: React.FC<DreamCatcherViewProps> = ({
           <button
             type="button"
             onClick={() => setFilterMode('lucid')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-colors touch-manipulation cursor-pointer shrink-0 ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-[2px] text-xs sm:text-sm font-medium whitespace-nowrap transition-colors touch-manipulation cursor-pointer shrink-0 ${
               filterMode === 'lucid'
                 ? 'bg-[#6366F1]/15 text-[#6366F1] font-semibold shadow-xs'
                 : 'text-[#7B6F63] dark:text-[#9F9184] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#201B17]'
@@ -122,7 +122,7 @@ export const DreamCatcherView: React.FC<DreamCatcherViewProps> = ({
           <button
             type="button"
             onClick={() => setFilterMode('nightmare')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-colors touch-manipulation cursor-pointer shrink-0 ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-[2px] text-xs sm:text-sm font-medium whitespace-nowrap transition-colors touch-manipulation cursor-pointer shrink-0 ${
               filterMode === 'nightmare'
                 ? 'bg-rose-500/15 text-rose-600 font-semibold shadow-xs'
                 : 'text-[#7B6F63] dark:text-[#9F9184] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#201B17]'
@@ -134,7 +134,7 @@ export const DreamCatcherView: React.FC<DreamCatcherViewProps> = ({
           <button
             type="button"
             onClick={() => setFilterMode('recurring')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-colors touch-manipulation cursor-pointer shrink-0 ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-[2px] text-xs sm:text-sm font-medium whitespace-nowrap transition-colors touch-manipulation cursor-pointer shrink-0 ${
               filterMode === 'recurring'
                 ? 'bg-sky-500/15 text-sky-600 font-semibold shadow-xs'
                 : 'text-[#7B6F63] dark:text-[#9F9184] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#201B17]'
@@ -148,16 +148,16 @@ export const DreamCatcherView: React.FC<DreamCatcherViewProps> = ({
 
       {/* Main Grid of Dream Cards */}
       {filteredDreams.length === 0 ? (
-        <div className="text-center py-12 px-4 rounded-2xl border border-dashed border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9]/60 dark:bg-[#1C1815]/60">
-          <div className="w-12 h-12 mx-auto rounded-full bg-[#6366F1]/10 text-[#6366F1] flex items-center justify-center mb-3">
+        <div className="text-center py-12 px-4 rounded-[2px] border border-dashed border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9]/60 dark:bg-[#1C1815]/60">
+          <div className="w-12 h-12 mx-auto rounded-[2px] bg-[#6366F1]/10 text-[#6366F1] flex items-center justify-center mb-3">
             <MoonStar className="w-6 h-6" />
           </div>
-          <h4 className="font-serif text-base font-bold text-[#2B241E] dark:text-[#EFE9E2]">
-            {searchQuery || filterMode !== 'all' ? (language === 'id' ? 'Tidak ada mimpi yang cocok' : 'No matching dreams found') : t.noDreams}
+          <h4 className="text-base sm:text-lg font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+            {searchQuery || filterMode !== 'all' ? 'Tidak ada mimpi yang cocok' : t.noDreams}
           </h4>
-          <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] mt-1 max-w-sm mx-auto">
+          <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] mt-1 max-w-sm mx-auto">
             {searchQuery || filterMode !== 'all'
-              ? (language === 'id' ? 'Coba ubah kata kunci atau pilih filter mode lain.' : 'Try adjusting keywords or selecting another filter mode.')
+              ? 'Coba ubah kata kunci atau pilih filter mode lain.'
               : t.noDreamsDesc}
           </p>
           {searchQuery || filterMode !== 'all' ? (
@@ -167,7 +167,7 @@ export const DreamCatcherView: React.FC<DreamCatcherViewProps> = ({
                 setSearchQuery('');
                 setFilterMode('all');
               }}
-              className="mt-4 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#EFE8DD] dark:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] hover:bg-[#E5DDD2] transition-colors cursor-pointer"
+              className="mt-4 px-3.5 py-1.5 rounded-[2px] text-xs font-semibold bg-[#EFE8DD] dark:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] hover:bg-[#E5DDD2] transition-colors cursor-pointer"
             >
               Reset Filter
             </button>
@@ -175,7 +175,7 @@ export const DreamCatcherView: React.FC<DreamCatcherViewProps> = ({
             <button
               type="button"
               onClick={handleOpenAdd}
-              className="mt-4 px-4 py-2 rounded-xl text-xs font-semibold bg-[#6366F1] text-white hover:bg-[#4F46E5] transition-colors cursor-pointer"
+              className="mt-4 px-4 py-2 rounded-[2px] text-xs sm:text-sm font-semibold bg-[#6366F1] text-white hover:bg-[#4F46E5] transition-colors cursor-pointer"
             >
               {t.addBtn}
             </button>
@@ -218,15 +218,11 @@ export const DreamCatcherView: React.FC<DreamCatcherViewProps> = ({
             setDreamToDelete(null);
           }
         }}
-        title={language === 'id' ? 'Hapus Catatan Mimpi?' : 'Delete Dream Log?'}
+        title="Hapus Catatan Mimpi?"
         itemName={dreamToDelete?.title}
-        description={
-          language === 'id'
-            ? 'Catatan mimpi ini akan dihapus permanen dari jurnal impian Anda.'
-            : 'This dream log will be permanently removed from your dream journal.'
-        }
-        confirmText={language === 'id' ? 'Hapus Mimpi' : 'Delete Dream'}
-        cancelText={language === 'id' ? 'Batal' : 'Cancel'}
+        description="Catatan mimpi ini akan dihapus permanen dari jurnal impian Anda."
+        confirmText="Hapus Mimpi"
+        cancelText="Batal"
       />
 
       {/* Minimalist KPI Summary Dialog */}
