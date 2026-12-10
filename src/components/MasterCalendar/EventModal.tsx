@@ -101,7 +101,6 @@ export const EventModal: React.FC<EventModalProps> = ({
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="cth: Persiapan Makan Minggu, Malam Nonton Film"
             className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] text-sm focus:outline-hidden focus:border-[#C4933F]"
           />
         </div>
@@ -171,7 +170,6 @@ export const EventModal: React.FC<EventModalProps> = ({
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Detail acara, lokasi, atau catatan tambahan..."
             className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] text-sm focus:outline-hidden focus:border-[#C4933F]"
           />
         </div>

@@ -478,7 +478,6 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder={t.titlePlaceholder}
                 className="w-full min-h-[44px] px-3.5 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
               />
             </div>
@@ -492,7 +491,6 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                 required
                 value={artist}
                 onChange={(e) => setArtist(e.target.value)}
-                placeholder={t.artistPlaceholder}
                 className="w-full min-h-[44px] px-3.5 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
               />
             </div>
@@ -505,7 +503,6 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                 type="text"
                 value={album}
                 onChange={(e) => setAlbum(e.target.value)}
-                placeholder={t.albumPlaceholder}
                 className="w-full min-h-[44px] px-3.5 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
               />
             </div>
@@ -669,7 +666,6 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                 rows={2}
                 value={favoriteLyric}
                 onChange={(e) => setFavoriteLyric(e.target.value)}
-                placeholder={t.favoriteLyricPlaceholder}
                 className="w-full px-3.5 py-2.5 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm italic text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40 resize-y"
               />
             </div>
@@ -683,7 +679,6 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                 rows={4}
                 value={memoryNotes}
                 onChange={(e) => setMemoryNotes(e.target.value)}
-                placeholder={t.memoryNotesPlaceholder}
                 className="w-full px-3.5 py-2.5 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm text-[#2B241E] dark:text-[#EFE9E2] leading-relaxed focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40 resize-y"
               />
             </div>

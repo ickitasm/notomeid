@@ -227,7 +227,7 @@ export const PetView: React.FC<PetViewProps> = ({
               key={pet.id}
               type="button"
               onClick={() => setActivePetId(pet.id)}
-              className={`flex items-center gap-2.5 px-4 py-2.5 rounded-[2px] border text-xs sm:text-sm font-medium transition-all whitespace-nowrap cursor-pointer shrink-0 touch-manipulation ${
+              className={`min-h-[44px] flex items-center gap-2.5 px-4 py-2.5 rounded-[2px] border text-sm font-medium transition-all whitespace-nowrap cursor-pointer shrink-0 touch-manipulation ${
                 isActive
                   ? 'border-[#A86438] bg-[#A86438]/10 text-[#A86438] font-semibold shadow-xs'
                   : 'border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#6F645A] dark:text-[#A89C90] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C]'

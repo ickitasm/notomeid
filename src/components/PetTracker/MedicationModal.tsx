@@ -138,7 +138,6 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
           <input
             type="text"
             required
-            placeholder="cth: NexGard Spectra, Probiotik Kucing, Omega-3"
             value={name}
             onChange={(e) => {
               setName(e.target.value);
@@ -158,7 +157,6 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
             <input
               type="text"
               required
-              placeholder="cth: 1 butir kunyah, 2 tetes"
               value={dosage}
               onChange={(e) => setDosage(e.target.value)}
               className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#A86438] focus:ring-1 focus:ring-[#A86438] transition-all"
@@ -185,7 +183,6 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
             <input
               type="text"
               required
-              placeholder="cth: 1x sehari, Bulanan"
               value={frequency}
               onChange={(e) => setFrequency(e.target.value)}
               className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#A86438] focus:ring-1 focus:ring-[#A86438] transition-all"
@@ -270,7 +267,6 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
           </label>
           <textarea
             rows={2}
-            placeholder="cth: Berikan sesudah makan pagi bersama potongan daging/camilan basah."
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#A86438] resize-none"

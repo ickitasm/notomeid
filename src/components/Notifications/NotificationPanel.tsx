@@ -143,18 +143,18 @@ export const NotificationPanel: React.FC<NotificationPanelProps> = ({
   };
 
   return (
-    <div ref={panelRef} className="relative">
+    <div ref={panelRef} className="relative shrink-0">
       {/* Bell Trigger Button */}
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label={isId ? 'Lihat notifikasi kalender' : 'View notifications and upcoming alerts'}
-        className="relative min-w-[38px] min-h-[38px] px-2 flex items-center justify-center rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] active:scale-95 transition-all touch-manipulation cursor-pointer"
+        className="relative w-10 h-10 flex items-center justify-center rounded-lg border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] active:scale-95 transition-all touch-manipulation cursor-pointer"
         title={isId ? `Notifikasi Kalender (${unreadCount} acara minggu ini)` : `Upcoming Calendar Alerts (${unreadCount} this week)`}
       >
-        <Bell className="w-4 h-4 text-[#C85A32]" />
+        <Bell className="w-4.5 h-4.5 text-[#C85A32]" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-[2px] bg-[#C85A32] text-white text-xs font-bold font-mono flex items-center justify-center">
+          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-md bg-[#C85A32] text-white text-xs font-bold font-mono flex items-center justify-center">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}

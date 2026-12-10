@@ -149,13 +149,13 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
             type="button"
             onClick={() => stepDate(-1)}
             aria-label="Hari sebelumnya"
-            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-[2px] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#6F645A] dark:text-[#A89C90] transition-colors cursor-pointer"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-[2px] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#6F645A] dark:text-[#A89C90] transition-colors cursor-pointer"
           >
-            <ChevronLeft className="w-4.5 h-4.5" />
+            <ChevronLeft className="w-5 h-5" />
           </button>
 
-          <div className="flex items-center gap-2 px-2.5 font-mono text-sm font-semibold tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
-            <CalendarIcon className="w-4 h-4 text-[#5B7A58]" />
+          <div className="flex items-center gap-2 px-3 font-mono text-sm sm:text-base font-semibold tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
+            <CalendarIcon className="w-4.5 h-4.5 text-[#5B7A58]" />
             <span>{selectedDate}</span>
             {isToday && (
               <span className="text-xs px-2 py-0.5 rounded-[2px] bg-[#5B7A58]/15 text-[#5B7A58] uppercase font-sans font-semibold">
@@ -168,16 +168,16 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
             type="button"
             onClick={() => stepDate(1)}
             aria-label="Hari berikutnya"
-            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-[2px] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#6F645A] dark:text-[#A89C90] transition-colors cursor-pointer"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-[2px] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#6F645A] dark:text-[#A89C90] transition-colors cursor-pointer"
           >
-            <ChevronRight className="w-4.5 h-4.5" />
+            <ChevronRight className="w-5 h-5" />
           </button>
 
           {!isToday && (
             <button
               type="button"
               onClick={() => setSelectedDate(new Date().toISOString().slice(0, 10))}
-              className="ml-1.5 px-3 py-1.5 rounded-[2px] text-xs font-semibold border border-[#E0D7CB] dark:border-[#38312B] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
+              className="ml-1.5 min-h-[44px] px-3.5 py-2 rounded-[2px] text-sm font-semibold border border-[#E0D7CB] dark:border-[#38312B] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
             >
               {t.jumpToday}
             </button>
@@ -547,7 +547,7 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
                 step="0.1"
                 min="30"
                 max="250"
-                placeholder={currentLog.weightKg ? `${currentLog.weightKg} kg` : t.logWeightPlaceholder}
+                aria-label={t.dailyWeight}
                 value={weightInputValue}
                 onChange={(e) => setWeightInputValue(e.target.value)}
                 className="w-full min-h-[38px] px-3 py-1.5 text-xs sm:text-sm rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#1C1815] font-mono tabular-nums focus:outline-hidden focus:border-[#8C6D4F]"

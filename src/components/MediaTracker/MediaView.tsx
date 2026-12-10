@@ -167,7 +167,7 @@ export const MediaView: React.FC<MediaViewProps> = ({
       {/* Main Content Area: Full-Width Toolbar + Collapsible Calendar Panel + 1-4 Col Grid */}
       <div className="space-y-6">
         {/* Filter Bar, Search & Collapsible Calendar Trigger */}
-        <div className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3 p-3 sm:p-3.5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
+        <div className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3.5 p-3.5 sm:p-4 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
           <div className="flex flex-col md:flex-row md:items-center gap-3 min-w-0">
             {/* Type tabs */}
             <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none p-1 bg-[#F4ECE3] dark:bg-[#25201C] rounded-[2px] shrink-0">
@@ -176,7 +176,7 @@ export const MediaView: React.FC<MediaViewProps> = ({
                   key={typeVal}
                   type="button"
                   onClick={() => setSelectedType(typeVal)}
-                  className={`px-3.5 py-2 text-xs sm:text-sm font-medium rounded-[2px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`min-h-[42px] px-4 py-2 text-sm font-medium rounded-[2px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     selectedType === typeVal
                       ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs font-semibold'
                       : 'text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
@@ -194,7 +194,7 @@ export const MediaView: React.FC<MediaViewProps> = ({
                   key={s}
                   type="button"
                   onClick={() => setSelectedStatus(s)}
-                  className={`min-h-[38px] px-3 py-1.5 text-xs sm:text-sm rounded-[2px] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`min-h-[44px] h-11 px-3.5 py-2 text-sm rounded-[2px] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     selectedStatus === s
                       ? 'border-[#C85A32] bg-[#C85A32]/10 text-[#C85A32] font-semibold'
                       : 'border-transparent text-[#6F645A] dark:text-[#A89C90] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C]'
@@ -214,14 +214,14 @@ export const MediaView: React.FC<MediaViewProps> = ({
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
             {/* Search Input */}
-            <div className="relative flex-1 sm:w-56">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#8F8275]" />
+            <div className="relative flex-1 sm:w-64">
+              <Search className="w-4.5 h-4.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8F8275]" />
               <input
                 type="text"
                 placeholder={t.searchPlaceholder}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#C85A32]"
+                className="w-full h-11 sm:h-12 pl-10 pr-4 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm sm:text-base focus:outline-hidden focus:border-[#C85A32]"
               />
             </div>
 
@@ -230,7 +230,7 @@ export const MediaView: React.FC<MediaViewProps> = ({
               type="button"
               onClick={() => setIsCalendarOpen((prev) => !prev)}
               aria-expanded={isCalendarOpen}
-              className={`min-h-[42px] px-3.5 py-2 rounded-[2px] border text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[44px] h-11 sm:h-12 px-4 py-2 rounded-[2px] border text-sm font-semibold transition-all flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
                 isCalendarOpen
                   ? 'border-[#C85A32] bg-[#C85A32] text-white shadow-xs'
                   : 'border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] hover:border-[#C85A32]/60 hover:text-[#C85A32]'
@@ -652,7 +652,7 @@ export const MediaView: React.FC<MediaViewProps> = ({
                 type="number"
                 min="0"
                 max="99"
-                placeholder="0"
+                aria-label="Jam"
                 value={durHours}
                 onChange={(e) => setDurHours(e.target.value)}
                 className="w-full min-h-[44px] px-2 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-center text-sm font-semibold focus:outline-hidden focus:border-[#C85A32]"
@@ -666,7 +666,7 @@ export const MediaView: React.FC<MediaViewProps> = ({
                 type="number"
                 min="0"
                 max="59"
-                placeholder="0"
+                aria-label="Menit"
                 value={durMinutes}
                 onChange={(e) => setDurMinutes(e.target.value)}
                 className="w-full min-h-[44px] px-2 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-center text-sm font-semibold focus:outline-hidden focus:border-[#C85A32]"
@@ -680,7 +680,7 @@ export const MediaView: React.FC<MediaViewProps> = ({
                 type="number"
                 min="0"
                 max="59"
-                placeholder="0"
+                aria-label="Detik"
                 value={durSeconds}
                 onChange={(e) => setDurSeconds(e.target.value)}
                 className="w-full min-h-[44px] px-2 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-center text-sm font-semibold focus:outline-hidden focus:border-[#C85A32]"

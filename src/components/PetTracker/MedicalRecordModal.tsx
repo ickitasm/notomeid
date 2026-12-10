@@ -154,7 +154,6 @@ export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="cth. Booster Rabies Tahunan, Vaksin Inti FVRCP"
             className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#A86438]"
           />
         </div>
@@ -196,7 +195,6 @@ export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
               type="text"
               value={clinicName}
               onChange={(e) => setClinicName(e.target.value)}
-              placeholder="cth. Klinik Hewan Harmoni"
               className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
             />
           </div>
@@ -208,7 +206,6 @@ export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
               type="text"
               value={veterinarian}
               onChange={(e) => setVeterinarian(e.target.value)}
-              placeholder="drh. Sarah Wijaya"
               className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
             />
           </div>
@@ -226,7 +223,6 @@ export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
               step="1000"
               value={cost !== undefined ? cost : ''}
               onChange={(e) => setCost(e.target.value ? parseFloat(e.target.value) : undefined)}
-              placeholder="cth. 250000"
               className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
             />
           </div>
@@ -270,7 +266,6 @@ export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
             rows={2}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Instruksi dosis, berat saat pemeriksaan, saran dokter..."
             className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
           />
         </div>

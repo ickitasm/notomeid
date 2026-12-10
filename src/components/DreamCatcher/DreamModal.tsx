@@ -139,8 +139,7 @@ export const DreamModal: React.FC<DreamModalProps> = ({
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder={t.modalDreamTitlePlaceholder}
-            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30 font-medium"
+            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30 font-medium"
           />
         </div>
 
@@ -209,8 +208,7 @@ export const DreamModal: React.FC<DreamModalProps> = ({
             required
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder={t.modalStoryPlaceholder}
-            className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30 leading-relaxed font-sans"
+            className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30 leading-relaxed font-sans"
           />
         </div>
 
@@ -325,8 +323,7 @@ export const DreamModal: React.FC<DreamModalProps> = ({
             rows={2}
             value={interpretationNotes}
             onChange={(e) => setInterpretationNotes(e.target.value)}
-            placeholder={t.modalInterpretationPlaceholder}
-            className="w-full px-3.5 py-2 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30 font-sans"
+            className="w-full px-3.5 py-2 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30 font-sans"
           />
         </div>
       </div>

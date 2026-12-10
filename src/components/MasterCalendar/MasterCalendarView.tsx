@@ -281,9 +281,9 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
   return (
     <div className="space-y-6 pb-36 md:pb-24">
       {/* Control Toolbar */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3.5 p-3 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs">
+      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3.5 p-3 sm:p-3.5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs">
         {/* Category Filters */}
-        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none text-xs sm:text-sm pb-1 md:pb-0">
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none text-sm pb-1 md:pb-0">
           {[
             { id: 'all', label: t.allEvents },
             { id: 'media', label: t.mediaCategory, color: '#C85A32' },
@@ -295,7 +295,7 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
               key={cat.id}
               type="button"
               onClick={() => setSelectedCategory(cat.id as EventCategory | 'all')}
-              className={`min-h-[40px] px-3.5 py-2 rounded-[2px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center ${
+              className={`min-h-[44px] h-11 px-4 py-2 rounded-[2px] text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center ${
                 selectedCategory === cat.id
                   ? 'bg-[#EFE8DD] dark:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] font-semibold shadow-xs'
                   : 'text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C]'
@@ -313,11 +313,11 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
         </div>
 
         {/* View mode toggle */}
-        <div className="flex items-center gap-1.5 p-1.5 bg-[#F4ECE3] dark:bg-[#25201C] rounded-[2px] self-end md:self-auto shrink-0">
+        <div className="flex items-center gap-1.5 p-1 bg-[#F4ECE3] dark:bg-[#25201C] rounded-[2px] self-end md:self-auto shrink-0">
           <button
             type="button"
             onClick={() => setViewMode('month')}
-            className={`px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-[2px] transition-colors whitespace-nowrap cursor-pointer ${
+            className={`min-h-[42px] px-4 py-2 text-sm font-medium rounded-[2px] transition-colors whitespace-nowrap cursor-pointer ${
               viewMode === 'month'
                 ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs font-semibold'
                 : 'text-[#6F645A] dark:text-[#A89C90]'
@@ -328,7 +328,7 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
           <button
             type="button"
             onClick={() => setViewMode('agenda')}
-            className={`px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-[2px] transition-colors whitespace-nowrap cursor-pointer ${
+            className={`min-h-[42px] px-4 py-2 text-sm font-medium rounded-[2px] transition-colors whitespace-nowrap cursor-pointer ${
               viewMode === 'agenda'
                 ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs font-semibold'
                 : 'text-[#6F645A] dark:text-[#A89C90]'

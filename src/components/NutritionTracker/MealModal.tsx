@@ -189,7 +189,6 @@ export const MealModal: React.FC<MealModalProps> = ({
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="cth. Roti Alpukat & Telur Rebus"
             className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] text-sm focus:outline-hidden focus:border-[#5B7A58]"
           />
         </div>

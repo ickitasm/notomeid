@@ -104,11 +104,11 @@ export const FloatingActionCluster: React.FC<FloatingActionClusterProps> = ({
                 }}
                 className="group flex items-center gap-2.5 cursor-pointer touch-manipulation focus-visible:outline-hidden"
               >
-                <span className="px-3.5 py-2 rounded-[2px] border border-[#D8CEC1] dark:border-[#3D352E] bg-[#FFFDF9] dark:bg-[#1C1815] text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] shadow-lg whitespace-nowrap group-hover:border-[#A86438] transition-colors">
+                <span className="px-3.5 py-2 rounded-lg border border-[#D8CEC1] dark:border-[#3D352E] bg-[#FFFDF9] dark:bg-[#1C1815] text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] shadow-lg whitespace-nowrap group-hover:border-[#A86438] transition-colors">
                   {option.label}
                 </span>
                 <span
-                  className={`w-11 h-11 rounded-[2px] flex items-center justify-center shadow-lg border border-black/20 dark:border-white/15 transition-transform group-hover:scale-105 group-active:scale-95 text-white shrink-0 ${
+                  className={`w-11 h-11 rounded-full flex items-center justify-center shadow-lg border border-black/20 dark:border-white/15 transition-transform group-hover:scale-105 group-active:scale-95 text-white shrink-0 ${
                     option.accentClass || primaryAccentClass
                   }`}
                 >
@@ -126,7 +126,7 @@ export const FloatingActionCluster: React.FC<FloatingActionClusterProps> = ({
             onClick={onKpiClick}
             aria-label={kpiLabel}
             title={kpiLabel}
-            className="pointer-events-auto w-11 h-11 md:w-12 md:h-12 rounded-[2px] bg-[#FFFDF9] dark:bg-[#241E1A] text-[#594E44] dark:text-[#EFE9E2] border border-[#C9BEB0] dark:border-[#4A4038] shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all flex items-center justify-center cursor-pointer touch-manipulation focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#C85A32]/50"
+            className="pointer-events-auto w-11 h-11 md:w-12 md:h-12 rounded-full bg-[#FFFDF9] dark:bg-[#241E1A] text-[#594E44] dark:text-[#EFE9E2] border border-[#C9BEB0] dark:border-[#4A4038] shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all flex items-center justify-center cursor-pointer touch-manipulation focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#C85A32]/50"
           >
             {kpiIcon || <BarChart3 className="w-5 h-5" />}
             <span className="sr-only">{kpiLabel}</span>
@@ -140,7 +140,7 @@ export const FloatingActionCluster: React.FC<FloatingActionClusterProps> = ({
           aria-label={primaryLabel}
           title={primaryLabel}
           aria-expanded={hasSpeedDial ? isSpeedDialOpen : undefined}
-          className={`pointer-events-auto w-14 h-14 rounded-[2px] text-white shadow-2xl hover:scale-105 active:scale-95 transition-all flex items-center justify-center cursor-pointer border border-black/25 dark:border-white/20 group touch-manipulation focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#C85A32] ${primaryAccentClass}`}
+          className={`pointer-events-auto w-14 h-14 rounded-full text-white shadow-2xl hover:scale-105 active:scale-95 transition-all flex items-center justify-center cursor-pointer border border-black/25 dark:border-white/20 group touch-manipulation focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#C85A32] ${primaryAccentClass}`}
         >
           {hasSpeedDial && isSpeedDialOpen ? (
             <X className="w-6 h-6 transition-transform duration-150" />

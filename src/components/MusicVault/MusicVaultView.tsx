@@ -388,26 +388,26 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
       )}
 
       {/* Filter, Instant Search & Consolidated Import/Backup Menu */}
-      <div className="p-3.5 sm:p-4 rounded-[2px] bg-[#FFFDF9] dark:bg-[#1C1815] border border-[#E4DCDB] dark:border-[#352F2B] space-y-3">
+      <div className="p-4 sm:p-4.5 rounded-[2px] bg-[#FFFDF9] dark:bg-[#1C1815] border border-[#E4DCDB] dark:border-[#352F2B] space-y-3.5">
         {/* Top Row: Search + Consolidated Import/Backup Dropdown (right-0 aligned) */}
         <div className="flex items-center gap-2.5">
           <div className="relative flex-1 min-w-0">
-            <Search className="w-4 h-4 text-[#8F8275] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4.5 h-4.5 text-[#8F8275] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t.searchPlaceholder}
-              className="w-full min-h-[44px] pl-10 pr-8 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
+              className="w-full h-12 min-h-[48px] pl-11 pr-10 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="Hapus pencarian"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#8F8275] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-[#8F8275] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4" />
               </button>
             )}
           </div>
@@ -419,7 +419,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
               onClick={() => setIsBackupMenuOpen((v) => !v)}
               aria-expanded={isBackupMenuOpen}
               aria-haspopup="menu"
-              className="min-h-[44px] px-3 sm:px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] text-xs sm:text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] inline-flex items-center gap-1.5 sm:gap-2 transition-colors cursor-pointer whitespace-nowrap"
+              className="h-12 min-h-[48px] px-3.5 sm:px-4 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
             >
               <FolderSync className="w-4 h-4 text-[#C85A32] shrink-0" />
               <span>{t.importBackupMenuBtn}</span>
@@ -489,7 +489,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
               value={selectedPlaylist}
               onChange={(e) => setSelectedPlaylist(e.target.value)}
               aria-label={t.allPlaylists}
-              className="w-full min-h-[44px] px-3 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40 cursor-pointer"
+              className="w-full h-11 min-h-[44px] px-3.5 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40 cursor-pointer"
             >
               <option value="ALL">{t.allPlaylists}</option>
               {allPlaylists.map((pl) => (
@@ -506,7 +506,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
               value={selectedMood}
               onChange={(e) => setSelectedMood(e.target.value)}
               aria-label={t.allMoods}
-              className="w-full min-h-[44px] px-3 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40 cursor-pointer"
+              className="w-full h-11 min-h-[44px] px-3.5 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40 cursor-pointer"
             >
               <option value="ALL">{t.allMoods}</option>
               {allMoods.map((mood) => (
@@ -527,7 +527,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
                 )
               }
               aria-label="Urutkan lagu"
-              className="w-full min-h-[44px] px-3 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40 cursor-pointer"
+              className="w-full h-11 min-h-[44px] px-3.5 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40 cursor-pointer"
             >
               <option value="pinned_latest">{t.sortPinnedLatest}</option>
               <option value="rating_desc">{t.sortRatingDesc}</option>
@@ -541,7 +541,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
             <button
               type="button"
               onClick={() => setPinnedOnly((v) => !v)}
-              className={`min-h-[36px] px-3 py-1.5 rounded-[2px] text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className={`min-h-[44px] px-3.5 py-2 rounded-[2px] text-sm font-semibold border inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 pinnedOnly
                   ? 'bg-[#C85A32] border-[#C85A32] text-white'
                   : 'bg-[#FAF7F2] dark:bg-[#14110F] border-[#E0D7CB] dark:border-[#38312B] text-[#594E44] dark:text-[#C5B8AA] hover:border-[#C85A32]/40'

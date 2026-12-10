@@ -134,7 +134,6 @@ export const PetModal: React.FC<PetModalProps> = ({
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="cth. Kopi, Luna"
               className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#A86438]"
             />
           </div>
@@ -166,7 +165,6 @@ export const PetModal: React.FC<PetModalProps> = ({
               type="text"
               value={breed}
               onChange={(e) => setBreed(e.target.value)}
-              placeholder="cth. Golden Retriever"
               className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
             />
           </div>
@@ -236,7 +234,6 @@ export const PetModal: React.FC<PetModalProps> = ({
               type="text"
               value={microchipId}
               onChange={(e) => setMicrochipId(e.target.value)}
-              placeholder="Kode microchip ISO 15 digit"
               className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
             />
           </div>
@@ -248,7 +245,6 @@ export const PetModal: React.FC<PetModalProps> = ({
               type="text"
               value={vetClinicName}
               onChange={(e) => setVetClinicName(e.target.value)}
-              placeholder="cth. Klinik Hewan Harmoni"
               className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
             />
           </div>
@@ -290,7 +286,6 @@ export const PetModal: React.FC<PetModalProps> = ({
             rows={2}
             value={dietaryNotes}
             onChange={(e) => setDietaryNotes(e.target.value)}
-            placeholder="Jadwal makan, merek pakan khusus, nomor darurat..."
             className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
           />
         </div>

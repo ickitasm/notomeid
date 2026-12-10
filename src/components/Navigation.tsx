@@ -114,14 +114,14 @@ const ProfileMenu: React.FC<ProfileMenuProps> = ({
   const currentThemeItem = THEMES_LIST.find((item) => item.id === theme) || THEMES_LIST[0];
 
   return (
-    <div ref={profileRef} className="relative">
+    <div ref={profileRef} className="relative min-w-0">
       <button
         type="button"
         onClick={() => setIsProfileOpen((v) => !v)}
-        className="flex items-center gap-2 p-1 pr-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] hover:border-[#C85A32]/50 transition-colors touch-manipulation cursor-pointer"
+        className="flex items-center gap-2 h-10 px-3 max-w-full min-w-0 rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] hover:border-[#C85A32]/50 transition-colors touch-manipulation cursor-pointer"
         title={t.accountDetails}
       >
-        <div className="w-8 h-8 rounded-[2px] overflow-hidden bg-[#C85A32] flex items-center justify-center text-white text-sm font-bold">
+        <div className="w-6 h-6 rounded-md overflow-hidden bg-[#C85A32] flex items-center justify-center text-white text-xs font-bold shrink-0">
           {user?.avatarUrl ? (
             <img src={user.avatarUrl} alt="Avatar Pengguna" className="w-full h-full object-cover" />
           ) : user?.email ? (
@@ -130,7 +130,7 @@ const ProfileMenu: React.FC<ProfileMenuProps> = ({
             'N'
           )}
         </div>
-        <span className="text-sm font-medium max-w-[110px] truncate hidden sm:inline">
+        <span className="text-sm font-medium max-w-[96px] truncate text-[#2B241E] dark:text-[#EFE9E2]">
           {user?.fullName || (user?.email ? user.email.split('@')[0] : 'Menu')}
         </span>
       </button>
@@ -469,22 +469,22 @@ export const Navigation: React.FC<NavigationProps> = ({
       <div className="flex-1 flex flex-col min-w-0">
         {/* Mobile Top Bar (< 768px) */}
         <header className="md:hidden sticky top-0 z-30 border-b border-[#D9CEBF] dark:border-[#352E28] bg-[#FAF7F2]/95 dark:bg-[#161311]/95 backdrop-blur-md transition-colors">
-          <div className="px-4 h-16 flex items-center justify-between gap-3">
+          <div className="px-4 h-16 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => onTabChange(safeHomeTab)}
               aria-label="Beranda Notomee"
-              className="flex items-center text-left group focus-visible:outline-hidden touch-manipulation cursor-pointer active:scale-95 transition-transform"
+              className="flex items-center text-left group focus-visible:outline-hidden touch-manipulation cursor-pointer active:scale-95 transition-transform shrink-0"
             >
               <BrandLogo size="sm" />
             </button>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
               <button
                 type="button"
                 onClick={onToggleTheme}
                 aria-label="Ganti tema"
-                className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] active:scale-95 transition-all touch-manipulation cursor-pointer"
+                className="w-10 h-10 flex items-center justify-center rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] active:scale-95 transition-all touch-manipulation cursor-pointer shrink-0"
                 title={`Tema saat ini: ${theme}. Klik untuk beralih.`}
               >
                 {renderThemeIcon()}
@@ -524,7 +524,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                 type="button"
                 onClick={onToggleTheme}
                 aria-label="Ganti tema"
-                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] active:scale-95 transition-all touch-manipulation cursor-pointer"
+                className="w-10 h-10 flex items-center justify-center rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] active:scale-95 transition-all touch-manipulation cursor-pointer shrink-0"
                 title={`Tema saat ini: ${theme}. Klik untuk beralih.`}
               >
                 {renderThemeIcon()}

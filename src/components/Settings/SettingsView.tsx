@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   ArrowLeft,
   Download,
@@ -24,6 +24,7 @@ import {
   MoonStar,
   Disc3,
   Lock,
+  Info,
 } from 'lucide-react';
 import { UserPreferences, ThemeMode, ModuleId } from '../../types';
 import { isSupabaseConfigured, testSupabaseConnection } from '../../lib/supabase';
@@ -41,19 +42,135 @@ export interface SettingsViewProps {
   onClearAllData: () => void;
 }
 
+interface SectionInfoButtonProps {
+  label: string;
+  text: string;
+}
+
+const SectionInfoButton: React.FC<SectionInfoButtonProps> = ({ label, text }) => {
+  const [isPinned, setIsPinned] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const [coords, setCoords] = useState<{ left: number; width: number; placeTop: boolean }>({
+    left: 0,
+    width: 280,
+    placeTop: false,
+  });
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const isOpen = isPinned || isHovered;
+
+  const updatePosition = useCallback(() => {
+    if (!buttonRef.current || typeof window === 'undefined') return;
+    const rect = buttonRef.current.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const popWidth = Math.min(288, Math.max(220, vw - 32));
+    const idealLeft = rect.left + rect.width / 2 - popWidth / 2;
+    const clampedViewportLeft = Math.max(16, Math.min(idealLeft, vw - popWidth - 16));
+    const relativeLeft = clampedViewportLeft - rect.left;
+    const placeTop = rect.bottom + 140 > vh && rect.top > 150;
+
+    setCoords({
+      left: relativeLeft,
+      width: popWidth,
+      placeTop,
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    updatePosition();
+
+    const handleOutside = (e: MouseEvent | TouchEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setIsPinned(false);
+        setIsHovered(false);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsPinned(false);
+        setIsHovered(false);
+      }
+    };
+
+    window.addEventListener('resize', updatePosition);
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside, { passive: true });
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, updatePosition]);
+
+  return (
+    <div
+      ref={containerRef}
+      className="relative inline-flex items-center shrink-0"
+      onPointerEnter={(e) => {
+        if (e.pointerType === 'mouse') {
+          updatePosition();
+          setIsHovered(true);
+        }
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType === 'mouse') {
+          setIsHovered(false);
+        }
+      }}
+    >
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          updatePosition();
+          setIsPinned((prev) => !prev);
+        }}
+        aria-label={`Informasi ${label}`}
+        aria-expanded={isOpen}
+        className={`w-6 h-6 rounded-full border flex items-center justify-center transition-colors cursor-pointer touch-manipulation focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#C85A32]/50 ${
+          isOpen
+            ? 'border-[#C85A32] bg-[#C85A32] text-white'
+            : 'border-[#D8CEC1] dark:border-[#443B33] bg-[#FAF7F2] dark:bg-[#25201C] text-[#7B6F63] dark:text-[#A89C90] hover:border-[#C85A32]/60 hover:text-[#C85A32]'
+        }`}
+      >
+        <Info className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div
+          role="tooltip"
+          style={{ left: `${coords.left}px`, width: `${coords.width}px` }}
+          className={`absolute z-50 p-3 rounded-lg border border-[#D8CEC1] dark:border-[#3D352E] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xl text-xs sm:text-sm font-normal text-[#4B4138] dark:text-[#D5C9BC] leading-relaxed pointer-events-auto animate-in fade-in duration-150 ${
+            coords.placeTop ? 'bottom-full mb-2' : 'top-full mt-2'
+          }`}
+        >
+          {text}
+        </div>
+      )}
+    </div>
+  );
+};
+
 const MODULE_META: {
   id: ModuleId;
   label: string;
-  desc: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { id: 'notes', label: 'Catatan & Footnotes', desc: 'Memo, ide, dan catatan kaki', icon: BookOpen },
-  { id: 'calendar', label: 'Kalender Utama', desc: 'Agenda terpadu lintas modul', icon: Calendar },
-  { id: 'media', label: 'Film & Serial', desc: 'Pelacak tontonan & episode', icon: Film },
-  { id: 'nutrition', label: 'Nutrisi & Kalori', desc: 'Asupan makanan, gula, berat badan', icon: Utensils },
-  { id: 'pet', label: 'Kesehatan Hewan', desc: 'Profil, vaksin, dan obat peliharaan', icon: HeartPulse },
-  { id: 'dream', label: 'Dream Catcher', desc: 'Jurnal mimpi & skor kesadaran', icon: MoonStar },
-  { id: 'music', label: 'Music Vault', desc: 'Arsip playlist Exportify & lirik', icon: Disc3 },
+  { id: 'notes', label: 'Catatan', icon: BookOpen },
+  { id: 'calendar', label: 'Kalender', icon: Calendar },
+  { id: 'media', label: 'Film', icon: Film },
+  { id: 'nutrition', label: 'Nutrisi', icon: Utensils },
+  { id: 'pet', label: 'Hewan', icon: HeartPulse },
+  { id: 'dream', label: 'Mimpi', icon: MoonStar },
+  { id: 'music', label: 'Musik', icon: Disc3 },
 ];
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -179,14 +296,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </button>
       </div>
 
-      {/* Page Title */}
-      <div>
+      {/* Page Title + Info Button */}
+      <div className="flex items-center gap-2.5 flex-wrap">
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#2B241E] dark:text-[#EFE9E2]">
           {t.title}
         </h1>
-        <p className="text-sm sm:text-base text-[#7B6F63] dark:text-[#9F9184] mt-1.5 leading-relaxed">
-          Kelola tema tampilan, modul aktif, target nutrisi, sinkronisasi cloud, serta cadangan data pribadi Anda.
-        </p>
+        <SectionInfoButton
+          label={t.title}
+          text="Kelola tema tampilan, modul aktif, target nutrisi harian, cadangan data JSON, serta sinkronisasi cloud pribadi Anda."
+        />
       </div>
 
       {/* Status Feedback Toast */}
@@ -233,10 +351,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="p-4 sm:p-5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] space-y-3.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
-                  <Sparkles className="w-4.5 h-4.5 text-[#C85A32]" />
+                  <Sparkles className="w-4.5 h-4.5 text-[#C85A32] shrink-0" />
                   <span>{t.themeLabel}</span>
+                  <SectionInfoButton
+                    label={t.themeLabel}
+                    text="Pilih palet tampilan aplikasi antara Warm Paper, Roast Dark, atau Christmas Eve yang otomatis tersinkronisasi di semua perangkat."
+                  />
                 </div>
-                <span className="text-xs text-[#7B6F63] uppercase tracking-wider font-mono font-semibold">
+                <span className="text-xs text-[#7B6F63] uppercase tracking-wider font-mono font-semibold shrink-0">
                   {preferences.theme}
                 </span>
               </div>
@@ -281,21 +403,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
-            {/* Section 2: Pengaturan Modul (Modular Switch) */}
+            {/* Section 2: Pengaturan Modul (Modular Switch with 1-word labels) */}
             <div className="p-4 sm:p-5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] space-y-3.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
-                  <LayoutGrid className="w-4.5 h-4.5 text-[#C85A32]" />
+                  <LayoutGrid className="w-4.5 h-4.5 text-[#C85A32] shrink-0" />
                   <span>{t.modulesTitle}</span>
+                  <SectionInfoButton
+                    label={t.modulesTitle}
+                    text={t.modulesDesc}
+                  />
                 </div>
-                <span className="text-xs font-mono font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+                <span className="text-xs font-mono font-semibold text-[#7B6F63] dark:text-[#9F9184] shrink-0">
                   {enabledModules.length}/7 aktif
                 </span>
               </div>
-
-              <p className="text-sm text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
-                {t.modulesDesc}
-              </p>
 
               <div className="divide-y divide-[#EAE2D8] dark:divide-[#2E2823] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#221D19]">
                 {MODULE_META.map((mod) => {
@@ -318,14 +440,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         >
                           <Icon className="w-4.5 h-4.5" />
                         </div>
-                        <div className="min-w-0">
-                          <div className="text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] truncate">
-                            {mod.label}
-                          </div>
-                          <div className="text-xs text-[#7B6F63] dark:text-[#9F9184] truncate flex items-center gap-1.5">
-                            <span>{isLockedLast ? t.modulesMinLocked : mod.desc}</span>
-                          </div>
-                        </div>
+                        <span className="text-sm sm:text-base font-semibold text-[#2B241E] dark:text-[#EFE9E2] truncate">
+                          {mod.label}
+                        </span>
                       </div>
 
                       <button
@@ -364,8 +481,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               className="space-y-4 p-4 sm:p-5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815]"
             >
               <div className="flex items-center gap-2 font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
-                <Utensils className="w-4.5 h-4.5 text-[#C85A32]" />
+                <Utensils className="w-4.5 h-4.5 text-[#C85A32] shrink-0" />
                 <span>{t.nutritionalBaseline}</span>
+                <SectionInfoButton
+                  label={t.nutritionalBaseline}
+                  text="Tetapkan target kalori dan batas gula harian standar sebagai patokan grafik serta ringkasan KPI pada modul Nutrisi."
+                />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -414,12 +535,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             {/* Offline Data Backup & Recovery */}
             <div className="space-y-3.5 p-4 sm:p-5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815]">
               <div className="flex items-center gap-2 font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
-                <Database className="w-4.5 h-4.5 text-[#8C6D4F]" />
+                <Database className="w-4.5 h-4.5 text-[#8C6D4F] shrink-0" />
                 <span>{t.localBackupTitle}</span>
+                <SectionInfoButton
+                  label={t.localBackupTitle}
+                  text={t.localBackupDesc}
+                />
               </div>
-              <p className="text-sm text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
-                {t.localBackupDesc}
-              </p>
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <button
                   type="button"
@@ -450,13 +572,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             {/* Reset / Wipe All Data */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 rounded-[2px] border border-rose-300 dark:border-rose-900/70 bg-rose-50/40 dark:bg-rose-950/20">
-              <div className="space-y-1">
-                <div className="text-sm font-bold text-rose-700 dark:text-rose-400">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-bold text-rose-700 dark:text-rose-400">
                   {t.clearData}
-                </div>
-                <div className="text-xs text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
-                  Hapus seluruh catatan, kalender, media, nutrisi, hewan, mimpi, dan arsip musik hingga kosong bersih.
-                </div>
+                </span>
+                <SectionInfoButton
+                  label={t.clearData}
+                  text="Menghapus seluruh catatan, kalender, media, nutrisi, hewan, mimpi, dan arsip musik hingga kosong bersih tanpa memulihkan data contoh."
+                />
               </div>
               <button
                 type="button"
@@ -473,12 +596,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         /* Cloud Sync Tab */
         <div className="max-w-3xl space-y-4">
           <div className="p-5 sm:p-6 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
-                {t.cloudStatus}
-              </span>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
+                  {t.cloudStatus}
+                </span>
+                <SectionInfoButton
+                  label={t.cloudStatus}
+                  text={isSupabaseConfigured ? t.cloudConnectedDesc : t.cloudOfflineDesc}
+                />
+              </div>
               <span
-                className={`text-xs px-3 py-1 rounded-[2px] border font-mono font-semibold ${
+                className={`text-xs px-3 py-1 rounded-[2px] border font-mono font-semibold shrink-0 ${
                   isSupabaseConfigured
                     ? 'bg-[#5B7A58]/15 border-[#5B7A58]/40 text-[#5B7A58]'
                     : 'bg-amber-100 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300'
@@ -487,10 +616,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {isSupabaseConfigured ? t.connected : t.offline}
               </span>
             </div>
-
-            <p className="text-sm text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
-              {isSupabaseConfigured ? t.cloudConnectedDesc : t.cloudOfflineDesc}
-            </p>
 
             {isSupabaseConfigured && (
               <button

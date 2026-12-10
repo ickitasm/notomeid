@@ -987,15 +987,14 @@ export const NoteModal: React.FC<NoteModalProps> = ({
               {/* Title */}
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-[#7B6F63] dark:text-[#9F9184] mb-1.5">
-                  {t.modalTitlePlaceholder}
+                  Judul Catatan
                 </label>
                 <input
                   type="text"
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder={t.modalTitlePlaceholder}
-                  className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-sm text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#D97706]/30 font-medium"
+                  className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#D97706]/30 font-medium"
                 />
               </div>
 
@@ -1064,8 +1063,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                     value={content}
                     onChange={(e) => setContent(e.target.value)}
                     onKeyDown={handleKeyDown}
-                    placeholder={t.modalContentPlaceholder}
-                    className="w-full px-3.5 py-3 bg-transparent text-sm text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden leading-relaxed resize-y min-h-[160px]"
+                    className="w-full px-3.5 py-3 bg-transparent text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden leading-relaxed resize-y min-h-[160px]"
                   />
                 </div>
               </div>
@@ -1124,11 +1122,11 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                             </span>
                             <input
                               type="text"
+                              aria-label={t.modalFootnoteLabel}
                               value={fn.label}
                               onChange={(e) =>
                                 handleUpdateFootnote(fn.id, { label: e.target.value })
                               }
-                              placeholder={t.modalFootnoteLabel}
                               className="w-full px-2.5 py-1 text-xs sm:text-sm rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#2B241E] dark:text-[#EFE9E2]"
                             />
                           </div>
@@ -1141,14 +1139,16 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
+                        <label className="block text-xs font-medium text-[#7B6F63] dark:text-[#9F9184]">
+                          Penjelasan Catatan Kaki
+                        </label>
                         <textarea
                           rows={2}
                           value={fn.content}
                           onChange={(e) =>
                             handleUpdateFootnote(fn.id, { content: e.target.value })
                           }
-                          placeholder={t.modalFootnoteContent}
-                          className="w-full px-2.5 py-1.5 text-xs sm:text-sm rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden"
+                          className="w-full px-2.5 py-1.5 text-xs sm:text-sm rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden"
                         />
                       </div>
                     ))}

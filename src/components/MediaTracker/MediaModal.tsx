@@ -189,7 +189,6 @@ export const MediaModal: React.FC<MediaModalProps> = ({
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="cth: Severance, Dune: Part Two"
             className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] text-sm focus:outline-hidden focus:border-[#C85A32]"
           />
         </div>
@@ -357,7 +356,6 @@ export const MediaModal: React.FC<MediaModalProps> = ({
             rows={2}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Catatan sinematografi, kutipan favorit, atau detail nobar..."
             className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] text-sm focus:outline-hidden focus:border-[#C85A32]"
           />
         </div>
