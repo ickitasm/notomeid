@@ -527,7 +527,7 @@ function toMusicDbRow(track: MusicTrack, userId: string) {
   };
 }
 
-export function useStorage(userId?: string | null) {
+export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
   const [preferences, setPreferencesState] = useState<UserPreferences>(() =>
     normalizePreferences(loadStored<Partial<UserPreferences>>(STORAGE_KEYS.PREFS, DEFAULT_PREFERENCES))
   );
@@ -724,16 +724,17 @@ export function useStorage(userId?: string | null) {
     };
   }, [userId]);
 
-  // Sync theme with HTML data-theme attribute and dark class
+  // Sync theme with HTML data-theme attribute and dark class (allow non-destructive Warm Paper lock)
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', preferences.theme);
-    if (preferences.theme === 'dark' || preferences.theme === 'christmas') {
+    const effectiveTheme: ThemeMode = forceWarmPaperDom ? 'light' : preferences.theme;
+    document.documentElement.setAttribute('data-theme', effectiveTheme);
+    if (effectiveTheme === 'dark' || effectiveTheme === 'christmas') {
       document.documentElement.classList.add('dark');
     } else {
       document.documentElement.classList.remove('dark');
     }
     saveStored(STORAGE_KEYS.PREFS, preferences);
-  }, [preferences]);
+  }, [preferences, forceWarmPaperDom]);
 
   // Persist handlers
   const updatePreferences = useCallback((updates: Partial<UserPreferences>) => {

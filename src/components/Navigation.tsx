@@ -51,6 +51,7 @@ interface NavigationProps {
   onSignOut?: () => void;
   isSidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
+  onBrandClick?: () => void;
   children?: React.ReactNode;
 }
 
@@ -78,7 +79,7 @@ interface ProfileMenuProps {
   onSignOut?: () => void;
 }
 
-const ProfileMenu: React.FC<ProfileMenuProps> = ({
+export const ProfileMenu: React.FC<ProfileMenuProps> = ({
   user,
   isPrimaryAdmin,
   onOpenAdminPanel,
@@ -329,6 +330,7 @@ export const Navigation: React.FC<NavigationProps> = ({
   onSignOut,
   isSidebarCollapsed = false,
   onToggleSidebar,
+  onBrandClick,
   children,
 }) => {
   const t = translations.id.nav;
@@ -392,8 +394,9 @@ export const Navigation: React.FC<NavigationProps> = ({
         >
           <button
             type="button"
-            onClick={() => onTabChange(safeHomeTab)}
-            aria-label="Beranda Notomee"
+            onClick={() => (onBrandClick ? onBrandClick() : onTabChange(safeHomeTab))}
+            title={onBrandClick ? 'Buka portal sosial Notomedia' : 'Beranda Notomee'}
+            aria-label={onBrandClick ? 'Buka portal Notomedia' : 'Beranda Notomee'}
             className="flex items-center text-left group focus-visible:outline-hidden touch-manipulation cursor-pointer active:scale-95 transition-transform"
           >
             <BrandLogo size="sm" compact={isSidebarCollapsed} />
@@ -522,8 +525,9 @@ export const Navigation: React.FC<NavigationProps> = ({
           <div className="px-4 h-16 flex items-center justify-between gap-2">
             <button
               type="button"
-              onClick={() => onTabChange(safeHomeTab)}
-              aria-label="Beranda Notomee"
+              onClick={() => (onBrandClick ? onBrandClick() : onTabChange(safeHomeTab))}
+              title={onBrandClick ? 'Buka portal sosial Notomedia' : 'Beranda Notomee'}
+              aria-label={onBrandClick ? 'Buka portal Notomedia' : 'Beranda Notomee'}
               className="flex items-center text-left group focus-visible:outline-hidden touch-manipulation cursor-pointer active:scale-95 transition-transform shrink-0"
             >
               <BrandLogo size="sm" />

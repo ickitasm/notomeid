@@ -530,3 +530,141 @@ CREATE POLICY "Users access own events" ON public.calendar_events
     USING (auth.uid() = user_id AND public.is_active_member())
     WITH CHECK (auth.uid() = user_id AND public.is_active_member());
 
+-- =========================================================================
+-- 15. Notomedia Social Portal Tables & Storage Bucket (Active-Member RLS)
+-- =========================================================================
+
+CREATE TABLE IF NOT EXISTS public.social_profiles (
+    id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+    username TEXT UNIQUE NOT NULL CHECK (username ~ '^[a-z0-9_]{3,24}$'),
+    display_name TEXT NOT NULL,
+    avatar_url TEXT,
+    bio TEXT NOT NULL DEFAULT '' CHECK (char_length(bio) <= 140),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.social_posts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid(),
+    post_type TEXT NOT NULL CHECK (post_type IN ('photo', 'note')),
+    content TEXT NOT NULL DEFAULT '',
+    image_url TEXT,
+    image_path TEXT,
+    note_tag TEXT CHECK (note_tag IN ('Catatan', 'Kutipan', 'Momen', 'Ulasan')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.social_likes (
+    post_id UUID NOT NULL REFERENCES public.social_posts(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (post_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS public.social_comments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    post_id UUID NOT NULL REFERENCES public.social_posts(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid(),
+    content TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_social_profiles_username ON public.social_profiles(username);
+CREATE INDEX IF NOT EXISTS idx_social_posts_created_at ON public.social_posts(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_social_posts_user_created ON public.social_posts(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_social_comments_post_created ON public.social_comments(post_id, created_at ASC);
+
+ALTER TABLE public.social_profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.social_posts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.social_likes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.social_comments ENABLE ROW LEVEL SECURITY;
+
+-- Policies for social_profiles
+DROP POLICY IF EXISTS "Active members can view social profiles" ON public.social_profiles;
+CREATE POLICY "Active members can view social profiles" ON public.social_profiles
+    FOR SELECT USING (public.is_active_member());
+
+DROP POLICY IF EXISTS "Users can create own social profile" ON public.social_profiles;
+CREATE POLICY "Users can create own social profile" ON public.social_profiles
+    FOR INSERT WITH CHECK (auth.uid() = id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Users can update own social profile" ON public.social_profiles;
+CREATE POLICY "Users can update own social profile" ON public.social_profiles
+    FOR UPDATE USING (auth.uid() = id AND public.is_active_member())
+    WITH CHECK (auth.uid() = id AND public.is_active_member());
+
+-- Policies for social_posts
+DROP POLICY IF EXISTS "Active members can view social posts" ON public.social_posts;
+CREATE POLICY "Active members can view social posts" ON public.social_posts
+    FOR SELECT USING (public.is_active_member());
+
+DROP POLICY IF EXISTS "Active members can create own social posts" ON public.social_posts;
+CREATE POLICY "Active members can create own social posts" ON public.social_posts
+    FOR INSERT WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Owners can delete own social posts" ON public.social_posts;
+CREATE POLICY "Owners can delete own social posts" ON public.social_posts
+    FOR DELETE USING (auth.uid() = user_id AND public.is_active_member());
+
+-- Policies for social_likes
+DROP POLICY IF EXISTS "Active members can view social likes" ON public.social_likes;
+CREATE POLICY "Active members can view social likes" ON public.social_likes
+    FOR SELECT USING (public.is_active_member());
+
+DROP POLICY IF EXISTS "Active members can toggle own social likes" ON public.social_likes;
+CREATE POLICY "Active members can toggle own social likes" ON public.social_likes
+    FOR INSERT WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Users can remove own social likes" ON public.social_likes;
+CREATE POLICY "Users can remove own social likes" ON public.social_likes
+    FOR DELETE USING (auth.uid() = user_id AND public.is_active_member());
+
+-- Policies for social_comments
+DROP POLICY IF EXISTS "Active members can view social comments" ON public.social_comments;
+CREATE POLICY "Active members can view social comments" ON public.social_comments
+    FOR SELECT USING (public.is_active_member());
+
+DROP POLICY IF EXISTS "Active members can add own social comments" ON public.social_comments;
+CREATE POLICY "Active members can add own social comments" ON public.social_comments
+    FOR INSERT WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Owners can delete own social comments" ON public.social_comments;
+CREATE POLICY "Owners can delete own social comments" ON public.social_comments
+    FOR DELETE USING (auth.uid() = user_id AND public.is_active_member());
+
+-- Storage Bucket for Notomedia WebP Photos & Avatars
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('social-uploads', 'social-uploads', true)
+ON CONFLICT (id) DO NOTHING;
+
+DROP POLICY IF EXISTS "Active members can read social uploads" ON storage.objects;
+CREATE POLICY "Active members can read social uploads" ON storage.objects
+    FOR SELECT USING (bucket_id = 'social-uploads' AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Active members can upload own social files" ON storage.objects;
+CREATE POLICY "Active members can upload own social files" ON storage.objects
+    FOR INSERT WITH CHECK (
+        bucket_id = 'social-uploads'
+        AND auth.uid()::text = (storage.foldername(name))[1]
+        AND public.is_active_member()
+    );
+
+DROP POLICY IF EXISTS "Owners can update own social files" ON storage.objects;
+CREATE POLICY "Owners can update own social files" ON storage.objects
+    FOR UPDATE USING (
+        bucket_id = 'social-uploads'
+        AND auth.uid()::text = (storage.foldername(name))[1]
+        AND public.is_active_member()
+    );
+
+DROP POLICY IF EXISTS "Owners can delete own social files" ON storage.objects;
+CREATE POLICY "Owners can delete own social files" ON storage.objects
+    FOR DELETE USING (
+        bucket_id = 'social-uploads'
+        AND auth.uid()::text = (storage.foldername(name))[1]
+        AND public.is_active_member()
+    );
+
+

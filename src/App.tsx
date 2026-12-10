@@ -29,7 +29,8 @@ import { useMaintenance } from './hooks/useMaintenance';
 import { MaintenanceView } from './components/Maintenance/MaintenanceView';
 import { BrandLogo } from './components/Brand/BrandLogo';
 import { useDeviceDetection } from './hooks/useDeviceDetection';
-import { ModuleId } from './types';
+import { ModuleId, AppDimension, SocialPost } from './types';
+import { NotomediaPortalView } from './components/Notomedia/NotomediaPortalView';
 
 export const MODULE_TO_TAB: Record<ModuleId, ActiveTab> = {
   notes: 'notes',
@@ -68,8 +69,14 @@ export default function App() {
   const [isUpdateLogsOpen, setIsUpdateLogsOpen] = useState(false);
   const [isEventInboxOpen, setIsEventInboxOpen] = useState(false);
 
+  const [activeDimension, setActiveDimension] = useState<AppDimension>('notomee');
+  const [isTransitioningDimension, setIsTransitioningDimension] = useState(false);
+
   const auth = useAuth();
-  const storage = useStorage(auth.user?.provider === 'guest' ? null : auth.user?.id);
+  const storage = useStorage(
+    auth.user?.provider === 'guest' ? null : auth.user?.id,
+    activeDimension === 'notomedia'
+  );
   const updateLogs = useUpdateLogs();
   const maintenance = useMaintenance();
   const isUserAuthorized = Boolean(auth.user && (auth.isPrimaryAdmin || auth.isWhitelisted === true));
@@ -116,6 +123,46 @@ export default function App() {
     setIsSettingsOpen(false);
     setIsAdminOpen(false);
     window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  const switchDimension = (target: AppDimension) => {
+    if (target === activeDimension) return;
+    setIsTransitioningDimension(true);
+    window.setTimeout(() => {
+      setActiveDimension(target);
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      window.setTimeout(() => {
+        setIsTransitioningDimension(false);
+      }, 30);
+    }, 170);
+  };
+
+  const handleSaveNotomediaPostToNotes = (post: SocialPost) => {
+    const firstLine = post.content
+      .split('\n')
+      .map((line) => line.trim())
+      .find(Boolean);
+    const titleBase = firstLine
+      ? firstLine.slice(0, 64) + (firstLine.length > 64 ? '...' : '')
+      : `Postingan ${post.postType === 'photo' ? 'Foto' : 'Catatan'} oleh ${post.author.displayName}`;
+
+    const sections: string[] = [];
+    if (post.content.trim()) {
+      sections.push(post.content.trim());
+    }
+    if (post.imageUrl) {
+      sections.push(`Lampiran Foto Notomedia: ${post.imageUrl}`);
+    }
+    sections.push(`— Disimpan dari Notomedia (@${post.author.username} · ${post.author.displayName})`);
+
+    storage.addNote({
+      title: titleBase,
+      content: sections.join('\n\n'),
+      category: 'personal',
+      tags: ['notomedia', ...(post.noteTag ? [post.noteTag.toLowerCase()] : [])],
+      isPinned: false,
+      footnotes: [],
+    });
   };
 
   const currentLanguage: Language = 'id';
@@ -195,8 +242,14 @@ export default function App() {
   const firstActiveTab = MODULE_TO_TAB[enabledModules[0] || 'notes'];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF7F2] text-[#2D2823] dark:bg-[#161311] dark:text-[#EAE3DA] transition-colors duration-200">
-      {storage.preferences.theme === 'christmas' && <ChristmasSnowEffect />}
+    <div
+      className={`min-h-screen flex flex-col bg-[#FAF7F2] text-[#2D2823] dark:bg-[#161311] dark:text-[#EAE3DA] transition-all duration-200 motion-reduce:transition-none ${
+        isTransitioningDimension ? 'opacity-0' : 'opacity-100'
+      }`}
+    >
+      {activeDimension === 'notomee' && storage.preferences.theme === 'christmas' && (
+        <ChristmasSnowEffect />
+      )}
 
       {/* Primary Admin Active Maintenance Indicator Banner */}
       {maintenance.isMaintenance && auth.isPrimaryAdmin && (
@@ -217,34 +270,61 @@ export default function App() {
         </div>
       )}
 
-      {/* Responsive Shell: Left Collapsible Sidebar (Tablet/Desktop) + Mobile Bottom Nav */}
-      <Navigation
-        activeTab={activeTab}
-        onTabChange={handleTabSelect}
-        activeOverlay={isAdminOpen ? 'admin' : isSettingsOpen ? 'settings' : null}
-        enabledModules={enabledModules}
-        theme={storage.preferences.theme}
-        onToggleTheme={storage.toggleTheme}
-        onSetTheme={storage.setTheme}
-        onOpenSettings={() => {
-          setIsAdminOpen(false);
-          setIsSettingsOpen(true);
-        }}
-        onOpenAdminPanel={() => {
-          setIsSettingsOpen(false);
-          setIsAdminOpen(true);
-        }}
-        onOpenUpdateLogs={() => setIsUpdateLogsOpen(true)}
-        onOpenEventInbox={() => setIsEventInboxOpen(true)}
-        unreadEventCount={calendarReminders.unreadCount}
-        isPrimaryAdmin={auth.isPrimaryAdmin}
-        language={currentLanguage}
-        user={auth.user}
-        onSignOut={auth.signOut}
-        isSidebarCollapsed={isSidebarCollapsed}
-        onToggleSidebar={() => setManualSidebarCollapsed(!isSidebarCollapsed)}
-        homeTab={firstActiveTab}
-      >
+      {activeDimension === 'notomedia' ? (
+        <NotomediaPortalView
+          user={auth.user}
+          isPrimaryAdmin={auth.isPrimaryAdmin}
+          unreadEventCount={calendarReminders.unreadCount}
+          onReturnToNotomee={() => switchDimension('notomee')}
+          onOpenSettings={() => {
+            setIsAdminOpen(false);
+            setIsSettingsOpen(true);
+            switchDimension('notomee');
+          }}
+          onOpenAdminPanel={
+            auth.isPrimaryAdmin
+              ? () => {
+                  setIsSettingsOpen(false);
+                  setIsAdminOpen(true);
+                  switchDimension('notomee');
+                }
+              : undefined
+          }
+          onOpenUpdateLogs={() => setIsUpdateLogsOpen(true)}
+          onOpenEventInbox={() => setIsEventInboxOpen(true)}
+          onSignOut={auth.signOut}
+          onSavePostToNotes={handleSaveNotomediaPostToNotes}
+        />
+      ) : (
+        /* Responsive Shell: Left Collapsible Sidebar (Tablet/Desktop) + Mobile Bottom Nav */
+        <Navigation
+          activeTab={activeTab}
+          onTabChange={handleTabSelect}
+          activeOverlay={isAdminOpen ? 'admin' : isSettingsOpen ? 'settings' : null}
+          enabledModules={enabledModules}
+          theme={storage.preferences.theme}
+          onToggleTheme={storage.toggleTheme}
+          onSetTheme={storage.setTheme}
+          onOpenSettings={() => {
+            setIsAdminOpen(false);
+            setIsSettingsOpen(true);
+          }}
+          onOpenAdminPanel={() => {
+            setIsSettingsOpen(false);
+            setIsAdminOpen(true);
+          }}
+          onOpenUpdateLogs={() => setIsUpdateLogsOpen(true)}
+          onOpenEventInbox={() => setIsEventInboxOpen(true)}
+          unreadEventCount={calendarReminders.unreadCount}
+          isPrimaryAdmin={auth.isPrimaryAdmin}
+          language={currentLanguage}
+          user={auth.user}
+          onSignOut={auth.signOut}
+          isSidebarCollapsed={isSidebarCollapsed}
+          onToggleSidebar={() => setManualSidebarCollapsed(!isSidebarCollapsed)}
+          onBrandClick={() => switchDimension('notomedia')}
+          homeTab={firstActiveTab}
+        >
         {/* Main Content Area - Centered max-w-7xl container */}
         <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 pb-28 sm:pb-32 md:pb-12 min-w-0">
           {/* Verification / Auth Alert Banner */}
@@ -482,6 +562,7 @@ export default function App() {
           </div>
         </footer>
       </Navigation>
+      )}
 
       {/* Public Update Logs & Roadmap Modal with Interactive Likes */}
       <UpdateLogsModal
@@ -509,6 +590,7 @@ export default function App() {
         onSelectItem={(item) => {
           calendarReminders.markAsRead(item.id);
           setIsEventInboxOpen(false);
+          setActiveDimension('notomee');
           handleTabSelect('calendar');
         }}
         onMarkAllAsRead={calendarReminders.markAllAsRead}

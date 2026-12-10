@@ -11,6 +11,8 @@ interface BrandLogoProps {
   compact?: boolean;
   className?: string;
   animatePulse?: boolean;
+  brandName?: string;
+  subtitleText?: string;
 }
 
 export const BrandLogo: React.FC<BrandLogoProps> = ({
@@ -19,6 +21,8 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   compact = false,
   className = '',
   animatePulse = false,
+  brandName = 'Notomee',
+  subtitleText = 'Ruang Pribadi',
 }) => {
   // Dimensions and styling based on size variant
   const emblemSizes = {
@@ -66,7 +70,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
         </span>
       </div>
 
-      {/* Wordmark Notomee */}
+      {/* Wordmark */}
       {!compact && (
         <div
           className="flex flex-col select-none pointer-events-none"
@@ -80,14 +84,14 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
               letterSpacing: '-0.02em',
             }}
           >
-            Notomee
+            {brandName}
           </span>
           {showSubtitle && (
             <span
-              className="text-xs tracking-[0.18em] font-semibold uppercase text-[#7B6F63] dark:text-[#9F9184] mt-1 select-none pointer-events-none"
+              className="text-[10px] sm:text-[11px] tracking-[0.12em] font-semibold uppercase text-[#7B6F63] dark:text-[#9F9184] mt-0.5 select-none pointer-events-none leading-none"
               style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
             >
-              Ruang Pribadi
+              {subtitleText}
             </span>
           )}
         </div>

@@ -240,3 +240,46 @@ export interface MusicTrack {
   createdAt: string;
   updatedAt: string;
 }
+
+// --- NOTOMEDIA SOCIAL PORTAL TYPES ---
+export type AppDimension = 'notomee' | 'notomedia';
+
+export type SocialPostType = 'photo' | 'note';
+
+export type SocialNoteTag = 'Catatan' | 'Kutipan' | 'Momen' | 'Ulasan';
+
+export interface SocialProfile {
+  id: string; // auth.users UUID
+  username: string;
+  displayName: string;
+  avatarUrl?: string;
+  bio: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SocialComment {
+  id: string;
+  postId: string;
+  userId: string;
+  content: string;
+  createdAt: string;
+  author?: SocialProfile;
+}
+
+export interface SocialPost {
+  id: string;
+  userId: string;
+  postType: SocialPostType;
+  content: string;
+  imageUrl?: string;
+  imagePath?: string;
+  noteTag?: SocialNoteTag;
+  createdAt: string;
+  updatedAt: string;
+  author: SocialProfile;
+  likesCount: number;
+  likedByMe: boolean;
+  comments: SocialComment[];
+}
+
