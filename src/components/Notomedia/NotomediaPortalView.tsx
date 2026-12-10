@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import {
   Feather,
   Search,
@@ -15,15 +15,23 @@ import {
   Plus,
   CheckCircle2,
   AlertCircle,
+  Bell,
 } from 'lucide-react';
 import { AppUser } from '../../hooks/useAuth';
-import { NotomediaInboxItem, SocialNoteTag, SocialPost, SocialProfile } from '../../types';
+import {
+  NotomediaInboxItem,
+  SocialNoteTag,
+  SocialPost,
+  SocialPostType,
+  SocialProfile,
+} from '../../types';
 import { BrandLogo } from '../Brand/BrandLogo';
-import { useNotomedia } from '../../hooks/useNotomedia';
+import { parseReplyMarker, useNotomedia } from '../../hooks/useNotomedia';
 import { PostCard } from './PostCard';
 import { PostComposerModal } from './PostComposerModal';
 import { SocialProfileView } from './SocialProfileView';
 import { NotomediaInboxView } from './NotomediaInboxView';
+import { CommentBottomSheetModal } from './CommentBottomSheetModal';
 
 interface NotomediaPortalViewProps {
   user: AppUser | null;
@@ -31,7 +39,45 @@ interface NotomediaPortalViewProps {
   onSavePostToNotes: (post: SocialPost) => void;
 }
 
+interface PortalToast {
+  id: number;
+  type: 'success' | 'error' | 'inbox';
+  message: string;
+  subtitle?: string;
+  actionTab?: 'inbox';
+}
+
 const EDITORIAL_TAGS: SocialNoteTag[] = ['Catatan', 'Kutipan', 'Momen', 'Ulasan'];
+
+function formatInboxSummaryToast(items: NotomediaInboxItem[]): {
+  message: string;
+  subtitle: string;
+} {
+  let comments = 0;
+  let replies = 0;
+  let likes = 0;
+
+  items.forEach((item) => {
+    if (item.kind === 'social_comment') comments += 1;
+    else if (item.kind === 'social_reply') replies += 1;
+    else if (item.kind === 'social_like') likes += 1;
+  });
+
+  const parts: string[] = [];
+  if (comments > 0) parts.push(`${comments} komentar`);
+  if (replies > 0) parts.push(`${replies} balasan`);
+  if (likes > 0) parts.push(`${likes} apresiasi`);
+
+  const message =
+    parts.length > 0
+      ? `${parts.join(', ')} baru di Inbox`
+      : `${items.length} pemberitahuan baru di Inbox`;
+
+  return {
+    message,
+    subtitle: 'Ketuk untuk buka Inbox',
+  };
+}
 
 export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   user,
@@ -43,37 +89,127 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   const [portalTab, setPortalTab] = useState<'feed' | 'inbox' | 'profile'>('feed');
   const [composerOpen, setComposerOpen] = useState(false);
 
+  // Active post whose Instagram-style Comment Bottom Sheet is open
+  const [activeCommentPostId, setActiveCommentPostId] = useState<string | null>(null);
+
   // Member profile drill-down when clicking another member's name/avatar
   const [viewedProfile, setViewedProfile] = useState<SocialProfile | null>(null);
   const [viewedPosts, setViewedPosts] = useState<SocialPost[]>([]);
   const [loadingMemberProfile, setLoadingMemberProfile] = useState(false);
 
-  // Jump-to-post highlight & auto-expanded comments when navigating from Inbox
+  // Jump-to-post highlight when navigating from Inbox
   const [highlightedPostId, setHighlightedPostId] = useState<string | null>(null);
-  const [expandCommentsState, setExpandCommentsState] = useState<{
-    postId: string;
-    token: number;
-  } | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
 
-  const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  // Top-right floating toast state
+  const [toast, setToast] = useState<PortalToast | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const notifiedInboxIdsRef = useRef<Set<string>>(new Set());
+  const lastFocusSyncRef = useRef<number>(0);
 
+  const showToast = useCallback(
+    (
+      type: PortalToast['type'],
+      message: string,
+      options?: { subtitle?: string; actionTab?: 'inbox'; durationMs?: number }
+    ) => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      const nextToast: PortalToast = {
+        id: Date.now(),
+        type,
+        message,
+        subtitle: options?.subtitle,
+        actionTab: options?.actionTab,
+      };
+      setToast(nextToast);
+
+      const duration = options?.durationMs ?? (type === 'inbox' ? 4800 : 3200);
+      toastTimerRef.current = window.setTimeout(() => {
+        setToast((prev) => (prev?.id === nextToast.id ? null : prev));
+      }, duration);
+    },
+    []
+  );
+
+  // Seed session-toasted Inbox IDs when user changes
   useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 3000);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
+    notifiedInboxIdsRef.current = new Set();
+    if (!user?.id) return;
+    try {
+      const raw = sessionStorage.getItem(`notomedia_inbox_toasted_${user.id}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          parsed.forEach((id) => {
+            if (typeof id === 'string') notifiedInboxIdsRef.current.add(id);
+          });
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [user?.id]);
+
+  // Detect newly arrived unread social notifications in Inbox & surface clickable top-right toast
+  useEffect(() => {
+    if (!user?.id || notomedia.loadingInbox) return;
+
+    const unreadSocial = notomedia.inboxItems.filter(
+      (item) => !item.isRead && item.category === 'activity'
+    );
+    if (unreadSocial.length === 0) return;
+
+    const freshItems = unreadSocial.filter((item) => !notifiedInboxIdsRef.current.has(item.id));
+    if (freshItems.length === 0) return;
+
+    freshItems.forEach((item) => notifiedInboxIdsRef.current.add(item.id));
+    try {
+      const serialized = JSON.stringify(Array.from(notifiedInboxIdsRef.current).slice(-300));
+      sessionStorage.setItem(`notomedia_inbox_toasted_${user.id}`, serialized);
+    } catch {
+      // ignore storage errors
+    }
+
+    // Avoid firing toast if user is already reading Inbox tab
+    if (portalTab === 'inbox') return;
+
+    const summary = formatInboxSummaryToast(freshItems);
+    showToast('inbox', summary.message, {
+      subtitle: summary.subtitle,
+      actionTab: 'inbox',
+      durationMs: 4800,
+    });
+  }, [notomedia.inboxItems, notomedia.loadingInbox, portalTab, showToast, user?.id]);
+
+  // Refresh Inbox silently when browser tab regains focus (throttled to >= 20s)
+  useEffect(() => {
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now - lastFocusSyncRef.current < 20000) return;
+      lastFocusSyncRef.current = now;
+      void notomedia.refreshInbox();
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    return () => {
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+    };
+  }, [notomedia]);
 
   useEffect(() => {
     return () => {
       if (highlightTimerRef.current !== null) {
         window.clearTimeout(highlightTimerRef.current);
       }
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
     };
-  }, []);
-
-  const showToast = useCallback((type: 'success' | 'error', message: string) => {
-    setToast({ type, message });
   }, []);
 
   const handleSelectAuthor = useCallback(
@@ -124,12 +260,6 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  const handleBackToFeed = () => {
-    setViewedProfile(null);
-    setPortalTab('feed');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
   const handleSaveToNotes = (post: SocialPost) => {
     onSavePostToNotes(post);
     showToast('success', 'Tersimpan ke Catatan');
@@ -141,6 +271,24 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
       setViewedProfile(null);
       setPortalTab('feed');
     }
+  };
+
+  const handleCreatePostWithToast = async (input: {
+    postType: SocialPostType;
+    content: string;
+    noteTag?: SocialNoteTag;
+    imageFile?: File | null;
+  }) => {
+    const res = await notomedia.createPost(input);
+    if (res.success) {
+      showToast(
+        'success',
+        input.postType === 'photo' ? 'Foto berhasil diterbitkan' : 'Catatan berhasil diterbitkan'
+      );
+    } else if (res.error) {
+      showToast('error', res.error);
+    }
+    return res;
   };
 
   const handleSelectInboxItem = useCallback(
@@ -165,7 +313,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
       setHighlightedPostId(item.postId);
 
       if (item.kind === 'social_comment' || item.kind === 'social_reply') {
-        setExpandCommentsState({ postId: item.postId, token: Date.now() });
+        setActiveCommentPostId(item.postId);
       }
 
       if (highlightTimerRef.current !== null) {
@@ -201,6 +349,9 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     const res = await notomedia.deletePost(post);
     if (res.success) {
       setViewedPosts((prev) => prev.filter((p) => p.id !== post.id));
+      if (activeCommentPostId === post.id) {
+        setActiveCommentPostId(null);
+      }
       showToast('success', 'Postingan dihapus');
     } else if (res.error) {
       showToast('error', res.error);
@@ -238,6 +389,10 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
             : p
         )
       );
+      const isReply = Boolean(parseReplyMarker(content).parentId);
+      showToast('success', isReply ? 'Balasan terkirim' : 'Komentar terkirim');
+    } else if (res.error) {
+      showToast('error', res.error);
     }
     return res;
   };
@@ -252,9 +407,21 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
             : p
         )
       );
+      showToast('success', 'Komentar dihapus');
+    } else if (res.error) {
+      showToast('error', res.error);
     }
     return res;
   };
+
+  const activeCommentPost = useMemo(() => {
+    if (!activeCommentPostId) return null;
+    return (
+      notomedia.posts.find((p) => p.id === activeCommentPostId) ||
+      viewedPosts.find((p) => p.id === activeCommentPostId) ||
+      null
+    );
+  }, [activeCommentPostId, notomedia.posts, viewedPosts]);
 
   const isViewingOwnProfile =
     portalTab === 'profile' && (!viewedProfile || (user && viewedProfile.id === user.id));
@@ -501,16 +668,9 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                     key={post.id}
                     post={post}
                     currentUserId={user?.id}
-                    isAuthorAdmin={notomedia.isAuthorAdmin}
                     isHighlighted={highlightedPostId === post.id}
-                    expandCommentsToken={
-                      expandCommentsState?.postId === post.id
-                        ? expandCommentsState.token
-                        : undefined
-                    }
                     onToggleLike={notomedia.toggleLike}
-                    onAddComment={notomedia.addComment}
-                    onDeleteComment={notomedia.deleteComment}
+                    onOpenComments={(target) => setActiveCommentPostId(target.id)}
                     onDeletePost={handleDeletePostWithToast}
                     onSaveToNotes={handleSaveToNotes}
                     onSelectAuthor={handleSelectAuthor}
@@ -538,7 +698,6 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
             items={notomedia.inboxItems}
             unreadCount={notomedia.unreadInboxCount}
             loading={notomedia.loadingInbox}
-            isAuthorAdmin={notomedia.isAuthorAdmin}
             onRefresh={() => void notomedia.refreshInbox()}
             onMarkAllRead={notomedia.markAllInboxRead}
             onSelectItem={(item) => void handleSelectInboxItem(item)}
@@ -551,16 +710,13 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
             currentUserId={user?.id}
             loading={loadingMemberProfile}
             isAuthorAdmin={notomedia.isAuthorAdmin}
-            onBackToFeed={handleBackToFeed}
             onUpdateProfile={handleUpdateProfileWithToast}
             onToggleLike={handleToggleLike}
-            onAddComment={handleAddComment}
-            onDeleteComment={handleDeleteComment}
+            onOpenComments={(target) => setActiveCommentPostId(target.id)}
             onDeletePost={handleDeletePostWithToast}
             onSaveToNotes={handleSaveToNotes}
             onSelectAuthor={handleSelectAuthor}
             onSelectTag={handleTagFilterClick}
-            onOpenComposer={() => setComposerOpen(true)}
           />
         ) : (
           <div className="bg-[#FFFDF9] border border-[#E0D7CB] rounded-[2px] p-10 text-center text-sm text-[#7B6F63]">
@@ -631,29 +787,68 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         </nav>
       </div>
 
+      {/* Instagram-style Comment Bottom Sheet / Centered Modal */}
+      <CommentBottomSheetModal
+        post={activeCommentPost}
+        isOpen={Boolean(activeCommentPost)}
+        currentUserId={user?.id}
+        onClose={() => setActiveCommentPostId(null)}
+        onAddComment={handleAddComment}
+        onDeleteComment={handleDeleteComment}
+        onSelectAuthor={handleSelectAuthor}
+      />
+
       {/* Post Composer Modal */}
       <PostComposerModal
         isOpen={composerOpen}
         onClose={() => setComposerOpen(false)}
-        onCreatePost={notomedia.createPost}
+        onCreatePost={handleCreatePostWithToast}
       />
 
-      {/* Non-blocking Feedback Toast */}
+      {/* Top-Right Floating Feedback Toast (Actions + Clickable Inbox Summary) */}
       {toast && (
         <div
           role="status"
-          className={`fixed top-20 right-4 sm:right-6 z-50 px-4 py-3 rounded-[2px] border shadow-lg flex items-center gap-2.5 text-sm font-medium animate-in fade-in duration-150 ${
-            toast.type === 'success'
-              ? 'bg-[#FFFDF9] border-[#5B7A58] text-[#2B241E]'
-              : 'bg-rose-50 border-rose-300 text-rose-800'
+          onClick={() => {
+            if (toast.actionTab === 'inbox') {
+              setToast(null);
+              handleInboxTabClick();
+            }
+          }}
+          className={`fixed top-20 right-4 sm:right-6 z-50 max-w-[calc(100vw-2rem)] sm:max-w-sm px-4 py-3 rounded-[2px] border shadow-lg flex items-start gap-2.5 text-sm font-medium animate-in fade-in duration-150 ${
+            toast.type === 'error'
+              ? 'bg-rose-50 border-rose-300 text-rose-800'
+              : toast.type === 'inbox'
+              ? 'bg-[#FFFDF9] border-[#C85A32] text-[#2B241E] cursor-pointer hover:bg-[#FAF7F2]'
+              : 'bg-[#FFFDF9] border-[#5B7A58] text-[#2B241E]'
           }`}
         >
           {toast.type === 'success' ? (
-            <CheckCircle2 className="w-4 h-4 text-[#5B7A58] shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-[#5B7A58] shrink-0 mt-0.5" />
+          ) : toast.type === 'inbox' ? (
+            <Bell className="w-4 h-4 text-[#C85A32] shrink-0 mt-0.5" />
           ) : (
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
           )}
-          <span>{toast.message}</span>
+
+          <div className="min-w-0 flex-1">
+            <p className="leading-snug">{toast.message}</p>
+            {toast.subtitle && (
+              <p className="text-xs font-mono text-[#C85A32] mt-0.5">{toast.subtitle}</p>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setToast(null);
+            }}
+            aria-label="Tutup notifikasi"
+            className="p-0.5 -mr-1 text-[#8F8275] hover:text-[#2B241E] cursor-pointer shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
     </div>

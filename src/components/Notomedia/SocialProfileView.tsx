@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useRef, useEffect } from 'react';
-import { ArrowLeft, Edit3, Camera, Loader2, Feather } from 'lucide-react';
+import { Edit3, Camera, Loader2 } from 'lucide-react';
 import { SocialNoteTag, SocialPost, SocialProfile } from '../../types';
 import { AdaptiveModalShell } from '../Common/AdaptiveModalShell';
 import {
@@ -22,7 +22,6 @@ interface SocialProfileViewProps {
   currentUserId?: string;
   loading?: boolean;
   isAuthorAdmin: (userId?: string | null, username?: string | null) => boolean;
-  onBackToFeed: () => void;
   onUpdateProfile: (input: {
     displayName: string;
     username: string;
@@ -30,13 +29,11 @@ interface SocialProfileViewProps {
     avatarFile?: File | null;
   }) => Promise<{ success: boolean; profile?: SocialProfile; error?: string }>;
   onToggleLike: (postId: string) => void;
-  onAddComment: (postId: string, content: string) => Promise<{ success: boolean; error?: string }>;
-  onDeleteComment: (commentId: string, postId: string) => Promise<{ success: boolean; error?: string }>;
+  onOpenComments: (post: SocialPost) => void;
   onDeletePost: (post: SocialPost) => Promise<{ success: boolean; error?: string }>;
   onSaveToNotes: (post: SocialPost) => void;
   onSelectAuthor: (userId: string) => void;
   onSelectTag?: (tag: SocialNoteTag) => void;
-  onOpenComposer?: () => void;
 }
 
 export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
@@ -46,16 +43,13 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
   currentUserId,
   loading = false,
   isAuthorAdmin,
-  onBackToFeed,
   onUpdateProfile,
   onToggleLike,
-  onAddComment,
-  onDeleteComment,
+  onOpenComments,
   onDeletePost,
   onSaveToNotes,
   onSelectAuthor,
   onSelectTag,
-  onOpenComposer,
 }) => {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [displayName, setDisplayName] = useState(profile.displayName);
@@ -81,6 +75,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
 
   const totalAppreciation = posts.reduce((acc, p) => acc + p.likesCount, 0);
   const initials = (profile.displayName || profile.username || 'N').charAt(0).toUpperCase();
+  const profileIsPrimaryAdmin = isAuthorAdmin(profile.id, profile.username);
 
   const openEditModal = () => {
     setDisplayName(profile.displayName);
@@ -160,30 +155,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Return Bar */}
-      <div className="flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={onBackToFeed}
-          className="min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#D9CEBF] bg-[#FFFDF9] hover:border-[#C85A32]/60 text-sm font-medium text-[#2B241E] inline-flex items-center gap-2 transition-colors cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4 text-[#C85A32]" />
-          <span>Kembali ke Feed</span>
-        </button>
-
-        {isOwnProfile && onOpenComposer && (
-          <button
-            type="button"
-            onClick={onOpenComposer}
-            className="min-h-[44px] px-4 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
-          >
-            <Feather className="w-4 h-4" />
-            <span>Buat Postingan</span>
-          </button>
-        )}
-      </div>
-
-      {/* Editorial Profile Header Card */}
+      {/* Editorial Profile Header Card (Seamless without extra Back / Add buttons) */}
       <section className="bg-[#FFFDF9] border border-[#E0D7CB] rounded-[2px] p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="flex items-start gap-4 min-w-0">
@@ -192,6 +164,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                 <img
                   src={profile.avatarUrl}
                   alt={profile.displayName}
+                  referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                 />
               ) : (
@@ -201,15 +174,17 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
 
             <div className="min-w-0 space-y-1.5">
               <div>
-                <div className="flex items-center gap-1.5 min-w-0">
+                <div className="flex items-center gap-1 min-w-0 flex-wrap">
                   <h2 className="text-xl sm:text-2xl font-bold text-[#2B241E] truncate">
                     {profile.displayName}
                   </h2>
-                  <StatusEmblemBadge
-                    variant={isAuthorAdmin(profile.id, profile.username) ? 'admin' : 'verified'}
-                    size="sm"
-                    forceWarmPaper
-                  />
+                  {/* Profile-only Status Emblems: Primary Admin shows BOTH verified + admin badges */}
+                  <div className="inline-flex items-center gap-0.5 shrink-0">
+                    <StatusEmblemBadge variant="verified" size="sm" forceWarmPaper />
+                    {profileIsPrimaryAdmin && (
+                      <StatusEmblemBadge variant="admin" size="sm" forceWarmPaper />
+                    )}
+                  </div>
                 </div>
                 <p className="font-mono text-sm text-[#7B6F63]">@{profile.username}</p>
               </div>
@@ -264,22 +239,12 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
             Memuat publikasi anggota...
           </div>
         ) : posts.length === 0 ? (
-          <div className="bg-[#FFFDF9] border border-[#E0D7CB] rounded-[2px] p-10 text-center space-y-3">
+          <div className="bg-[#FFFDF9] border border-[#E0D7CB] rounded-[2px] p-10 text-center">
             <p className="text-sm text-[#7B6F63]">
               {isOwnProfile
                 ? 'Kamu belum menerbitkan foto atau catatan di Notomedia.'
                 : 'Anggota ini belum memiliki postingan.'}
             </p>
-            {isOwnProfile && onOpenComposer && (
-              <button
-                type="button"
-                onClick={onOpenComposer}
-                className="min-h-[44px] px-4 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
-              >
-                <Feather className="w-4 h-4" />
-                <span>Buat Postingan Pertama</span>
-              </button>
-            )}
           </div>
         ) : (
           <div className="space-y-4">
@@ -288,10 +253,8 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                 key={post.id}
                 post={post}
                 currentUserId={currentUserId}
-                isAuthorAdmin={isAuthorAdmin}
                 onToggleLike={onToggleLike}
-                onAddComment={onAddComment}
-                onDeleteComment={onDeleteComment}
+                onOpenComments={onOpenComments}
                 onDeletePost={onDeletePost}
                 onSaveToNotes={onSaveToNotes}
                 onSelectAuthor={onSelectAuthor}
@@ -321,6 +284,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                 <img
                   src={avatarPreview || profile.avatarUrl}
                   alt="Pratinjau foto profil"
+                  referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                 />
               ) : (

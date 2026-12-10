@@ -18,13 +18,11 @@ import {
 import { NotomediaInboxItem } from '../../types';
 import { formatRelativeTimeId } from '../../hooks/useNotomedia';
 import { isSafeImageUrl } from '../../lib/imageCompression';
-import { StatusEmblemBadge } from '../Common/StatusEmblemBadge';
 
 interface NotomediaInboxViewProps {
   items: NotomediaInboxItem[];
   unreadCount: number;
   loading?: boolean;
-  isAuthorAdmin: (userId?: string | null, username?: string | null) => boolean;
   onRefresh: () => void;
   onMarkAllRead: () => void;
   onSelectItem: (item: NotomediaInboxItem) => void;
@@ -36,7 +34,6 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
   items,
   unreadCount,
   loading = false,
-  isAuthorAdmin,
   onRefresh,
   onMarkAllRead,
   onSelectItem,
@@ -196,7 +193,6 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
           {filteredItems.map((item) => {
             const isSocial = item.category === 'activity';
             const actor = item.actorProfile;
-            const actorIsAdmin = actor ? isAuthorAdmin(actor.id, actor.username) : false;
 
             return (
               <div
@@ -252,11 +248,6 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
                         <span className="font-bold text-[#2B241E] truncate max-w-[180px]">
                           {actor.displayName}
                         </span>
-                        <StatusEmblemBadge
-                          variant={actorIsAdmin ? 'admin' : 'verified'}
-                          size="xs"
-                          forceWarmPaper
-                        />
                         <span className="text-[#594E44]">{renderActionPhrase(item)}</span>
                       </>
                     ) : (
