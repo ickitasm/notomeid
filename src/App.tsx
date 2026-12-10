@@ -21,7 +21,6 @@ import { AccessDeniedView } from './components/Auth/AccessDeniedView';
 import { AdminDashboardView } from './components/Admin/AdminDashboardView';
 import { UpdateLogsModal } from './components/UpdateLogs/UpdateLogsModal';
 import { useUpdateLogs } from './hooks/useUpdateLogs';
-import { getUpcomingAlerts } from './lib/notifications';
 import { translations, Language } from './lib/translations';
 import { ChristmasSnowEffect } from './components/ChristmasSnowEffect';
 import { useMaintenance } from './hooks/useMaintenance';
@@ -126,17 +125,6 @@ export default function App() {
     }
   }, [auth.notice, auth.clearNotice]);
 
-  // Compute upcoming alerts within 0-7 days window across all pillars (this week)
-  const upcomingAlerts = useMemo(() => {
-    return getUpcomingAlerts(
-      storage.mediaItems,
-      storage.medicalRecords,
-      storage.pets,
-      storage.calendarEvents,
-      7
-    );
-  }, [storage.mediaItems, storage.medicalRecords, storage.pets, storage.calendarEvents]);
-
   // If user is not authenticated, render Google Invite-Only Login Screen
   if (!auth.user) {
     return (
@@ -240,7 +228,6 @@ export default function App() {
         language={currentLanguage}
         user={auth.user}
         onSignOut={auth.signOut}
-        alerts={upcomingAlerts}
         isSidebarCollapsed={isSidebarCollapsed}
         onToggleSidebar={() => setManualSidebarCollapsed(!isSidebarCollapsed)}
         homeTab={firstActiveTab}

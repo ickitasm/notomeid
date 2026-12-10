@@ -121,6 +121,8 @@ export function useAuth() {
   }, []);
 
   const [isWhitelisted, setIsWhitelisted] = useState<boolean | null>(null);
+  const isWhitelistedRef = useRef<boolean | null>(null);
+  const verifiedSessionKeyRef = useRef<string | null>(null);
   const [checkingWhitelist, setCheckingWhitelist] = useState<boolean>(() =>
     Boolean(user && user.provider !== 'guest' && isSupabaseConfigured)
   );
@@ -138,6 +140,11 @@ export function useAuth() {
     return false;
   });
   const lastLoginUpdatedKeyRef = useRef<string | null>(null);
+
+  const updateWhitelistStatus = useCallback((allowed: boolean | null) => {
+    isWhitelistedRef.current = allowed;
+    setIsWhitelisted(allowed);
+  }, []);
 
   // Fetch invited users from Supabase for Primary Admin
   const fetchInvitedUsers = useCallback(async () => {
@@ -190,27 +197,34 @@ export function useAuth() {
   // Check Whitelist status, primary_admin role, and update last_login_at when user changes
   useEffect(() => {
     if (!user) {
-      setIsWhitelisted(null);
+      verifiedSessionKeyRef.current = null;
+      updateWhitelistStatus(null);
       setIsPrimaryAdmin(false);
       setCheckingWhitelist(false);
       lastLoginUpdatedKeyRef.current = null;
       return;
     }
 
+    const cleanEmail = user.email.toLowerCase().trim();
+    const loginSessionKey = `${user.id}:${cleanEmail}`;
+
     // Guest preview mode
     if (user.provider === 'guest') {
-      setIsWhitelisted(true);
+      verifiedSessionKeyRef.current = loginSessionKey;
+      updateWhitelistStatus(true);
       setIsPrimaryAdmin(false);
       setCheckingWhitelist(false);
       return;
     }
 
-    const cleanEmail = user.email.toLowerCase().trim();
-    const loginSessionKey = `${user.id}:${cleanEmail}`;
-
     if (isSupabaseConfigured && supabase) {
       let isCancelled = false;
-      setCheckingWhitelist(true);
+      const needsBlockingCheck =
+        verifiedSessionKeyRef.current !== loginSessionKey || isWhitelistedRef.current === null;
+
+      if (needsBlockingCheck) {
+        setCheckingWhitelist(true);
+      }
 
       (async () => {
         try {
@@ -224,16 +238,24 @@ export function useAuth() {
           if (isCancelled) return;
 
           if (dbError) {
-            console.warn('Whitelist query note (fallback to local cache):', dbError.message);
+            console.warn('Whitelist query note (silent fallback):', dbError.message);
+            if (!needsBlockingCheck && isWhitelistedRef.current === true) {
+              return;
+            }
             const local = loadLocalInvitedUsers();
             const found = local.find(
               (u) => u.email.toLowerCase().trim() === cleanEmail && u.status === 'active'
             );
-            setIsWhitelisted(Boolean(found));
+            const allowed = Boolean(found);
+            if (allowed) {
+              verifiedSessionKeyRef.current = loginSessionKey;
+            }
+            updateWhitelistStatus(allowed);
             setIsPrimaryAdmin(Boolean(found && found.role === 'primary_admin'));
           } else if (data) {
             const adminFromDb = data.role === 'primary_admin';
-            setIsWhitelisted(true);
+            verifiedSessionKeyRef.current = loginSessionKey;
+            updateWhitelistStatus(true);
             setIsPrimaryAdmin(adminFromDb);
 
             if (lastLoginUpdatedKeyRef.current !== loginSessionKey) {
@@ -261,16 +283,24 @@ export function useAuth() {
               fetchInvitedUsers();
             }
           } else {
-            setIsWhitelisted(false);
+            verifiedSessionKeyRef.current = null;
+            updateWhitelistStatus(false);
             setIsPrimaryAdmin(false);
           }
         } catch {
           if (isCancelled) return;
+          if (!needsBlockingCheck && isWhitelistedRef.current === true) {
+            return;
+          }
           const local = loadLocalInvitedUsers();
           const found = local.find(
             (u) => u.email.toLowerCase().trim() === cleanEmail && u.status === 'active'
           );
-          setIsWhitelisted(Boolean(found));
+          const allowed = Boolean(found);
+          if (allowed) {
+            verifiedSessionKeyRef.current = loginSessionKey;
+          }
+          updateWhitelistStatus(allowed);
           setIsPrimaryAdmin(Boolean(found && found.role === 'primary_admin'));
         } finally {
           if (!isCancelled) {
@@ -288,7 +318,11 @@ export function useAuth() {
         (u) => u.email.toLowerCase().trim() === cleanEmail && u.status === 'active'
       );
       const isAdminLocal = found ? found.role === 'primary_admin' : checkIsAdmin(cleanEmail);
-      setIsWhitelisted(Boolean(found) || checkIsAdmin(cleanEmail));
+      const allowedLocal = Boolean(found) || checkIsAdmin(cleanEmail);
+      if (allowedLocal) {
+        verifiedSessionKeyRef.current = loginSessionKey;
+      }
+      updateWhitelistStatus(allowedLocal);
       setIsPrimaryAdmin(isAdminLocal);
 
       if (found && lastLoginUpdatedKeyRef.current !== loginSessionKey) {
@@ -303,7 +337,7 @@ export function useAuth() {
 
       setCheckingWhitelist(false);
     }
-  }, [user, fetchInvitedUsers]);
+  }, [user, fetchInvitedUsers, updateWhitelistStatus]);
 
   // Sync Supabase Auth state if configured
   useEffect(() => {
@@ -312,43 +346,75 @@ export function useAuth() {
       return;
     }
 
+    const toAppUser = (u: {
+      id: string;
+      email?: string;
+      user_metadata?: Record<string, any>;
+      app_metadata?: Record<string, any>;
+      created_at?: string;
+    }): AppUser => ({
+      id: u.id,
+      email: u.email || '',
+      fullName: u.user_metadata?.full_name || u.user_metadata?.name || u.email?.split('@')[0],
+      avatarUrl: u.user_metadata?.avatar_url || u.user_metadata?.picture,
+      provider: (u.app_metadata?.provider as 'google' | 'email') || 'google',
+      createdAt: u.created_at,
+    });
+
+    const isSameAppUser = (a: AppUser | null, b: AppUser): boolean =>
+      Boolean(
+        a &&
+          a.id === b.id &&
+          a.email.toLowerCase() === b.email.toLowerCase() &&
+          a.fullName === b.fullName &&
+          a.avatarUrl === b.avatarUrl &&
+          a.provider === b.provider
+      );
+
     // Check active session from Supabase
     supabase.auth.getSession().then(({ data: { session }, error: sessionError }) => {
       if (sessionError) {
         console.warn('Supabase getSession error:', sessionError);
       }
       if (session?.user) {
-        const u = session.user;
-        const appUser: AppUser = {
-          id: u.id,
-          email: u.email || '',
-          fullName: u.user_metadata?.full_name || u.user_metadata?.name || u.email?.split('@')[0],
-          avatarUrl: u.user_metadata?.avatar_url || u.user_metadata?.picture,
-          provider: (u.app_metadata?.provider as 'google' | 'email') || 'google',
-          createdAt: u.created_at,
-        };
-        setUser(appUser);
-        localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(appUser));
+        const nextUser = toAppUser(session.user);
+        setUser((prev) => {
+          if (isSameAppUser(prev, nextUser)) return prev;
+          localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(nextUser));
+          return nextUser;
+        });
       }
       setLoading(false);
     });
 
-    // Listen to auth events (login, logout, token refresh)
+    // Listen to auth events (login, logout, background token refresh)
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (session?.user) {
-        const u = session.user;
-        const appUser: AppUser = {
-          id: u.id,
-          email: u.email || '',
-          fullName: u.user_metadata?.full_name || u.user_metadata?.name || u.email?.split('@')[0],
-          avatarUrl: u.user_metadata?.avatar_url || u.user_metadata?.picture,
-          provider: (u.app_metadata?.provider as 'google' | 'email') || 'google',
-          createdAt: u.created_at,
-        };
-        setUser(appUser);
-        localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(appUser));
+        const nextUser = toAppUser(session.user);
+
+        // Silent background revalidation on TOKEN_REFRESHED when user is already loaded
+        if (event === 'TOKEN_REFRESHED') {
+          setUser((prev) => {
+            if (!prev) {
+              localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(nextUser));
+              return nextUser;
+            }
+            if (isSameAppUser(prev, nextUser)) {
+              return prev;
+            }
+            localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(nextUser));
+            return nextUser;
+          });
+          return;
+        }
+
+        setUser((prev) => {
+          if (isSameAppUser(prev, nextUser)) return prev;
+          localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(nextUser));
+          return nextUser;
+        });
 
         // Detect if coming from email confirmation hash
         const currentHash = window.location.hash || '';
@@ -372,8 +438,10 @@ export function useAuth() {
             // ignore
           }
         }
-      } else {
+      } else if (event === 'SIGNED_OUT' || event === 'INITIAL_SESSION') {
         // If logged in as guest locally, don't clear unless explicitly signed out
+        verifiedSessionKeyRef.current = null;
+        isWhitelistedRef.current = null;
         setUser((prev) => {
           if (prev?.provider === 'guest') return prev;
           localStorage.removeItem(LOCAL_AUTH_KEY);
@@ -386,7 +454,7 @@ export function useAuth() {
     return () => {
       subscription.unsubscribe();
     };
-  }, []);
+  }, [updateWhitelistStatus]);
 
   // 1. One-Click Sign In with Google
   const signInWithGoogle = useCallback(async () => {
@@ -666,15 +734,17 @@ export function useAuth() {
 
   // 8. Sign Out
   const signOut = useCallback(async () => {
+    verifiedSessionKeyRef.current = null;
+    updateWhitelistStatus(null);
     setUser(null);
-    setIsWhitelisted(null);
     setIsPrimaryAdmin(false);
+    setCheckingWhitelist(false);
     lastLoginUpdatedKeyRef.current = null;
     localStorage.removeItem(LOCAL_AUTH_KEY);
     if (isSupabaseConfigured && supabase) {
       await supabase.auth.signOut();
     }
-  }, []);
+  }, [updateWhitelistStatus]);
 
   return {
     user,

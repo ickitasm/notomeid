@@ -18,19 +18,15 @@ import {
   ExternalLink,
   Sparkles,
   Mail,
-  Send,
   AlertTriangle,
   CheckCircle2,
   RefreshCw,
   ShieldAlert,
   Download,
-  FileSpreadsheet,
-  Activity,
-  Layers,
   Radio,
-  Clock,
   UserX,
   UserCheck,
+  X,
 } from 'lucide-react';
 import { InvitedUser } from '../../types';
 import { Language } from '../../lib/translations';
@@ -39,7 +35,6 @@ import {
   notifyMemberInvited,
   notifyMemberRemoved,
   getInviteEmailContent,
-  buildMailtoUrl,
   openNativeGmailApp,
 } from '../../lib/memberNotifications';
 
@@ -83,13 +78,21 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [newEmail, setNewEmail] = useState('');
   const [newName, setNewName] = useState('');
   const [newNotes, setNewNotes] = useState('');
-  const [autoNotifyGmail, setAutoNotifyGmail] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Feedback states
   const [copiedInviteId, setCopiedInviteId] = useState<string | null>(null);
   const [copiedSql, setCopiedSql] = useState(false);
+
+  // Non-blocking email status toast (with optional manual Gmail fallback on failure)
+  const [emailToast, setEmailToast] = useState<{
+    status: 'success' | 'error';
+    message: string;
+    email?: string;
+    subject?: string;
+    body?: string;
+  } | null>(null);
 
   // Notification action banner after invite or revoke
   const [notificationBanner, setNotificationBanner] = useState<{
@@ -108,6 +111,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     email: string;
     name?: string;
   } | null>(null);
+  const [sendRemovalEmail, setSendRemovalEmail] = useState(true);
 
   const isId = true;
   void language;
@@ -147,10 +151,6 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     } else {
       const notifResult = await notifyMemberInvited(emailTrimmed, nameTrimmed);
 
-      if (!notifResult.automated && autoNotifyGmail) {
-        openNativeGmailApp(emailTrimmed, notifResult.subject || '', notifResult.body || '');
-      }
-
       setNotificationBanner({
         type: 'invited',
         email: emailTrimmed,
@@ -161,15 +161,19 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         body: notifResult.body,
       });
 
+      setEmailToast({
+        status: notifResult.automated ? 'success' : 'error',
+        message: notifResult.message,
+        email: emailTrimmed,
+        subject: notifResult.subject,
+        body: notifResult.body,
+      });
+
       setNewEmail('');
       setNewName('');
       setNewNotes('');
       setTab('members');
-      setStatusMessage(
-        isId
-          ? `Akun ${emailTrimmed} berhasil didaftarkan ke whitelist.`
-          : `Account ${emailTrimmed} authorized successfully.`
-      );
+      setStatusMessage(`Akun ${emailTrimmed} berhasil didaftarkan ke whitelist.`);
       setTimeout(() => setStatusMessage(null), 3500);
     }
     setSubmitting(false);
@@ -182,34 +186,43 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     setTimeout(() => setCopiedInviteId(null), 2500);
   };
 
-  const handleConfirmDelete = async (withGmailNotification: boolean) => {
+  const handleConfirmDelete = async () => {
     if (!deletionCandidate) return;
+    // Capture name and email BEFORE deletion
     const { id, email, name } = deletionCandidate;
+    const shouldNotify = sendRemovalEmail;
 
     const res = await onDeleteUser(id);
     if (res.success) {
-      const notifResult = await notifyMemberRemoved(email, name);
+      if (shouldNotify) {
+        const notifResult = await notifyMemberRemoved(email, name);
 
-      if (!notifResult.automated && withGmailNotification) {
-        openNativeGmailApp(email, notifResult.subject || '', notifResult.body || '');
+        setNotificationBanner({
+          type: 'removed',
+          email,
+          name,
+          automated: notifResult.automated,
+          message: notifResult.message,
+          subject: notifResult.subject,
+          body: notifResult.body,
+        });
+
+        setEmailToast({
+          status: notifResult.automated ? 'success' : 'error',
+          message: notifResult.message,
+          email,
+          subject: notifResult.subject,
+          body: notifResult.body,
+        });
       }
 
-      setNotificationBanner({
-        type: 'removed',
-        email,
-        name,
-        automated: notifResult.automated,
-        message: notifResult.message,
-        subject: notifResult.subject,
-        body: notifResult.body,
-      });
-
-      setStatusMessage(
-        isId
-          ? `Akses untuk ${email} telah dihapus permanen.`
-          : `Access for ${email} has been permanently deleted.`
-      );
+      setStatusMessage(`Akses untuk ${email} telah dihapus permanen.`);
       setTimeout(() => setStatusMessage(null), 3500);
+    } else if (res.error) {
+      setEmailToast({
+        status: 'error',
+        message: res.error,
+      });
     }
 
     setDeletionCandidate(null);
@@ -397,6 +410,56 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
         </div>
       )}
 
+      {/* Email Delivery Status Toast (Non-blocking with optional Gmail button on failure) */}
+      {emailToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-24 md:bottom-6 right-4 md:right-6 z-50 max-w-md w-[calc(100vw-2rem)] p-4 rounded-[2px] border shadow-xl flex items-start justify-between gap-3 animate-in fade-in duration-150 ${
+            emailToast.status === 'success'
+              ? 'bg-[#FFFDF9] dark:bg-[#1E1915] border-emerald-500/40 text-[#2B241E] dark:text-[#EFE9E2]'
+              : 'bg-[#FFFDF9] dark:bg-[#1E1915] border-rose-400/60 text-[#2B241E] dark:text-[#EFE9E2]'
+          }`}
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
+            {emailToast.status === 'success' ? (
+              <CheckCircle2 className="w-4.5 h-4.5 text-emerald-600 shrink-0 mt-0.5" />
+            ) : (
+              <AlertTriangle className="w-4.5 h-4.5 text-rose-600 shrink-0 mt-0.5" />
+            )}
+            <div className="space-y-2 min-w-0">
+              <p className="text-xs sm:text-sm font-medium leading-relaxed">
+                {emailToast.message}
+              </p>
+              {emailToast.status === 'error' && emailToast.email && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    openNativeGmailApp(
+                      emailToast.email || '',
+                      emailToast.subject || '',
+                      emailToast.body || ''
+                    )
+                  }
+                  className="px-3 py-1.5 rounded-[2px] bg-[#C85A32] hover:bg-[#B34B25] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Mail className="w-3.5 h-3.5" />
+                  <span>Kirim via Gmail</span>
+                </button>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setEmailToast(null)}
+            aria-label="Tutup toast status email"
+            className="p-1 rounded-[2px] text-[#8F8275] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* 3. Executive KPI Metric Strip (4 Cards) */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
         {/* Metric 1: Total Registered */}
@@ -541,7 +604,11 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
           }`}
         >
           <div className="flex items-start gap-2.5">
-            <CheckCircle2 className="w-4.5 h-4.5 shrink-0 mt-0.5 text-emerald-600" />
+            {notificationBanner.automated ? (
+              <CheckCircle2 className="w-4.5 h-4.5 shrink-0 mt-0.5 text-emerald-600" />
+            ) : (
+              <AlertTriangle className="w-4.5 h-4.5 shrink-0 mt-0.5 text-amber-600" />
+            )}
             <div>
               <div className="font-semibold flex items-center gap-1.5 flex-wrap">
                 <span>
@@ -549,18 +616,18 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
                     ? `Akun ${notificationBanner.email} berhasil didaftarkan!`
                     : `Akses untuk ${notificationBanner.email} telah dihapus.`}
                 </span>
-                {notificationBanner.automated && (
+                {notificationBanner.automated ? (
                   <span className="text-xs font-mono px-2 py-0.5 rounded-[2px] bg-emerald-600 text-white font-bold">
-                    Terkirim Otomatis
+                    Email Resend Terkirim
+                  </span>
+                ) : (
+                  <span className="text-xs font-mono px-2 py-0.5 rounded-[2px] bg-amber-600 text-white font-bold">
+                    Email Otomatis Gagal
                   </span>
                 )}
               </div>
               <p className="text-xs opacity-90 mt-0.5">
-                {notificationBanner.automated
-                  ? `Email resmi Notomee telah dikirimkan otomatis ke ${notificationBanner.email}.`
-                  : notificationBanner.type === 'invited'
-                  ? 'Pengguna kini diizinkan masuk. Anda dapat membuka Gmail dalam 1 klik untuk mengirimkan surat resmi.'
-                  : 'Akses telah dihapus. Anda dapat membuka Gmail untuk mengabari pengguna.'}
+                {notificationBanner.message}
               </p>
             </div>
           </div>
@@ -579,7 +646,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
                 className="px-3.5 py-2 rounded-[2px] bg-[#C85A32] text-white font-semibold text-xs sm:text-sm hover:bg-[#B34B25] flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
               >
                 <Mail className="w-3.5 h-3.5" />
-                <span>Buka Aplikasi Gmail</span>
+                <span>Kirim via Gmail</span>
               </button>
             )}
             <button
@@ -804,13 +871,14 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
                                 {/* Permanent Deletion */}
                                 <button
                                   type="button"
-                                  onClick={() =>
+                                  onClick={() => {
+                                    setSendRemovalEmail(true);
                                     setDeletionCandidate({
                                       id: u.id,
                                       email: u.email,
                                       name: u.fullName,
-                                    })
-                                  }
+                                    });
+                                  }}
                                   className="min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] p-2.5 sm:p-2 rounded-[2px] border border-rose-200 dark:border-rose-900/40 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center justify-center cursor-pointer transition-colors shadow-2xs touch-manipulation"
                                   title="Hapus akun dari whitelist"
                                 >
@@ -891,25 +959,17 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
               />
             </div>
 
-            {/* Auto Gmail Notification Option */}
-            <div className="p-3.5 rounded-[2px] bg-[#FAF7F2] dark:bg-[#25201C] border border-[#E0D7CB] dark:border-[#38312B]">
-              <label className="flex items-start gap-3 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={autoNotifyGmail}
-                  onChange={(e) => setAutoNotifyGmail(e.target.checked)}
-                  className="mt-0.5 accent-[#C85A32] rounded-[2px] w-4 h-4"
-                />
-                <div className="space-y-0.5">
-                  <span className="text-xs sm:text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] flex items-center gap-1.5">
-                    <Mail className="w-3.5 h-3.5 text-[#C85A32]" />
-                    <span>Buka Gmail otomatis untuk mengirim surat undangan resmi</span>
-                  </span>
-                  <p className="text-xs text-[#7B6F63] dark:text-[#9F9184]">
-                    Setelah tombol didaftarkan, tab Gmail akan terbuka dengan subjek dan surat sambutan personal Notomee yang sudah terisi rapi.
-                  </p>
-                </div>
-              </label>
+            {/* Automated Resend Notification Info */}
+            <div className="p-3.5 rounded-[2px] bg-[#FAF7F2] dark:bg-[#25201C] border border-[#E0D7CB] dark:border-[#38312B] flex items-start gap-3">
+              <Mail className="w-4 h-4 text-[#C85A32] shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <span className="text-xs sm:text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] block">
+                  Notifikasi email otomatis via Resend
+                </span>
+                <p className="text-xs text-[#7B6F63] dark:text-[#9F9184]">
+                  Setelah akun tersimpan, email selamat datang berisi tautan masuk Notomee akan dikirim otomatis ke alamat anggota. Jika gagal, Anda dapat mengirimnya secara manual melalui tombol Gmail.
+                </p>
+              </div>
             </div>
 
             <div className="pt-2 flex items-center gap-3">
@@ -927,7 +987,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
                 className="flex-1 py-2.5 px-4 rounded-[2px] bg-[#C85A32] text-white text-xs sm:text-sm font-semibold hover:bg-[#B34B25] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
               >
                 <Sparkles className="w-4 h-4" />
-                <span>{submitting ? 'Mendaftarkan...' : 'Daftarkan & Buka Notifikasi'}</span>
+                <span>{submitting ? 'Mendaftarkan...' : 'Daftarkan & Kirim Email'}</span>
               </button>
             </div>
           </form>
@@ -1155,31 +1215,36 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
             </div>
 
             <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
-              Setelah dihapus, akun Google ini tidak lagi dapat masuk ke Notomee. Anda dapat memilih untuk mengirimkan notifikasi via Gmail atau menghapus tanpa pesan.
+              Setelah dihapus, akun Google ini tidak lagi dapat masuk ke Notomee.
             </p>
 
-            <div className="flex flex-col sm:flex-row items-center gap-2.5 pt-2">
+            <label className="flex items-start gap-2.5 p-3 rounded-[2px] bg-white dark:bg-[#25201C] border border-[#E0D7CB] dark:border-[#38312B] cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={sendRemovalEmail}
+                onChange={(e) => setSendRemovalEmail(e.target.checked)}
+                className="mt-0.5 accent-[#C85A32] rounded-[2px] w-4 h-4 shrink-0"
+              />
+              <span className="text-xs sm:text-sm text-[#2B241E] dark:text-[#EFE9E2] leading-snug">
+                Kirim email pemberitahuan pencabutan akses secara otomatis via Resend
+              </span>
+            </label>
+
+            <div className="flex items-center gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={() => setDeletionCandidate(null)}
-                className="w-full sm:w-auto flex-1 min-h-[44px] py-2.5 px-4 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-semibold text-[#594E44] dark:text-[#C5B8AA] hover:bg-[#F4ECE3] transition-colors cursor-pointer"
+                className="flex-1 min-h-[44px] py-2.5 px-4 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-semibold text-[#594E44] dark:text-[#C5B8AA] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] transition-colors cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="button"
-                onClick={() => handleConfirmDelete(false)}
-                className="w-full sm:w-auto flex-1 min-h-[44px] py-2.5 px-4 rounded-[2px] bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer shadow-2xs"
+                onClick={handleConfirmDelete}
+                className="flex-1 min-h-[44px] py-2.5 px-4 rounded-[2px] bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
               >
-                Hapus Langsung
-              </button>
-              <button
-                type="button"
-                onClick={() => handleConfirmDelete(true)}
-                className="w-full sm:w-auto flex-1 min-h-[44px] py-2.5 px-4 rounded-[2px] bg-[#C85A32] hover:bg-[#B34B25] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
-              >
-                <Mail className="w-3.5 h-3.5" />
-                <span>Hapus & Gmail</span>
+                <Trash2 className="w-4 h-4" />
+                <span>Hapus Permanen</span>
               </button>
             </div>
           </div>

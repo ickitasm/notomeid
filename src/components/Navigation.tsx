@@ -24,8 +24,6 @@ import {
   Disc3,
 } from 'lucide-react';
 import { AppUser } from '../hooks/useAuth';
-import { UpcomingAlert } from '../lib/notifications';
-import { NotificationPanel } from './Notifications/NotificationPanel';
 import { translations, Language } from '../lib/translations';
 import { ThemeMode, ModuleId } from '../types';
 import { BrandLogo } from './Brand/BrandLogo';
@@ -48,7 +46,6 @@ interface NavigationProps {
   language?: Language;
   user?: AppUser | null;
   onSignOut?: () => void;
-  alerts?: UpcomingAlert[];
   isSidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
   children?: React.ReactNode;
@@ -296,7 +293,6 @@ export const Navigation: React.FC<NavigationProps> = ({
   isPrimaryAdmin = false,
   user,
   onSignOut,
-  alerts = [],
   isSidebarCollapsed = false,
   onToggleSidebar,
   children,
@@ -510,8 +506,6 @@ export const Navigation: React.FC<NavigationProps> = ({
                 {renderThemeIcon()}
               </button>
 
-              <NotificationPanel alerts={alerts} userEmail={user?.email} language="id" />
-
               <ProfileMenu
                 user={user}
                 isPrimaryAdmin={isPrimaryAdmin}
@@ -546,8 +540,6 @@ export const Navigation: React.FC<NavigationProps> = ({
               >
                 {renderThemeIcon()}
               </button>
-
-              <NotificationPanel alerts={alerts} userEmail={user?.email} language="id" />
 
               <ProfileMenu
                 user={user}
