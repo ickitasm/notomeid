@@ -574,23 +574,21 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
 
       {/* Empty States or Responsive Track Grid */}
       {tracks.length === 0 ? (
-        <div className="p-10 sm:p-12 rounded-[2px] border border-dashed border-[#D9CEBF] dark:border-[#352F2B] bg-[#FFFDF9]/60 dark:bg-[#1C1815]/60 text-center space-y-4">
-          <div className="w-14 h-14 rounded-[2px] bg-[#C85A32]/10 text-[#C85A32] flex items-center justify-center mx-auto">
-            <Disc3 className="w-7 h-7" />
-          </div>
-          <div className="space-y-1 max-w-md mx-auto">
-            <h3 className="text-lg font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+        <div className="py-14 sm:py-16 px-6 rounded-[2px] border border-dashed border-[#D9CEBF] dark:border-[#352F2B] bg-[#FFFDF9]/60 dark:bg-[#1C1815]/60 text-center">
+          <Disc3 className="w-14 h-14 sm:w-16 sm:h-16 mx-auto text-[#C85A32] mb-4" />
+          <div className="space-y-2 max-w-md mx-auto">
+            <h3 className="text-xl md:text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
               {t.noTracksTitle}
             </h3>
-            <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
+            <p className="text-sm md:text-base text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
               {t.noTracksDesc}
             </p>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+          <div className="flex flex-wrap items-center justify-center gap-3 mt-6">
             <button
               type="button"
               onClick={() => csvInputRef.current?.click()}
-              className="min-h-[44px] px-4 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-xs sm:text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] inline-flex items-center gap-2 cursor-pointer"
+              className="h-11 px-6 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-sm md:text-base font-semibold text-[#2B241E] dark:text-[#EFE9E2] inline-flex items-center justify-center gap-2 cursor-pointer"
             >
               <Upload className="w-4 h-4 text-[#C85A32]" />
               <span>{t.importCsvBtn}</span>
@@ -598,7 +596,7 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
             <button
               type="button"
               onClick={handleOpenAdd}
-              className="min-h-[44px] px-4 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+              className="h-11 px-6 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-sm md:text-base font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>{t.addTrackBtn}</span>
@@ -606,17 +604,18 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
           </div>
         </div>
       ) : filteredTracks.length === 0 ? (
-        <div className="p-10 rounded-[2px] border border-dashed border-[#D9CEBF] dark:border-[#352F2B] bg-[#FFFDF9]/60 dark:bg-[#1C1815]/60 text-center space-y-3">
-          <h3 className="text-lg font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+        <div className="py-14 sm:py-16 px-6 rounded-[2px] border border-dashed border-[#D9CEBF] dark:border-[#352F2B] bg-[#FFFDF9]/60 dark:bg-[#1C1815]/60 text-center">
+          <Disc3 className="w-14 h-14 sm:w-16 sm:h-16 mx-auto text-[#8F8275] mb-4" />
+          <h3 className="text-xl md:text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
             {t.noFilterResults}
           </h3>
-          <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184]">
+          <p className="text-sm md:text-base text-[#7B6F63] dark:text-[#9F9184] mt-2 max-w-md mx-auto leading-relaxed">
             {t.noFilterResultsDesc}
           </p>
           <button
             type="button"
             onClick={handleResetFilters}
-            className="min-h-[44px] px-4 py-2 rounded-[2px] bg-[#C85A32] text-white text-xs sm:text-sm font-semibold cursor-pointer"
+            className="mt-6 h-11 px-6 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-sm md:text-base font-semibold inline-flex items-center justify-center cursor-pointer"
           >
             {t.resetFilters}
           </button>

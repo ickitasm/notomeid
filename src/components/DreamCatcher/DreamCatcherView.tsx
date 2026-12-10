@@ -148,14 +148,12 @@ export const DreamCatcherView: React.FC<DreamCatcherViewProps> = ({
 
       {/* Main Grid of Dream Cards */}
       {filteredDreams.length === 0 ? (
-        <div className="text-center py-12 px-4 rounded-[2px] border border-dashed border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9]/60 dark:bg-[#1C1815]/60">
-          <div className="w-12 h-12 mx-auto rounded-[2px] bg-[#6366F1]/10 text-[#6366F1] flex items-center justify-center mb-3">
-            <MoonStar className="w-6 h-6" />
-          </div>
-          <h4 className="text-base sm:text-lg font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+        <div className="text-center py-14 sm:py-16 px-6 rounded-[2px] border border-dashed border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9]/60 dark:bg-[#1C1815]/60">
+          <MoonStar className="w-14 h-14 sm:w-16 sm:h-16 mx-auto text-[#6366F1] mb-4" />
+          <h4 className="text-xl md:text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
             {searchQuery || filterMode !== 'all' ? 'Tidak ada mimpi yang cocok' : t.noDreams}
           </h4>
-          <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] mt-1 max-w-sm mx-auto">
+          <p className="text-sm md:text-base text-[#7B6F63] dark:text-[#9F9184] mt-2 max-w-md mx-auto leading-relaxed">
             {searchQuery || filterMode !== 'all'
               ? 'Coba ubah kata kunci atau pilih filter mode lain.'
               : t.noDreamsDesc}
@@ -167,7 +165,7 @@ export const DreamCatcherView: React.FC<DreamCatcherViewProps> = ({
                 setSearchQuery('');
                 setFilterMode('all');
               }}
-              className="mt-4 px-3.5 py-1.5 rounded-[2px] text-xs font-semibold bg-[#EFE8DD] dark:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] hover:bg-[#E5DDD2] transition-colors cursor-pointer"
+              className="mt-6 h-11 px-6 rounded-[2px] text-sm md:text-base font-semibold bg-[#EFE8DD] dark:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] hover:bg-[#E5DDD2] transition-colors inline-flex items-center justify-center cursor-pointer"
             >
               Reset Filter
             </button>
@@ -175,7 +173,7 @@ export const DreamCatcherView: React.FC<DreamCatcherViewProps> = ({
             <button
               type="button"
               onClick={handleOpenAdd}
-              className="mt-4 px-4 py-2 rounded-[2px] text-xs sm:text-sm font-semibold bg-[#6366F1] text-white hover:bg-[#4F46E5] transition-colors cursor-pointer"
+              className="mt-6 h-11 px-6 rounded-[2px] text-sm md:text-base font-semibold bg-[#6366F1] text-white hover:bg-[#4F46E5] transition-colors inline-flex items-center justify-center cursor-pointer"
             >
               {t.addBtn}
             </button>

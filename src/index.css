@@ -95,72 +95,324 @@ body {
 }
 
 /* ==========================================================================
-   THEME: CHRISTMAS EVE (Deep Forest Pine, Holly Berry & Warm Gold)
+   THEME: CHRISTMAS EVE (Deep Forest Pine, Holly Berry, Bright Mint & Gold)
    ========================================================================== */
 html[data-theme="christmas"],
 html[data-theme="christmas"] body {
   background-color: #071911 !important;
-  color: #F2F7F4 !important;
+  color: #F4FAF6 !important;
 }
 
-html[data-theme="christmas"] [class*="bg-[#FAF7F2]"],
-html[data-theme="christmas"] [class*="bg-[#161311]"],
-html[data-theme="christmas"] [class*="bg-[#1C1815]"],
-html[data-theme="christmas"] [class*="bg-[#FFFDF9]"] {
+html[data-theme="christmas"] input::placeholder,
+html[data-theme="christmas"] textarea::placeholder {
+  color: #8CC4A8 !important;
+}
+
+/* Primary shell & backdrop-blurred bars */
+html[data-theme="christmas"] [class~="bg-[#FAF7F2]"],
+html[data-theme="christmas"] [class~="dark:bg-[#161311]"],
+html[data-theme="christmas"] [class~="bg-[#161311]"],
+html[data-theme="christmas"] [class~="dark:bg-[#14110F]"],
+html[data-theme="christmas"] [class~="bg-[#F8F5F0]"],
+html[data-theme="christmas"] [class~="bg-[#F7F2EB]"] {
+  background-color: #091E15 !important;
+}
+
+html[data-theme="christmas"] [class*="bg-[#FAF7F2]/"],
+html[data-theme="christmas"] [class*="dark:bg-[#161311]/"],
+html[data-theme="christmas"] [class*="dark:bg-[#14110F]/"],
+html[data-theme="christmas"] [class*="bg-[#F7F2EB]/"] {
+  background-color: rgba(9, 30, 21, 0.94) !important;
+}
+
+/* Cards, modals & primary elevated surfaces */
+html[data-theme="christmas"] [class~="bg-[#FFFDF9]"],
+html[data-theme="christmas"] [class~="dark:bg-[#1C1815]"],
+html[data-theme="christmas"] [class~="bg-[#1C1815]"],
+html[data-theme="christmas"] [class~="dark:bg-[#181412]"],
+html[data-theme="christmas"] [class~="dark:bg-[#1A1613]"],
+html[data-theme="christmas"] [class~="dark:bg-[#1E1915]"],
+html[data-theme="christmas"] [class~="dark:bg-[#1E1916]"],
+html[data-theme="christmas"] [class~="bg-[#1E1B18]"] {
   background-color: #0E231B !important;
 }
 
-html[data-theme="christmas"] [class*="bg-[#25201C]"],
-html[data-theme="christmas"] [class*="bg-[#2A231D]"],
-html[data-theme="christmas"] [class*="bg-[#28221D]"],
-html[data-theme="christmas"] [class*="bg-[#F4ECE3]"],
-html[data-theme="christmas"] [class*="bg-[#EAE2D7]"] {
-  background-color: #143026 !important;
+html[data-theme="christmas"] [class*="bg-[#FFFDF9]/"],
+html[data-theme="christmas"] [class*="dark:bg-[#1C1815]/"],
+html[data-theme="christmas"] [class*="dark:bg-[#1E1916]/"],
+html[data-theme="christmas"] [class*="dark:bg-[#151210]/"] {
+  background-color: rgba(14, 35, 27, 0.9) !important;
 }
 
-html[data-theme="christmas"] [class*="border-[#E4DCDB]"],
-html[data-theme="christmas"] [class*="border-[#E5DDD2]"],
-html[data-theme="christmas"] [class*="border-[#352F2B]"],
-html[data-theme="christmas"] [class*="border-[#2D2722]"],
-html[data-theme="christmas"] [class*="border-[#38312B]"] {
-  border-color: #1F4737 !important;
+/* Inputs, tabs, chips & interactive secondary surfaces */
+html[data-theme="christmas"] [class~="bg-[#F4ECE3]"],
+html[data-theme="christmas"] [class~="bg-[#F3ECE4]"],
+html[data-theme="christmas"] [class~="bg-[#EFE8DD]"],
+html[data-theme="christmas"] [class~="bg-[#EFE8DF]"],
+html[data-theme="christmas"] [class~="bg-[#F0EAE1]"],
+html[data-theme="christmas"] [class~="bg-[#EAE2D7]"],
+html[data-theme="christmas"] [class~="bg-[#EAE2D8]"],
+html[data-theme="christmas"] [class~="bg-[#ECE4D8]"],
+html[data-theme="christmas"] [class~="bg-[#E4DCDB]"],
+html[data-theme="christmas"] [class~="bg-[#E0D7CB]"],
+html[data-theme="christmas"] [class~="bg-[#D5CBC0]"],
+html[data-theme="christmas"] [class~="bg-[#FAF3E8]"],
+html[data-theme="christmas"] [class~="bg-[#FAF4ED]"],
+html[data-theme="christmas"] [class~="dark:bg-[#201A16]"],
+html[data-theme="christmas"] [class~="dark:bg-[#201B17]"],
+html[data-theme="christmas"] [class~="dark:bg-[#221C18]"],
+html[data-theme="christmas"] [class~="dark:bg-[#221D19]"],
+html[data-theme="christmas"] [class~="dark:bg-[#241E1A]"],
+html[data-theme="christmas"] [class~="dark:bg-[#251F19]"],
+html[data-theme="christmas"] [class~="dark:bg-[#25201C]"],
+html[data-theme="christmas"] [class~="bg-[#25201C]"],
+html[data-theme="christmas"] [class~="dark:bg-[#28221D]"],
+html[data-theme="christmas"] [class~="bg-[#28221D]"],
+html[data-theme="christmas"] [class~="dark:bg-[#2A2318]"],
+html[data-theme="christmas"] [class~="dark:bg-[#2A231D]"],
+html[data-theme="christmas"] [class~="bg-[#2A231D]"],
+html[data-theme="christmas"] [class~="dark:bg-[#2A231E]"],
+html[data-theme="christmas"] [class~="bg-[#231E1A]"],
+html[data-theme="christmas"] [class~="dark:bg-[#2E2822]"],
+html[data-theme="christmas"] [class~="dark:bg-[#2E2823]"],
+html[data-theme="christmas"] [class~="dark:bg-[#352D26]"],
+html[data-theme="christmas"] [class~="dark:bg-[#38312B]"],
+html[data-theme="christmas"] [class~="dark:bg-[#3D352E]"],
+html[data-theme="christmas"] [class~="dark:bg-[#3D352F]"] {
+  background-color: #153428 !important;
 }
 
-html[data-theme="christmas"] [class*="text-[#2D2823]"],
-html[data-theme="christmas"] [class*="text-[#2B241E]"],
-html[data-theme="christmas"] [class*="text-[#EAE3DA]"],
-html[data-theme="christmas"] [class*="text-[#EFE9E2]"] {
-  color: #F2F7F4 !important;
+html[data-theme="christmas"] [class*="bg-[#F4ECE3]/"],
+html[data-theme="christmas"] [class*="bg-[#EFE8DD]/"],
+html[data-theme="christmas"] [class*="dark:bg-[#201B17]/"],
+html[data-theme="christmas"] [class*="dark:bg-[#221C18]/"] {
+  background-color: rgba(21, 52, 40, 0.88) !important;
 }
 
-html[data-theme="christmas"] [class*="text-[#7B6F63]"],
-html[data-theme="christmas"] [class*="text-[#8F8275]"],
-html[data-theme="christmas"] [class*="text-[#9F9184]"],
-html[data-theme="christmas"] [class*="text-[#A89C90]"] {
-  color: #8FAFA0 !important;
+html[data-theme="christmas"] [class*="hover:bg-[#EFE8DD]"]:hover,
+html[data-theme="christmas"] [class*="hover:bg-[#F3ECE4]"]:hover,
+html[data-theme="christmas"] [class*="hover:bg-[#F4ECE3]"]:hover,
+html[data-theme="christmas"] [class*="hover:bg-[#F4ECE4]"]:hover,
+html[data-theme="christmas"] [class*="hover:bg-[#F9F5EF]"]:hover,
+html[data-theme="christmas"] [class*="hover:bg-[#EAE2D8]"]:hover,
+html[data-theme="christmas"] [class*="hover:bg-[#EAE0D4]"]:hover,
+html[data-theme="christmas"] [class*="hover:bg-[#E5DDD2]"]:hover,
+html[data-theme="christmas"] [class*="hover:bg-[#FAF7F2]"]:hover,
+html[data-theme="christmas"] [class*="hover:bg-[#201B17]"]:hover,
+html[data-theme="christmas"] [class*="hover:bg-[#25201C]"]:hover,
+html[data-theme="christmas"] [class*="hover:bg-[#28221D]"]:hover,
+html[data-theme="christmas"] [class*="hover:bg-[#2A231D]"]:hover,
+html[data-theme="christmas"] [class*="hover:bg-[#2A2420]"]:hover,
+html[data-theme="christmas"] [class*="hover:bg-[#2D2621]"]:hover,
+html[data-theme="christmas"] [class*="hover:bg-[#2E2822]"]:hover,
+html[data-theme="christmas"] [class*="hover:bg-[#2E2823]"]:hover,
+html[data-theme="christmas"] [class*="hover:bg-[#403832]"]:hover {
+  background-color: #1B4233 !important;
 }
 
-html[data-theme="christmas"] [class*="text-[#C85A32]"],
-html[data-theme="christmas"] [class*="text-[#A86438]"] {
-  color: #EF4444 !important;
+/* Structural borders with clear contrast on dark pine */
+html[data-theme="christmas"] [class~="border-[#E4DCDB]"],
+html[data-theme="christmas"] [class~="border-[#E5DDD2]"],
+html[data-theme="christmas"] [class*="border-[#E5DDD2]/"],
+html[data-theme="christmas"] [class~="border-[#D8CEC1]"],
+html[data-theme="christmas"] [class~="border-[#D9CEBF]"],
+html[data-theme="christmas"] [class~="border-[#DED4C7]"],
+html[data-theme="christmas"] [class~="border-[#E0D7CB]"],
+html[data-theme="christmas"] [class~="border-[#E2D8CC]"],
+html[data-theme="christmas"] [class~="border-[#E8DFD3]"],
+html[data-theme="christmas"] [class~="border-[#E9E1D6]"],
+html[data-theme="christmas"] [class~="border-[#EAE2D7]"],
+html[data-theme="christmas"] [class*="border-[#EAE2D7]/"],
+html[data-theme="christmas"] [class~="border-[#EAE2D8]"],
+html[data-theme="christmas"] [class*="border-[#EAE2D8]/"],
+html[data-theme="christmas"] [class~="border-[#EFE8DD]"],
+html[data-theme="christmas"] [class~="border-[#C9BEB0]"],
+html[data-theme="christmas"] [class~="border-[#D5CBC0]"],
+html[data-theme="christmas"] [class~="border-[#352F2B]"],
+html[data-theme="christmas"] [class~="border-[#2D2722]"],
+html[data-theme="christmas"] [class~="border-[#38312B]"],
+html[data-theme="christmas"] [class~="border-[#3D352E]"],
+html[data-theme="christmas"] [class~="dark:border-[#28221D]"],
+html[data-theme="christmas"] [class~="dark:border-[#2A231D]"],
+html[data-theme="christmas"] [class~="dark:border-[#2C241F]"],
+html[data-theme="christmas"] [class~="dark:border-[#2D2621]"],
+html[data-theme="christmas"] [class~="dark:border-[#2D2722]"],
+html[data-theme="christmas"] [class*="dark:border-[#2D2722]/"],
+html[data-theme="christmas"] [class~="dark:border-[#2E2823]"],
+html[data-theme="christmas"] [class~="dark:border-[#2F2722]"],
+html[data-theme="christmas"] [class~="dark:border-[#332B25]"],
+html[data-theme="christmas"] [class~="dark:border-[#332C26]"],
+html[data-theme="christmas"] [class~="dark:border-[#352D27]"],
+html[data-theme="christmas"] [class~="dark:border-[#352E28]"],
+html[data-theme="christmas"] [class~="dark:border-[#352F2B]"],
+html[data-theme="christmas"] [class~="dark:border-[#36302A]"],
+html[data-theme="christmas"] [class~="dark:border-[#382E26]"],
+html[data-theme="christmas"] [class~="dark:border-[#38302A]"],
+html[data-theme="christmas"] [class~="dark:border-[#38312B]"],
+html[data-theme="christmas"] [class~="dark:border-[#3A332C]"],
+html[data-theme="christmas"] [class~="dark:border-[#3D352E]"],
+html[data-theme="christmas"] [class~="dark:border-[#403832]"],
+html[data-theme="christmas"] [class~="dark:border-[#443B33]"],
+html[data-theme="christmas"] [class~="dark:border-[#4A4038]"] {
+  border-color: #24523F !important;
 }
 
-html[data-theme="christmas"] [class*="bg-[#C85A32]"],
-html[data-theme="christmas"] [class*="bg-[#A86438]"] {
+/* Accent translucent borders -> luminous mint/gold border */
+html[data-theme="christmas"] [class*="border-[#C85A32]/"],
+html[data-theme="christmas"] [class*="border-[#D9822B]/"],
+html[data-theme="christmas"] [class*="border-[#C4933F]/"],
+html[data-theme="christmas"] [class*="border-[#D97706]/"],
+html[data-theme="christmas"] [class*="border-[#5B7A58]/"] {
+  border-color: rgba(110, 231, 183, 0.42) !important;
+}
+
+/* Primary text tokens (preserving dark:text-[#2B241E] on light-inverted buttons) */
+html[data-theme="christmas"] [class~="text-[#1F1914]"],
+html[data-theme="christmas"] [class~="text-[#2D2823]"],
+html[data-theme="christmas"] [class~="text-[#2B241E]"],
+html[data-theme="christmas"] [class~="text-[#EAE3DA]"],
+html[data-theme="christmas"] [class~="text-[#EFE9E2]"],
+html[data-theme="christmas"] [class~="text-[#F3EFEA]"],
+html[data-theme="christmas"] [class~="dark:text-[#EAE3DA]"],
+html[data-theme="christmas"] [class~="dark:text-[#EFE9E2]"],
+html[data-theme="christmas"] [class~="dark:text-[#F2EDE8]"],
+html[data-theme="christmas"] [class~="dark:text-[#F3ECE4]"] {
+  color: #F4FAF6 !important;
+}
+
+/* Secondary prose tokens */
+html[data-theme="christmas"] [class~="text-[#3D342C]"],
+html[data-theme="christmas"] [class~="text-[#3E352D]"],
+html[data-theme="christmas"] [class~="text-[#433A31]"],
+html[data-theme="christmas"] [class~="text-[#4B4138]"],
+html[data-theme="christmas"] [class~="text-[#4E4339]"],
+html[data-theme="christmas"] [class~="text-[#594E44]"],
+html[data-theme="christmas"] [class~="text-[#D0C4B4]"],
+html[data-theme="christmas"] [class~="dark:text-[#C5B8AA]"],
+html[data-theme="christmas"] [class~="dark:text-[#D5C9BC]"],
+html[data-theme="christmas"] [class~="dark:text-[#DDD1C3]"],
+html[data-theme="christmas"] [class~="dark:text-[#E2D8CC]"] {
+  color: #D1FAE5 !important;
+}
+
+/* Muted / metadata text tokens */
+html[data-theme="christmas"] [class~="text-[#6F645A]"],
+html[data-theme="christmas"] [class~="text-[#7B6F63]"],
+html[data-theme="christmas"] [class~="text-[#8F8275]"],
+html[data-theme="christmas"] [class~="text-[#9F9184]"],
+html[data-theme="christmas"] [class~="text-[#A09384]"],
+html[data-theme="christmas"] [class~="text-[#A89C90]"],
+html[data-theme="christmas"] [class~="text-[#B5A99B]"],
+html[data-theme="christmas"] [class~="text-[#B5A99D]"],
+html[data-theme="christmas"] [class~="text-[#BBB0A3]"],
+html[data-theme="christmas"] [class~="dark:text-[#7A7067]"],
+html[data-theme="christmas"] [class~="dark:text-[#7E7367]"],
+html[data-theme="christmas"] [class~="dark:text-[#8E8074]"],
+html[data-theme="christmas"] [class~="dark:text-[#9F9184]"],
+html[data-theme="christmas"] [class~="dark:text-[#A89C90]"],
+html[data-theme="christmas"] [class~="dark:text-[#B3A698]"],
+html[data-theme="christmas"] [class~="dark:text-[#B59C82]"],
+html[data-theme="christmas"] [class~="dark:text-[#6B6259]"],
+html[data-theme="christmas"] [class~="dark:text-[#5A5149]"],
+html[data-theme="christmas"] [class~="dark:text-[#453D35]"] {
+  color: #B7E4C7 !important;
+}
+
+/* Accent text & icons on dark pine: high-contrast Warm Gold & Bright Mint */
+html[data-theme="christmas"] [class~="text-[#C85A32]"],
+html[data-theme="christmas"] [class~="text-[#C85A32]/85"],
+html[data-theme="christmas"] [class~="text-[#A86438]"],
+html[data-theme="christmas"] [class~="text-[#8C6D4F]"],
+html[data-theme="christmas"] [class~="text-[#C4933F]"],
+html[data-theme="christmas"] [class~="text-[#D97706]"],
+html[data-theme="christmas"] [class~="text-[#D9822B]"],
+html[data-theme="christmas"] [class~="dark:text-[#E07A52]"],
+html[data-theme="christmas"] [class~="hover:text-[#C85A32]"]:hover,
+html[data-theme="christmas"] [class~="hover:text-[#A86438]"]:hover,
+html[data-theme="christmas"] [class~="hover:text-[#C4933F]"]:hover {
+  color: #FBBF24 !important;
+}
+
+html[data-theme="christmas"] [class~="text-[#10B981]"],
+html[data-theme="christmas"] [class~="text-[#5B7A58]"],
+html[data-theme="christmas"] [class~="text-[#324C30]"],
+html[data-theme="christmas"] [class~="text-[#3F5C3D]"],
+html[data-theme="christmas"] [class~="text-[#426140]"],
+html[data-theme="christmas"] [class~="dark:text-[#88B884]"],
+html[data-theme="christmas"] [class~="dark:text-[#92C48E]"],
+html[data-theme="christmas"] [class~="dark:text-[#A4C6A0]"] {
+  color: #6EE7B7 !important;
+}
+
+html[data-theme="christmas"] [class~="text-[#6366F1]"] {
+  color: #A5B4FC !important;
+}
+
+/* Translucent accent tints (NEVER collide with solid CTA button rules) */
+html[data-theme="christmas"] [class*="bg-[#C85A32]/"],
+html[data-theme="christmas"] [class*="bg-[#A86438]/"],
+html[data-theme="christmas"] [class*="bg-[#C4933F]/"],
+html[data-theme="christmas"] [class*="bg-[#D97706]/"],
+html[data-theme="christmas"] [class*="bg-[#D9822B]/"] {
+  background-color: rgba(251, 191, 36, 0.14) !important;
+}
+
+html[data-theme="christmas"] [class*="bg-[#5B7A58]/"] {
+  background-color: rgba(110, 231, 183, 0.15) !important;
+}
+
+html[data-theme="christmas"] [class*="hover:bg-[#C85A32]/"]:hover,
+html[data-theme="christmas"] [class*="hover:bg-[#A86438]/"]:hover,
+html[data-theme="christmas"] [class*="hover:bg-[#C4933F]/"]:hover,
+html[data-theme="christmas"] [class*="hover:bg-[#D97706]/"]:hover {
+  background-color: rgba(251, 191, 36, 0.24) !important;
+}
+
+html[data-theme="christmas"] [class*="hover:bg-[#5B7A58]/"]:hover {
+  background-color: rgba(110, 231, 183, 0.25) !important;
+}
+
+/* Solid CTA buttons & solid badges: Holly Berry Red / Deep Emerald with guaranteed #FFFFFF text */
+html[data-theme="christmas"] [class~="bg-[#C85A32]"],
+html[data-theme="christmas"] [class~="bg-[#A86438]"],
+html[data-theme="christmas"] [class~="bg-[#8C6D4F]"] {
+  background-color: #C53030 !important;
+  color: #FFFFFF !important;
+}
+
+html[data-theme="christmas"] [class~="bg-[#D97706]"],
+html[data-theme="christmas"] [class~="bg-[#C4933F]"] {
+  background-color: #B45309 !important;
+  color: #FFFFFF !important;
+}
+
+html[data-theme="christmas"] [class~="bg-[#5B7A58]"] {
+  background-color: #15803D !important;
+  color: #FFFFFF !important;
+}
+
+html[data-theme="christmas"] [class~="hover:bg-[#B24E29]"]:hover,
+html[data-theme="christmas"] [class~="hover:bg-[#B34B25]"]:hover,
+html[data-theme="christmas"] [class~="hover:bg-[#B34D28]"]:hover,
+html[data-theme="christmas"] [class~="hover:bg-[#92542B]"]:hover,
+html[data-theme="christmas"] [class~="hover:bg-[#785C42]"]:hover {
   background-color: #DC2626 !important;
+  color: #FFFFFF !important;
 }
 
-html[data-theme="christmas"] [class*="bg-[#C85A32]/10"],
-html[data-theme="christmas"] [class*="bg-[#A86438]/10"] {
-  background-color: rgba(220, 38, 38, 0.18) !important;
+html[data-theme="christmas"] [class~="text-white"],
+html[data-theme="christmas"] [class~="bg-[#C85A32]"] *,
+html[data-theme="christmas"] [class~="bg-[#A86438]"] *,
+html[data-theme="christmas"] [class~="bg-[#8C6D4F]"] * {
+  color: #FFFFFF !important;
 }
 
 /* Subtly tinted scrollbar thumb for Christmas Eve */
 html[data-theme="christmas"] ::-webkit-scrollbar-thumb {
-  background: rgba(212, 175, 55, 0.28);
+  background: rgba(110, 231, 183, 0.32);
 }
 html[data-theme="christmas"] ::-webkit-scrollbar-thumb:hover {
-  background: rgba(212, 175, 55, 0.48);
+  background: rgba(110, 231, 183, 0.55);
 }
 
 /* ==========================================================================

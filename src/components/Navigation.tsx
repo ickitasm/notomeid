@@ -54,16 +54,6 @@ interface NavigationProps {
   children?: React.ReactNode;
 }
 
-const THEMES_LIST: {
-  id: ThemeMode;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-}[] = [
-  { id: 'light', label: 'Warm Paper', icon: Sun },
-  { id: 'dark', label: 'Roast Dark', icon: Moon },
-  { id: 'christmas', label: 'Christmas Eve', icon: Trees },
-];
-
 const MOBILE_GRID_COLS: Record<number, string> = {
   1: 'grid-cols-1',
   2: 'grid-cols-2',
@@ -76,9 +66,6 @@ const MOBILE_GRID_COLS: Record<number, string> = {
 
 interface ProfileMenuProps {
   user?: AppUser | null;
-  theme: ThemeMode;
-  onToggleTheme: () => void;
-  onSetTheme?: (theme: ThemeMode) => void;
   isPrimaryAdmin: boolean;
   onOpenAdminPanel?: () => void;
   onOpenUpdateLogs?: () => void;
@@ -88,9 +75,6 @@ interface ProfileMenuProps {
 
 const ProfileMenu: React.FC<ProfileMenuProps> = ({
   user,
-  theme,
-  onToggleTheme,
-  onSetTheme,
   isPrimaryAdmin,
   onOpenAdminPanel,
   onOpenUpdateLogs,
@@ -98,6 +82,7 @@ const ProfileMenu: React.FC<ProfileMenuProps> = ({
   onSignOut,
 }) => {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [activeBadgeInfo, setActiveBadgeInfo] = useState<'verified' | 'admin' | null>(null);
   const profileRef = useRef<HTMLDivElement>(null);
   const t = translations.id.nav;
 
@@ -105,23 +90,27 @@ const ProfileMenu: React.FC<ProfileMenuProps> = ({
     function handleClickOutside(event: MouseEvent) {
       if (profileRef.current && !profileRef.current.contains(event.target as Node)) {
         setIsProfileOpen(false);
+        setActiveBadgeInfo(null);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const currentThemeItem = THEMES_LIST.find((item) => item.id === theme) || THEMES_LIST[0];
-
   return (
     <div ref={profileRef} className="relative min-w-0">
       <button
         type="button"
-        onClick={() => setIsProfileOpen((v) => !v)}
-        className="flex items-center gap-2 h-10 px-3 max-w-full min-w-0 rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] hover:border-[#C85A32]/50 transition-colors touch-manipulation cursor-pointer"
+        onClick={() =>
+          setIsProfileOpen((v) => {
+            if (v) setActiveBadgeInfo(null);
+            return !v;
+          })
+        }
+        className="flex items-center gap-1.5 h-8 md:h-9 px-2.5 max-w-full min-w-0 rounded-md border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] hover:border-[#C85A32]/50 transition-colors touch-manipulation cursor-pointer"
         title={t.accountDetails}
       >
-        <div className="w-6 h-6 rounded-md overflow-hidden bg-[#C85A32] flex items-center justify-center text-white text-xs font-bold shrink-0">
+        <div className="w-5 h-5 md:w-6 md:h-6 rounded-[4px] overflow-hidden bg-[#C85A32] flex items-center justify-center text-white text-xs font-bold shrink-0">
           {user?.avatarUrl ? (
             <img src={user.avatarUrl} alt="Avatar Pengguna" className="w-full h-full object-cover" />
           ) : user?.email ? (
@@ -130,71 +119,99 @@ const ProfileMenu: React.FC<ProfileMenuProps> = ({
             'N'
           )}
         </div>
-        <span className="text-sm font-medium max-w-[96px] truncate text-[#2B241E] dark:text-[#EFE9E2]">
+        <span className="text-xs md:text-sm font-medium max-w-[96px] truncate text-[#2B241E] dark:text-[#EFE9E2]">
           {user?.fullName || (user?.email ? user.email.split('@')[0] : 'Menu')}
         </span>
       </button>
 
       {isProfileOpen && (
-        <div className="absolute right-0 mt-2 w-72 sm:w-80 max-w-[calc(100vw-1.5rem)] rounded-[2px] border border-[#D8CEC1] dark:border-[#3D352E] bg-[#FFFDF9] dark:bg-[#1C1815] p-3.5 shadow-2xl z-50 text-sm space-y-2.5 animate-in fade-in duration-150">
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="absolute right-0 mt-2 w-72 sm:w-80 max-w-[calc(100vw-1.5rem)] rounded-[2px] border border-[#D8CEC1] dark:border-[#3D352E] bg-[#FFFDF9] dark:bg-[#1C1815] p-3.5 shadow-2xl z-50 text-sm space-y-2.5 animate-in fade-in duration-150"
+        >
           <div className="pb-2.5 border-b border-[#EAE2D8] dark:border-[#2E2823]">
-            <div className="font-bold text-base text-[#2B241E] dark:text-[#EFE9E2] truncate">
-              {user?.fullName || 'Pengguna Notome'}
+            <div className="flex items-center justify-between gap-2">
+              <div className="font-bold text-base text-[#2B241E] dark:text-[#EFE9E2] truncate min-w-0">
+                {user?.fullName || 'Pengguna Notome'}
+              </div>
+              {user && (
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setActiveBadgeInfo((prev) => (prev === 'verified' ? null : 'verified'));
+                    }}
+                    aria-label="Status verifikasi Google"
+                    aria-expanded={activeBadgeInfo === 'verified'}
+                    title={t.verifiedGoogle}
+                    className={`w-7 h-7 flex items-center justify-center rounded-md transition-colors cursor-pointer touch-manipulation ${
+                      activeBadgeInfo === 'verified'
+                        ? 'bg-[#10B981]/20 text-[#10B981] ring-1 ring-[#10B981]/50'
+                        : 'text-[#10B981] hover:bg-[#10B981]/15'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                  </button>
+                  {isPrimaryAdmin && (
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveBadgeInfo((prev) => (prev === 'admin' ? null : 'admin'));
+                      }}
+                      aria-label="Status Primary Admin"
+                      aria-expanded={activeBadgeInfo === 'admin'}
+                      title="Primary Admin"
+                      className={`w-7 h-7 flex items-center justify-center rounded-md transition-colors cursor-pointer touch-manipulation ${
+                        activeBadgeInfo === 'admin'
+                          ? 'bg-[#C85A32]/20 text-[#C85A32] ring-1 ring-[#C85A32]/50'
+                          : 'text-[#C85A32] hover:bg-[#C85A32]/15'
+                      }`}
+                    >
+                      <ShieldCheck className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
             <div className="text-sm text-[#7B6F63] dark:text-[#9F9184] font-mono truncate mt-0.5">
               {user?.email || 'Akses Privat'}
             </div>
-            {user && (
-              <div className="mt-2 flex items-center justify-between gap-1 text-xs">
-                <div className="flex items-center gap-1.5 text-[#5B7A58] font-semibold">
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>{t.verifiedGoogle}</span>
+
+            {user && activeBadgeInfo && (
+              <div
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
+                role="status"
+                className={`w-full mt-2.5 p-2.5 rounded-[2px] border text-xs leading-relaxed animate-in fade-in duration-150 ${
+                  activeBadgeInfo === 'verified'
+                    ? 'border-[#5B7A58]/35 bg-[#5B7A58]/10 text-[#2B241E] dark:text-[#EFE9E2]'
+                    : 'border-[#C85A32]/35 bg-[#C85A32]/10 text-[#2B241E] dark:text-[#EFE9E2]'
+                }`}
+              >
+                <div className="font-bold flex items-center gap-1.5">
+                  {activeBadgeInfo === 'verified' ? (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
+                      <span>Akun Google Terverifikasi</span>
+                    </>
+                  ) : (
+                    <>
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#C85A32] shrink-0" />
+                      <span>Primary Admin</span>
+                    </>
+                  )}
                 </div>
-                {isPrimaryAdmin && (
-                  <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-[2px] border border-[#C85A32]/35 bg-[#C85A32]/15 text-[#C85A32]">
-                    Primary Admin
-                  </span>
-                )}
+                <p className="mt-0.5 text-[#594E44] dark:text-[#C5B8AA]">
+                  {activeBadgeInfo === 'verified'
+                    ? 'Pengguna resmi terdaftar dengan autentikasi Google Identity.'
+                    : 'Memiliki akses penuh pengelolaan anggota, whitelist, dan pengaturan sistem.'}
+                </p>
               </div>
             )}
-          </div>
-
-          <div className="py-2.5 px-1 border-b border-[#EAE2D8] dark:border-[#2E2823] space-y-2">
-            <div className="flex items-center justify-between text-sm font-semibold text-[#6F645A] dark:text-[#A89C90] px-1">
-              <span>Tema Tampilan</span>
-              <span className="font-mono text-xs text-[#C85A32] font-semibold">
-                {currentThemeItem.label}
-              </span>
-            </div>
-            <div className="grid grid-cols-3 gap-1.5 p-1 bg-[#FAF7F2] dark:bg-[#161311] rounded-[2px] border border-[#EAE2D8] dark:border-[#2E2823]">
-              {THEMES_LIST.map((tItem) => {
-                const Icon = tItem.icon;
-                const isSelected = theme === tItem.id;
-                return (
-                  <button
-                    key={tItem.id}
-                    type="button"
-                    onClick={() => {
-                      if (onSetTheme) {
-                        onSetTheme(tItem.id);
-                      } else {
-                        onToggleTheme();
-                      }
-                    }}
-                    title={tItem.label}
-                    aria-label={tItem.label}
-                    className={`h-10 flex items-center justify-center gap-1.5 px-2 rounded-[2px] border transition-all cursor-pointer touch-manipulation text-xs font-semibold ${
-                      isSelected
-                        ? 'bg-white dark:bg-[#2A231D] text-[#C85A32] border-[#C85A32]'
-                        : 'border-transparent text-[#7B6F63] dark:text-[#9F9184] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD] dark:hover:bg-[#201B17]'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span className="truncate">{tItem.label.split(' ')[0]}</span>
-                  </button>
-                );
-              })}
-            </div>
           </div>
 
           {isPrimaryAdmin && onOpenAdminPanel && (
@@ -202,6 +219,7 @@ const ProfileMenu: React.FC<ProfileMenuProps> = ({
               type="button"
               onClick={() => {
                 setIsProfileOpen(false);
+                setActiveBadgeInfo(null);
                 onOpenAdminPanel();
               }}
               className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[2px] border border-[#C85A32]/30 bg-[#C85A32]/10 hover:bg-[#C85A32]/20 text-[#C85A32] font-semibold transition-colors cursor-pointer text-left"
@@ -221,6 +239,7 @@ const ProfileMenu: React.FC<ProfileMenuProps> = ({
               type="button"
               onClick={() => {
                 setIsProfileOpen(false);
+                setActiveBadgeInfo(null);
                 onOpenUpdateLogs();
               }}
               className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[2px] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] transition-colors cursor-pointer font-medium text-sm"
@@ -234,6 +253,7 @@ const ProfileMenu: React.FC<ProfileMenuProps> = ({
             type="button"
             onClick={() => {
               setIsProfileOpen(false);
+              setActiveBadgeInfo(null);
               onOpenSettings();
             }}
             className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[2px] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] transition-colors cursor-pointer font-medium text-sm"
@@ -247,6 +267,7 @@ const ProfileMenu: React.FC<ProfileMenuProps> = ({
               type="button"
               onClick={() => {
                 setIsProfileOpen(false);
+                setActiveBadgeInfo(null);
                 onSignOut();
               }}
               className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[2px] text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors pt-2 border-t border-[#EAE2D8] dark:border-[#2E2823] cursor-pointer font-medium text-sm"
@@ -269,7 +290,6 @@ export const Navigation: React.FC<NavigationProps> = ({
   homeTab,
   theme,
   onToggleTheme,
-  onSetTheme,
   onOpenSettings,
   onOpenAdminPanel,
   onOpenUpdateLogs,
@@ -318,9 +338,9 @@ export const Navigation: React.FC<NavigationProps> = ({
       : activeNavItem.label;
 
   const renderThemeIcon = () => {
-    if (theme === 'christmas') return <Trees className="w-4.5 h-4.5 text-[#10B981]" />;
-    if (theme === 'dark') return <Moon className="w-4.5 h-4.5 text-[#D9822B]" />;
-    return <Sun className="w-4.5 h-4.5 text-[#C85A32]" />;
+    if (theme === 'christmas') return <Trees className="w-4 h-4 text-[#6EE7B7]" />;
+    if (theme === 'dark') return <Moon className="w-4 h-4 text-[#D9822B]" />;
+    return <Sun className="w-4 h-4 text-[#C85A32]" />;
   };
 
   const mobileGridClass = MOBILE_GRID_COLS[navItems.length] || 'grid-cols-7';
@@ -479,12 +499,12 @@ export const Navigation: React.FC<NavigationProps> = ({
               <BrandLogo size="sm" />
             </button>
 
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0">
               <button
                 type="button"
                 onClick={onToggleTheme}
                 aria-label="Ganti tema"
-                className="w-10 h-10 flex items-center justify-center rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] active:scale-95 transition-all touch-manipulation cursor-pointer shrink-0"
+                className="w-8 h-8 md:w-9 md:h-9 flex items-center justify-center rounded-md border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] active:scale-95 transition-all touch-manipulation cursor-pointer shrink-0"
                 title={`Tema saat ini: ${theme}. Klik untuk beralih.`}
               >
                 {renderThemeIcon()}
@@ -494,9 +514,6 @@ export const Navigation: React.FC<NavigationProps> = ({
 
               <ProfileMenu
                 user={user}
-                theme={theme}
-                onToggleTheme={onToggleTheme}
-                onSetTheme={onSetTheme}
                 isPrimaryAdmin={isPrimaryAdmin}
                 onOpenAdminPanel={onOpenAdminPanel}
                 onOpenUpdateLogs={onOpenUpdateLogs}
@@ -519,12 +536,12 @@ export const Navigation: React.FC<NavigationProps> = ({
             </div>
 
             {/* Right Quick Utilities */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={onToggleTheme}
                 aria-label="Ganti tema"
-                className="w-10 h-10 flex items-center justify-center rounded-lg border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] active:scale-95 transition-all touch-manipulation cursor-pointer shrink-0"
+                className="w-8 h-8 md:w-9 md:h-9 flex items-center justify-center rounded-md border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] active:scale-95 transition-all touch-manipulation cursor-pointer shrink-0"
                 title={`Tema saat ini: ${theme}. Klik untuk beralih.`}
               >
                 {renderThemeIcon()}
@@ -534,9 +551,6 @@ export const Navigation: React.FC<NavigationProps> = ({
 
               <ProfileMenu
                 user={user}
-                theme={theme}
-                onToggleTheme={onToggleTheme}
-                onSetTheme={onSetTheme}
                 isPrimaryAdmin={isPrimaryAdmin}
                 onOpenAdminPanel={onOpenAdminPanel}
                 onOpenUpdateLogs={onOpenUpdateLogs}

@@ -278,23 +278,34 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
           </div>
 
           {currentLog.meals.length === 0 ? (
-            <div className="p-12 text-center rounded-[2px] border border-dashed border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
-              <Utensils className="w-9 h-9 mx-auto text-[#8F8275] mb-3" />
-              <h4 className="text-base sm:text-lg font-semibold">{t.noFoodLogged}</h4>
-              <p className="text-xs sm:text-sm text-[#7B6F63] mt-1.5 max-w-sm mx-auto leading-relaxed">
+            <div className="py-14 sm:py-16 px-6 text-center rounded-[2px] border border-dashed border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
+              <Utensils className="w-14 h-14 sm:w-16 sm:h-16 mx-auto text-[#5B7A58] mb-4" />
+              <h4 className="text-xl md:text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+                {t.noFoodLogged}
+              </h4>
+              <p className="text-sm md:text-base text-[#7B6F63] dark:text-[#9F9184] mt-2 max-w-md mx-auto leading-relaxed">
                 {t.noFoodDesc}
               </p>
-              <div className="flex justify-center flex-wrap gap-2.5 mt-5">
-                {mealGroups.map((group) => (
-                  <button
-                    key={group.type}
-                    type="button"
-                    onClick={() => handleOpenAddMeal(group.type)}
-                    className="px-3.5 py-1.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-medium hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] cursor-pointer transition-colors"
-                  >
-                    + {group.label}
-                  </button>
-                ))}
+              <div className="mt-6 flex flex-col items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => handleOpenAddMeal('breakfast')}
+                  className="h-11 px-6 rounded-[2px] bg-[#5B7A58] hover:bg-[#4D674A] text-white text-sm md:text-base font-semibold inline-flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  + Catat Makanan
+                </button>
+                <div className="flex justify-center flex-wrap gap-2">
+                  {mealGroups.map((group) => (
+                    <button
+                      key={group.type}
+                      type="button"
+                      onClick={() => handleOpenAddMeal(group.type)}
+                      className="h-10 px-4 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-medium hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] cursor-pointer transition-colors"
+                    >
+                      + {group.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           ) : (

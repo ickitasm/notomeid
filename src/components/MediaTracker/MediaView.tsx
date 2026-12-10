@@ -358,11 +358,33 @@ export const MediaView: React.FC<MediaViewProps> = ({
         )}
 
         {/* Cards List: 1 col mobile, 2 cols tablet, 3 cols desktop, 4 cols wide desktop */}
-        {filteredItems.length === 0 ? (
-          <div className="p-14 text-center rounded-[2px] border border-dashed border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
-            <Film className="w-10 h-10 mx-auto text-[#8F8275] mb-3" />
-            <h3 className="text-lg font-bold">{t.noResults}</h3>
-            <p className="text-sm text-[#7B6F63] mt-1.5 max-w-sm mx-auto leading-relaxed">
+        {mediaItems.length === 0 ? (
+          <div className="py-14 sm:py-16 px-6 text-center rounded-[2px] border border-dashed border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
+            <Film className="w-14 h-14 sm:w-16 sm:h-16 mx-auto text-[#C85A32] mb-4" />
+            <h3 className="text-xl md:text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+              Belum Ada Arsip Film & Serial
+            </h3>
+            <p className="text-sm md:text-base text-[#7B6F63] dark:text-[#9F9184] mt-2 max-w-md mx-auto leading-relaxed">
+              Mulai catat film, serial TV, progres episode, rating pribadi, dan jadwal tontonan Anda di sini.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingItem(null);
+                setIsModalOpen(true);
+              }}
+              className="mt-6 h-11 px-6 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-sm md:text-base font-semibold inline-flex items-center justify-center cursor-pointer transition-colors"
+            >
+              {t.addBtn}
+            </button>
+          </div>
+        ) : filteredItems.length === 0 ? (
+          <div className="py-14 sm:py-16 px-6 text-center rounded-[2px] border border-dashed border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
+            <Film className="w-14 h-14 sm:w-16 sm:h-16 mx-auto text-[#8F8275] mb-4" />
+            <h3 className="text-xl md:text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+              {t.noResults}
+            </h3>
+            <p className="text-sm md:text-base text-[#7B6F63] dark:text-[#9F9184] mt-2 max-w-md mx-auto leading-relaxed">
               {t.noResultsDesc}
             </p>
             <button
@@ -372,7 +394,7 @@ export const MediaView: React.FC<MediaViewProps> = ({
                 setSelectedStatus('all');
                 setSearchQuery('');
               }}
-              className="mt-4 px-4 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-medium hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] cursor-pointer transition-colors"
+              className="mt-6 h-11 px-6 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#EFE8DD] dark:bg-[#28221D] text-sm md:text-base font-semibold hover:bg-[#E5DDD2] dark:hover:bg-[#201B17] cursor-pointer transition-colors inline-flex items-center justify-center"
             >
               {t.resetFilters}
             </button>

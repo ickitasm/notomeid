@@ -499,8 +499,22 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
               </div>
 
               {selectedDateEvents.length === 0 ? (
-                <div className="py-8 text-center text-sm text-[#8F8275] italic leading-relaxed">
-                  {t.noEventsDay}
+                <div className="py-10 px-3 text-center">
+                  <CalendarIcon className="w-14 h-14 mx-auto text-[#C4933F] mb-3.5" />
+                  <h4 className="text-xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+                    Jadwal Kosong
+                  </h4>
+                  <p className="text-sm md:text-base text-[#7B6F63] dark:text-[#9F9184] mt-1.5 leading-relaxed">
+                    {t.noEventsDay}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleOpenAddEvent}
+                    className="mt-5 h-11 px-6 rounded-[2px] bg-[#C4933F] hover:bg-[#AE7F30] text-white text-sm md:text-base font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>{t.addEventBtn}</span>
+                  </button>
                 </div>
               ) : (
                 <div className="divide-y divide-[#EAE2D8] dark:divide-[#2E2823] mt-2">
@@ -594,8 +608,22 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
           </h2>
 
           {filteredEvents.length === 0 ? (
-            <div className="py-12 text-center text-sm text-[#7B6F63] italic">
-              {t.noEventsDay}
+            <div className="py-14 sm:py-16 px-4 text-center">
+              <CalendarIcon className="w-14 h-14 sm:w-16 sm:h-16 mx-auto text-[#C4933F] mb-4" />
+              <h3 className="text-xl md:text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+                Belum Ada Agenda Terjadwal
+              </h3>
+              <p className="text-sm md:text-base text-[#7B6F63] dark:text-[#9F9184] mt-2 max-w-md mx-auto leading-relaxed">
+                {t.noEventsDay}
+              </p>
+              <button
+                type="button"
+                onClick={handleOpenAddEvent}
+                className="mt-6 h-11 px-6 rounded-[2px] bg-[#C4933F] hover:bg-[#AE7F30] text-white text-sm md:text-base font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{t.addEventBtn}</span>
+              </button>
             </div>
           ) : (
             <div className="divide-y divide-[#EAE2D8] dark:divide-[#2E2823]">

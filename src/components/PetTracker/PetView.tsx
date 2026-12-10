@@ -195,12 +195,12 @@ export const PetView: React.FC<PetViewProps> = ({
   return (
     <div className="space-y-6 pb-36 md:pb-24 w-full min-w-0">
       {!currentPet ? (
-        <div className="p-14 text-center rounded-[2px] border border-dashed border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
-          <HeartPulse className="w-10 h-10 mx-auto text-[#A86438] mb-3" />
-          <h3 className="text-xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+        <div className="py-14 sm:py-16 px-6 text-center rounded-[2px] border border-dashed border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
+          <HeartPulse className="w-14 h-14 sm:w-16 sm:h-16 mx-auto text-[#A86438] mb-4" />
+          <h3 className="text-xl md:text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
             Belum Ada Profil Hewan Peliharaan
           </h3>
-          <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] mt-1.5 max-w-sm mx-auto leading-relaxed">
+          <p className="text-sm md:text-base text-[#7B6F63] dark:text-[#9F9184] mt-2 max-w-md mx-auto leading-relaxed">
             Daftarkan anjing, kucing, kelinci, atau hewan peliharaan lainnya untuk mencatat riwayat vaksin, booster, dan rekam medis.
           </p>
           <button
@@ -209,7 +209,7 @@ export const PetView: React.FC<PetViewProps> = ({
               setIsEditingPet(false);
               setIsPetModalOpen(true);
             }}
-            className="mt-5 px-6 py-3 rounded-[2px] bg-[#A86438] hover:bg-[#92542B] text-white text-xs sm:text-sm font-semibold transition-all shadow-xs inline-flex items-center gap-2 cursor-pointer active:scale-95"
+            className="mt-6 h-11 px-6 rounded-[2px] bg-[#A86438] hover:bg-[#92542B] text-white text-sm md:text-base font-semibold transition-all shadow-xs inline-flex items-center justify-center gap-2 cursor-pointer active:scale-95"
           >
             <Plus className="w-4.5 h-4.5" />
             <span>Daftarkan Hewan Pertama</span>
@@ -516,8 +516,25 @@ export const PetView: React.FC<PetViewProps> = ({
                 </div>
 
                 {filteredRecords.length === 0 ? (
-                  <div className="p-10 text-center rounded-[2px] border border-dashed border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] text-xs sm:text-sm text-[#7B6F63]">
-                    Belum ada catatan medis pada kategori ini.
+                  <div className="py-12 px-6 text-center rounded-[2px] border border-dashed border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
+                    <HeartPulse className="w-14 h-14 mx-auto text-[#A86438] mb-3.5" />
+                    <h4 className="text-xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+                      Belum Ada Rekam Medis
+                    </h4>
+                    <p className="text-sm md:text-base text-[#7B6F63] dark:text-[#9F9184] mt-1.5 max-w-md mx-auto leading-relaxed">
+                      Belum ada catatan medis untuk kategori ini. Tambahkan riwayat vaksin, pemeriksaan dokter, atau perawatan terbaru.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingRecord(null);
+                        setIsRecordModalOpen(true);
+                      }}
+                      className="mt-5 h-11 px-6 rounded-[2px] bg-[#A86438] hover:bg-[#92542B] text-white text-sm md:text-base font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Tambah Rekam Medis</span>
+                    </button>
                   </div>
                 ) : (
                   <div className="space-y-4">
