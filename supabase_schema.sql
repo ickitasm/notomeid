@@ -143,31 +143,40 @@ ALTER TABLE public.pet_medical_records ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pet_medications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.calendar_events ENABLE ROW LEVEL SECURITY;
 
--- Per-User RLS Policies (Users can only see and manipulate their own records)
+-- Per-User RLS Policies (Active members / Primary Admin can only see and manipulate their own records)
+-- Note: public.is_active_member() is defined right after public.invited_users below; if running top-to-bottom on a fresh DB,
+-- re-run the policy hardening block in Section 9b or run the full script.
+DROP POLICY IF EXISTS "Users access own media" ON public.media_items;
 CREATE POLICY "Users access own media" ON public.media_items 
     FOR ALL USING (auth.uid() = user_id) 
     WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users access own nutrition" ON public.daily_nutrition_logs;
 CREATE POLICY "Users access own nutrition" ON public.daily_nutrition_logs 
     FOR ALL USING (auth.uid() = user_id) 
     WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users access own meals" ON public.meal_items;
 CREATE POLICY "Users access own meals" ON public.meal_items 
     FOR ALL USING (auth.uid() = user_id) 
     WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users access own pets" ON public.pet_profiles;
 CREATE POLICY "Users access own pets" ON public.pet_profiles 
     FOR ALL USING (auth.uid() = user_id) 
     WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users access own pet records" ON public.pet_medical_records;
 CREATE POLICY "Users access own pet records" ON public.pet_medical_records 
     FOR ALL USING (auth.uid() = user_id) 
     WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users access own pet meds" ON public.pet_medications;
 CREATE POLICY "Users access own pet meds" ON public.pet_medications 
     FOR ALL USING (auth.uid() = user_id) 
     WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users access own events" ON public.calendar_events;
 CREATE POLICY "Users access own events" ON public.calendar_events 
     FOR ALL USING (auth.uid() = user_id) 
     WITH CHECK (auth.uid() = user_id);
@@ -208,10 +217,35 @@ $$;
 
 GRANT EXECUTE ON FUNCTION public.is_primary_admin() TO authenticated, anon;
 
+-- Helper function (SECURITY DEFINER) to verify caller is an active invited user or Primary Admin
+CREATE OR REPLACE FUNCTION public.is_active_member()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT (
+        auth.uid() IS NOT NULL
+        AND (
+            LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'mike777rafael@gmail.com'
+            OR EXISTS (
+                SELECT 1
+                FROM public.invited_users
+                WHERE LOWER(email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+                  AND status = 'active'
+            )
+        )
+    );
+$$;
+
+GRANT EXECUTE ON FUNCTION public.is_active_member() TO authenticated;
+
 -- Enable RLS on invited_users
 ALTER TABLE public.invited_users ENABLE ROW LEVEL SECURITY;
 
--- Policy: Authenticated users can verify their own invitation status; Primary Admin can view all
+-- Policy: Authenticated users can verify their own invitation status (including revoked); Primary Admin can view all
+DROP POLICY IF EXISTS "Users can check own invite status" ON public.invited_users;
 CREATE POLICY "Users can check own invite status" ON public.invited_users
     FOR SELECT USING (
         LOWER(email) = LOWER(auth.jwt() ->> 'email')
@@ -219,6 +253,7 @@ CREATE POLICY "Users can check own invite status" ON public.invited_users
     );
 
 -- Policy: Authenticated active users can update their own last_login_at
+DROP POLICY IF EXISTS "Users can update own last_login_at" ON public.invited_users;
 CREATE POLICY "Users can update own last_login_at" ON public.invited_users
     FOR UPDATE USING (
         LOWER(email) = LOWER(auth.jwt() ->> 'email')
@@ -260,6 +295,7 @@ CREATE TRIGGER trg_guard_invited_users_self_update
     EXECUTE FUNCTION public.guard_invited_users_self_update();
 
 -- Policy: Primary Admin (role = 'primary_admin') has full control over whitelist
+DROP POLICY IF EXISTS "Primary Admin full control on invites" ON public.invited_users;
 CREATE POLICY "Primary Admin full control on invites" ON public.invited_users
     FOR ALL USING (
         public.is_primary_admin()
@@ -301,9 +337,10 @@ CREATE TABLE IF NOT EXISTS public.notes (
 CREATE INDEX IF NOT EXISTS idx_notes_user ON public.notes(user_id);
 ALTER TABLE public.notes ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users access own notes" ON public.notes;
 CREATE POLICY "Users access own notes" ON public.notes
-    FOR ALL USING (auth.uid() = user_id)
-    WITH CHECK (auth.uid() = user_id);
+    FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
 
 -- =========================================================================
 -- 11. Dream Catcher & Sleep Journal Table
@@ -330,9 +367,10 @@ CREATE INDEX IF NOT EXISTS idx_dreams_user ON public.dream_logs(user_id);
 CREATE INDEX IF NOT EXISTS idx_dreams_user_date ON public.dream_logs(user_id, date);
 ALTER TABLE public.dream_logs ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users access own dreams" ON public.dream_logs;
 CREATE POLICY "Users access own dreams" ON public.dream_logs
-    FOR ALL USING (auth.uid() = user_id)
-    WITH CHECK (auth.uid() = user_id);
+    FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
 
 -- =========================================================================
 -- 12. Update Logs Table (Changelog & Roadmap)
@@ -357,19 +395,22 @@ CREATE INDEX IF NOT EXISTS idx_update_logs_category ON public.update_logs(catego
 
 ALTER TABLE public.update_logs ENABLE ROW LEVEL SECURITY;
 
--- Policy: Authenticated users can read all update logs
+-- Policy: Active authenticated users can read all update logs
+DROP POLICY IF EXISTS "Authenticated users can read update logs" ON public.update_logs;
 CREATE POLICY "Authenticated users can read update logs" ON public.update_logs
-    FOR SELECT USING (auth.role() = 'authenticated');
+    FOR SELECT USING (auth.role() = 'authenticated' AND public.is_active_member());
 
 -- Policy: Primary Admin can insert and delete update logs
+DROP POLICY IF EXISTS "Primary Admin can manage update logs" ON public.update_logs;
 CREATE POLICY "Primary Admin can manage update logs" ON public.update_logs
     FOR ALL USING (public.is_primary_admin())
     WITH CHECK (public.is_primary_admin());
 
--- Policy: Authenticated users can update like counters on update logs
+-- Policy: Active authenticated users can update like counters on update logs
+DROP POLICY IF EXISTS "Authenticated users can toggle update log likes" ON public.update_logs;
 CREATE POLICY "Authenticated users can toggle update log likes" ON public.update_logs
-    FOR UPDATE USING (auth.role() = 'authenticated')
-    WITH CHECK (auth.role() = 'authenticated');
+    FOR UPDATE USING (auth.role() = 'authenticated' AND public.is_active_member())
+    WITH CHECK (auth.role() = 'authenticated' AND public.is_active_member());
 
 -- Trigger guard: non-admin updates on update_logs may only alter likes_count & liked_by
 CREATE OR REPLACE FUNCTION public.guard_update_logs_like_update()
@@ -441,6 +482,51 @@ ALTER TABLE public.music_tracks ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Users access own music tracks" ON public.music_tracks;
 CREATE POLICY "Users access own music tracks" ON public.music_tracks
     FOR ALL
-    USING (auth.uid() = user_id)
-    WITH CHECK (auth.uid() = user_id);
+    USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+-- =========================================================================
+-- 14. Enforce Active-Member RLS Across Core User Data Tables
+-- =========================================================================
+DROP POLICY IF EXISTS "Users access own media" ON public.media_items;
+CREATE POLICY "Users access own media" ON public.media_items
+    FOR ALL
+    USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Users access own nutrition" ON public.daily_nutrition_logs;
+CREATE POLICY "Users access own nutrition" ON public.daily_nutrition_logs
+    FOR ALL
+    USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Users access own meals" ON public.meal_items;
+CREATE POLICY "Users access own meals" ON public.meal_items
+    FOR ALL
+    USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Users access own pets" ON public.pet_profiles;
+CREATE POLICY "Users access own pets" ON public.pet_profiles
+    FOR ALL
+    USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Users access own pet records" ON public.pet_medical_records;
+CREATE POLICY "Users access own pet records" ON public.pet_medical_records
+    FOR ALL
+    USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Users access own pet meds" ON public.pet_medications;
+CREATE POLICY "Users access own pet meds" ON public.pet_medications
+    FOR ALL
+    USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Users access own events" ON public.calendar_events;
+CREATE POLICY "Users access own events" ON public.calendar_events
+    FOR ALL
+    USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
 

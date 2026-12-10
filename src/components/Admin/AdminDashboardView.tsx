@@ -146,6 +146,21 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     setDeletionCandidate(null);
   };
 
+  const handleToggleStatus = async (id: string, email: string, nextStatus: 'active' | 'revoked') => {
+    const res = await onUpdateStatus(id, nextStatus);
+    if (res.success) {
+      setStatusMessage(
+        nextStatus === 'revoked'
+          ? `Akses untuk ${email} telah dinonaktifkan.`
+          : `Akses untuk ${email} telah diaktifkan kembali.`
+      );
+      setTimeout(() => setStatusMessage(null), 3500);
+    } else if (res.error) {
+      setStatusMessage(res.error);
+      setTimeout(() => setStatusMessage(null), 4000);
+    }
+  };
+
   // Crucial Feature: Export Members to CSV
   const handleExportCSV = () => {
     if (invitedUsers.length === 0) return;
@@ -192,26 +207,126 @@ CREATE TABLE IF NOT EXISTS public.invited_users (
 
 ALTER TABLE public.invited_users ENABLE ROW LEVEL SECURITY;
 
+-- Fungsi helper (SECURITY DEFINER) untuk validasi Primary Admin & Anggota Aktif
+CREATE OR REPLACE FUNCTION public.is_primary_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.invited_users
+        WHERE LOWER(email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+          AND role = 'primary_admin'
+          AND status = 'active'
+    );
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_active_member()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT (
+        auth.uid() IS NOT NULL
+        AND (
+            LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'mike777rafael@gmail.com'
+            OR EXISTS (
+                SELECT 1
+                FROM public.invited_users
+                WHERE LOWER(email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+                  AND status = 'active'
+            )
+        )
+    );
+$$;
+
+GRANT EXECUTE ON FUNCTION public.is_active_member() TO authenticated;
+
+DROP POLICY IF EXISTS "Users can check own invite status" ON public.invited_users;
 CREATE POLICY "Users can check own invite status" ON public.invited_users
     FOR SELECT USING (
         LOWER(email) = LOWER(auth.jwt() ->> 'email')
-        OR LOWER(auth.jwt() ->> 'email') = 'mike777rafael@gmail.com'
+        OR public.is_primary_admin()
     );
 
-CREATE POLICY "Primary Admin full control on invites" ON public.invited_users
-    FOR ALL USING (
-        LOWER(auth.jwt() ->> 'email') = 'mike777rafael@gmail.com'
+DROP POLICY IF EXISTS "Users can update own last_login_at" ON public.invited_users;
+CREATE POLICY "Users can update own last_login_at" ON public.invited_users
+    FOR UPDATE USING (
+        LOWER(email) = LOWER(auth.jwt() ->> 'email')
+        AND status = 'active'
     )
     WITH CHECK (
-        LOWER(auth.jwt() ->> 'email') = 'mike777rafael@gmail.com'
+        LOWER(email) = LOWER(auth.jwt() ->> 'email')
+        AND status = 'active'
     );
+
+DROP POLICY IF EXISTS "Primary Admin full control on invites" ON public.invited_users;
+CREATE POLICY "Primary Admin full control on invites" ON public.invited_users
+    FOR ALL USING (public.is_primary_admin())
+    WITH CHECK (public.is_primary_admin());
 
 INSERT INTO public.invited_users (email, full_name, notes, role, status, invited_by)
 VALUES 
     ('mike777rafael@gmail.com', 'Mike Rafael', 'Primary Admin Permanen', 'primary_admin', 'active', 'system')
 ON CONFLICT (email) DO UPDATE SET role = 'primary_admin', status = 'active';
 
--- 2. Mode Pemeliharaan Global (app_settings)
+-- 2. Kebijakan RLS Ketat: Tolak Baca/Tulis Data dari Anggota Nonaktif
+DROP POLICY IF EXISTS "Users access own notes" ON public.notes;
+CREATE POLICY "Users access own notes" ON public.notes
+    FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Users access own dreams" ON public.dream_logs;
+CREATE POLICY "Users access own dreams" ON public.dream_logs
+    FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Users access own music tracks" ON public.music_tracks;
+CREATE POLICY "Users access own music tracks" ON public.music_tracks
+    FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Users access own media" ON public.media_items;
+CREATE POLICY "Users access own media" ON public.media_items
+    FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Users access own nutrition" ON public.daily_nutrition_logs;
+CREATE POLICY "Users access own nutrition" ON public.daily_nutrition_logs
+    FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Users access own meals" ON public.meal_items;
+CREATE POLICY "Users access own meals" ON public.meal_items
+    FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Users access own pets" ON public.pet_profiles;
+CREATE POLICY "Users access own pets" ON public.pet_profiles
+    FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Users access own pet records" ON public.pet_medical_records;
+CREATE POLICY "Users access own pet records" ON public.pet_medical_records
+    FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Users access own pet meds" ON public.pet_medications;
+CREATE POLICY "Users access own pet meds" ON public.pet_medications
+    FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Users access own events" ON public.calendar_events;
+CREATE POLICY "Users access own events" ON public.calendar_events
+    FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+-- 3. Mode Pemeliharaan Global (app_settings)
 CREATE TABLE IF NOT EXISTS public.app_settings (
     key TEXT PRIMARY KEY,
     value JSONB NOT NULL,
@@ -231,9 +346,7 @@ CREATE POLICY "Primary Admin can manage app_settings" ON public.app_settings
 
 INSERT INTO public.app_settings (key, value, updated_by)
 VALUES ('maintenance', '{"isEnabled": false, "reason": ""}'::jsonb, 'mike777rafael@gmail.com')
-ON CONFLICT (key) DO NOTHING;
-
-ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
+ON CONFLICT (key) DO NOTHING;`;
 
   const handleCopySql = () => {
     navigator.clipboard.writeText(sqlMigrationCode);
@@ -637,7 +750,13 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
                                 {/* Toggle Active / Revoked */}
                                 <button
                                   type="button"
-                                  onClick={() => onUpdateStatus(u.id, u.status === 'active' ? 'revoked' : 'active')}
+                                  onClick={() =>
+                                    handleToggleStatus(
+                                      u.id,
+                                      u.email,
+                                      u.status === 'active' ? 'revoked' : 'active'
+                                    )
+                                  }
                                   className={`min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] p-2.5 sm:p-2 rounded-[2px] border text-xs font-semibold flex items-center justify-center cursor-pointer transition-colors shadow-2xs touch-manipulation ${
                                     u.status === 'active'
                                       ? 'border-amber-200 dark:border-amber-900/50 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30'

@@ -130,6 +130,24 @@ export default function App() {
     }
   }, [auth.notice, auth.clearNotice]);
 
+  // If user is logged in but not authorized, OR was immediately signed out due to revoked/uninvited status
+  if (
+    auth.accessDeniedInfo ||
+    (auth.user && auth.isWhitelisted === false && !auth.isPrimaryAdmin)
+  ) {
+    return (
+      <AccessDeniedView
+        user={auth.user}
+        deniedEmail={auth.accessDeniedInfo?.email || auth.user?.email}
+        reason={auth.accessDeniedInfo?.reason || 'not_invited'}
+        message={auth.accessDeniedInfo?.message}
+        onSignOut={auth.signOut}
+        theme={storage.preferences.theme}
+        onToggleTheme={storage.toggleTheme}
+      />
+    );
+  }
+
   // If user is not authenticated, render Google Invite-Only Login Screen
   if (!auth.user) {
     return (
@@ -145,7 +163,7 @@ export default function App() {
     );
   }
 
-  // If checking whitelist status
+  // If checking whitelist status on initial cold load
   if (auth.checkingWhitelist) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#FAF7F2] text-[#2D2823] dark:bg-[#161311] dark:text-[#EAE3DA]">
@@ -166,18 +184,6 @@ export default function App() {
         user={auth.user}
         reason={maintenance.reason}
         activatedAt={maintenance.activatedAt}
-        onSignOut={auth.signOut}
-        theme={storage.preferences.theme}
-        onToggleTheme={storage.toggleTheme}
-      />
-    );
-  }
-
-  // If user is logged in, but not authorized (not primary admin and not whitelisted)
-  if (auth.isWhitelisted === false && !auth.isPrimaryAdmin) {
-    return (
-      <AccessDeniedView
-        user={auth.user}
         onSignOut={auth.signOut}
         theme={storage.preferences.theme}
         onToggleTheme={storage.toggleTheme}

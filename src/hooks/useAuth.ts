@@ -31,6 +31,12 @@ export interface AuthNotice {
   message: string;
 }
 
+export interface AccessDeniedState {
+  email: string;
+  reason: 'revoked' | 'not_invited';
+  message: string;
+}
+
 const LOCAL_AUTH_KEY = 'notome_session_user_v1';
 const LOCAL_INVITED_USERS_KEY = 'notome_invited_users_v1';
 
@@ -123,6 +129,10 @@ export function useAuth() {
   const [isWhitelisted, setIsWhitelisted] = useState<boolean | null>(null);
   const isWhitelistedRef = useRef<boolean | null>(null);
   const verifiedSessionKeyRef = useRef<string | null>(null);
+  const inFlightVerifyRef = useRef<Promise<boolean> | null>(null);
+  const [accessDeniedInfo, setAccessDeniedInfo] = useState<AccessDeniedState | null>(null);
+  const userRef = useRef<AppUser | null>(user);
+  userRef.current = user;
   const [checkingWhitelist, setCheckingWhitelist] = useState<boolean>(() =>
     Boolean(user && user.provider !== 'guest' && isSupabaseConfigured)
   );
@@ -169,7 +179,7 @@ export function useAuth() {
           fullName: d.full_name ?? undefined,
           notes: d.notes ?? undefined,
           role: d.role === 'primary_admin' ? 'primary_admin' : 'member',
-          status: d.status === 'revoked' ? 'revoked' : 'active',
+          status: d.status === 'active' ? 'active' : 'revoked',
           invitedBy: d.invited_by ?? undefined,
           createdAt: d.created_at,
           lastLoginAt: d.last_login_at ?? undefined,
@@ -194,69 +204,134 @@ export function useAuth() {
     fetchInvitedUsers();
   }, [fetchInvitedUsers]);
 
-  // Check Whitelist status, primary_admin role, and update last_login_at when user changes
-  useEffect(() => {
-    if (!user) {
+  const revokeAndSignOut = useCallback(
+    async (targetEmail: string, reason: 'revoked' | 'not_invited') => {
+      const message =
+        reason === 'revoked'
+          ? 'Akses akun Anda telah dinonaktifkan oleh admin. Silakan hubungi Primary Admin apabila Anda memerlukan pemulihan akses.'
+          : 'Notomee adalah ruang pribadi. Akun Google Anda telah terautentikasi, namun belum terdaftar atau telah dihapus dari daftar whitelist oleh admin.';
+
       verifiedSessionKeyRef.current = null;
-      updateWhitelistStatus(null);
-      setIsPrimaryAdmin(false);
-      setCheckingWhitelist(false);
       lastLoginUpdatedKeyRef.current = null;
-      return;
-    }
-
-    const cleanEmail = user.email.toLowerCase().trim();
-    const loginSessionKey = `${user.id}:${cleanEmail}`;
-
-    // Guest preview mode
-    if (user.provider === 'guest') {
-      verifiedSessionKeyRef.current = loginSessionKey;
-      updateWhitelistStatus(true);
+      updateWhitelistStatus(false);
       setIsPrimaryAdmin(false);
       setCheckingWhitelist(false);
-      return;
-    }
+      setAccessDeniedInfo({
+        email: targetEmail,
+        reason,
+        message,
+      });
+      userRef.current = null;
+      setUser(null);
+      localStorage.removeItem(LOCAL_AUTH_KEY);
 
-    if (isSupabaseConfigured && supabase) {
-      let isCancelled = false;
-      const needsBlockingCheck =
-        verifiedSessionKeyRef.current !== loginSessionKey || isWhitelistedRef.current === null;
+      if (isSupabaseConfigured && supabase) {
+        try {
+          await supabase.auth.signOut();
+        } catch (err) {
+          console.warn('Supabase signOut during access revocation note:', err);
+        }
+      }
+    },
+    [updateWhitelistStatus]
+  );
 
-      if (needsBlockingCheck) {
-        setCheckingWhitelist(true);
+  const verifyMemberAccess = useCallback(
+    async (targetUser: AppUser | null, options?: { silent?: boolean }): Promise<boolean> => {
+      if (!targetUser) {
+        verifiedSessionKeyRef.current = null;
+        updateWhitelistStatus(null);
+        setIsPrimaryAdmin(false);
+        setCheckingWhitelist(false);
+        lastLoginUpdatedKeyRef.current = null;
+        return false;
       }
 
-      (async () => {
-        try {
-          const { data, error: dbError } = await supabase
-            .from('invited_users')
-            .select('id, email, role, status')
-            .ilike('email', cleanEmail)
-            .eq('status', 'active')
-            .maybeSingle();
+      const cleanEmail = targetUser.email.toLowerCase().trim();
+      const loginSessionKey = `${targetUser.id}:${cleanEmail}`;
 
-          if (isCancelled) return;
+      // Guest preview mode
+      if (targetUser.provider === 'guest') {
+        verifiedSessionKeyRef.current = loginSessionKey;
+        updateWhitelistStatus(true);
+        setIsPrimaryAdmin(false);
+        setAccessDeniedInfo(null);
+        setCheckingWhitelist(false);
+        return true;
+      }
 
-          if (dbError) {
-            console.warn('Whitelist query note (silent fallback):', dbError.message);
-            if (!needsBlockingCheck && isWhitelistedRef.current === true) {
-              return;
+      // Primary Admin is always permitted
+      if (checkIsAdmin(cleanEmail)) {
+        verifiedSessionKeyRef.current = loginSessionKey;
+        updateWhitelistStatus(true);
+        setIsPrimaryAdmin(true);
+        setAccessDeniedInfo(null);
+        setCheckingWhitelist(false);
+
+        if (isSupabaseConfigured && supabase) {
+          if (lastLoginUpdatedKeyRef.current !== loginSessionKey) {
+            lastLoginUpdatedKeyRef.current = loginSessionKey;
+            const nowIso = new Date().toISOString();
+            void supabase
+              .from('invited_users')
+              .update({ last_login_at: nowIso })
+              .ilike('email', cleanEmail)
+              .then(({ error: updateErr }) => {
+                if (updateErr) {
+                  console.warn('Failed to update admin last_login_at:', updateErr.message);
+                }
+              });
+          }
+          void fetchInvitedUsers();
+        }
+        return true;
+      }
+
+      if (isSupabaseConfigured && supabase) {
+        if (inFlightVerifyRef.current) {
+          return inFlightVerifyRef.current;
+        }
+
+        const alreadyVerified =
+          verifiedSessionKeyRef.current === loginSessionKey && isWhitelistedRef.current === true;
+        const runSilently = Boolean(options?.silent || alreadyVerified);
+
+        if (!runSilently) {
+          setCheckingWhitelist(true);
+        }
+
+        const runCheck = (async (): Promise<boolean> => {
+          try {
+            const { data, error: dbError } = await supabase
+              .from('invited_users')
+              .select('id, email, role, status')
+              .ilike('email', cleanEmail)
+              .maybeSingle();
+
+            if (dbError) {
+              console.warn('Whitelist status check note:', dbError.message);
+              if (alreadyVerified) {
+                return true;
+              }
+              await revokeAndSignOut(cleanEmail, 'not_invited');
+              return false;
             }
-            const local = loadLocalInvitedUsers();
-            const found = local.find(
-              (u) => u.email.toLowerCase().trim() === cleanEmail && u.status === 'active'
-            );
-            const allowed = Boolean(found);
-            if (allowed) {
-              verifiedSessionKeyRef.current = loginSessionKey;
+
+            if (!data) {
+              await revokeAndSignOut(cleanEmail, 'not_invited');
+              return false;
             }
-            updateWhitelistStatus(allowed);
-            setIsPrimaryAdmin(Boolean(found && found.role === 'primary_admin'));
-          } else if (data) {
+
+            if (data.status !== 'active') {
+              await revokeAndSignOut(cleanEmail, 'revoked');
+              return false;
+            }
+
             const adminFromDb = data.role === 'primary_admin';
             verifiedSessionKeyRef.current = loginSessionKey;
             updateWhitelistStatus(true);
             setIsPrimaryAdmin(adminFromDb);
+            setAccessDeniedInfo(null);
 
             if (lastLoginUpdatedKeyRef.current !== loginSessionKey) {
               lastLoginUpdatedKeyRef.current = loginSessionKey;
@@ -280,52 +355,46 @@ export function useAuth() {
             }
 
             if (adminFromDb) {
-              fetchInvitedUsers();
+              void fetchInvitedUsers();
             }
-          } else {
-            verifiedSessionKeyRef.current = null;
-            updateWhitelistStatus(false);
-            setIsPrimaryAdmin(false);
-          }
-        } catch {
-          if (isCancelled) return;
-          if (!needsBlockingCheck && isWhitelistedRef.current === true) {
-            return;
-          }
-          const local = loadLocalInvitedUsers();
-          const found = local.find(
-            (u) => u.email.toLowerCase().trim() === cleanEmail && u.status === 'active'
-          );
-          const allowed = Boolean(found);
-          if (allowed) {
-            verifiedSessionKeyRef.current = loginSessionKey;
-          }
-          updateWhitelistStatus(allowed);
-          setIsPrimaryAdmin(Boolean(found && found.role === 'primary_admin'));
-        } finally {
-          if (!isCancelled) {
+
+            return true;
+          } catch (err) {
+            console.warn('Unexpected whitelist verification error:', err);
+            if (alreadyVerified) {
+              return true;
+            }
+            await revokeAndSignOut(cleanEmail, 'not_invited');
+            return false;
+          } finally {
+            inFlightVerifyRef.current = null;
             setCheckingWhitelist(false);
           }
-        }
-      })();
+        })();
 
-      return () => {
-        isCancelled = true;
-      };
-    } else {
-      const local = loadLocalInvitedUsers();
-      const found = local.find(
-        (u) => u.email.toLowerCase().trim() === cleanEmail && u.status === 'active'
-      );
-      const isAdminLocal = found ? found.role === 'primary_admin' : checkIsAdmin(cleanEmail);
-      const allowedLocal = Boolean(found) || checkIsAdmin(cleanEmail);
-      if (allowedLocal) {
-        verifiedSessionKeyRef.current = loginSessionKey;
+        inFlightVerifyRef.current = runCheck;
+        return runCheck;
       }
-      updateWhitelistStatus(allowedLocal);
-      setIsPrimaryAdmin(isAdminLocal);
 
-      if (found && lastLoginUpdatedKeyRef.current !== loginSessionKey) {
+      // Offline / local fallback mode
+      const local = loadLocalInvitedUsers();
+      const found = local.find((u) => u.email.toLowerCase().trim() === cleanEmail);
+      if (!found) {
+        await revokeAndSignOut(cleanEmail, 'not_invited');
+        return false;
+      }
+      if (found.status !== 'active') {
+        await revokeAndSignOut(cleanEmail, 'revoked');
+        return false;
+      }
+
+      verifiedSessionKeyRef.current = loginSessionKey;
+      updateWhitelistStatus(true);
+      setIsPrimaryAdmin(found.role === 'primary_admin');
+      setAccessDeniedInfo(null);
+      setCheckingWhitelist(false);
+
+      if (lastLoginUpdatedKeyRef.current !== loginSessionKey) {
         lastLoginUpdatedKeyRef.current = loginSessionKey;
         const nowIso = new Date().toISOString();
         const next = local.map((u) =>
@@ -335,9 +404,36 @@ export function useAuth() {
         saveLocalInvitedUsers(next);
       }
 
-      setCheckingWhitelist(false);
-    }
-  }, [user, fetchInvitedUsers, updateWhitelistStatus]);
+      return true;
+    },
+    [fetchInvitedUsers, revokeAndSignOut, updateWhitelistStatus]
+  );
+
+  // Check whitelist status whenever user reference changes
+  useEffect(() => {
+    void verifyMemberAccess(user, {
+      silent: Boolean(
+        user &&
+          verifiedSessionKeyRef.current === `${user.id}:${user.email.toLowerCase().trim()}` &&
+          isWhitelistedRef.current === true
+      ),
+    });
+  }, [user, verifyMemberAccess]);
+
+  // Silently re-verify member status whenever the browser tab becomes visible again
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') return;
+      const activeUser = userRef.current;
+      if (!activeUser || activeUser.provider === 'guest') return;
+      void verifyMemberAccess(activeUser, { silent: true });
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [verifyMemberAccess]);
 
   // Sync Supabase Auth state if configured
   useEffect(() => {
@@ -371,7 +467,7 @@ export function useAuth() {
           a.provider === b.provider
       );
 
-    // Check active session from Supabase
+    // Check active session from Supabase on initial app load
     supabase.auth.getSession().then(({ data: { session }, error: sessionError }) => {
       if (sessionError) {
         console.warn('Supabase getSession error:', sessionError);
@@ -382,6 +478,9 @@ export function useAuth() {
           if (isSameAppUser(prev, nextUser)) return prev;
           localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(nextUser));
           return nextUser;
+        });
+        void verifyMemberAccess(nextUser, {
+          silent: Boolean(userRef.current && isSameAppUser(userRef.current, nextUser)),
         });
       }
       setLoading(false);
@@ -394,27 +493,20 @@ export function useAuth() {
       if (session?.user) {
         const nextUser = toAppUser(session.user);
 
-        // Silent background revalidation on TOKEN_REFRESHED when user is already loaded
-        if (event === 'TOKEN_REFRESHED') {
-          setUser((prev) => {
-            if (!prev) {
-              localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(nextUser));
-              return nextUser;
-            }
-            if (isSameAppUser(prev, nextUser)) {
-              return prev;
-            }
-            localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(nextUser));
-            return nextUser;
-          });
-          return;
-        }
-
+        // Silent background revalidation on every auth session event
         setUser((prev) => {
           if (isSameAppUser(prev, nextUser)) return prev;
           localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(nextUser));
           return nextUser;
         });
+
+        void verifyMemberAccess(nextUser, {
+          silent: event === 'TOKEN_REFRESHED' || Boolean(userRef.current && isSameAppUser(userRef.current, nextUser)),
+        });
+
+        if (event === 'TOKEN_REFRESHED') {
+          return;
+        }
 
         // Detect if coming from email confirmation hash
         const currentHash = window.location.hash || '';
@@ -454,11 +546,12 @@ export function useAuth() {
     return () => {
       subscription.unsubscribe();
     };
-  }, [updateWhitelistStatus]);
+  }, [verifyMemberAccess]);
 
   // 1. One-Click Sign In with Google
   const signInWithGoogle = useCallback(async () => {
     setError(null);
+    setAccessDeniedInfo(null);
     if (!isSupabaseConfigured || !supabase) {
       // In standalone environment without env vars, authenticate user cleanly
       const verifiedUser: AppUser = {
@@ -501,6 +594,7 @@ export function useAuth() {
   // 2. Email & Password Sign In
   const signInWithEmail = useCallback(async (email: string, password: string) => {
     setError(null);
+    setAccessDeniedInfo(null);
     if (!isSupabaseConfigured || !supabase) {
       const localUser: AppUser = {
         id: `usr-${Date.now()}`,
@@ -555,6 +649,7 @@ export function useAuth() {
   // 3. Email & Password Sign Up (with verification email)
   const signUpWithEmail = useCallback(async (email: string, password: string, fullName?: string) => {
     setError(null);
+    setAccessDeniedInfo(null);
     if (!isSupabaseConfigured || !supabase) {
       const localUser: AppUser = {
         id: `usr-${Date.now()}`,
@@ -619,6 +714,7 @@ export function useAuth() {
 
   // 4. Instant Guest / Offline Mode (Never blocks the user)
   const signInAsGuest = useCallback((guestName?: string) => {
+    setAccessDeniedInfo(null);
     const name = guestName?.trim() || 'Tamu / Offline';
     const guestUser: AppUser = {
       id: `usr-guest-${Date.now()}`,
@@ -651,16 +747,6 @@ export function useAuth() {
         createdAt: new Date().toISOString(),
       };
 
-      // Optimistic state update
-      setInvitedUsers((prev) => {
-        const exists = prev.some((u) => u.email.toLowerCase() === cleanEmail);
-        const next = exists
-          ? prev.map((u) => (u.email.toLowerCase() === cleanEmail ? { ...u, status: 'active' as const } : u))
-          : [newRecord, ...prev];
-        saveLocalInvitedUsers(next);
-        return next;
-      });
-
       if (isSupabaseConfigured && supabase) {
         try {
           const { error: insertError } = await supabase.from('invited_users').upsert(
@@ -676,12 +762,33 @@ export function useAuth() {
           );
 
           if (insertError) {
-            console.warn('Supabase upsert invited_users note:', insertError.message);
+            return { success: false, error: insertError.message };
           }
         } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Gagal mendaftarkan anggota.';
           console.error('Supabase exception on addInvitedUser:', err);
+          return { success: false, error: msg };
         }
       }
+
+      // Update local state after persistence succeeds
+      setInvitedUsers((prev) => {
+        const exists = prev.some((u) => u.email.toLowerCase() === cleanEmail);
+        const next = exists
+          ? prev.map((u) =>
+              u.email.toLowerCase() === cleanEmail
+                ? {
+                    ...u,
+                    fullName: fullName?.trim() || u.fullName,
+                    notes: notes?.trim() || u.notes,
+                    status: 'active' as const,
+                  }
+                : u
+            )
+          : [newRecord, ...prev];
+        saveLocalInvitedUsers(next);
+        return next;
+      });
 
       return { success: true };
     },
@@ -691,19 +798,28 @@ export function useAuth() {
   // 6. Admin: Toggle/Update user status (active / revoked)
   const updateInvitedUserStatus = useCallback(
     async (id: string, newStatus: 'active' | 'revoked'): Promise<{ success: boolean; error?: string }> => {
+      if (isSupabaseConfigured && supabase) {
+        try {
+          const { error: updateError } = await supabase
+            .from('invited_users')
+            .update({ status: newStatus })
+            .eq('id', id);
+
+          if (updateError) {
+            return { success: false, error: updateError.message };
+          }
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Gagal memperbarui status anggota.';
+          console.error('Supabase update status error:', err);
+          return { success: false, error: msg };
+        }
+      }
+
       setInvitedUsers((prev) => {
         const next = prev.map((u) => (u.id === id ? { ...u, status: newStatus } : u));
         saveLocalInvitedUsers(next);
         return next;
       });
-
-      if (isSupabaseConfigured && supabase) {
-        try {
-          await supabase.from('invited_users').update({ status: newStatus }).eq('id', id);
-        } catch (err) {
-          console.error('Supabase update status error:', err);
-        }
-      }
 
       return { success: true };
     },
@@ -713,19 +829,28 @@ export function useAuth() {
   // 7. Admin: Delete invited user
   const deleteInvitedUser = useCallback(
     async (id: string): Promise<{ success: boolean; error?: string }> => {
+      if (isSupabaseConfigured && supabase) {
+        try {
+          const { error: deleteError } = await supabase
+            .from('invited_users')
+            .delete()
+            .eq('id', id);
+
+          if (deleteError) {
+            return { success: false, error: deleteError.message };
+          }
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Gagal menghapus anggota.';
+          console.error('Supabase delete invited user error:', err);
+          return { success: false, error: msg };
+        }
+      }
+
       setInvitedUsers((prev) => {
         const next = prev.filter((u) => u.id !== id);
         saveLocalInvitedUsers(next);
         return next;
       });
-
-      if (isSupabaseConfigured && supabase) {
-        try {
-          await supabase.from('invited_users').delete().eq('id', id);
-        } catch (err) {
-          console.error('Supabase delete invited user error:', err);
-        }
-      }
 
       return { success: true };
     },
@@ -736,6 +861,8 @@ export function useAuth() {
   const signOut = useCallback(async () => {
     verifiedSessionKeyRef.current = null;
     updateWhitelistStatus(null);
+    setAccessDeniedInfo(null);
+    userRef.current = null;
     setUser(null);
     setIsPrimaryAdmin(false);
     setCheckingWhitelist(false);
@@ -752,6 +879,7 @@ export function useAuth() {
     error,
     notice,
     clearNotice,
+    accessDeniedInfo,
     isPrimaryAdmin,
     isWhitelisted,
     checkingWhitelist,

@@ -10,7 +10,10 @@ import { ThemeMode } from '../../types';
 import { BrandLogo } from '../Brand/BrandLogo';
 
 interface AccessDeniedViewProps {
-  user: AppUser;
+  user?: AppUser | null;
+  deniedEmail?: string;
+  reason?: 'revoked' | 'not_invited';
+  message?: string;
   onSignOut: () => void;
   theme: ThemeMode;
   onToggleTheme: () => void;
@@ -18,12 +21,17 @@ interface AccessDeniedViewProps {
 
 export const AccessDeniedView: React.FC<AccessDeniedViewProps> = ({
   user,
+  deniedEmail,
+  reason = 'not_invited',
+  message,
   onSignOut,
   theme,
   onToggleTheme,
 }) => {
   const [copied, setCopied] = useState(false);
   const adminEmail = 'mike777rafael@gmail.com';
+  const displayEmail = deniedEmail || user?.email || 'Tidak terdeteksi';
+  const isRevoked = reason === 'revoked';
 
   const handleCopyEmail = () => {
     navigator.clipboard.writeText(adminEmail);
@@ -62,25 +70,30 @@ export const AccessDeniedView: React.FC<AccessDeniedViewProps> = ({
 
           <div className="space-y-2">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#2B241E] dark:text-[#EFE9E2]">
-              Akses Terbatas: Sistem Undangan
+              {isRevoked ? 'Akses Akun Dinonaktifkan' : 'Akses Terbatas: Sistem Undangan'}
             </h1>
             <p className="text-sm text-[#7B6F63] dark:text-[#9F9184] leading-relaxed max-w-sm mx-auto">
-              Notomee adalah ruang pribadi. Akun Google Anda telah terautentikasi, namun belum masuk dalam daftar whitelist yang diizinkan oleh Primary Admin.
+              {message ||
+                (isRevoked
+                  ? 'Akses akun Anda telah dinonaktifkan oleh admin. Silakan hubungi Primary Admin apabila Anda memerlukan pemulihan akses.'
+                  : 'Notomee adalah ruang pribadi. Akun Google Anda telah terautentikasi, namun belum masuk dalam daftar whitelist yang diizinkan oleh Primary Admin.')}
             </p>
           </div>
 
           <div className="p-3.5 rounded-[2px] bg-[#F4ECE3]/60 dark:bg-[#25201C] border border-[#E0D7CB] dark:border-[#38312B] text-left text-sm space-y-1">
             <div className="text-xs font-medium text-[#8F8275]">
-              Akun Google Anda yang Terdeteksi:
+              {isRevoked ? 'Akun yang Dibatasi Aksesnya:' : 'Akun Google Anda yang Terdeteksi:'}
             </div>
             <div className="font-mono font-semibold text-[#2B241E] dark:text-[#EFE9E2] truncate">
-              {user.email}
+              {displayEmail}
             </div>
           </div>
 
           <div className="p-4 rounded-[2px] border border-dashed border-[#D5CBC0] dark:border-[#403832] text-sm space-y-2.5">
             <div className="text-[#594E44] dark:text-[#C5B8AA] font-medium">
-              Ingin menggunakan Notomee? Hubungi Primary Admin untuk mendaftarkan Gmail Anda:
+              {isRevoked
+                ? 'Butuh aktivasi ulang? Hubungi Primary Admin berikut:'
+                : 'Ingin menggunakan Notomee? Hubungi Primary Admin untuk mendaftarkan Gmail Anda:'}
             </div>
             <div className="flex items-center justify-between gap-2 p-2 rounded-[2px] bg-white dark:bg-[#161311] border border-[#E0D7CB] dark:border-[#38312B]">
               <div className="flex items-center gap-2 text-sm font-mono text-[#C85A32] font-semibold truncate">
@@ -105,7 +118,7 @@ export const AccessDeniedView: React.FC<AccessDeniedViewProps> = ({
               className="w-full py-3 px-4 rounded-[2px] bg-[#2B241E] dark:bg-[#EFE9E2] text-white dark:text-[#2B241E] font-semibold text-sm hover:opacity-90 active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
-              <span>Keluar & Gunakan Akun Lain</span>
+              <span>{isRevoked ? 'Kembali ke Halaman Masuk' : 'Keluar & Gunakan Akun Lain'}</span>
             </button>
           </div>
         </div>

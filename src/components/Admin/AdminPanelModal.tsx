@@ -126,59 +126,125 @@ CREATE TABLE IF NOT EXISTS public.invited_users (
 
 ALTER TABLE public.invited_users ENABLE ROW LEVEL SECURITY;
 
+CREATE OR REPLACE FUNCTION public.is_primary_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.invited_users
+        WHERE LOWER(email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+          AND role = 'primary_admin'
+          AND status = 'active'
+    );
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_active_member()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT (
+        auth.uid() IS NOT NULL
+        AND (
+            LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'mike777rafael@gmail.com'
+            OR EXISTS (
+                SELECT 1
+                FROM public.invited_users
+                WHERE LOWER(email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+                  AND status = 'active'
+            )
+        )
+    );
+$$;
+
+GRANT EXECUTE ON FUNCTION public.is_active_member() TO authenticated;
+
+DROP POLICY IF EXISTS "Users can check own invite status" ON public.invited_users;
 CREATE POLICY "Users can check own invite status" ON public.invited_users
     FOR SELECT USING (
         LOWER(email) = LOWER(auth.jwt() ->> 'email')
-        OR LOWER(auth.jwt() ->> 'email') = 'mike777rafael@gmail.com'
+        OR public.is_primary_admin()
     );
 
-CREATE POLICY "Primary Admin full control on invites" ON public.invited_users
-    FOR ALL USING (
-        LOWER(auth.jwt() ->> 'email') = 'mike777rafael@gmail.com'
+DROP POLICY IF EXISTS "Users can update own last_login_at" ON public.invited_users;
+CREATE POLICY "Users can update own last_login_at" ON public.invited_users
+    FOR UPDATE USING (
+        LOWER(email) = LOWER(auth.jwt() ->> 'email')
+        AND status = 'active'
     )
     WITH CHECK (
-        LOWER(auth.jwt() ->> 'email') = 'mike777rafael@gmail.com'
+        LOWER(email) = LOWER(auth.jwt() ->> 'email')
+        AND status = 'active'
     );
 
--- Pastikan hanya mike777rafael@gmail.com yang menjadi Primary Admin
+DROP POLICY IF EXISTS "Primary Admin full control on invites" ON public.invited_users;
+CREATE POLICY "Primary Admin full control on invites" ON public.invited_users
+    FOR ALL USING (public.is_primary_admin())
+    WITH CHECK (public.is_primary_admin());
+
 INSERT INTO public.invited_users (email, full_name, notes, role, status, invited_by)
 VALUES 
     ('mike777rafael@gmail.com', 'Mike Rafael', 'Primary Admin Permanen', 'primary_admin', 'active', 'system')
 ON CONFLICT (email) DO UPDATE SET role = 'primary_admin', status = 'active';
 
--- 2. Tabel Log Pembaruan & Roadmap Rilis
-CREATE TABLE IF NOT EXISTS public.update_logs (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    title TEXT NOT NULL,
-    version TEXT DEFAULT 'v1.0.0',
-    date DATE DEFAULT CURRENT_DATE,
-    category TEXT DEFAULT 'fitur_baru',
-    description TEXT NOT NULL,
-    likes_count INTEGER DEFAULT 0,
-    liked_by JSONB DEFAULT '[]'::jsonb,
-    created_by TEXT DEFAULT 'mike777rafael@gmail.com',
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
-);
+-- 2. Kebijakan RLS Ketat untuk Anggota Aktif pada Seluruh Tabel Data
+DROP POLICY IF EXISTS "Users access own notes" ON public.notes;
+CREATE POLICY "Users access own notes" ON public.notes
+    FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
 
-ALTER TABLE public.update_logs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Users access own dreams" ON public.dream_logs;
+CREATE POLICY "Users access own dreams" ON public.dream_logs
+    FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
 
-CREATE POLICY "Anyone can view update logs" ON public.update_logs
-    FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Users access own music tracks" ON public.music_tracks;
+CREATE POLICY "Users access own music tracks" ON public.music_tracks
+    FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
 
-CREATE POLICY "Primary Admin can manage update logs" ON public.update_logs
-    FOR ALL USING (
-        LOWER(auth.jwt() ->> 'email') = 'mike777rafael@gmail.com'
-    )
-    WITH CHECK (
-        LOWER(auth.jwt() ->> 'email') = 'mike777rafael@gmail.com'
-    );
+DROP POLICY IF EXISTS "Users access own media" ON public.media_items;
+CREATE POLICY "Users access own media" ON public.media_items
+    FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
 
-CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
-    FOR UPDATE USING (true)
-    WITH CHECK (true);
+DROP POLICY IF EXISTS "Users access own nutrition" ON public.daily_nutrition_logs;
+CREATE POLICY "Users access own nutrition" ON public.daily_nutrition_logs
+    FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
 
--- 3. Tabel Konfigurasi Aplikasi & Mode Pemeliharaan Global (app_settings)
+DROP POLICY IF EXISTS "Users access own meals" ON public.meal_items;
+CREATE POLICY "Users access own meals" ON public.meal_items
+    FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Users access own pets" ON public.pet_profiles;
+CREATE POLICY "Users access own pets" ON public.pet_profiles
+    FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Users access own pet records" ON public.pet_medical_records;
+CREATE POLICY "Users access own pet records" ON public.pet_medical_records
+    FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Users access own pet meds" ON public.pet_medications;
+CREATE POLICY "Users access own pet meds" ON public.pet_medications
+    FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Users access own events" ON public.calendar_events;
+CREATE POLICY "Users access own events" ON public.calendar_events
+    FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+-- 3. Mode Pemeliharaan Global (app_settings)
 CREATE TABLE IF NOT EXISTS public.app_settings (
     key TEXT PRIMARY KEY,
     value JSONB NOT NULL,
@@ -188,28 +254,18 @@ CREATE TABLE IF NOT EXISTS public.app_settings (
 
 ALTER TABLE public.app_settings ENABLE ROW LEVEL SECURITY;
 
--- Pengguna mana pun (termasuk sebelum login) dapat membaca status maintenance
 DROP POLICY IF EXISTS "Anyone can read app_settings" ON public.app_settings;
 CREATE POLICY "Anyone can read app_settings" ON public.app_settings
     FOR SELECT USING (true);
 
--- Hanya Primary Admin (mike777rafael@gmail.com) yang dapat mengubah app_settings
 DROP POLICY IF EXISTS "Primary Admin can manage app_settings" ON public.app_settings;
 CREATE POLICY "Primary Admin can manage app_settings" ON public.app_settings
-    FOR ALL USING (
-        LOWER(auth.jwt() ->> 'email') = 'mike777rafael@gmail.com'
-    )
-    WITH CHECK (
-        LOWER(auth.jwt() ->> 'email') = 'mike777rafael@gmail.com'
-    );
+    FOR ALL USING (LOWER(auth.jwt() ->> 'email') = 'mike777rafael@gmail.com')
+    WITH CHECK (LOWER(auth.jwt() ->> 'email') = 'mike777rafael@gmail.com');
 
--- Inisialisasi status maintenance normal
 INSERT INTO public.app_settings (key, value, updated_by)
 VALUES ('maintenance', '{"isEnabled": false, "reason": ""}'::jsonb, 'mike777rafael@gmail.com')
-ON CONFLICT (key) DO NOTHING;
-
--- Aktifkan Realtime Replication untuk sinkronisasi instan
-ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;`;
+ON CONFLICT (key) DO NOTHING;`;
 
   const handleCopySql = () => {
     navigator.clipboard.writeText(sqlMigrationCode);
