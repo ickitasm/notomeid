@@ -13,6 +13,7 @@ import {
   validateImageFile,
 } from '../../lib/imageCompression';
 import { PostCard } from './PostCard';
+import { StatusEmblemBadge } from '../Common/StatusEmblemBadge';
 
 interface SocialProfileViewProps {
   profile: SocialProfile;
@@ -20,6 +21,7 @@ interface SocialProfileViewProps {
   isOwnProfile: boolean;
   currentUserId?: string;
   loading?: boolean;
+  isAuthorAdmin: (userId?: string | null, username?: string | null) => boolean;
   onBackToFeed: () => void;
   onUpdateProfile: (input: {
     displayName: string;
@@ -43,6 +45,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
   isOwnProfile,
   currentUserId,
   loading = false,
+  isAuthorAdmin,
   onBackToFeed,
   onUpdateProfile,
   onToggleLike,
@@ -198,9 +201,16 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
 
             <div className="min-w-0 space-y-1.5">
               <div>
-                <h2 className="text-xl sm:text-2xl font-bold text-[#2B241E] truncate">
-                  {profile.displayName}
-                </h2>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <h2 className="text-xl sm:text-2xl font-bold text-[#2B241E] truncate">
+                    {profile.displayName}
+                  </h2>
+                  <StatusEmblemBadge
+                    variant={isAuthorAdmin(profile.id, profile.username) ? 'admin' : 'verified'}
+                    size="sm"
+                    forceWarmPaper
+                  />
+                </div>
                 <p className="font-mono text-sm text-[#7B6F63]">@{profile.username}</p>
               </div>
 
@@ -278,6 +288,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                 key={post.id}
                 post={post}
                 currentUserId={currentUserId}
+                isAuthorAdmin={isAuthorAdmin}
                 onToggleLike={onToggleLike}
                 onAddComment={onAddComment}
                 onDeleteComment={onDeleteComment}

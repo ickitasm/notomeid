@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import {
   Heart,
   MessageSquare,
@@ -15,13 +15,17 @@ import {
   Image as ImageIcon,
 } from 'lucide-react';
 import { SocialComment, SocialNoteTag, SocialPost } from '../../types';
-import { formatRelativeTimeId } from '../../hooks/useNotomedia';
+import { formatRelativeTimeId, parseReplyMarker } from '../../hooks/useNotomedia';
 import { isSafeImageUrl } from '../../lib/imageCompression';
 import { ConfirmDeleteModal } from '../Common/ConfirmDeleteModal';
+import { StatusEmblemBadge } from '../Common/StatusEmblemBadge';
 
 interface PostCardProps {
   post: SocialPost;
   currentUserId?: string;
+  isAuthorAdmin: (userId?: string | null, username?: string | null) => boolean;
+  isHighlighted?: boolean;
+  expandCommentsToken?: number;
   onToggleLike: (postId: string) => void;
   onAddComment: (postId: string, content: string) => Promise<{ success: boolean; error?: string }>;
   onDeleteComment: (commentId: string, postId: string) => Promise<{ success: boolean; error?: string }>;
@@ -43,29 +47,12 @@ interface ReplyTarget {
   targetUsername: string;
 }
 
-const REPLY_MARKER_REGEX = /^\[\[reply:([^\]:\s]+):@([^\]]+)\]\]\s*([\s\S]*)$/;
-
-function parseCommentMetadata(comment: SocialComment): ParsedComment {
-  const match = comment.content.match(REPLY_MARKER_REGEX);
-  if (!match) {
-    return {
-      comment,
-      parentId: null,
-      replyToUsername: null,
-      cleanContent: comment.content,
-    };
-  }
-  return {
-    comment,
-    parentId: match[1],
-    replyToUsername: match[2],
-    cleanContent: match[3].trimStart(),
-  };
-}
-
 export const PostCard: React.FC<PostCardProps> = ({
   post,
   currentUserId,
+  isAuthorAdmin,
+  isHighlighted = false,
+  expandCommentsToken,
   onToggleLike,
   onAddComment,
   onDeleteComment,
@@ -85,12 +72,27 @@ export const PostCard: React.FC<PostCardProps> = ({
 
   const commentInputRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    if (expandCommentsToken) {
+      setCommentsExpanded(true);
+    }
+  }, [expandCommentsToken]);
+
   const isOwner = Boolean(currentUserId && post.userId === currentUserId);
   const hasSafePhoto = post.postType === 'photo' && isSafeImageUrl(post.imageUrl) && !imageBroken;
+  const postAuthorIsAdmin = isAuthorAdmin(post.userId, post.author.username);
 
   // Group flat social_comments into 2-level thread (roots + 1-level replies) without DB changes
   const { rootComments, repliesByRootId } = useMemo(() => {
-    const parsedList = post.comments.map(parseCommentMetadata);
+    const parsedList: ParsedComment[] = post.comments.map((comment) => {
+      const parsed = parseReplyMarker(comment.content);
+      return {
+        comment,
+        parentId: parsed.parentId,
+        replyToUsername: parsed.replyToUsername,
+        cleanContent: parsed.cleanContent,
+      };
+    });
     const commentIdSet = new Set(parsedList.map((item) => item.comment.id));
 
     const roots: ParsedComment[] = [];
@@ -154,6 +156,7 @@ export const PostCard: React.FC<PostCardProps> = ({
     const { comment, replyToUsername, cleanContent } = item;
     const isCommentOwner = Boolean(currentUserId && comment.userId === currentUserId);
     const authorUsername = comment.author?.username || 'anggota';
+    const commenterIsAdmin = isAuthorAdmin(comment.userId, authorUsername);
 
     return (
       <div
@@ -163,8 +166,8 @@ export const PostCard: React.FC<PostCardProps> = ({
         }`}
       >
         <div className="min-w-0 flex-1">
-          {/* Commenter Identity Line */}
-          <div className="flex flex-wrap items-baseline gap-x-1.5 text-xs">
+          {/* Commenter Identity Line + Floating Status Emblem */}
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
             <button
               type="button"
               onClick={() => onSelectAuthor(comment.userId)}
@@ -172,6 +175,11 @@ export const PostCard: React.FC<PostCardProps> = ({
             >
               {comment.author?.displayName || 'Anggota'}
             </button>
+            <StatusEmblemBadge
+              variant={commenterIsAdmin ? 'admin' : 'verified'}
+              size="xs"
+              forceWarmPaper
+            />
             <span className="text-[#8F8275]">·</span>
             <span className="font-mono text-[#7B6F63]">@{authorUsername}</span>
             <span className="text-[#8F8275]">·</span>
@@ -223,15 +231,23 @@ export const PostCard: React.FC<PostCardProps> = ({
   };
 
   return (
-    <article className="bg-[#FFFDF9] border border-[#E0D7CB] rounded-[2px] transition-colors">
-      {/* Header: Avatar + Unboxed Dot-Separated Author Metadata + Tag/Delete */}
+    <article
+      id={`notomedia-post-${post.id}`}
+      className={`bg-[#FFFDF9] border rounded-[2px] transition-all duration-300 ${
+        isHighlighted
+          ? 'border-[#C85A32] ring-2 ring-[#C85A32]/25'
+          : 'border-[#E0D7CB]'
+      }`}
+    >
+      {/* Header: Avatar + Unboxed Dot-Separated Author Metadata + Floating Status Emblem */}
       <div className="px-4 sm:px-5 pt-4 pb-3 flex items-start justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => onSelectAuthor(post.userId)}
-          className="flex items-center gap-3 min-w-0 text-left group cursor-pointer touch-manipulation"
-        >
-          <div className="w-10 h-10 rounded-[2px] overflow-hidden border border-[#D9CEBF] bg-[#C85A32] text-white flex items-center justify-center font-bold text-sm shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => onSelectAuthor(post.userId)}
+            aria-label={`Lihat profil ${post.author.displayName}`}
+            className="w-10 h-10 rounded-[2px] overflow-hidden border border-[#D9CEBF] bg-[#C85A32] text-white flex items-center justify-center font-bold text-sm shrink-0 cursor-pointer touch-manipulation"
+          >
             {isSafeImageUrl(post.author.avatarUrl) ? (
               <img
                 src={post.author.avatarUrl}
@@ -243,13 +259,22 @@ export const PostCard: React.FC<PostCardProps> = ({
             ) : (
               initials
             )}
-          </div>
+          </button>
 
           <div className="min-w-0">
-            <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-sm">
-              <span className="font-bold text-[#2B241E] group-hover:text-[#C85A32] transition-colors truncate">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm">
+              <button
+                type="button"
+                onClick={() => onSelectAuthor(post.userId)}
+                className="font-bold text-[#2B241E] hover:text-[#C85A32] transition-colors truncate cursor-pointer text-left"
+              >
                 {post.author.displayName}
-              </span>
+              </button>
+              <StatusEmblemBadge
+                variant={postAuthorIsAdmin ? 'admin' : 'verified'}
+                size="xs"
+                forceWarmPaper
+              />
               <span className="text-[#8F8275]">·</span>
               <span className="font-mono text-xs text-[#7B6F63] truncate">
                 @{post.author.username}
@@ -263,7 +288,7 @@ export const PostCard: React.FC<PostCardProps> = ({
               </time>
             </div>
           </div>
-        </button>
+        </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
           {post.noteTag && (

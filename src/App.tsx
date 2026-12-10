@@ -273,26 +273,7 @@ export default function App() {
       {activeDimension === 'notomedia' ? (
         <NotomediaPortalView
           user={auth.user}
-          isPrimaryAdmin={auth.isPrimaryAdmin}
-          unreadEventCount={calendarReminders.unreadCount}
           onReturnToNotomee={() => switchDimension('notomee')}
-          onOpenSettings={() => {
-            setIsAdminOpen(false);
-            setIsSettingsOpen(true);
-            switchDimension('notomee');
-          }}
-          onOpenAdminPanel={
-            auth.isPrimaryAdmin
-              ? () => {
-                  setIsSettingsOpen(false);
-                  setIsAdminOpen(true);
-                  switchDimension('notomee');
-                }
-              : undefined
-          }
-          onOpenUpdateLogs={() => setIsUpdateLogsOpen(true)}
-          onOpenEventInbox={() => setIsEventInboxOpen(true)}
-          onSignOut={auth.signOut}
           onSavePostToNotes={handleSaveNotomediaPostToNotes}
         />
       ) : (

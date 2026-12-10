@@ -13,7 +13,6 @@ import {
   Moon,
   Sliders,
   LogOut,
-  CheckCircle2,
   ShieldCheck,
   BookOpen,
   MoonStar,
@@ -28,6 +27,7 @@ import { AppUser } from '../hooks/useAuth';
 import { translations, Language } from '../lib/translations';
 import { ThemeMode, ModuleId } from '../types';
 import { BrandLogo } from './Brand/BrandLogo';
+import { StatusEmblemBadge } from './Common/StatusEmblemBadge';
 
 export type ActiveTab = 'media' | 'nutrition' | 'pets' | 'calendar' | 'notes' | 'dreams' | 'music';
 
@@ -90,15 +90,17 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
   onSignOut,
 }) => {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [activeBadgeInfo, setActiveBadgeInfo] = useState<'verified' | 'admin' | null>(null);
   const profileRef = useRef<HTMLDivElement>(null);
   const t = translations.id.nav;
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (profileRef.current && !profileRef.current.contains(event.target as Node)) {
+      const target = event.target as Element | null;
+      if (target?.closest?.('[data-status-emblem-popover]')) {
+        return;
+      }
+      if (profileRef.current && !profileRef.current.contains(target as Node)) {
         setIsProfileOpen(false);
-        setActiveBadgeInfo(null);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
@@ -109,12 +111,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
     <div ref={profileRef} className="relative min-w-0">
       <button
         type="button"
-        onClick={() =>
-          setIsProfileOpen((v) => {
-            if (v) setActiveBadgeInfo(null);
-            return !v;
-          })
-        }
+        onClick={() => setIsProfileOpen((v) => !v)}
         className="flex items-center gap-1.5 h-8 md:h-9 px-2.5 max-w-full min-w-0 rounded-md border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] hover:border-[#C85A32]/50 transition-colors touch-manipulation cursor-pointer"
         title={t.accountDetails}
       >
@@ -144,82 +141,14 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
               </div>
               {user && (
                 <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setActiveBadgeInfo((prev) => (prev === 'verified' ? null : 'verified'));
-                    }}
-                    aria-label="Status verifikasi Google"
-                    aria-expanded={activeBadgeInfo === 'verified'}
-                    title={t.verifiedGoogle}
-                    className={`w-7 h-7 flex items-center justify-center rounded-md transition-colors cursor-pointer touch-manipulation ${
-                      activeBadgeInfo === 'verified'
-                        ? 'bg-[#10B981]/20 text-[#10B981] ring-1 ring-[#10B981]/50'
-                        : 'text-[#10B981] hover:bg-[#10B981]/15'
-                    }`}
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                  </button>
-                  {isPrimaryAdmin && (
-                    <button
-                      type="button"
-                      onMouseDown={(e) => e.stopPropagation()}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setActiveBadgeInfo((prev) => (prev === 'admin' ? null : 'admin'));
-                      }}
-                      aria-label="Status Primary Admin"
-                      aria-expanded={activeBadgeInfo === 'admin'}
-                      title="Primary Admin"
-                      className={`w-7 h-7 flex items-center justify-center rounded-md transition-colors cursor-pointer touch-manipulation ${
-                        activeBadgeInfo === 'admin'
-                          ? 'bg-[#C85A32]/20 text-[#C85A32] ring-1 ring-[#C85A32]/50'
-                          : 'text-[#C85A32] hover:bg-[#C85A32]/15'
-                      }`}
-                    >
-                      <ShieldCheck className="w-4 h-4" />
-                    </button>
-                  )}
+                  <StatusEmblemBadge variant="verified" size="sm" />
+                  {isPrimaryAdmin && <StatusEmblemBadge variant="admin" size="sm" />}
                 </div>
               )}
             </div>
             <div className="text-sm text-[#7B6F63] dark:text-[#9F9184] font-mono truncate mt-0.5">
               {user?.email || 'Akses Privat'}
             </div>
-
-            {user && activeBadgeInfo && (
-              <div
-                onMouseDown={(e) => e.stopPropagation()}
-                onClick={(e) => e.stopPropagation()}
-                role="status"
-                className={`w-full mt-2.5 p-2.5 rounded-[2px] border text-xs leading-relaxed animate-in fade-in duration-150 ${
-                  activeBadgeInfo === 'verified'
-                    ? 'border-[#5B7A58]/35 bg-[#5B7A58]/10 text-[#2B241E] dark:text-[#EFE9E2]'
-                    : 'border-[#C85A32]/35 bg-[#C85A32]/10 text-[#2B241E] dark:text-[#EFE9E2]'
-                }`}
-              >
-                <div className="font-bold flex items-center gap-1.5">
-                  {activeBadgeInfo === 'verified' ? (
-                    <>
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
-                      <span>Akun Google Terverifikasi</span>
-                    </>
-                  ) : (
-                    <>
-                      <ShieldCheck className="w-3.5 h-3.5 text-[#C85A32] shrink-0" />
-                      <span>Primary Admin</span>
-                    </>
-                  )}
-                </div>
-                <p className="mt-0.5 text-[#594E44] dark:text-[#C5B8AA]">
-                  {activeBadgeInfo === 'verified'
-                    ? 'Pengguna resmi terdaftar dengan autentikasi Google Identity.'
-                    : 'Memiliki akses penuh pengelolaan anggota, whitelist, dan pengaturan sistem.'}
-                </p>
-              </div>
-            )}
           </div>
 
           {isPrimaryAdmin && onOpenAdminPanel && (
@@ -227,7 +156,6 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
               type="button"
               onClick={() => {
                 setIsProfileOpen(false);
-                setActiveBadgeInfo(null);
                 onOpenAdminPanel();
               }}
               className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[2px] border border-[#C85A32]/30 bg-[#C85A32]/10 hover:bg-[#C85A32]/20 text-[#C85A32] font-semibold transition-colors cursor-pointer text-left"
@@ -247,7 +175,6 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
               type="button"
               onClick={() => {
                 setIsProfileOpen(false);
-                setActiveBadgeInfo(null);
                 onOpenEventInbox();
               }}
               className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[2px] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] transition-colors cursor-pointer font-medium text-sm"
@@ -269,7 +196,6 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
               type="button"
               onClick={() => {
                 setIsProfileOpen(false);
-                setActiveBadgeInfo(null);
                 onOpenUpdateLogs();
               }}
               className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[2px] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] transition-colors cursor-pointer font-medium text-sm"
@@ -283,7 +209,6 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
             type="button"
             onClick={() => {
               setIsProfileOpen(false);
-              setActiveBadgeInfo(null);
               onOpenSettings();
             }}
             className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[2px] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] transition-colors cursor-pointer font-medium text-sm"
@@ -297,7 +222,6 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
               type="button"
               onClick={() => {
                 setIsProfileOpen(false);
-                setActiveBadgeInfo(null);
                 onSignOut();
               }}
               className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[2px] text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors pt-2 border-t border-[#EAE2D8] dark:border-[#2E2823] cursor-pointer font-medium text-sm"

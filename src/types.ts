@@ -283,3 +283,24 @@ export interface SocialPost {
   comments: SocialComment[];
 }
 
+export type NotomediaInboxKind =
+  | 'social_comment'
+  | 'social_reply'
+  | 'social_like'
+  | 'log_post_created'
+  | 'log_post_deleted';
+
+export interface NotomediaInboxItem {
+  id: string;
+  kind: NotomediaInboxKind;
+  category: 'activity' | 'personal_log';
+  createdAt: string;
+  actorProfile?: SocialProfile;
+  postId?: string;
+  postType?: SocialPostType;
+  previewText: string;
+  targetSnippet?: string;
+  isRead: boolean;
+}
+
+

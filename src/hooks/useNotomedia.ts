@@ -3,16 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   SocialProfile,
   SocialPost,
   SocialComment,
   SocialPostType,
   SocialNoteTag,
+  NotomediaInboxItem,
 } from '../types';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import { AppUser } from './useAuth';
+import { AppUser, checkIsAdmin } from './useAuth';
 import {
   compressFeedPhotoToWebP,
   compressAvatarToWebP,
@@ -22,6 +23,31 @@ const PAGE_SIZE = 10;
 const USERNAME_REGEX = /^[a-z0-9_]{3,24}$/;
 const LOCAL_SOCIAL_PROFILES_KEY = 'notomedia_profiles_v1';
 const LOCAL_SOCIAL_POSTS_KEY = 'notomedia_posts_v1';
+const LOCAL_PRIMARY_ADMIN_UID_KEY = 'notomedia_primary_admin_uid_v1';
+const APP_SETTINGS_PRIMARY_ADMIN_KEY = 'notomedia_primary_admin_id';
+const MAX_ACTION_LOGS = 80;
+
+const REPLY_MARKER_REGEX = /^\[\[reply:([^\]:\s]+):@([^\]]+)\]\]\s*([\s\S]*)$/;
+
+export function parseReplyMarker(rawContent: string): {
+  parentId: string | null;
+  replyToUsername: string | null;
+  cleanContent: string;
+} {
+  const match = rawContent.match(REPLY_MARKER_REGEX);
+  if (!match) {
+    return {
+      parentId: null,
+      replyToUsername: null,
+      cleanContent: rawContent,
+    };
+  }
+  return {
+    parentId: match[1],
+    replyToUsername: match[2],
+    cleanContent: match[3].trimStart(),
+  };
+}
 
 function sanitizeUsernameCandidate(raw: string): string {
   const cleaned = raw
@@ -108,11 +134,37 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
   const [tagFilter, setTagFilter] = useState<SocialNoteTag | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
 
+  const [primaryAdminUserId, setPrimaryAdminUserId] = useState<string | null>(() => {
+    if (user && checkIsAdmin(user.email)) return user.id;
+    return loadLocal<string | null>(LOCAL_PRIMARY_ADMIN_UID_KEY, null);
+  });
+
+  const [socialActivityItems, setSocialActivityItems] = useState<
+    Omit<NotomediaInboxItem, 'isRead'>[]
+  >([]);
+  const [loadingInbox, setLoadingInbox] = useState(false);
+
+  const actionLogsKey = user ? `notomedia_action_logs_v1_${user.id}` : null;
+  const readInboxKey = user ? `notomedia_inbox_read_v1_${user.id}` : null;
+
+  const [actionLogs, setActionLogs] = useState<Omit<NotomediaInboxItem, 'isRead'>[]>(() =>
+    actionLogsKey ? loadLocal(actionLogsKey, []) : []
+  );
+  const [readInboxIds, setReadInboxIds] = useState<string[]>(() =>
+    readInboxKey ? loadLocal(readInboxKey, []) : []
+  );
+
   const offsetRef = useRef(0);
   const myProfileRef = useRef<SocialProfile | null>(null);
   myProfileRef.current = myProfile;
 
   const isCloudReady = Boolean(isSupabaseConfigured && supabase && user && user.provider !== 'guest');
+
+  // Re-sync local action logs & read IDs when user switches
+  useEffect(() => {
+    setActionLogs(actionLogsKey ? loadLocal(actionLogsKey, []) : []);
+    setReadInboxIds(readInboxKey ? loadLocal(readInboxKey, []) : []);
+  }, [actionLogsKey, readInboxKey]);
 
   // Helper: Enrich raw social_posts rows with profiles, likes, and comments
   const hydratePosts = useCallback(
@@ -361,11 +413,353 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     [hydratePosts, isCloudReady, tagFilter, typeFilter, user]
   );
 
+  // Record personal action log (upload or delete post) locally per user
+  const recordActionLog = useCallback(
+    (
+      kind: 'log_post_created' | 'log_post_deleted',
+      postType: SocialPostType,
+      contentSnippet: string,
+      postId?: string
+    ) => {
+      if (!actionLogsKey) return;
+      const trimmed = contentSnippet.trim();
+      const previewText = trimmed
+        ? trimmed.slice(0, 120) + (trimmed.length > 120 ? '...' : '')
+        : postType === 'photo'
+        ? 'Postingan foto tanpa keterangan'
+        : 'Kartu catatan';
+
+      const entry: Omit<NotomediaInboxItem, 'isRead'> = {
+        id: `${kind}-${postId || 'item'}-${Date.now()}`,
+        kind,
+        category: 'personal_log',
+        createdAt: new Date().toISOString(),
+        postId,
+        postType,
+        previewText,
+      };
+
+      setActionLogs((prev) => {
+        const next = [entry, ...prev].slice(0, MAX_ACTION_LOGS);
+        saveLocal(actionLogsKey, next);
+        return next;
+      });
+    },
+    [actionLogsKey]
+  );
+
+  // Publish or fetch Primary Admin user ID via existing app_settings table (zero SQL migration)
+  const syncPrimaryAdminIdentity = useCallback(async () => {
+    if (!user) return;
+    if (checkIsAdmin(user.email)) {
+      setPrimaryAdminUserId(user.id);
+      saveLocal(LOCAL_PRIMARY_ADMIN_UID_KEY, user.id);
+
+      if (isCloudReady && supabase) {
+        try {
+          await supabase.from('app_settings').upsert(
+            {
+              key: APP_SETTINGS_PRIMARY_ADMIN_KEY,
+              value: { userId: user.id },
+              updated_at: new Date().toISOString(),
+              updated_by: user.email,
+            },
+            { onConflict: 'key' }
+          );
+        } catch (err) {
+          console.warn('Note syncing primary admin ID to app_settings:', err);
+        }
+      }
+      return;
+    }
+
+    if (isCloudReady && supabase) {
+      try {
+        const { data } = await supabase
+          .from('app_settings')
+          .select('value')
+          .eq('key', APP_SETTINGS_PRIMARY_ADMIN_KEY)
+          .maybeSingle();
+
+        const resolvedUid = (data?.value as { userId?: string } | null)?.userId;
+        if (resolvedUid) {
+          setPrimaryAdminUserId(String(resolvedUid));
+          saveLocal(LOCAL_PRIMARY_ADMIN_UID_KEY, String(resolvedUid));
+        }
+      } catch (err) {
+        console.warn('Note reading primary admin ID from app_settings:', err);
+      }
+    }
+  }, [isCloudReady, user]);
+
+  // Assemble chronological social activity notifications for current user from existing tables
+  const loadInboxActivity = useCallback(
+    async (resolvedProfile?: SocialProfile | null) => {
+      if (!user) return;
+      const myUsername = (resolvedProfile || myProfileRef.current)?.username?.toLowerCase();
+
+      if (!isCloudReady || !supabase) {
+        const localPosts = loadLocal<SocialPost[]>(LOCAL_SOCIAL_POSTS_KEY, []);
+        const myPostIds = new Set(localPosts.filter((p) => p.userId === user.id).map((p) => p.id));
+        const myCommentIds = new Set<string>();
+        localPosts.forEach((p) =>
+          p.comments.forEach((c) => {
+            if (c.userId === user.id) myCommentIds.add(c.id);
+          })
+        );
+
+        const items: Omit<NotomediaInboxItem, 'isRead'>[] = [];
+        localPosts.forEach((post) => {
+          const postSnippet =
+            post.content.trim().slice(0, 80) ||
+            (post.postType === 'photo' ? 'Postingan foto' : 'Kartu catatan');
+
+          post.comments.forEach((c) => {
+            if (c.userId === user.id) return;
+            const parsed = parseReplyMarker(c.content);
+            const isReplyToMe = Boolean(
+              (parsed.parentId && myCommentIds.has(parsed.parentId)) ||
+                (myUsername &&
+                  parsed.replyToUsername &&
+                  parsed.replyToUsername.toLowerCase() === myUsername)
+            );
+            const isCommentOnMyPost = myPostIds.has(post.id);
+
+            if (!isReplyToMe && !isCommentOnMyPost) return;
+
+            items.push({
+              id: `cmt-${c.id}`,
+              kind: isReplyToMe ? 'social_reply' : 'social_comment',
+              category: 'activity',
+              createdAt: c.createdAt,
+              actorProfile: c.author || fallbackProfile(c.userId),
+              postId: post.id,
+              postType: post.postType,
+              previewText: parsed.cleanContent,
+              targetSnippet: postSnippet,
+            });
+          });
+        });
+
+        setSocialActivityItems(items);
+        return;
+      }
+
+      setLoadingInbox(true);
+      try {
+        const [ownPostsRes, myCommentsRes, replyCommentsRes] = await Promise.all([
+          supabase
+            .from('social_posts')
+            .select('id, post_type, content, created_at')
+            .eq('user_id', user.id)
+            .order('created_at', { ascending: false })
+            .limit(50),
+          supabase
+            .from('social_comments')
+            .select('id, post_id')
+            .eq('user_id', user.id)
+            .order('created_at', { ascending: false })
+            .limit(100),
+          supabase
+            .from('social_comments')
+            .select('id, post_id, user_id, content, created_at')
+            .neq('user_id', user.id)
+            .ilike('content', '[[reply:%')
+            .order('created_at', { ascending: false })
+            .limit(120),
+        ]);
+
+        const ownPosts = ownPostsRes.data || [];
+        const ownPostMap = new Map<string, { postType: SocialPostType; snippet: string }>();
+        ownPosts.forEach((p: any) => {
+          const text = String(p.content ?? '').trim();
+          ownPostMap.set(String(p.id), {
+            postType: p.post_type === 'photo' ? 'photo' : 'note',
+            snippet:
+              text.slice(0, 80) || (p.post_type === 'photo' ? 'Postingan foto' : 'Kartu catatan'),
+          });
+        });
+
+        const ownPostIds = Array.from(ownPostMap.keys());
+        const myCommentIds = new Set((myCommentsRes.data || []).map((c: any) => String(c.id)));
+
+        const [likesRes, ownPostCommentsRes] =
+          ownPostIds.length > 0
+            ? await Promise.all([
+                supabase
+                  .from('social_likes')
+                  .select('post_id, user_id, created_at')
+                  .in('post_id', ownPostIds)
+                  .neq('user_id', user.id)
+                  .order('created_at', { ascending: false })
+                  .limit(120),
+                supabase
+                  .from('social_comments')
+                  .select('id, post_id, user_id, content, created_at')
+                  .in('post_id', ownPostIds)
+                  .neq('user_id', user.id)
+                  .order('created_at', { ascending: false })
+                  .limit(120),
+              ])
+            : [{ data: [] }, { data: [] }];
+
+        const likesRows = likesRes.data || [];
+        const commentMap = new Map<string, any>();
+
+        (ownPostCommentsRes.data || []).forEach((c: any) => {
+          commentMap.set(String(c.id), c);
+        });
+
+        // Include replies directed at my comment ID or @username (even on others' posts)
+        const extraPostIds = new Set<string>();
+        (replyCommentsRes.data || []).forEach((c: any) => {
+          const parsed = parseReplyMarker(String(c.content ?? ''));
+          const targetsMe = Boolean(
+            (parsed.parentId && myCommentIds.has(parsed.parentId)) ||
+              (myUsername &&
+                parsed.replyToUsername &&
+                parsed.replyToUsername.toLowerCase() === myUsername)
+          );
+          if (targetsMe) {
+            commentMap.set(String(c.id), c);
+            if (!ownPostMap.has(String(c.post_id))) {
+              extraPostIds.add(String(c.post_id));
+            }
+          }
+        });
+
+        // Fetch snippets for external posts where user received a reply
+        if (extraPostIds.size > 0) {
+          const { data: extPosts } = await supabase
+            .from('social_posts')
+            .select('id, post_type, content')
+            .in('id', Array.from(extraPostIds));
+          (extPosts || []).forEach((p: any) => {
+            const text = String(p.content ?? '').trim();
+            ownPostMap.set(String(p.id), {
+              postType: p.post_type === 'photo' ? 'photo' : 'note',
+              snippet:
+                text.slice(0, 80) ||
+                (p.post_type === 'photo' ? 'Postingan foto' : 'Kartu catatan'),
+            });
+          });
+        }
+
+        const actorIds = new Set<string>();
+        likesRows.forEach((l: any) => actorIds.add(String(l.user_id)));
+        commentMap.forEach((c: any) => actorIds.add(String(c.user_id)));
+
+        const profileMap = new Map<string, SocialProfile>();
+        if (actorIds.size > 0) {
+          const { data: profilesData } = await supabase
+            .from('social_profiles')
+            .select('*')
+            .in('id', Array.from(actorIds));
+          (profilesData || []).forEach((p: any) => {
+            const mapped = mapProfileRow(p);
+            profileMap.set(mapped.id, mapped);
+          });
+        }
+
+        const activityList: Omit<NotomediaInboxItem, 'isRead'>[] = [];
+
+        commentMap.forEach((c: any) => {
+          const parsed = parseReplyMarker(String(c.content ?? ''));
+          const isReplyToMe = Boolean(
+            (parsed.parentId && myCommentIds.has(parsed.parentId)) ||
+              (myUsername &&
+                parsed.replyToUsername &&
+                parsed.replyToUsername.toLowerCase() === myUsername)
+          );
+          const pid = String(c.post_id);
+          const postMeta = ownPostMap.get(pid);
+          const uid = String(c.user_id);
+
+          activityList.push({
+            id: `cmt-${c.id}`,
+            kind: isReplyToMe ? 'social_reply' : 'social_comment',
+            category: 'activity',
+            createdAt: c.created_at || new Date().toISOString(),
+            actorProfile: profileMap.get(uid) || fallbackProfile(uid),
+            postId: pid,
+            postType: postMeta?.postType,
+            previewText: parsed.cleanContent,
+            targetSnippet: postMeta?.snippet,
+          });
+        });
+
+        likesRows.forEach((l: any) => {
+          const pid = String(l.post_id);
+          const uid = String(l.user_id);
+          const postMeta = ownPostMap.get(pid);
+          activityList.push({
+            id: `like-${pid}-${uid}`,
+            kind: 'social_like',
+            category: 'activity',
+            createdAt: l.created_at || new Date().toISOString(),
+            actorProfile: profileMap.get(uid) || fallbackProfile(uid),
+            postId: pid,
+            postType: postMeta?.postType,
+            previewText: '',
+            targetSnippet: postMeta?.snippet,
+          });
+        });
+
+        setSocialActivityItems(activityList);
+      } catch (err) {
+        console.warn('Failed to fetch Notomedia inbox activity:', err);
+      } finally {
+        setLoadingInbox(false);
+      }
+    },
+    [isCloudReady, user]
+  );
+
+  // Ensure a post ID is present in posts state (used when jumping from Inbox to an older post)
+  const ensurePostLoaded = useCallback(
+    async (postId: string): Promise<boolean> => {
+      if (posts.some((p) => p.id === postId)) return true;
+      if (!isCloudReady || !supabase || !user) return false;
+
+      try {
+        const { data } = await supabase
+          .from('social_posts')
+          .select('*')
+          .eq('id', postId)
+          .maybeSingle();
+
+        if (!data) return false;
+        const hydrated = await hydratePosts([data], user.id);
+        if (hydrated.length === 0) return false;
+
+        setPosts((prev) => {
+          if (prev.some((p) => p.id === postId)) return prev;
+          return [...prev, ...hydrated].sort((a, b) =>
+            b.createdAt.localeCompare(a.createdAt)
+          );
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [hydratePosts, isCloudReady, posts, user]
+  );
+
   useEffect(() => {
     if (!enabled || !user) return;
-    void ensureMyProfile();
+    let cancelled = false;
+    void syncPrimaryAdminIdentity();
+    void ensureMyProfile().then((prof) => {
+      if (!cancelled) {
+        void loadInboxActivity(prof);
+      }
+    });
     void loadFeed(true);
-  }, [enabled, user, ensureMyProfile, loadFeed]);
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, user, syncPrimaryAdminIdentity, ensureMyProfile, loadFeed, loadInboxActivity]);
 
   // Fetch another member's profile + their posts
   const fetchMemberProfileAndPosts = useCallback(
@@ -445,6 +839,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           saveLocal(LOCAL_SOCIAL_POSTS_KEY, next);
           return next;
         });
+        recordActionLog('log_post_created', input.postType, trimmedContent, newPost.id);
         return { success: true, post: newPost };
       }
 
@@ -514,12 +909,13 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         };
 
         setPosts((prev) => [newPost, ...prev]);
+        recordActionLog('log_post_created', newPost.postType, trimmedContent, newPost.id);
         return { success: true, post: newPost };
       } catch (err: any) {
         return { success: false, error: err?.message || 'Gagal menerbitkan postingan.' };
       }
     },
-    [ensureMyProfile, isCloudReady, user]
+    [ensureMyProfile, isCloudReady, recordActionLog, user]
   );
 
   // Delete own post (and clean up uploaded WebP from Storage)
@@ -535,6 +931,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           saveLocal(LOCAL_SOCIAL_POSTS_KEY, next);
           return next;
         });
+        recordActionLog('log_post_deleted', post.postType, post.content, post.id);
         return { success: true };
       }
 
@@ -552,12 +949,13 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         }
 
         setPosts((prev) => prev.filter((p) => p.id !== post.id));
+        recordActionLog('log_post_deleted', post.postType, post.content, post.id);
         return { success: true };
       } catch (err: any) {
         return { success: false, error: err?.message || 'Gagal menghapus postingan.' };
       }
     },
-    [isCloudReady, user]
+    [isCloudReady, recordActionLog, user]
   );
 
   // Toggle Apresiasi (Like) with optimistic update
@@ -855,6 +1253,62 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     );
   });
 
+  // Resolve whether a user/profile is the Primary Admin
+  const isAuthorAdmin = useCallback(
+    (targetUserId?: string | null, username?: string | null): boolean => {
+      if (user && targetUserId && targetUserId === user.id && checkIsAdmin(user.email)) {
+        return true;
+      }
+      if (primaryAdminUserId && targetUserId && targetUserId === primaryAdminUserId) {
+        return true;
+      }
+      if (username && username.toLowerCase().trim() === 'mike777rafael') {
+        return true;
+      }
+      return false;
+    },
+    [primaryAdminUserId, user]
+  );
+
+  // Unified chronological Inbox list (social interactions + personal action logs)
+  const inboxItems: NotomediaInboxItem[] = useMemo(() => {
+    const readSet = new Set(readInboxIds);
+    return [...socialActivityItems, ...actionLogs]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 120)
+      .map((item) => ({
+        ...item,
+        isRead: readSet.has(item.id),
+      }));
+  }, [actionLogs, readInboxIds, socialActivityItems]);
+
+  const unreadInboxCount = useMemo(
+    () => inboxItems.filter((item) => !item.isRead).length,
+    [inboxItems]
+  );
+
+  const markInboxItemRead = useCallback(
+    (itemId: string) => {
+      if (!readInboxKey) return;
+      setReadInboxIds((prev) => {
+        if (prev.includes(itemId)) return prev;
+        const next = [...prev, itemId].slice(-400);
+        saveLocal(readInboxKey, next);
+        return next;
+      });
+    },
+    [readInboxKey]
+  );
+
+  const markAllInboxRead = useCallback(() => {
+    if (!readInboxKey) return;
+    setReadInboxIds((prev) => {
+      const merged = Array.from(new Set([...prev, ...inboxItems.map((i) => i.id)])).slice(-400);
+      saveLocal(readInboxKey, merged);
+      return merged;
+    });
+  }, [inboxItems, readInboxKey]);
+
   return {
     myProfile,
     initializingProfile,
@@ -871,13 +1325,24 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     searchQuery,
     setSearchQuery,
     loadMore: () => loadFeed(false),
-    refreshFeed: () => loadFeed(true),
+    refreshFeed: () => {
+      void loadInboxActivity();
+      return loadFeed(true);
+    },
     fetchMemberProfileAndPosts,
+    ensurePostLoaded,
     createPost,
     deletePost,
     toggleLike,
     addComment,
     deleteComment,
     updateProfile,
+    isAuthorAdmin,
+    inboxItems,
+    unreadInboxCount,
+    loadingInbox,
+    refreshInbox: () => loadInboxActivity(),
+    markInboxItemRead,
+    markAllInboxRead,
   };
 }

@@ -3,13 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   Feather,
   Search,
   Home,
+  Inbox,
   User as UserIcon,
-  ArrowLeft,
   RefreshCw,
   X,
   Plus,
@@ -17,24 +17,17 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { AppUser } from '../../hooks/useAuth';
-import { SocialNoteTag, SocialPost, SocialProfile } from '../../types';
+import { NotomediaInboxItem, SocialNoteTag, SocialPost, SocialProfile } from '../../types';
 import { BrandLogo } from '../Brand/BrandLogo';
-import { ProfileMenu } from '../Navigation';
 import { useNotomedia } from '../../hooks/useNotomedia';
 import { PostCard } from './PostCard';
 import { PostComposerModal } from './PostComposerModal';
 import { SocialProfileView } from './SocialProfileView';
+import { NotomediaInboxView } from './NotomediaInboxView';
 
 interface NotomediaPortalViewProps {
   user: AppUser | null;
-  isPrimaryAdmin: boolean;
-  unreadEventCount: number;
   onReturnToNotomee: () => void;
-  onOpenSettings: () => void;
-  onOpenAdminPanel?: () => void;
-  onOpenUpdateLogs?: () => void;
-  onOpenEventInbox?: () => void;
-  onSignOut?: () => void;
   onSavePostToNotes: (post: SocialPost) => void;
 }
 
@@ -42,25 +35,26 @@ const EDITORIAL_TAGS: SocialNoteTag[] = ['Catatan', 'Kutipan', 'Momen', 'Ulasan'
 
 export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   user,
-  isPrimaryAdmin,
-  unreadEventCount,
   onReturnToNotomee,
-  onOpenSettings,
-  onOpenAdminPanel,
-  onOpenUpdateLogs,
-  onOpenEventInbox,
-  onSignOut,
   onSavePostToNotes,
 }) => {
   const notomedia = useNotomedia(user, true);
 
-  const [portalTab, setPortalTab] = useState<'feed' | 'profile'>('feed');
+  const [portalTab, setPortalTab] = useState<'feed' | 'inbox' | 'profile'>('feed');
   const [composerOpen, setComposerOpen] = useState(false);
 
   // Member profile drill-down when clicking another member's name/avatar
   const [viewedProfile, setViewedProfile] = useState<SocialProfile | null>(null);
   const [viewedPosts, setViewedPosts] = useState<SocialPost[]>([]);
   const [loadingMemberProfile, setLoadingMemberProfile] = useState(false);
+
+  // Jump-to-post highlight & auto-expanded comments when navigating from Inbox
+  const [highlightedPostId, setHighlightedPostId] = useState<string | null>(null);
+  const [expandCommentsState, setExpandCommentsState] = useState<{
+    postId: string;
+    token: number;
+  } | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
 
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
@@ -69,6 +63,14 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     const timer = window.setTimeout(() => setToast(null), 3000);
     return () => window.clearTimeout(timer);
   }, [toast]);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
 
   const showToast = useCallback((type: 'success' | 'error', message: string) => {
     setToast({ type, message });
@@ -109,6 +111,19 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     }
   }, [notomedia, portalTab, viewedProfile]);
 
+  const handleInboxTabClick = useCallback(() => {
+    setViewedProfile(null);
+    setPortalTab('inbox');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    void notomedia.refreshInbox();
+  }, [notomedia]);
+
+  const handleProfileTabClick = useCallback(() => {
+    setViewedProfile(null);
+    setPortalTab('profile');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
   const handleBackToFeed = () => {
     setViewedProfile(null);
     setPortalTab('feed');
@@ -127,6 +142,47 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
       setPortalTab('feed');
     }
   };
+
+  const handleSelectInboxItem = useCallback(
+    async (item: NotomediaInboxItem) => {
+      notomedia.markInboxItemRead(item.id);
+
+      if (!item.postId || item.kind === 'log_post_deleted') {
+        return;
+      }
+
+      notomedia.setSearchQuery('');
+      notomedia.setTagFilter(null);
+
+      const loadedPost = await notomedia.ensurePostLoaded(item.postId);
+      if (!loadedPost) {
+        showToast('error', 'Postingan tersebut sudah dihapus atau tidak tersedia.');
+        return;
+      }
+
+      setViewedProfile(null);
+      setPortalTab('feed');
+      setHighlightedPostId(item.postId);
+
+      if (item.kind === 'social_comment' || item.kind === 'social_reply') {
+        setExpandCommentsState({ postId: item.postId, token: Date.now() });
+      }
+
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+      highlightTimerRef.current = window.setTimeout(() => {
+        setHighlightedPostId(null);
+      }, 2400);
+
+      const targetId = item.postId;
+      window.setTimeout(() => {
+        const el = document.getElementById(`notomedia-post-${targetId}`);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 100);
+    },
+    [notomedia, showToast]
+  );
 
   const handleUpdateProfileWithToast = async (input: {
     displayName: string;
@@ -211,26 +267,28 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     ? notomedia.posts.filter((p) => user && p.userId === user.id)
     : viewedPosts;
 
+  const unreadCount = notomedia.unreadInboxCount;
+
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF7F2] text-[#2B241E]">
-      {/* Desktop & Tablet Standalone Portal Header (>= 768px) */}
+      {/* Desktop & Tablet Standalone Portal Header (>= 768px) — Top-Left BrandLogo + Center 3-Tab Nav Only */}
       <header className="hidden md:flex sticky top-0 z-30 h-16 border-b border-[#D9CEBF] bg-[#FAF7F2]/95 backdrop-blur-md">
-        <div className="max-w-5xl mx-auto w-full px-6 flex items-center justify-between gap-4">
-          {/* Left: Clean BrandLogo Notomedia (emblem + wordmark only) */}
+        <div className="max-w-5xl mx-auto w-full px-6 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+          {/* Left: Clean BrandLogo Notomedia (click returns to Notomee) */}
           <button
             type="button"
             onClick={onReturnToNotomee}
             title="Klik untuk kembali ke Notomee"
             aria-label="Kembali ke Notomee"
-            className="flex items-center group text-left cursor-pointer active:scale-95 transition-transform shrink-0"
+            className="justify-self-start flex items-center group text-left cursor-pointer active:scale-95 transition-transform shrink-0"
           >
             <BrandLogo size="sm" brandName="Notomedia" />
           </button>
 
-          {/* Center: Focused Feed / Profil Saya Navigation */}
+          {/* Center: 3-Tab Navigation (Feed | Inbox | Profil Saya) */}
           <nav
             aria-label="Navigasi Portal Notomedia"
-            className="flex items-center gap-1 p-1 rounded-[2px] border border-[#D9CEBF] bg-[#FFFDF9]"
+            className="justify-self-center flex items-center gap-1 p-1 rounded-[2px] border border-[#D9CEBF] bg-[#FFFDF9]"
           >
             <button
               type="button"
@@ -252,11 +310,25 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
             <button
               type="button"
-              onClick={() => {
-                setViewedProfile(null);
-                setPortalTab('profile');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
+              onClick={handleInboxTabClick}
+              className={`min-h-[38px] px-4 rounded-[2px] text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
+                portalTab === 'inbox'
+                  ? 'bg-[#C85A32]/12 text-[#C85A32] border border-[#C85A32]/40'
+                  : 'text-[#6F645A] hover:text-[#2B241E] border border-transparent'
+              }`}
+            >
+              <Inbox className="w-4 h-4" />
+              <span>Inbox</span>
+              {unreadCount > 0 && (
+                <span className="px-1.5 py-0.5 min-w-[20px] rounded-[2px] bg-[#C85A32] text-white text-[10px] font-mono font-bold tabular-nums leading-none text-center">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleProfileTabClick}
               className={`min-h-[38px] px-4 rounded-[2px] text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
                 portalTab === 'profile'
                   ? 'bg-[#C85A32]/12 text-[#C85A32] border border-[#C85A32]/40'
@@ -268,34 +340,14 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
             </button>
           </nav>
 
-          {/* Right: Quick Return + Shared ProfileMenu (No Theme Toggle inside Notomedia) */}
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onReturnToNotomee}
-              className="hidden lg:inline-flex items-center gap-1.5 h-9 px-3 rounded-[2px] border border-[#D9CEBF] bg-[#FFFDF9] hover:border-[#C85A32]/60 text-xs font-semibold text-[#6F645A] hover:text-[#2B241E] transition-colors cursor-pointer"
-            >
-              <ArrowLeft className="w-3.5 h-3.5 text-[#C85A32]" />
-              <span>Ke Notomee</span>
-            </button>
-
-            <ProfileMenu
-              user={user}
-              isPrimaryAdmin={isPrimaryAdmin}
-              onOpenAdminPanel={onOpenAdminPanel}
-              onOpenUpdateLogs={onOpenUpdateLogs}
-              onOpenEventInbox={onOpenEventInbox}
-              unreadEventCount={unreadEventCount}
-              onOpenSettings={onOpenSettings}
-              onSignOut={onSignOut}
-            />
-          </div>
+          {/* Right Spacer (No Profile Menu inside Notomedia) */}
+          <div aria-hidden="true" />
         </div>
       </header>
 
-      {/* Mobile Top Bar (< 768px) — Clean BrandLogo Only */}
+      {/* Mobile Top Bar (< 768px) — Clean BrandLogo Only (No Profile Menu) */}
       <header className="md:hidden sticky top-0 z-30 h-16 border-b border-[#D9CEBF] bg-[#FAF7F2]/95 backdrop-blur-md">
-        <div className="px-4 h-full flex items-center justify-between gap-2">
+        <div className="px-4 h-full flex items-center justify-start">
           <button
             type="button"
             onClick={onReturnToNotomee}
@@ -304,17 +356,6 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
           >
             <BrandLogo size="sm" brandName="Notomedia" />
           </button>
-
-          <ProfileMenu
-            user={user}
-            isPrimaryAdmin={isPrimaryAdmin}
-            onOpenAdminPanel={onOpenAdminPanel}
-            onOpenUpdateLogs={onOpenUpdateLogs}
-            onOpenEventInbox={onOpenEventInbox}
-            unreadEventCount={unreadEventCount}
-            onOpenSettings={onOpenSettings}
-            onSignOut={onSignOut}
-          />
         </div>
       </header>
 
@@ -460,6 +501,13 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                     key={post.id}
                     post={post}
                     currentUserId={user?.id}
+                    isAuthorAdmin={notomedia.isAuthorAdmin}
+                    isHighlighted={highlightedPostId === post.id}
+                    expandCommentsToken={
+                      expandCommentsState?.postId === post.id
+                        ? expandCommentsState.token
+                        : undefined
+                    }
                     onToggleLike={notomedia.toggleLike}
                     onAddComment={notomedia.addComment}
                     onDeleteComment={notomedia.deleteComment}
@@ -485,6 +533,16 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               </div>
             )}
           </div>
+        ) : portalTab === 'inbox' ? (
+          <NotomediaInboxView
+            items={notomedia.inboxItems}
+            unreadCount={notomedia.unreadInboxCount}
+            loading={notomedia.loadingInbox}
+            isAuthorAdmin={notomedia.isAuthorAdmin}
+            onRefresh={() => void notomedia.refreshInbox()}
+            onMarkAllRead={notomedia.markAllInboxRead}
+            onSelectItem={(item) => void handleSelectInboxItem(item)}
+          />
         ) : activeProfileData ? (
           <SocialProfileView
             profile={activeProfileData}
@@ -492,6 +550,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
             isOwnProfile={Boolean(isViewingOwnProfile)}
             currentUserId={user?.id}
             loading={loadingMemberProfile}
+            isAuthorAdmin={notomedia.isAuthorAdmin}
             onBackToFeed={handleBackToFeed}
             onUpdateProfile={handleUpdateProfileWithToast}
             onToggleLike={handleToggleLike}
@@ -523,9 +582,9 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         <Plus className="w-6 h-6 stroke-[2.5]" />
       </button>
 
-      {/* Simplified Mobile Bottom Navigation (< 768px): 2 Tabs Only (Feed & Profil Saya) */}
+      {/* Mobile Bottom Navigation (< 768px): 3 Tabs (Feed | Inbox | Profil Saya) */}
       <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FAF7F2]/95 backdrop-blur-xl border-t border-[#D9CEBF] safe-area-pb select-none shadow-lg">
-        <nav className="grid grid-cols-2 items-center h-16 max-w-md mx-auto px-2">
+        <nav className="grid grid-cols-3 items-center h-16 max-w-md mx-auto px-2">
           <button
             type="button"
             onClick={handleFeedTabClick}
@@ -543,11 +602,25 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
           <button
             type="button"
-            onClick={() => {
-              setViewedProfile(null);
-              setPortalTab('profile');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
+            onClick={handleInboxTabClick}
+            className={`relative flex flex-col items-center justify-center min-h-[48px] py-1 transition-all cursor-pointer ${
+              portalTab === 'inbox' ? 'text-[#C85A32] font-bold' : 'text-[#594E44] font-semibold'
+            }`}
+          >
+            <div className="relative">
+              <Inbox className="w-5 h-5" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-[2px] bg-[#C85A32] text-white text-[9px] font-mono font-bold tabular-nums flex items-center justify-center leading-none border border-[#FAF7F2]">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
+            </div>
+            <span className="text-[11px] mt-1">Inbox</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleProfileTabClick}
             className={`flex flex-col items-center justify-center min-h-[48px] py-1 transition-all cursor-pointer ${
               portalTab === 'profile' ? 'text-[#C85A32] font-bold' : 'text-[#594E44] font-semibold'
             }`}
