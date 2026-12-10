@@ -22,6 +22,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Disc3,
+  Inbox,
 } from 'lucide-react';
 import { AppUser } from '../hooks/useAuth';
 import { translations, Language } from '../lib/translations';
@@ -42,6 +43,8 @@ interface NavigationProps {
   onOpenSettings: () => void;
   onOpenAdminPanel?: () => void;
   onOpenUpdateLogs?: () => void;
+  onOpenEventInbox?: () => void;
+  unreadEventCount?: number;
   isPrimaryAdmin?: boolean;
   language?: Language;
   user?: AppUser | null;
@@ -50,6 +53,9 @@ interface NavigationProps {
   onToggleSidebar?: () => void;
   children?: React.ReactNode;
 }
+
+// Nonaktifkan sementara tombol Log Pembaruan pada dropdown Profil tanpa menghapus UpdateLogsModal.tsx
+const SHOW_UPDATE_LOGS_MENU = false;
 
 const MOBILE_GRID_COLS: Record<number, string> = {
   1: 'grid-cols-1',
@@ -66,6 +72,8 @@ interface ProfileMenuProps {
   isPrimaryAdmin: boolean;
   onOpenAdminPanel?: () => void;
   onOpenUpdateLogs?: () => void;
+  onOpenEventInbox?: () => void;
+  unreadEventCount?: number;
   onOpenSettings: () => void;
   onSignOut?: () => void;
 }
@@ -75,6 +83,8 @@ const ProfileMenu: React.FC<ProfileMenuProps> = ({
   isPrimaryAdmin,
   onOpenAdminPanel,
   onOpenUpdateLogs,
+  onOpenEventInbox,
+  unreadEventCount = 0,
   onOpenSettings,
   onSignOut,
 }) => {
@@ -231,7 +241,29 @@ const ProfileMenu: React.FC<ProfileMenuProps> = ({
             </button>
           )}
 
-          {onOpenUpdateLogs && (
+          {onOpenEventInbox && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsProfileOpen(false);
+                setActiveBadgeInfo(null);
+                onOpenEventInbox();
+              }}
+              className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[2px] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] transition-colors cursor-pointer font-medium text-sm"
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                <Inbox className="w-4.5 h-4.5 text-[#C85A32] shrink-0" />
+                <span className="truncate">Kotak Masuk</span>
+              </span>
+              {unreadEventCount > 0 && (
+                <span className="px-1.5 py-0.5 min-w-[20px] text-center rounded-[2px] bg-[#C85A32] text-white text-xs font-mono font-bold tabular-nums shrink-0">
+                  {unreadEventCount > 99 ? '99+' : unreadEventCount}
+                </span>
+              )}
+            </button>
+          )}
+
+          {SHOW_UPDATE_LOGS_MENU && onOpenUpdateLogs && (
             <button
               type="button"
               onClick={() => {
@@ -290,6 +322,8 @@ export const Navigation: React.FC<NavigationProps> = ({
   onOpenSettings,
   onOpenAdminPanel,
   onOpenUpdateLogs,
+  onOpenEventInbox,
+  unreadEventCount = 0,
   isPrimaryAdmin = false,
   user,
   onSignOut,
@@ -511,6 +545,8 @@ export const Navigation: React.FC<NavigationProps> = ({
                 isPrimaryAdmin={isPrimaryAdmin}
                 onOpenAdminPanel={onOpenAdminPanel}
                 onOpenUpdateLogs={onOpenUpdateLogs}
+                onOpenEventInbox={onOpenEventInbox}
+                unreadEventCount={unreadEventCount}
                 onOpenSettings={onOpenSettings}
                 onSignOut={onSignOut}
               />
@@ -546,6 +582,8 @@ export const Navigation: React.FC<NavigationProps> = ({
                 isPrimaryAdmin={isPrimaryAdmin}
                 onOpenAdminPanel={onOpenAdminPanel}
                 onOpenUpdateLogs={onOpenUpdateLogs}
+                onOpenEventInbox={onOpenEventInbox}
+                unreadEventCount={unreadEventCount}
                 onOpenSettings={onOpenSettings}
                 onSignOut={onSignOut}
               />

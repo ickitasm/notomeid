@@ -13,7 +13,6 @@ import {
   Trash2,
   Calendar,
   Tag,
-  CheckCircle2,
   AlertTriangle,
   Database,
   Copy,
@@ -22,11 +21,9 @@ import {
   Wrench,
   Zap,
   Bookmark,
-  Mail,
 } from 'lucide-react';
 import { UpdateLog, UpdateLogCategory } from '../../types';
 import { Language } from '../../lib/translations';
-import { broadcastUpdateLogEmail } from '../../lib/memberNotifications';
 
 interface UpdateLogsModalProps {
   isOpen: boolean;
@@ -68,15 +65,8 @@ export const UpdateLogsModal: React.FC<UpdateLogsModalProps> = ({
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [category, setCategory] = useState<UpdateLogCategory>('fitur_baru');
   const [description, setDescription] = useState('');
-  const [broadcastEmail, setBroadcastEmail] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-
-  // Non-blocking email broadcast status toast
-  const [emailToast, setEmailToast] = useState<{
-    status: 'sending' | 'success' | 'error';
-    message: string;
-  } | null>(null);
 
   // Deletion Candidate State (Simple Centered Modal)
   const [deletionCandidate, setDeletionCandidate] = useState<UpdateLog | null>(null);
@@ -131,7 +121,6 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
     setDate(new Date().toISOString().split('T')[0]);
     setCategory('fitur_baru');
     setDescription('');
-    setBroadcastEmail(true);
     setFormError(null);
     setIsFormOpen(true);
   };
@@ -143,7 +132,6 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
     setDate(log.date);
     setCategory(log.category);
     setDescription(log.description);
-    setBroadcastEmail(false);
     setFormError(null);
     setIsFormOpen(true);
   };
@@ -189,21 +177,6 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
     setSubmitting(false);
     setIsFormOpen(false);
     setEditingLogId(null);
-
-    if (broadcastEmail) {
-      setEmailToast({
-        status: 'sending',
-        message: 'Mengirim notifikasi email log pembaruan ke seluruh anggota aktif...',
-      });
-      const broadcastResult = await broadcastUpdateLogEmail(payload);
-      setEmailToast({
-        status: broadcastResult.success ? 'success' : 'error',
-        message: broadcastResult.message,
-      });
-      setTimeout(() => {
-        setEmailToast((prev) => (prev?.status === 'sending' ? prev : null));
-      }, 6000);
-    }
   };
 
   const handleConfirmDelete = async () => {
@@ -358,40 +331,6 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
             <pre className="font-mono text-xs p-2.5 rounded-[2px] bg-black/40 overflow-x-auto max-h-36 scrollbar-thin text-amber-200/90">
               {sqlSnippet}
             </pre>
-          </div>
-        )}
-
-        {/* Non-blocking Email Broadcast Toast */}
-        {emailToast && (
-          <div
-            role="status"
-            aria-live="polite"
-            className={`px-4 sm:px-5 py-3 border-b text-xs sm:text-sm flex items-center justify-between gap-3 ${
-              emailToast.status === 'success'
-                ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/50 text-emerald-800 dark:text-emerald-200'
-                : emailToast.status === 'error'
-                ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/50 text-rose-800 dark:text-rose-200'
-                : 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/50 text-amber-800 dark:text-amber-200'
-            }`}
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              {emailToast.status === 'success' ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              ) : emailToast.status === 'error' ? (
-                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-              ) : (
-                <Mail className="w-4 h-4 text-amber-600 shrink-0 animate-pulse" />
-              )}
-              <span className="font-medium leading-snug">{emailToast.message}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setEmailToast(null)}
-              aria-label="Tutup status email"
-              className="p-1 opacity-70 hover:opacity-100 cursor-pointer shrink-0"
-            >
-              <X className="w-4 h-4" />
-            </button>
           </div>
         )}
 
@@ -611,26 +550,6 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
                   placeholder={'• Detail poin pembaruan...\n• Apa saja yang diperbaiki...\n• Manfaat untuk anggota...'}
                   className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm leading-relaxed focus:outline-hidden focus:border-[#C85A32]"
                 />
-              </div>
-
-              <div className="p-3.5 rounded-[2px] bg-[#FFFDF9] dark:bg-[#201B17] border border-[#D8CEC1] dark:border-[#38312B]">
-                <label className="flex items-start gap-3 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={broadcastEmail}
-                    onChange={(e) => setBroadcastEmail(e.target.checked)}
-                    className="mt-0.5 accent-[#C85A32] rounded-[2px] w-4 h-4 shrink-0"
-                  />
-                  <div className="space-y-0.5">
-                    <span className="text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] flex items-center gap-1.5">
-                      <Mail className="w-4 h-4 text-[#C85A32] shrink-0" />
-                      <span>Kirim notifikasi email ke semua anggota aktif</span>
-                    </span>
-                    <p className="text-xs text-[#7B6F63] dark:text-[#9F9184]">
-                      Jika dicentang, ringkasan log pembaruan ini akan dikirim ke seluruh anggota berstatus aktif via Resend tanpa memengaruhi penyimpanan log bila pengiriman gagal.
-                    </p>
-                  </div>
-                </label>
               </div>
 
               <div className="flex items-center justify-end gap-2.5 pt-2">

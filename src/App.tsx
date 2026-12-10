@@ -21,6 +21,8 @@ import { AccessDeniedView } from './components/Auth/AccessDeniedView';
 import { AdminDashboardView } from './components/Admin/AdminDashboardView';
 import { UpdateLogsModal } from './components/UpdateLogs/UpdateLogsModal';
 import { useUpdateLogs } from './hooks/useUpdateLogs';
+import { EventInboxModal } from './components/Notifications/EventInboxModal';
+import { useCalendarReminders } from './hooks/useCalendarReminders';
 import { translations, Language } from './lib/translations';
 import { ChristmasSnowEffect } from './components/ChristmasSnowEffect';
 import { useMaintenance } from './hooks/useMaintenance';
@@ -64,11 +66,14 @@ export default function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isUpdateLogsOpen, setIsUpdateLogsOpen] = useState(false);
+  const [isEventInboxOpen, setIsEventInboxOpen] = useState(false);
 
   const auth = useAuth();
   const storage = useStorage(auth.user?.provider === 'guest' ? null : auth.user?.id);
   const updateLogs = useUpdateLogs();
   const maintenance = useMaintenance();
+  const isUserAuthorized = Boolean(auth.user && (auth.isPrimaryAdmin || auth.isWhitelisted === true));
+  const calendarReminders = useCalendarReminders(isUserAuthorized ? storage.calendarEvents : []);
   const device = useDeviceDetection();
   const [manualSidebarCollapsed, setManualSidebarCollapsed] = useState<boolean | null>(null);
   const prevBreakpointRef = useRef(device.deviceType);
@@ -224,6 +229,8 @@ export default function App() {
           setIsAdminOpen(true);
         }}
         onOpenUpdateLogs={() => setIsUpdateLogsOpen(true)}
+        onOpenEventInbox={() => setIsEventInboxOpen(true)}
+        unreadEventCount={calendarReminders.unreadCount}
         isPrimaryAdmin={auth.isPrimaryAdmin}
         language={currentLanguage}
         user={auth.user}
@@ -482,6 +489,24 @@ export default function App() {
         onDeleteLog={updateLogs.deleteLog}
         onToggleLike={updateLogs.toggleLike}
         language={currentLanguage}
+      />
+
+      {/* Calendar Event Inbox & Browser Notification Modal */}
+      <EventInboxModal
+        isOpen={isEventInboxOpen}
+        onClose={() => setIsEventInboxOpen(false)}
+        inboxItems={calendarReminders.inboxItems}
+        unreadCount={calendarReminders.unreadCount}
+        permission={calendarReminders.permission}
+        onRequestPermission={calendarReminders.requestPermission}
+        onSendTestNotification={calendarReminders.sendTestNotification}
+        onSelectItem={(item) => {
+          calendarReminders.markAsRead(item.id);
+          setIsEventInboxOpen(false);
+          handleTabSelect('calendar');
+        }}
+        onMarkAllAsRead={calendarReminders.markAllAsRead}
+        onClearAll={calendarReminders.clearAll}
       />
     </div>
   );

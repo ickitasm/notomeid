@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { Calendar as CalendarIcon } from 'lucide-react';
+import { Calendar as CalendarIcon, Bell } from 'lucide-react';
 import { CalendarEvent, EventCategory } from '../../types';
 import { AdaptiveModalShell } from '../Common/AdaptiveModalShell';
 
@@ -15,6 +15,14 @@ interface EventModalProps {
   initialDate?: string;
   initialEvent?: CalendarEvent | null;
 }
+
+const REMINDER_OPTIONS: { value: string; label: string }[] = [
+  { value: '', label: 'Tanpa pengingat' },
+  { value: '0', label: 'Saat acara dimulai' },
+  { value: '15', label: '15 menit sebelum acara' },
+  { value: '60', label: '1 jam sebelum acara' },
+  { value: '1440', label: '1 hari sebelum acara' },
+];
 
 export const EventModal: React.FC<EventModalProps> = ({
   isOpen,
@@ -28,21 +36,29 @@ export const EventModal: React.FC<EventModalProps> = ({
   const [time, setTime] = useState(initialEvent?.time || '19:00');
   const [category, setCategory] = useState<EventCategory>(initialEvent?.category || 'personal');
   const [description, setDescription] = useState(initialEvent?.description || '');
+  const [reminderMinutes, setReminderMinutes] = useState<number | null>(() => {
+    if (initialEvent) {
+      return initialEvent.reminderMinutes ?? null;
+    }
+    return 15;
+  });
 
   // Synchronize state when initialEvent, initialDate, or isOpen changes
   useEffect(() => {
     if (initialEvent) {
       setTitle(initialEvent.title || '');
       setDate(initialEvent.date || initialDate || new Date().toISOString().slice(0, 10));
-      setTime(initialEvent.time || '19:00');
+      setTime(initialEvent.time || '');
       setCategory(initialEvent.category || 'personal');
       setDescription(initialEvent.description || '');
+      setReminderMinutes(initialEvent.reminderMinutes ?? null);
     } else {
       setTitle('');
       setDate(initialDate || new Date().toISOString().slice(0, 10));
       setTime('19:00');
       setCategory('personal');
       setDescription('');
+      setReminderMinutes(15);
     }
   }, [initialEvent, initialDate, isOpen]);
 
@@ -56,6 +72,7 @@ export const EventModal: React.FC<EventModalProps> = ({
       time: time || undefined,
       category,
       description: description.trim() || undefined,
+      reminderMinutes,
     });
     onClose();
   };
@@ -160,6 +177,36 @@ export const EventModal: React.FC<EventModalProps> = ({
               className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono text-sm focus:outline-hidden focus:border-[#C4933F]"
             />
           </div>
+        </div>
+
+        <div>
+          <label
+            htmlFor="calendar-event-reminder"
+            className="flex items-center gap-1.5 font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]"
+          >
+            <Bell className="w-3.5 h-3.5 text-[#C4933F]" />
+            <span>Pengingat Notifikasi</span>
+          </label>
+          <select
+            id="calendar-event-reminder"
+            value={reminderMinutes === null ? '' : String(reminderMinutes)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setReminderMinutes(val === '' ? null : Number(val));
+            }}
+            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] text-sm focus:outline-hidden focus:border-[#C4933F] cursor-pointer"
+          >
+            {REMINDER_OPTIONS.map((opt) => (
+              <option key={opt.value || 'none'} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          {!time && reminderMinutes !== null && (
+            <p className="mt-1.5 text-xs text-[#7B6F63] dark:text-[#9F9184]">
+              Karena waktu acara kosong, pengingat akan dihitung berdasarkan pukul 08:00 waktu lokal.
+            </p>
+          )}
         </div>
 
         <div>

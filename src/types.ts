@@ -117,6 +117,19 @@ export interface CalendarEvent {
   description?: string;
   relatedId?: string; // Id of media, pet record, etc.
   isCompleted?: boolean;
+  reminderMinutes?: number | null; // null/undefined = no reminder, 0 = at start, 15/60/1440 = minutes before
+}
+
+export interface EventInboxItem {
+  id: string;
+  eventId: string;
+  eventTitle: string;
+  eventDate: string; // YYYY-MM-DD
+  eventTime: string; // HH:mm (resolved local time, defaults to 08:00 if untimed)
+  reminderMinutes: number;
+  reminderLabel: string;
+  triggeredAt: string; // ISO timestamp
+  isRead: boolean;
 }
 
 export type ThemeMode = 'light' | 'dark' | 'christmas';

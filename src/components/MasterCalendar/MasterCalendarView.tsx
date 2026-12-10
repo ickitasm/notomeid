@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Plus,
   Clock,
+  Bell,
   Trash2,
   Edit2,
 } from 'lucide-react';
@@ -563,10 +564,28 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
                           </p>
                         )}
 
-                        {ev.time && (
-                          <div className="flex items-center gap-1.5 text-xs text-[#8F8275] font-mono tabular-nums">
-                            <Clock className="w-3.5 h-3.5" />
-                            <span>{ev.time}</span>
+                        {(ev.time || ev.reminderMinutes != null) && (
+                          <div className="flex flex-wrap items-center gap-3 text-xs text-[#8F8275] font-mono tabular-nums">
+                            {ev.time && (
+                              <span className="inline-flex items-center gap-1.5">
+                                <Clock className="w-3.5 h-3.5" />
+                                <span>{ev.time}</span>
+                              </span>
+                            )}
+                            {ev.reminderMinutes != null && (
+                              <span className="inline-flex items-center gap-1 text-[#C4933F]">
+                                <Bell className="w-3.5 h-3.5" />
+                                <span>
+                                  {ev.reminderMinutes === 0
+                                    ? 'Saat mulai'
+                                    : ev.reminderMinutes === 60
+                                    ? '1 jam sblm'
+                                    : ev.reminderMinutes === 1440
+                                    ? '1 hari sblm'
+                                    : `${ev.reminderMinutes} mnt sblm`}
+                                </span>
+                              </span>
+                            )}
                           </div>
                         )}
                       </div>
@@ -647,6 +666,20 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
                         </span>
                         {ev.time && (
                           <span className="font-mono text-xs text-[#8F8275]">{ev.time}</span>
+                        )}
+                        {ev.reminderMinutes != null && (
+                          <span className="inline-flex items-center gap-1 font-mono text-xs text-[#C4933F]">
+                            <Bell className="w-3 h-3" />
+                            <span>
+                              {ev.reminderMinutes === 0
+                                ? 'Saat mulai'
+                                : ev.reminderMinutes === 60
+                                ? '1 jam sblm'
+                                : ev.reminderMinutes === 1440
+                                ? '1 hari sblm'
+                                : `${ev.reminderMinutes} mnt sblm`}
+                            </span>
+                          </span>
                         )}
                       </div>
 

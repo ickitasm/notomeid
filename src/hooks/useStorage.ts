@@ -36,6 +36,7 @@ const STORAGE_KEYS = {
   MEDICAL: 'chronolife_medical_v1',
   MEDS: 'chronolife_meds_v1',
   EVENTS: 'chronolife_events_v1',
+  EVENT_REMINDERS: 'chronolife_event_reminders_v1',
   NOTES: 'chronolife_notes_v1',
   DREAMS: 'chronolife_dreams_v1',
   MUSIC: 'chronolife_music_v1',
@@ -252,9 +253,31 @@ function mapMedicationRow(row: any): PetMedication {
   };
 }
 
-function mapEventRow(row: any): CalendarEvent {
+function loadEventRemindersMap(): Record<string, number | null> {
+  return loadStored<Record<string, number | null>>(STORAGE_KEYS.EVENT_REMINDERS, {});
+}
+
+function saveEventReminder(eventId: string, reminderMinutes: number | null | undefined) {
+  const map = loadEventRemindersMap();
+  if (reminderMinutes === undefined) {
+    delete map[eventId];
+  } else {
+    map[eventId] = reminderMinutes;
+  }
+  saveStored(STORAGE_KEYS.EVENT_REMINDERS, map);
+}
+
+function mapEventRow(row: any, remindersMap?: Record<string, number | null>): CalendarEvent {
+  const id = String(row.id);
+  const storedReminder =
+    row.reminder_minutes !== undefined
+      ? (row.reminder_minutes as number | null)
+      : remindersMap && Object.prototype.hasOwnProperty.call(remindersMap, id)
+      ? remindersMap[id]
+      : undefined;
+
   return {
-    id: String(row.id),
+    id,
     title: String(row.title ?? ''),
     date: String(row.date ?? ''),
     time: row.time ?? undefined,
@@ -262,6 +285,7 @@ function mapEventRow(row: any): CalendarEvent {
     description: row.description ?? undefined,
     relatedId: row.related_id ?? undefined,
     isCompleted: row.is_completed != null ? Boolean(row.is_completed) : undefined,
+    reminderMinutes: storedReminder,
   };
 }
 
@@ -657,7 +681,8 @@ export function useStorage(userId?: string | null) {
         if (eventsRes.error) {
           console.warn('Supabase fetch calendar_events note:', eventsRes.error.message);
         } else if (eventsRes.data) {
-          const mapped = eventsRes.data.map(mapEventRow);
+          const remindersMap = loadEventRemindersMap();
+          const mapped = eventsRes.data.map((row: any) => mapEventRow(row, remindersMap));
           calendarEventsRef.current = mapped;
           setCalendarEventsState(mapped);
           saveStored(STORAGE_KEYS.EVENTS, mapped);
@@ -1379,6 +1404,7 @@ export function useStorage(userId?: string | null) {
       calendarEventsRef.current = next;
       setCalendarEventsState(next);
       saveStored(STORAGE_KEYS.EVENTS, next);
+      saveEventReminder(newEvent.id, newEvent.reminderMinutes);
 
       if (canSyncCloud && supabase && userId) {
         void supabase
@@ -1405,6 +1431,9 @@ export function useStorage(userId?: string | null) {
       calendarEventsRef.current = next;
       setCalendarEventsState(next);
       saveStored(STORAGE_KEYS.EVENTS, next);
+      if (updatedEvent && Object.prototype.hasOwnProperty.call(updates, 'reminderMinutes')) {
+        saveEventReminder(id, (updatedEvent as CalendarEvent).reminderMinutes);
+      }
 
       if (canSyncCloud && supabase && userId && updatedEvent) {
         void supabase
@@ -1424,6 +1453,7 @@ export function useStorage(userId?: string | null) {
       calendarEventsRef.current = next;
       setCalendarEventsState(next);
       saveStored(STORAGE_KEYS.EVENTS, next);
+      saveEventReminder(id, undefined);
 
       if (canSyncCloud && supabase && userId) {
         void supabase
@@ -2027,7 +2057,16 @@ export function useStorage(userId?: string | null) {
         if (data.pets) saveStored(STORAGE_KEYS.PETS, data.pets);
         if (data.medicalRecords) saveStored(STORAGE_KEYS.MEDICAL, data.medicalRecords);
         if (data.medications) saveStored(STORAGE_KEYS.MEDS, data.medications);
-        if (data.calendarEvents) saveStored(STORAGE_KEYS.EVENTS, data.calendarEvents);
+        if (data.calendarEvents) {
+          saveStored(STORAGE_KEYS.EVENTS, data.calendarEvents);
+          const importedReminders: Record<string, number | null> = {};
+          (data.calendarEvents as CalendarEvent[]).forEach((evt) => {
+            if (evt.id && evt.reminderMinutes !== undefined) {
+              importedReminders[evt.id] = evt.reminderMinutes;
+            }
+          });
+          saveStored(STORAGE_KEYS.EVENT_REMINDERS, importedReminders);
+        }
         if (data.notes) saveStored(STORAGE_KEYS.NOTES, data.notes);
         if (data.dreamLogs) saveStored(STORAGE_KEYS.DREAMS, data.dreamLogs);
         if (data.musicTracks) saveStored(STORAGE_KEYS.MUSIC, data.musicTracks);
@@ -2094,6 +2133,7 @@ export function useStorage(userId?: string | null) {
     saveStored(STORAGE_KEYS.MEDICAL, []);
     saveStored(STORAGE_KEYS.MEDS, []);
     saveStored(STORAGE_KEYS.EVENTS, []);
+    saveStored(STORAGE_KEYS.EVENT_REMINDERS, {});
     saveStored(STORAGE_KEYS.NOTES, []);
     saveStored(STORAGE_KEYS.DREAMS, []);
     saveStored(STORAGE_KEYS.MUSIC, []);
