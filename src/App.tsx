@@ -72,6 +72,10 @@ export default function App() {
   const [activeDimension, setActiveDimension] = useState<AppDimension>('notomee');
   const [isTransitioningDimension, setIsTransitioningDimension] = useState(false);
 
+  useEffect(() => {
+    document.title = 'Notomee';
+  }, [activeDimension]);
+
   const auth = useAuth();
   const storage = useStorage(
     auth.user?.provider === 'guest' ? null : auth.user?.id,

@@ -437,97 +437,26 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   const unreadCount = notomedia.unreadInboxCount;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF7F2] text-[#2B241E]">
-      {/* Desktop & Tablet Standalone Portal Header (>= 768px) — Top-Left BrandLogo + Center 3-Tab Nav Only */}
-      <header className="hidden md:flex sticky top-0 z-30 h-16 border-b border-[#D9CEBF] bg-[#FAF7F2]/95 backdrop-blur-md">
-        <div className="max-w-5xl mx-auto w-full px-6 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
-          {/* Left: Clean BrandLogo Notomedia (click returns to Notomee) */}
-          <button
-            type="button"
-            onClick={onReturnToNotomee}
-            title="Klik untuk kembali ke Notomee"
-            aria-label="Kembali ke Notomee"
-            className="justify-self-start flex items-center group text-left cursor-pointer active:scale-95 transition-transform shrink-0"
-          >
-            <BrandLogo size="sm" brandName="Notomedia" />
-          </button>
-
-          {/* Center: 3-Tab Navigation (Feed | Inbox | Profil Saya) */}
-          <nav
-            aria-label="Navigasi Portal Notomedia"
-            className="justify-self-center flex items-center gap-1 p-1 rounded-[2px] border border-[#D9CEBF] bg-[#FFFDF9]"
-          >
+    <div className="min-h-screen w-full bg-[#FAF7F2] md:bg-[#F4EFE6] text-[#2B241E]">
+      {/* Centered Single-Column Vertical Frame (max-w-[520px]) with Full-Height Straight Borders */}
+      <div className="max-w-[520px] w-full mx-auto min-h-screen flex flex-col bg-[#FAF7F2] md:border-x md:border-[#D9CEBF]">
+        {/* Minimalist Top Bar (All Viewports) — Top-Left [N] Notomedia Logo Only */}
+        <header className="sticky top-0 z-30 h-16 border-b border-[#D9CEBF] bg-[#FAF7F2]/95 backdrop-blur-md">
+          <div className="px-4 h-full flex items-center justify-start">
             <button
               type="button"
-              onClick={handleFeedTabClick}
-              title={portalTab === 'feed' ? 'Klik untuk menyegarkan Feed' : 'Buka Feed'}
-              className={`min-h-[38px] px-4 rounded-[2px] text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
-                portalTab === 'feed'
-                  ? 'bg-[#C85A32]/12 text-[#C85A32] border border-[#C85A32]/40'
-                  : 'text-[#6F645A] hover:text-[#2B241E] border border-transparent'
-              }`}
+              onClick={onReturnToNotomee}
+              title="Klik untuk kembali ke Notomee"
+              aria-label="Kembali ke Notomee"
+              className="flex items-center text-left group cursor-pointer active:scale-95 transition-transform shrink-0"
             >
-              {portalTab === 'feed' && notomedia.loadingPosts ? (
-                <RefreshCw className="w-4 h-4 animate-spin" />
-              ) : (
-                <Home className="w-4 h-4" />
-              )}
-              <span>Feed</span>
+              <BrandLogo size="sm" brandName="Notomedia" />
             </button>
+          </div>
+        </header>
 
-            <button
-              type="button"
-              onClick={handleInboxTabClick}
-              className={`min-h-[38px] px-4 rounded-[2px] text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
-                portalTab === 'inbox'
-                  ? 'bg-[#C85A32]/12 text-[#C85A32] border border-[#C85A32]/40'
-                  : 'text-[#6F645A] hover:text-[#2B241E] border border-transparent'
-              }`}
-            >
-              <Inbox className="w-4 h-4" />
-              <span>Inbox</span>
-              {unreadCount > 0 && (
-                <span className="px-1.5 py-0.5 min-w-[20px] rounded-[2px] bg-[#C85A32] text-white text-[10px] font-mono font-bold tabular-nums leading-none text-center">
-                  {unreadCount > 99 ? '99+' : unreadCount}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleProfileTabClick}
-              className={`min-h-[38px] px-4 rounded-[2px] text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
-                portalTab === 'profile'
-                  ? 'bg-[#C85A32]/12 text-[#C85A32] border border-[#C85A32]/40'
-                  : 'text-[#6F645A] hover:text-[#2B241E] border border-transparent'
-              }`}
-            >
-              <UserIcon className="w-4 h-4" />
-              <span>Profil Saya</span>
-            </button>
-          </nav>
-
-          {/* Right Spacer (No Profile Menu inside Notomedia) */}
-          <div aria-hidden="true" />
-        </div>
-      </header>
-
-      {/* Mobile Top Bar (< 768px) — Clean BrandLogo Only (No Profile Menu) */}
-      <header className="md:hidden sticky top-0 z-30 h-16 border-b border-[#D9CEBF] bg-[#FAF7F2]/95 backdrop-blur-md">
-        <div className="px-4 h-full flex items-center justify-start">
-          <button
-            type="button"
-            onClick={onReturnToNotomee}
-            aria-label="Kembali ke Notomee"
-            className="flex items-center text-left group cursor-pointer active:scale-95 transition-transform shrink-0"
-          >
-            <BrandLogo size="sm" brandName="Notomedia" />
-          </button>
-        </div>
-      </header>
-
-      {/* Main Content Container */}
-      <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-4 sm:py-7 pb-32 md:pb-16">
+        {/* Main Content Container inside Centered Column */}
+        <main className="flex-1 w-full px-4 py-4 sm:py-5 pb-28">
         {portalTab === 'feed' ? (
           <div className="space-y-4">
             {/* Minimalist Feed Filter Card (Search Input + Tag Chips Only) */}
@@ -725,66 +654,77 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               : 'Profil belum tersedia.'}
           </div>
         )}
-      </main>
+        </main>
+      </div>
 
-      {/* Bottom-Right Floating Create Post Action Button (Raised at bottom-20 on mobile) */}
-      <button
-        type="button"
-        onClick={() => setComposerOpen(true)}
-        aria-label="Buat postingan baru"
-        title="Buat postingan baru"
-        className="fixed bottom-20 md:bottom-8 right-4 sm:right-6 md:right-8 z-30 w-14 h-14 rounded-full bg-[#C85A32] hover:bg-[#B24E29] active:scale-95 text-white shadow-lg border border-[#A84824] flex items-center justify-center transition-all cursor-pointer touch-manipulation"
-      >
-        <Plus className="w-6 h-6 stroke-[2.5]" />
-      </button>
-
-      {/* Mobile Bottom Navigation (< 768px): 3 Tabs (Feed | Inbox | Profil Saya) */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FAF7F2]/95 backdrop-blur-xl border-t border-[#D9CEBF] safe-area-pb select-none shadow-lg">
-        <nav className="grid grid-cols-3 items-center h-16 max-w-md mx-auto px-2">
+      {/* Floating Create Post Button (+) aligned inside right side of 520px column at bottom-20 on all viewports */}
+      <div className="fixed bottom-20 left-0 right-0 z-30 pointer-events-none">
+        <div className="max-w-[520px] w-full mx-auto px-4 flex justify-end">
           <button
             type="button"
-            onClick={handleFeedTabClick}
-            className={`flex flex-col items-center justify-center min-h-[48px] py-1 transition-all cursor-pointer ${
-              portalTab === 'feed' ? 'text-[#C85A32] font-bold' : 'text-[#594E44] font-semibold'
-            }`}
+            onClick={() => setComposerOpen(true)}
+            aria-label="Buat postingan baru"
+            title="Buat postingan baru"
+            className="pointer-events-auto w-14 h-14 rounded-full bg-[#C85A32] hover:bg-[#B24E29] active:scale-95 text-white shadow-lg border border-[#A84824] flex items-center justify-center transition-all cursor-pointer touch-manipulation"
           >
-            {portalTab === 'feed' && notomedia.loadingPosts ? (
-              <RefreshCw className="w-5 h-5 animate-spin" />
-            ) : (
-              <Home className="w-5 h-5" />
-            )}
-            <span className="text-[11px] mt-1">Feed</span>
+            <Plus className="w-6 h-6 stroke-[2.5]" />
           </button>
+        </div>
+      </div>
 
-          <button
-            type="button"
-            onClick={handleInboxTabClick}
-            className={`relative flex flex-col items-center justify-center min-h-[48px] py-1 transition-all cursor-pointer ${
-              portalTab === 'inbox' ? 'text-[#C85A32] font-bold' : 'text-[#594E44] font-semibold'
-            }`}
+      {/* Persistent Bottom Navigation (All Viewports: Mobile, Tablet & Desktop): 3 Tabs (Feed | Inbox | Profil Saya) */}
+      <div className="fixed bottom-0 left-0 right-0 z-40 pointer-events-none">
+        <div className="pointer-events-auto max-w-[520px] w-full mx-auto bg-[#FAF7F2]/95 backdrop-blur-xl border-t md:border-x border-[#D9CEBF] safe-area-pb select-none shadow-[0_-4px_16px_rgba(43,36,30,0.04)]">
+          <nav
+            aria-label="Navigasi Portal Notomedia"
+            className="grid grid-cols-3 items-center h-16 px-2"
           >
-            <div className="relative">
-              <Inbox className="w-5 h-5" />
-              {unreadCount > 0 && (
-                <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-[2px] bg-[#C85A32] text-white text-[9px] font-mono font-bold tabular-nums flex items-center justify-center leading-none border border-[#FAF7F2]">
-                  {unreadCount > 99 ? '99+' : unreadCount}
-                </span>
+            <button
+              type="button"
+              onClick={handleFeedTabClick}
+              title={portalTab === 'feed' ? 'Klik untuk menyegarkan Feed' : 'Buka Feed'}
+              className={`flex flex-col items-center justify-center min-h-[48px] py-1 transition-all cursor-pointer ${
+                portalTab === 'feed' ? 'text-[#C85A32] font-bold' : 'text-[#594E44] hover:text-[#2B241E] font-semibold'
+              }`}
+            >
+              {portalTab === 'feed' && notomedia.loadingPosts ? (
+                <RefreshCw className="w-5 h-5 animate-spin" />
+              ) : (
+                <Home className="w-5 h-5" />
               )}
-            </div>
-            <span className="text-[11px] mt-1">Inbox</span>
-          </button>
+              <span className="text-[11px] mt-1">Feed</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={handleProfileTabClick}
-            className={`flex flex-col items-center justify-center min-h-[48px] py-1 transition-all cursor-pointer ${
-              portalTab === 'profile' ? 'text-[#C85A32] font-bold' : 'text-[#594E44] font-semibold'
-            }`}
-          >
-            <UserIcon className="w-5 h-5" />
-            <span className="text-[11px] mt-1">Profil Saya</span>
-          </button>
-        </nav>
+            <button
+              type="button"
+              onClick={handleInboxTabClick}
+              className={`relative flex flex-col items-center justify-center min-h-[48px] py-1 transition-all cursor-pointer ${
+                portalTab === 'inbox' ? 'text-[#C85A32] font-bold' : 'text-[#594E44] hover:text-[#2B241E] font-semibold'
+              }`}
+            >
+              <div className="relative">
+                <Inbox className="w-5 h-5" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-[2px] bg-[#C85A32] text-white text-[9px] font-mono font-bold tabular-nums flex items-center justify-center leading-none border border-[#FAF7F2]">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </div>
+              <span className="text-[11px] mt-1">Inbox</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleProfileTabClick}
+              className={`flex flex-col items-center justify-center min-h-[48px] py-1 transition-all cursor-pointer ${
+                portalTab === 'profile' ? 'text-[#C85A32] font-bold' : 'text-[#594E44] hover:text-[#2B241E] font-semibold'
+              }`}
+            >
+              <UserIcon className="w-5 h-5" />
+              <span className="text-[11px] mt-1">Profil Saya</span>
+            </button>
+          </nav>
+        </div>
       </div>
 
       {/* Instagram-style Comment Bottom Sheet / Centered Modal */}
