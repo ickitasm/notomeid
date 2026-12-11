@@ -22,6 +22,7 @@ interface PostCardProps {
   currentUserId?: string;
   isHighlighted?: boolean;
   isDark?: boolean;
+  flush?: boolean;
   onToggleLike: (postId: string) => void;
   onOpenComments: (post: SocialPost) => void;
   onDeletePost: (post: SocialPost) => Promise<{ success: boolean; error?: string }>;
@@ -35,6 +36,7 @@ export const PostCard: React.FC<PostCardProps> = ({
   currentUserId,
   isHighlighted = false,
   isDark = false,
+  flush = false,
   onToggleLike,
   onOpenComments,
   onDeletePost,
@@ -61,14 +63,20 @@ export const PostCard: React.FC<PostCardProps> = ({
   return (
     <article
       id={`notomedia-post-${post.id}`}
-      className={`font-sans border rounded-[2px] transition-all duration-300 ${
+      className={`font-sans transition-all duration-300 ${
         isDark ? 'bg-[#121212]' : 'bg-[#FFFDF9]'
       } ${
-        isHighlighted
-          ? 'border-[#C85A32] ring-2 ring-[#C85A32]/25'
-          : isDark
-          ? 'border-[#262626]'
-          : 'border-[#E0D7CB]'
+        flush
+          ? isHighlighted
+            ? 'ring-2 ring-inset ring-[#C85A32]'
+            : ''
+          : `border rounded-[2px] ${
+              isHighlighted
+                ? 'border-[#C85A32] ring-2 ring-[#C85A32]/25'
+                : isDark
+                ? 'border-[#262626]'
+                : 'border-[#E0D7CB]'
+            }`
       }`}
     >
       {/* Header: Avatar + @username & Time Only (DM Sans) */}

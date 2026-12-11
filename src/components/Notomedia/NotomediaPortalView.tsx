@@ -16,6 +16,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Bell,
+  ArrowLeft,
 } from 'lucide-react';
 import { AppUser } from '../../hooks/useAuth';
 import {
@@ -97,6 +98,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
   const [portalTab, setPortalTab] = useState<'feed' | 'inbox' | 'profile'>('feed');
   const [profileSubView, setProfileSubView] = useState<SocialProfileSubView>('overview');
+  const [selectedProfilePostId, setSelectedProfilePostId] = useState<string | null>(null);
   const [isDark, setIsDark] = useState<boolean>(readInitialNotomediaDark);
   const [composerOpen, setComposerOpen] = useState(false);
 
@@ -238,6 +240,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   const handleSelectAuthor = useCallback(
     async (targetUserId: string) => {
       setProfileSubView('overview');
+      setSelectedProfilePostId(null);
       if (user && targetUserId === user.id) {
         setViewedProfile(null);
         setPortalTab('profile');
@@ -265,6 +268,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     const alreadyOnFeed = portalTab === 'feed' && !viewedProfile;
     setViewedProfile(null);
     setProfileSubView('overview');
+    setSelectedProfilePostId(null);
     setPortalTab('feed');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (alreadyOnFeed) {
@@ -275,6 +279,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   const handleInboxTabClick = useCallback(() => {
     setViewedProfile(null);
     setProfileSubView('overview');
+    setSelectedProfilePostId(null);
     setPortalTab('inbox');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     void notomedia.refreshInbox();
@@ -283,15 +288,19 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   // Clicking Profil Saya returns to own profile overview, or refreshes + scrolls top when already there
   const handleProfileTabClick = useCallback(() => {
     const alreadyOnOwnProfileOverview =
-      portalTab === 'profile' && !viewedProfile && profileSubView === 'overview';
+      portalTab === 'profile' &&
+      !viewedProfile &&
+      profileSubView === 'overview' &&
+      !selectedProfilePostId;
     setViewedProfile(null);
     setProfileSubView('overview');
+    setSelectedProfilePostId(null);
     setPortalTab('profile');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (alreadyOnOwnProfileOverview) {
       void notomedia.refreshMyProfile();
     }
-  }, [notomedia, portalTab, profileSubView, viewedProfile]);
+  }, [notomedia, portalTab, profileSubView, selectedProfilePostId, viewedProfile]);
 
   const handleSaveToNotes = (post: SocialPost) => {
     onSavePostToNotes(post);
@@ -303,6 +312,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     if (portalTab !== 'feed') {
       setViewedProfile(null);
       setProfileSubView('overview');
+      setSelectedProfilePostId(null);
       setPortalTab('feed');
     }
   };
@@ -344,6 +354,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
       setViewedProfile(null);
       setProfileSubView('overview');
+      setSelectedProfilePostId(null);
       setPortalTab('feed');
       setHighlightedPostId(item.postId);
 
@@ -386,6 +397,9 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
       setViewedPosts((prev) => prev.filter((p) => p.id !== post.id));
       if (activeCommentPostId === post.id) {
         setActiveCommentPostId(null);
+      }
+      if (selectedProfilePostId === post.id) {
+        setSelectedProfilePostId(null);
       }
       showToast('success', 'Postingan dihapus');
     } else if (res.error) {
@@ -469,6 +483,11 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     ? notomedia.posts.filter((p) => user && p.userId === user.id)
     : viewedPosts;
 
+  const isProfilePostDetailOpen =
+    portalTab === 'profile' &&
+    profileSubView === 'overview' &&
+    Boolean(selectedProfilePostId && activeProfilePosts.some((p) => p.id === selectedProfilePostId));
+
   const unreadCount = notomedia.unreadInboxCount;
 
   return (
@@ -506,13 +525,13 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
             : 'bg-[#FAF7F2] md:border-[#D9CEBF]'
         }`}
       >
-        <main className="flex-1 w-full px-4 sm:px-5 py-4 sm:py-5 pb-6">
+        <main className="flex-1 w-full">
           {portalTab === 'feed' ? (
-            <div className="space-y-4 pb-28">
-              {/* Minimalist Feed Filter Card (Search Input + Tag Chips Only) */}
+            <div className="pb-28">
+              {/* Flush Feed Filter Strip (Attached Seamlessly to Top Header & First Post) */}
               <section
-                className={`border rounded-[2px] p-3.5 sm:p-4 space-y-2.5 ${
-                  isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#E0D7CB]'
+                className={`border-b px-4 sm:px-5 py-3.5 sm:py-4 space-y-2.5 ${
+                  isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#D9CEBF]'
                 }`}
               >
                 <div className="relative">
@@ -584,8 +603,10 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               {/* Subtle Top Sync Indicator when Refreshing Existing Feed */}
               {notomedia.loadingPosts && notomedia.posts.length > 0 && (
                 <div
-                  className={`flex items-center justify-center gap-2 py-1 text-xs ${
-                    isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'
+                  className={`flex items-center justify-center gap-2 py-2 border-b text-xs ${
+                    isDark
+                      ? 'border-[#262626] bg-[#000000] text-[#A8A8A8]'
+                      : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#7B6F63]'
                   }`}
                 >
                   <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#C85A32]" />
@@ -596,10 +617,10 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               {/* Error State */}
               {notomedia.error && (
                 <div
-                  className={`p-4 rounded-[2px] border flex items-center justify-between gap-3 text-sm ${
+                  className={`px-4 sm:px-5 py-3.5 border-b flex items-center justify-between gap-3 text-sm ${
                     isDark
-                      ? 'border-rose-900/70 bg-rose-950/50 text-rose-200'
-                      : 'border-rose-300 bg-rose-50 text-rose-800'
+                      ? 'border-[#262626] bg-rose-950/50 text-rose-200'
+                      : 'border-[#D9CEBF] bg-rose-50 text-rose-800'
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
@@ -620,16 +641,20 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                 </div>
               )}
 
-              {/* Feed Stream */}
+              {/* Flush Feed Stream */}
               {notomedia.loadingPosts && notomedia.posts.length === 0 ? (
-                <div className="space-y-4">
+                <div
+                  className={`divide-y border-b ${
+                    isDark
+                      ? 'divide-[#262626] border-[#262626]'
+                      : 'divide-[#D9CEBF] border-[#D9CEBF]'
+                  }`}
+                >
                   {[1, 2, 3].map((idx) => (
                     <div
                       key={idx}
-                      className={`border rounded-[2px] p-5 space-y-3 animate-pulse ${
-                        isDark
-                          ? 'bg-[#121212] border-[#262626]'
-                          : 'bg-[#FFFDF9] border-[#E0D7CB]'
+                      className={`p-4 sm:p-5 space-y-3 animate-pulse ${
+                        isDark ? 'bg-[#121212]' : 'bg-[#FFFDF9]'
                       }`}
                     >
                       <div className="flex items-center gap-3">
@@ -661,8 +686,8 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                 </div>
               ) : notomedia.posts.length === 0 ? (
                 <div
-                  className={`border rounded-[2px] p-10 text-center space-y-3 ${
-                    isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#E0D7CB]'
+                  className={`border-b p-10 text-center space-y-3 ${
+                    isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#D9CEBF]'
                   }`}
                 >
                   <p
@@ -709,25 +734,34 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                   </div>
                 </div>
               ) : (
-                <div className="space-y-4">
-                  {notomedia.posts.map((post) => (
-                    <PostCard
-                      key={post.id}
-                      post={post}
-                      currentUserId={user?.id}
-                      isHighlighted={highlightedPostId === post.id}
-                      isDark={isDark}
-                      onToggleLike={notomedia.toggleLike}
-                      onOpenComments={(target) => setActiveCommentPostId(target.id)}
-                      onDeletePost={handleDeletePostWithToast}
-                      onSaveToNotes={handleSaveToNotes}
-                      onSelectAuthor={handleSelectAuthor}
-                      onSelectTag={handleTagFilterClick}
-                    />
-                  ))}
+                <div>
+                  <div
+                    className={`divide-y border-b ${
+                      isDark
+                        ? 'divide-[#262626] border-[#262626]'
+                        : 'divide-[#D9CEBF] border-[#D9CEBF]'
+                    }`}
+                  >
+                    {notomedia.posts.map((post) => (
+                      <PostCard
+                        key={post.id}
+                        post={post}
+                        currentUserId={user?.id}
+                        isHighlighted={highlightedPostId === post.id}
+                        isDark={isDark}
+                        flush
+                        onToggleLike={notomedia.toggleLike}
+                        onOpenComments={(target) => setActiveCommentPostId(target.id)}
+                        onDeletePost={handleDeletePostWithToast}
+                        onSaveToNotes={handleSaveToNotes}
+                        onSelectAuthor={handleSelectAuthor}
+                        onSelectTag={handleTagFilterClick}
+                      />
+                    ))}
+                  </div>
 
                   {notomedia.hasMore && (
-                    <div className="pt-2 flex justify-center">
+                    <div className="py-5 px-4 flex justify-center">
                       <button
                         type="button"
                         onClick={() => void notomedia.loadMore()}
@@ -764,6 +798,8 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               refreshing={Boolean(isViewingOwnProfile && notomedia.refreshingProfile)}
               subView={profileSubView}
               onChangeSubView={setProfileSubView}
+              selectedPostId={selectedProfilePostId}
+              onSelectPost={setSelectedProfilePostId}
               isDark={isDark}
               onToggleTheme={handleToggleNotomediaTheme}
               isAuthorAdmin={notomedia.isAuthorAdmin}
@@ -777,10 +813,10 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
             />
           ) : (
             <div
-              className={`border rounded-[2px] p-10 text-center text-sm ${
+              className={`border-b p-10 text-center text-sm ${
                 isDark
                   ? 'bg-[#121212] border-[#262626] text-[#A8A8A8]'
-                  : 'bg-[#FFFDF9] border-[#E0D7CB] text-[#7B6F63]'
+                  : 'bg-[#FFFDF9] border-[#D9CEBF] text-[#7B6F63]'
               }`}
             >
               {notomedia.initializingProfile || loadingMemberProfile
@@ -791,9 +827,28 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         </main>
       </div>
 
-      {/* Floating Create Post Button (+) aligned inside right side of 680px column at bottom-20 on all viewports */}
+      {/* Floating Right Controls inside 680px column at bottom-20: Conditional Back (above +) + Create Post (+) */}
       <div className="fixed bottom-20 left-0 right-0 z-30 pointer-events-none">
-        <div className="max-w-[680px] w-full mx-auto px-4 sm:px-5 flex justify-end">
+        <div className="max-w-[680px] w-full mx-auto px-4 sm:px-5 flex flex-col items-end gap-3">
+          {isProfilePostDetailOpen && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedProfilePostId(null);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              aria-label="Kembali ke grid profil"
+              title="Kembali ke grid profil"
+              className={`pointer-events-auto w-14 h-14 rounded-full shadow-lg border flex items-center justify-center transition-all active:scale-95 cursor-pointer touch-manipulation ${
+                isDark
+                  ? 'bg-[#121212] hover:bg-[#1E1E1E] text-[#F5F5F5] border-[#262626]'
+                  : 'bg-[#FFFDF9] hover:bg-[#FAF7F2] text-[#2B241E] border-[#D9CEBF]'
+              }`}
+            >
+              <ArrowLeft className="w-6 h-6 stroke-[2.2]" />
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setComposerOpen(true)}
@@ -874,7 +929,10 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               type="button"
               onClick={handleProfileTabClick}
               title={
-                portalTab === 'profile' && !viewedProfile && profileSubView === 'overview'
+                portalTab === 'profile' &&
+                !viewedProfile &&
+                profileSubView === 'overview' &&
+                !selectedProfilePostId
                   ? 'Klik untuk menyegarkan Profil'
                   : 'Buka Profil Saya'
               }

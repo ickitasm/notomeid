@@ -13,6 +13,9 @@ import {
   Sun,
   ArrowLeft,
   RefreshCw,
+  Heart,
+  MessageSquare,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { SocialNoteTag, SocialPost, SocialProfile } from '../../types';
 import {
@@ -34,6 +37,8 @@ interface SocialProfileViewProps {
   refreshing?: boolean;
   subView: SocialProfileSubView;
   onChangeSubView: (view: SocialProfileSubView) => void;
+  selectedPostId: string | null;
+  onSelectPost: (postId: string | null) => void;
   isDark: boolean;
   onToggleTheme: () => void;
   isAuthorAdmin: (userId?: string | null, username?: string | null) => boolean;
@@ -60,6 +65,8 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
   refreshing = false,
   subView,
   onChangeSubView,
+  selectedPostId,
+  onSelectPost,
   isDark,
   onToggleTheme,
   isAuthorAdmin,
@@ -78,6 +85,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+  const [brokenGridImages, setBrokenGridImages] = useState<Record<string, boolean>>({});
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -104,6 +112,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
     if (avatarPreview) URL.revokeObjectURL(avatarPreview);
     setAvatarPreview(null);
     setEditError(null);
+    onSelectPost(null);
     onChangeSubView('edit');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -117,11 +126,13 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
     if (avatarPreview) URL.revokeObjectURL(avatarPreview);
     setAvatarPreview(null);
     setEditError(null);
+    onSelectPost(null);
     onChangeSubView('overview');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const openAchievementSubView = () => {
+    onSelectPost(null);
     onChangeSubView('achievement');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -175,7 +186,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
     }
   };
 
-  const cardSurface = isDark
+  const subViewCardSurface = isDark
     ? 'bg-[#121212] border-[#262626]'
     : 'bg-[#FFFDF9] border-[#E0D7CB]';
 
@@ -188,7 +199,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
   // Sub-view 1: Dedicated Edit Profile Page
   if (subView === 'edit' && isOwnProfile) {
     return (
-      <div className="font-sans space-y-4 pb-28">
+      <div className="font-sans px-4 sm:px-5 py-4 sm:py-5 pb-28 space-y-4">
         <div>
           <button
             type="button"
@@ -201,7 +212,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
           </button>
         </div>
 
-        <section className={`border rounded-[2px] overflow-hidden ${cardSurface}`}>
+        <section className={`border rounded-[2px] overflow-hidden ${subViewCardSurface}`}>
           <div
             className={`px-5 py-4 border-b ${
               isDark ? 'border-[#262626]' : 'border-[#EAE2D8]'
@@ -413,7 +424,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
   // Sub-view 2: Dedicated Achievement Empty-State Sub-Page
   if (subView === 'achievement') {
     return (
-      <div className="font-sans space-y-4 pb-28">
+      <div className="font-sans px-4 sm:px-5 py-4 sm:py-5 pb-28 space-y-4">
         <div>
           <button
             type="button"
@@ -429,7 +440,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
         </div>
 
         <section
-          className={`border rounded-[2px] p-8 sm:p-10 text-center space-y-3 ${cardSurface}`}
+          className={`border rounded-[2px] p-8 sm:p-10 text-center space-y-3 ${subViewCardSurface}`}
         >
           <div
             className={`w-12 h-12 mx-auto rounded-[2px] border flex items-center justify-center ${
@@ -467,14 +478,39 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
     );
   }
 
-  // Sub-view 3: Default Overview
+  // Sub-view 3A: Single Post Detail Inside Profile Column
+  const selectedPost = selectedPostId ? posts.find((p) => p.id === selectedPostId) || null : null;
+  if (selectedPost) {
+    return (
+      <div className="font-sans pb-28">
+        <div className={`border-b ${isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'}`}>
+          <PostCard
+            post={selectedPost}
+            currentUserId={currentUserId}
+            isDark={isDark}
+            flush
+            onToggleLike={onToggleLike}
+            onOpenComments={onOpenComments}
+            onDeletePost={onDeletePost}
+            onSaveToNotes={onSaveToNotes}
+            onSelectAuthor={onSelectAuthor}
+            onSelectTag={onSelectTag}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  // Sub-view 3B: Default Profile Overview + Seamless 2-Column Square Grid
   return (
-    <div className="font-sans space-y-6 pb-28">
+    <div className="font-sans pb-28">
       {/* Subtle Top Sync Indicator when Refreshing Own Profile */}
       {refreshing && (
         <div
-          className={`flex items-center justify-center gap-2 py-1 text-xs ${
-            isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'
+          className={`flex items-center justify-center gap-2 py-2 border-b text-xs ${
+            isDark
+              ? 'border-[#262626] bg-[#000000] text-[#A8A8A8]'
+              : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#7B6F63]'
           }`}
         >
           <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#C85A32]" />
@@ -482,8 +518,12 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
         </div>
       )}
 
-      {/* Editorial Profile Header Card + Seamlessly Attached Bottom Action Bar */}
-      <section className={`border rounded-[2px] overflow-hidden ${cardSurface}`}>
+      {/* Flush Editorial Profile Header + Attached Bottom Action Bar */}
+      <section
+        className={`border-b ${
+          isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#D9CEBF]'
+        }`}
+      >
         <div className="p-5 sm:p-6">
           <div className="flex items-start gap-4 min-w-0">
             <div
@@ -579,7 +619,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
         {isOwnProfile ? (
           <div
             className={`grid grid-cols-3 border-t divide-x ${
-              isDark ? 'border-[#262626] divide-[#262626]' : 'border-[#EAE2D8] divide-[#EAE2D8]'
+              isDark ? 'border-[#262626] divide-[#262626]' : 'border-[#D9CEBF] divide-[#D9CEBF]'
             }`}
           >
             <button
@@ -632,7 +672,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
             </button>
           </div>
         ) : (
-          <div className={`border-t ${isDark ? 'border-[#262626]' : 'border-[#EAE2D8]'}`}>
+          <div className={`border-t ${isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'}`}>
             <button
               type="button"
               onClick={openAchievementSubView}
@@ -649,36 +689,22 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
         )}
       </section>
 
-      {/* Member Posts Stream */}
-      <section className="space-y-4">
-        <div
-          className={`flex items-center justify-between border-b pb-2.5 ${
-            isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'
-          }`}
-        >
-          <h3
-            className={`text-sm font-bold uppercase tracking-wider tabular-nums ${
-              isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'
-            }`}
-          >
-            Arsip Publikasi ({posts.length})
-          </h3>
-        </div>
-
+      {/* Instagram-Style 2-Column Square Post Grid (Directly Beneath Horizontal Divider Line) */}
+      <section>
         {loading ? (
           <div
-            className={`border rounded-[2px] p-10 text-center text-sm ${
+            className={`border-b p-10 text-center text-sm ${
               isDark
                 ? 'bg-[#121212] border-[#262626] text-[#A8A8A8]'
-                : 'bg-[#FFFDF9] border-[#E0D7CB] text-[#7B6F63]'
+                : 'bg-[#FFFDF9] border-[#D9CEBF] text-[#7B6F63]'
             }`}
           >
             Memuat publikasi anggota...
           </div>
         ) : posts.length === 0 ? (
           <div
-            className={`border rounded-[2px] p-10 text-center ${
-              isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#E0D7CB]'
+            className={`border-b p-10 text-center ${
+              isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#D9CEBF]'
             }`}
           >
             <p className={`text-sm ${isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'}`}>
@@ -688,21 +714,113 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
             </p>
           </div>
         ) : (
-          <div className="space-y-4">
-            {posts.map((post) => (
-              <PostCard
-                key={post.id}
-                post={post}
-                currentUserId={currentUserId}
-                isDark={isDark}
-                onToggleLike={onToggleLike}
-                onOpenComments={onOpenComments}
-                onDeletePost={onDeletePost}
-                onSaveToNotes={onSaveToNotes}
-                onSelectAuthor={onSelectAuthor}
-                onSelectTag={onSelectTag}
-              />
-            ))}
+          <div className="grid grid-cols-2">
+            {posts.map((post, idx) => {
+              const isPhoto = post.postType === 'photo';
+              const hasPhoto =
+                isPhoto && isSafeImageUrl(post.imageUrl) && !brokenGridImages[post.id];
+
+              return (
+                <button
+                  key={post.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectPost(post.id);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  aria-label={
+                    isPhoto
+                      ? `Buka postingan foto ${post.content ? post.content.slice(0, 40) : ''}`.trim()
+                      : `Buka kartu catatan ${post.noteTag || 'Catatan'}`
+                  }
+                  className={`group relative aspect-square w-full overflow-hidden text-left cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-[#C85A32] border-b ${
+                    idx % 2 === 0 ? 'border-r' : ''
+                  } ${
+                    isDark
+                      ? 'border-[#262626] bg-[#121212]'
+                      : 'border-[#D9CEBF] bg-[#FFFDF9]'
+                  }`}
+                >
+                  {isPhoto ? (
+                    hasPhoto ? (
+                      <>
+                        <img
+                          src={post.imageUrl}
+                          alt={
+                            post.content
+                              ? post.content.slice(0, 60)
+                              : `Foto oleh @${profile.username}`
+                          }
+                          referrerPolicy="no-referrer"
+                          loading="lazy"
+                          decoding="async"
+                          onError={() =>
+                            setBrokenGridImages((prev) => ({ ...prev, [post.id]: true }))
+                          }
+                          className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                        />
+                        <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity duration-150 flex items-center justify-center gap-4 text-white text-xs sm:text-sm font-semibold tabular-nums">
+                          <span className="inline-flex items-center gap-1.5">
+                            <Heart className="w-4 h-4 fill-white" />
+                            <span>{post.likesCount}</span>
+                          </span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <MessageSquare className="w-4 h-4 fill-white" />
+                            <span>{post.comments.length}</span>
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <div
+                        className={`w-full h-full flex flex-col items-center justify-center gap-2 p-4 text-center ${
+                          isDark ? 'bg-[#0A0A0A] text-[#A8A8A8]' : 'bg-[#FAF7F2] text-[#7B6F63]'
+                        }`}
+                      >
+                        <ImageIcon className="w-6 h-6 opacity-60" />
+                        <span className="text-xs">Gambar tidak dapat dimuat</span>
+                      </div>
+                    )
+                  ) : (
+                    <div
+                      className={`w-full h-full p-3.5 sm:p-5 flex flex-col justify-between transition-colors ${
+                        isDark
+                          ? 'bg-[#121212] group-hover:bg-[#1A1A1A]'
+                          : 'bg-[#FFFDF9] group-hover:bg-[#FAF7F2]'
+                      }`}
+                    >
+                      <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-[#C85A32] truncate">
+                        {post.noteTag || 'Catatan'}
+                      </span>
+
+                      <div className="flex-1 flex items-center justify-center py-2 overflow-hidden">
+                        <p
+                          className={`text-xs sm:text-sm font-medium leading-relaxed text-center line-clamp-4 sm:line-clamp-5 break-words ${
+                            isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                          }`}
+                        >
+                          {post.content}
+                        </p>
+                      </div>
+
+                      <div
+                        className={`flex items-center justify-center gap-3 text-[11px] tabular-nums opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity duration-150 ${
+                          isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-1">
+                          <Heart className="w-3 h-3" />
+                          <span>{post.likesCount}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <MessageSquare className="w-3 h-3" />
+                          <span>{post.comments.length}</span>
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </button>
+              );
+            })}
           </div>
         )}
       </section>

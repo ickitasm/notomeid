@@ -129,11 +129,11 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
   };
 
   return (
-    <div className="font-sans space-y-4 pb-28">
-      {/* Clean Header & Filter Strip */}
+    <div className="font-sans pb-28">
+      {/* Clean Flush Header & Filter Strip */}
       <section
-        className={`border rounded-[2px] p-3.5 sm:p-4 space-y-3 ${
-          isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#E0D7CB]'
+        className={`border-b px-4 sm:px-5 py-3.5 sm:py-4 space-y-3 ${
+          isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#D9CEBF]'
         }`}
       >
         <h1 className={`text-base sm:text-lg font-bold ${isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'}`}>
@@ -206,8 +206,10 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
       {/* Subtle Sync Indicator when Refreshing via Inbox Nav Tab */}
       {loading && (
         <div
-          className={`flex items-center justify-center gap-2 py-1 text-xs ${
-            isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'
+          className={`flex items-center justify-center gap-2 py-2 border-b text-xs ${
+            isDark
+              ? 'border-[#262626] bg-[#000000] text-[#A8A8A8]'
+              : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#7B6F63]'
           }`}
         >
           <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#C85A32]" />
@@ -215,11 +217,11 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
         </div>
       )}
 
-      {/* Notification List */}
+      {/* Flush Notification List */}
       {filteredItems.length === 0 ? (
         <div
-          className={`border rounded-[2px] p-10 text-center space-y-2 ${
-            isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#E0D7CB]'
+          className={`border-b p-10 text-center space-y-2 ${
+            isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#D9CEBF]'
           }`}
         >
           <Inbox className="w-10 h-10 mx-auto text-[#C85A32]/50" />
@@ -235,7 +237,13 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
           </p>
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div
+          className={`divide-y border-b ${
+            isDark
+              ? 'divide-[#262626] border-[#262626]'
+              : 'divide-[#D9CEBF] border-[#D9CEBF]'
+          }`}
+        >
           {filteredItems.map((item) => {
             const isSocial = item.category === 'activity';
             const actor = item.actorProfile;
@@ -253,14 +261,14 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
                     onSelectItem(item);
                   }
                 }}
-                className={`w-full text-left p-3.5 sm:p-4 rounded-[2px] border transition-colors cursor-pointer flex items-start gap-3 ${
+                className={`w-full text-left px-4 sm:px-5 py-3.5 sm:py-4 transition-colors cursor-pointer flex items-start gap-3 ${
                   item.isRead
                     ? isDark
-                      ? 'border-[#262626] bg-[#121212] hover:bg-[#1A1A1A]'
-                      : 'border-[#E0D7CB] bg-[#FFFDF9] hover:bg-[#FAF7F2]'
+                      ? 'bg-[#121212] hover:bg-[#1A1A1A]'
+                      : 'bg-[#FFFDF9] hover:bg-[#FAF7F2]'
                     : isDark
-                    ? 'border-[#C85A32]/50 bg-[#C85A32]/12 hover:bg-[#C85A32]/18'
-                    : 'border-[#C85A32]/45 bg-[#C85A32]/8 hover:bg-[#C85A32]/12'
+                    ? 'bg-[#C85A32]/12 hover:bg-[#C85A32]/18'
+                    : 'bg-[#C85A32]/8 hover:bg-[#C85A32]/12'
                 }`}
               >
                 {/* Avatar or Action Icon */}
