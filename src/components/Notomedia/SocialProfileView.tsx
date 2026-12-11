@@ -154,7 +154,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-28">
       {/* Editorial Profile Header Card (Seamless without extra Back / Add buttons) */}
       <section className="bg-[#FFFDF9] border border-[#E0D7CB] rounded-[2px] p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">

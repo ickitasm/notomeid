@@ -453,11 +453,11 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         </div>
       </header>
 
-      {/* Centered Vertical Column (max-w-[560px]) From Below Header to Bottom of Screen */}
-      <div className="flex-1 flex flex-col max-w-[560px] w-full mx-auto bg-[#FAF7F2] md:border-x md:border-[#D9CEBF]">
-        <main className="flex-1 w-full px-4 py-4 sm:py-5 pb-28">
+      {/* Centered Vertical Column (max-w-[680px]) From Below Header to Bottom of Screen */}
+      <div className="flex-1 flex flex-col max-w-[680px] w-full mx-auto bg-[#FAF7F2] md:border-x md:border-[#D9CEBF]">
+        <main className="flex-1 w-full px-4 sm:px-5 py-4 sm:py-5 pb-6">
         {portalTab === 'feed' ? (
-          <div className="space-y-4">
+          <div className="space-y-4 pb-28">
             {/* Minimalist Feed Filter Card (Search Input + Tag Chips Only) */}
             <section className="bg-[#FFFDF9] border border-[#E0D7CB] rounded-[2px] p-3.5 sm:p-4 space-y-2.5">
               <div className="relative">
@@ -626,7 +626,6 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
             items={notomedia.inboxItems}
             unreadCount={notomedia.unreadInboxCount}
             loading={notomedia.loadingInbox}
-            onRefresh={() => void notomedia.refreshInbox()}
             onMarkAllRead={notomedia.markAllInboxRead}
             onSelectItem={(item) => void handleSelectInboxItem(item)}
           />
@@ -656,9 +655,9 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         </main>
       </div>
 
-      {/* Floating Create Post Button (+) aligned inside right side of 560px column at bottom-20 on all viewports */}
+      {/* Floating Create Post Button (+) aligned inside right side of 680px column at bottom-20 on all viewports */}
       <div className="fixed bottom-20 left-0 right-0 z-30 pointer-events-none">
-        <div className="max-w-[560px] w-full mx-auto px-4 flex justify-end">
+        <div className="max-w-[680px] w-full mx-auto px-4 sm:px-5 flex justify-end">
           <button
             type="button"
             onClick={() => setComposerOpen(true)}
@@ -673,7 +672,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
       {/* Persistent Bottom Navigation (All Viewports: Mobile, Tablet & Desktop): 3 Tabs (Feed | Inbox | Profil Saya) */}
       <div className="fixed bottom-0 left-0 right-0 z-40 pointer-events-none">
-        <div className="pointer-events-auto max-w-[560px] w-full mx-auto bg-[#FAF7F2]/95 backdrop-blur-xl border-t md:border-x border-[#D9CEBF] safe-area-pb select-none shadow-[0_-4px_16px_rgba(43,36,30,0.04)]">
+        <div className="pointer-events-auto max-w-[680px] w-full mx-auto bg-[#FAF7F2]/95 backdrop-blur-xl border-t md:border-x border-[#D9CEBF] safe-area-pb select-none shadow-[0_-4px_16px_rgba(43,36,30,0.04)]">
           <nav
             aria-label="Navigasi Portal Notomedia"
             className="grid grid-cols-3 items-center h-16 px-2"
@@ -697,12 +696,17 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
             <button
               type="button"
               onClick={handleInboxTabClick}
+              title={portalTab === 'inbox' ? 'Klik untuk menyegarkan Inbox' : 'Buka Inbox'}
               className={`relative flex flex-col items-center justify-center min-h-[48px] py-1 transition-all cursor-pointer ${
                 portalTab === 'inbox' ? 'text-[#C85A32] font-bold' : 'text-[#594E44] hover:text-[#2B241E] font-semibold'
               }`}
             >
               <div className="relative">
-                <Inbox className="w-5 h-5" />
+                {portalTab === 'inbox' && notomedia.loadingInbox ? (
+                  <RefreshCw className="w-5 h-5 animate-spin" />
+                ) : (
+                  <Inbox className="w-5 h-5" />
+                )}
                 {unreadCount > 0 && (
                   <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-[2px] bg-[#C85A32] text-white text-[9px] font-mono font-bold tabular-nums flex items-center justify-center leading-none border border-[#FAF7F2]">
                     {unreadCount > 99 ? '99+' : unreadCount}

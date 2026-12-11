@@ -23,7 +23,6 @@ interface NotomediaInboxViewProps {
   items: NotomediaInboxItem[];
   unreadCount: number;
   loading?: boolean;
-  onRefresh: () => void;
   onMarkAllRead: () => void;
   onSelectItem: (item: NotomediaInboxItem) => void;
 }
@@ -34,7 +33,6 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
   items,
   unreadCount,
   loading = false,
-  onRefresh,
   onMarkAllRead,
   onSelectItem,
 }) => {
@@ -109,71 +107,66 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
   };
 
   return (
-    <div className="space-y-4">
-      {/* Compact Header & Filter Strip */}
+    <div className="space-y-4 pb-28">
+      {/* Clean Header & Filter Strip */}
       <section className="bg-[#FFFDF9] border border-[#E0D7CB] rounded-[2px] p-3.5 sm:p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Inbox className="w-4 h-4 text-[#C85A32] shrink-0" />
-            <h1 className="text-base sm:text-lg font-bold text-[#2B241E]">Kotak Masuk</h1>
-            <span className="font-mono text-xs text-[#7B6F63] tabular-nums">
-              · {unreadCount > 0 ? `${unreadCount} belum dibaca` : 'Semua dibaca'}
-            </span>
+        <h1 className="text-base sm:text-lg font-bold text-[#2B241E]">Inbox</h1>
+
+        {/* Filter Bar: Semua / Aktivitas / Log Pribadi + Divider + Icon-Only Tandai Semua Dibaca */}
+        <div className="flex items-stretch p-1 rounded-[2px] border border-[#D9CEBF] bg-[#FAF7F2]">
+          <div className="flex-1 grid grid-cols-3 gap-1 min-w-0">
+            {(
+              [
+                { id: 'all', label: 'Semua', count: items.length },
+                { id: 'activity', label: 'Aktivitas', count: activityCount },
+                { id: 'personal_log', label: 'Log Pribadi', count: logCount },
+              ] as const
+            ).map((tab) => {
+              const active = filter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFilter(tab.id)}
+                  className={`min-h-[36px] px-2 rounded-[2px] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#FFFDF9] text-[#C85A32] border border-[#C85A32]/40'
+                      : 'text-[#6F645A] hover:text-[#2B241E] border border-transparent'
+                  }`}
+                >
+                  <span className="truncate">{tab.label}</span>
+                  <span className="font-mono text-[11px] opacity-80 tabular-nums">{tab.count}</span>
+                </button>
+              );
+            })}
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={onRefresh}
-              disabled={loading}
-              aria-label="Segarkan Inbox"
-              title="Segarkan Inbox"
-              className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-[2px] border border-[#D9CEBF] bg-[#FAF7F2] hover:border-[#C85A32]/60 text-[#6F645A] hover:text-[#2B241E] transition-colors cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            </button>
+          <div className="mx-1 w-px bg-[#D9CEBF] self-stretch shrink-0" aria-hidden="true" />
 
-            {unreadCount > 0 && (
-              <button
-                type="button"
-                onClick={onMarkAllRead}
-                className="min-h-[36px] px-3 py-1.5 rounded-[2px] border border-[#D9CEBF] bg-[#FAF7F2] hover:border-[#5B7A58] text-xs font-semibold text-[#2B241E] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <CheckCheck className="w-3.5 h-3.5 text-[#5B7A58]" />
-                <span>Tandai semua dibaca</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Filter Tabs: Semua / Aktivitas / Log Pribadi */}
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-[2px] border border-[#D9CEBF] bg-[#FAF7F2]">
-          {(
-            [
-              { id: 'all', label: 'Semua', count: items.length },
-              { id: 'activity', label: 'Aktivitas', count: activityCount },
-              { id: 'personal_log', label: 'Log Pribadi', count: logCount },
-            ] as const
-          ).map((tab) => {
-            const active = filter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setFilter(tab.id)}
-                className={`min-h-[36px] px-2 rounded-[2px] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#FFFDF9] text-[#C85A32] border border-[#C85A32]/40'
-                    : 'text-[#6F645A] hover:text-[#2B241E] border border-transparent'
-                }`}
-              >
-                <span className="truncate">{tab.label}</span>
-                <span className="font-mono text-[11px] opacity-80 tabular-nums">{tab.count}</span>
-              </button>
-            );
-          })}
+          <button
+            type="button"
+            onClick={onMarkAllRead}
+            disabled={unreadCount === 0}
+            aria-label="Tandai semua dibaca"
+            title={unreadCount > 0 ? 'Tandai semua dibaca' : 'Semua sudah dibaca'}
+            className={`min-h-[36px] min-w-[38px] px-2.5 rounded-[2px] flex items-center justify-center transition-colors shrink-0 ${
+              unreadCount > 0
+                ? 'text-[#5B7A58] hover:bg-[#FFFDF9] hover:text-[#3D5A3A] cursor-pointer'
+                : 'text-[#B5AAA0] cursor-default'
+            }`}
+          >
+            <CheckCheck className="w-4 h-4" />
+          </button>
         </div>
       </section>
+
+      {/* Subtle Sync Indicator when Refreshing via Inbox Nav Tab */}
+      {loading && (
+        <div className="flex items-center justify-center gap-2 py-1 text-xs font-mono text-[#7B6F63]">
+          <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#C85A32]" />
+          <span>Menyegarkan Inbox...</span>
+        </div>
+      )}
 
       {/* Notification List */}
       {filteredItems.length === 0 ? (
