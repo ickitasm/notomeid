@@ -368,6 +368,8 @@ export interface QuotaOverrideRecord {
   cycleStartedAt: string;
   updatedAt: string;
   updatedBy?: string;
+  userId?: string;
+  email?: string;
 }
 
 export interface ModeratedPostRecord {

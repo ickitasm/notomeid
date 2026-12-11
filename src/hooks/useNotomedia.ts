@@ -55,12 +55,43 @@ const LOCAL_INVITED_USERS_KEY = 'notome_invited_users_v1';
 const LOCAL_QUOTA_OVERRIDES_KEY = 'notomedia_quota_overrides_v1';
 const LOCAL_MODERATED_POSTS_KEY = 'notomedia_moderated_posts_v1';
 const LOCAL_ADMIN_NOTICES_KEY = 'notomedia_admin_notices_v1';
+const LOCAL_UID_EMAIL_MAP_KEY = 'notomedia_uid_email_map_v1';
 const APP_SETTINGS_PRIMARY_ADMIN_KEY = 'notomedia_primary_admin_id';
 const APP_SETTINGS_QUOTA_OVERRIDES_KEY = 'notomedia_quota_overrides';
 const APP_SETTINGS_MODERATED_POSTS_KEY = 'notomedia_moderated_posts';
 const APP_SETTINGS_ADMIN_NOTICES_KEY = 'notomedia_admin_notices';
 const MAX_ACTION_LOGS = 80;
 const MAX_ADMIN_NOTICES = 200;
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function isValidUuid(value?: string | null): boolean {
+  return Boolean(value && UUID_REGEX.test(value.trim()));
+}
+
+function loadUidEmailMap(): Record<string, string> {
+  const raw = loadLocal<Record<string, string>>(LOCAL_UID_EMAIL_MAP_KEY, {});
+  const clean: Record<string, string> = {};
+  if (raw && typeof raw === 'object') {
+    Object.entries(raw).forEach(([uid, em]) => {
+      const normUid = uid.trim();
+      const normEm = typeof em === 'string' ? em.toLowerCase().trim() : '';
+      if (isValidUuid(normUid) && normEm.includes('@')) {
+        clean[normUid] = normEm;
+      }
+    });
+  }
+  return clean;
+}
+
+function rememberUidEmailMapping(userId?: string | null, email?: string | null) {
+  const normUid = userId?.trim() || '';
+  const normEm = email?.toLowerCase().trim() || '';
+  if (!isValidUuid(normUid) || !normEm.includes('@')) return;
+  const current = loadUidEmailMap();
+  if (current[normUid] === normEm) return;
+  current[normUid] = normEm;
+  saveLocal(LOCAL_UID_EMAIL_MAP_KEY, current);
+}
 
 export function resolveQuotaOverrideForMember(
   overrides: Record<string, QuotaOverrideRecord>,
@@ -801,6 +832,14 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
               ? rec.updatedAt
               : new Date().toISOString(),
           updatedBy: typeof rec.updatedBy === 'string' ? rec.updatedBy : undefined,
+          userId:
+            typeof rec.userId === 'string' && isValidUuid(rec.userId)
+              ? rec.userId.trim()
+              : undefined,
+          email:
+            typeof rec.email === 'string' && rec.email.includes('@')
+              ? rec.email.toLowerCase().trim()
+              : undefined,
         };
       });
       quotaOverridesRef.current = normalized;
@@ -1422,6 +1461,9 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
   useEffect(() => {
     if (!enabled || !user) return;
     let cancelled = false;
+    if (user.provider !== 'guest' && user.email) {
+      rememberUidEmailMapping(user.id, user.email);
+    }
     void syncPrimaryAdminIdentity();
     void syncGovernanceSettings().then(() => {
       if (!cancelled) {
@@ -2258,9 +2300,6 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
   const fetchAllMembersForAdmin = useCallback(async (): Promise<AdminQuotaMember[]> => {
     if (!user || !checkIsAdmin(user.email)) return [];
 
-    const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    const isValidUuid = (val?: string | null): boolean => Boolean(val && UUID_REGEX.test(val.trim()));
-
     const profileById = new Map<string, SocialProfile>();
     const upsertProfile = (candidate: SocialProfile) => {
       const existing = profileById.get(candidate.id);
@@ -2282,8 +2321,11 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       fullName?: string;
       role: 'primary_admin' | 'member';
       status: 'active' | 'revoked';
+      lastLoginAt?: string;
+      createdAt?: string;
     }
     let invitedList: RawInviteRow[] = [];
+    let latestOverrides: Record<string, QuotaOverrideRecord> = { ...quotaOverridesRef.current };
 
     if (!isCloudReady || !supabase) {
       const localProfiles = loadLocal<Record<string, SocialProfile>>(LOCAL_SOCIAL_PROFILES_KEY, {});
@@ -2293,7 +2335,6 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       }));
 
       allLocal.forEach((p) => {
-        // Drop legacy dummy/guest cache entries without a real UUID unless it belongs to the active local session
         if (!isValidUuid(p.id) && p.id !== user.id) return;
         upsertProfile(p);
       });
@@ -2308,9 +2349,11 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         fullName: u.fullName?.trim() || undefined,
         role: u.role === 'primary_admin' ? 'primary_admin' : 'member',
         status: u.status === 'revoked' ? 'revoked' : 'active',
+        lastLoginAt: u.lastLoginAt || undefined,
+        createdAt: u.createdAt || undefined,
       }));
     } else {
-      const [profilesRes, invitesRes] = await Promise.all([
+      const [profilesRes, invitesRes, overridesRes] = await Promise.all([
         supabase
           .from('social_profiles')
           .select('*')
@@ -2321,10 +2364,19 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           .select('*')
           .order('created_at', { ascending: false })
           .limit(500),
+        supabase
+          .from('app_settings')
+          .select('value')
+          .eq('key', APP_SETTINGS_QUOTA_OVERRIDES_KEY)
+          .maybeSingle(),
       ]);
 
       if (profilesRes.error) {
         console.warn('Failed to fetch social_profiles for admin quota panel:', profilesRes.error.message);
+      }
+
+      if (overridesRes.data?.value && typeof overridesRes.data.value === 'object') {
+        latestOverrides = { ...(overridesRes.data.value as Record<string, QuotaOverrideRecord>) };
       }
 
       const cloudProfiles = (profilesRes.data || [])
@@ -2352,6 +2404,8 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           fullName: u.fullName?.trim() || undefined,
           role: u.role === 'primary_admin' ? 'primary_admin' : 'member',
           status: u.status === 'revoked' ? 'revoked' : 'active',
+          lastLoginAt: u.lastLoginAt || undefined,
+          createdAt: u.createdAt || undefined,
         }));
       } else {
         invitedList = (invitesRes.data || []).map((u: any) => {
@@ -2369,6 +2423,8 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
               typeof u.full_name === 'string' && u.full_name.trim() ? u.full_name.trim() : undefined,
             role: u.role === 'primary_admin' ? 'primary_admin' : 'member',
             status: u.status === 'revoked' ? 'revoked' : 'active',
+            lastLoginAt: typeof u.last_login_at === 'string' ? u.last_login_at : undefined,
+            createdAt: typeof u.created_at === 'string' ? u.created_at : undefined,
           };
         });
       }
@@ -2393,10 +2449,16 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         fullName: prev.fullName || inv.fullName,
         role: prev.role === 'primary_admin' || inv.role === 'primary_admin' ? 'primary_admin' : 'member',
         status: prev.status === 'active' || inv.status === 'active' ? 'active' : 'revoked',
+        lastLoginAt: prev.lastLoginAt || inv.lastLoginAt,
+        createdAt: prev.createdAt || inv.createdAt,
       });
     });
 
     const sessionEmailLower = (user.email || PRIMARY_ADMIN_EMAIL).toLowerCase().trim();
+    if (sessionEmailLower && user.email) {
+      rememberUidEmailMapping(user.id, sessionEmailLower);
+    }
+
     if (sessionEmailLower && !inviteByEmail.has(sessionEmailLower)) {
       inviteByEmail.set(sessionEmailLower, {
         rawUserId: isValidUuid(user.id) ? user.id : undefined,
@@ -2412,31 +2474,80 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       }
     }
 
+    // Build known userId -> email lookup from localStorage map, active session, and quotaOverrides metadata
+    const uidToKnownEmail = new Map<string, string>();
+    Object.entries(loadUidEmailMap()).forEach(([uid, em]) => {
+      uidToKnownEmail.set(uid, em);
+    });
+    if (isValidUuid(user.id) && sessionEmailLower) {
+      uidToKnownEmail.set(user.id, sessionEmailLower);
+    }
+
+    const overrideUuidEntries: Array<{ uid: string; updatedAt: string }> = [];
+    const overrideEmailEntries: Array<{ email: string; updatedAt: string }> = [];
+    Object.entries(latestOverrides).forEach(([rawKey, rec]) => {
+      if (!rec || typeof rec !== 'object') return;
+      const k = rawKey.trim();
+      if (isValidUuid(k)) {
+        if (typeof rec.email === 'string' && rec.email.includes('@')) {
+          uidToKnownEmail.set(k, rec.email.toLowerCase().trim());
+        } else if (rec.updatedAt) {
+          overrideUuidEntries.push({ uid: k, updatedAt: rec.updatedAt });
+        }
+      } else if (k.includes('@')) {
+        const cleanEm = k.toLowerCase().trim();
+        if (typeof rec.userId === 'string' && isValidUuid(rec.userId)) {
+          uidToKnownEmail.set(rec.userId.trim(), cleanEm);
+        } else if (rec.updatedAt) {
+          overrideEmailEntries.push({ email: cleanEm, updatedAt: rec.updatedAt });
+        }
+      }
+    });
+
+    // Pair legacy quota override keys that share the exact same updatedAt timestamp
+    overrideUuidEntries.forEach(({ uid, updatedAt }) => {
+      if (uidToKnownEmail.has(uid)) return;
+      const sameTsEmails = overrideEmailEntries.filter((e) => e.updatedAt === updatedAt);
+      if (sameTsEmails.length === 1) {
+        uidToKnownEmail.set(uid, sameTsEmails[0].email);
+      }
+    });
+
     const dedupedInvites = Array.from(inviteByEmail.values());
     const matchedInviteEmailByProfileId = new Map<string, string>();
     const claimedInviteEmails = new Set<string>();
+
+    const claimProfileInviteMatch = (profileId: string, email: string) => {
+      const cleanEmail = email.toLowerCase().trim();
+      if (!cleanEmail) return;
+      if (matchedInviteEmailByProfileId.has(profileId) || claimedInviteEmails.has(cleanEmail)) return;
+      matchedInviteEmailByProfileId.set(profileId, cleanEmail);
+      claimedInviteEmails.add(cleanEmail);
+    };
 
     // Pass 0: Direct UUID link from invited_users (user_id, auth_user_id, or id matching social_profiles.id)
     dedupedInvites.forEach((inv) => {
       const linkedUid =
         inv.rawUserId || (inv.rowId && profileById.has(inv.rowId) ? inv.rowId : undefined);
-      if (
-        linkedUid &&
-        profileById.has(linkedUid) &&
-        !matchedInviteEmailByProfileId.has(linkedUid) &&
-        !claimedInviteEmails.has(inv.email)
-      ) {
-        matchedInviteEmailByProfileId.set(linkedUid, inv.email);
-        claimedInviteEmails.add(inv.email);
+      if (linkedUid && profileById.has(linkedUid)) {
+        claimProfileInviteMatch(linkedUid, inv.email);
       }
     });
 
     // Pass 1: Active Primary Admin session exact user.id <-> email link
     const myProfileMatch = profileById.get(user.id);
-    if (myProfileMatch && sessionEmailLower && !matchedInviteEmailByProfileId.has(myProfileMatch.id)) {
-      matchedInviteEmailByProfileId.set(myProfileMatch.id, sessionEmailLower);
-      claimedInviteEmails.add(sessionEmailLower);
+    if (myProfileMatch && sessionEmailLower) {
+      claimProfileInviteMatch(myProfileMatch.id, sessionEmailLower);
     }
+
+    // Pass 1b: Local userId -> email login map & quotaOverrides metadata link
+    socialProfiles.forEach((profile) => {
+      if (matchedInviteEmailByProfileId.has(profile.id)) return;
+      const knownEmail = uidToKnownEmail.get(profile.id);
+      if (knownEmail) {
+        claimProfileInviteMatch(profile.id, knownEmail);
+      }
+    });
 
     const sanitizePrefix = (email: string) => {
       const prefix = email.split('@')[0] || '';
@@ -2454,8 +2565,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         (inv) => !claimedInviteEmails.has(inv.email) && sanitizePrefix(inv.email) === profile.username
       );
       if (candidates.length === 1) {
-        matchedInviteEmailByProfileId.set(profile.id, candidates[0].email);
-        claimedInviteEmails.add(candidates[0].email);
+        claimProfileInviteMatch(profile.id, candidates[0].email);
       }
     });
 
@@ -2468,8 +2578,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         return Boolean(prefix && new RegExp(`^${prefix}_\\d{3,4}$`).test(profile.username));
       });
       if (candidates.length === 1) {
-        matchedInviteEmailByProfileId.set(profile.id, candidates[0].email);
-        claimedInviteEmails.add(candidates[0].email);
+        claimProfileInviteMatch(profile.id, candidates[0].email);
       }
     });
 
@@ -2485,10 +2594,39 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           inv.fullName.toLowerCase().trim() === cleanDisplay
       );
       if (candidates.length === 1) {
-        matchedInviteEmailByProfileId.set(profile.id, candidates[0].email);
-        claimedInviteEmails.add(candidates[0].email);
+        claimProfileInviteMatch(profile.id, candidates[0].email);
       }
     });
+
+    // Pass 5: Active-profile & last_login_at coverage match for customized usernames (e.g. @avd)
+    const unmatchedProfiles = socialProfiles
+      .filter((p) => !matchedInviteEmailByProfileId.has(p.id))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const unmatchedInvites = dedupedInvites
+      .filter((inv) => !claimedInviteEmails.has(inv.email))
+      .sort((a, b) =>
+        (a.lastLoginAt || a.createdAt || '').localeCompare(b.lastLoginAt || b.createdAt || '')
+      );
+    const unmatchedLoggedInInvites = unmatchedInvites.filter((inv) => Boolean(inv.lastLoginAt));
+
+    if (unmatchedProfiles.length === 1 && unmatchedInvites.length === 1) {
+      claimProfileInviteMatch(unmatchedProfiles[0].id, unmatchedInvites[0].email);
+    } else if (
+      unmatchedLoggedInInvites.length > 0 &&
+      unmatchedProfiles.length === unmatchedLoggedInInvites.length
+    ) {
+      unmatchedProfiles.forEach((prof, idx) => {
+        claimProfileInviteMatch(prof.id, unmatchedLoggedInInvites[idx].email);
+      });
+    } else if (
+      socialProfiles.length >= dedupedInvites.length &&
+      unmatchedInvites.length > 0 &&
+      unmatchedProfiles.length >= unmatchedInvites.length
+    ) {
+      unmatchedInvites.forEach((inv, idx) => {
+        claimProfileInviteMatch(unmatchedProfiles[idx].id, inv.email);
+      });
+    }
 
     // Strict 2-key deduplication Maps: userId (primary) + lowercase email (secondary)
     const memberByUserId = new Map<string, AdminQuotaMember>();
@@ -2538,6 +2676,11 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         if (!existing.role) existing.role = inv.role;
         if (existing.userId) memberByUserId.set(existing.userId, existing);
         memberByEmail.set(cleanEmail, existing);
+        return;
+      }
+
+      // Hide logged-in admin email from appearing as "Belum aktif di Notomedia"
+      if (sessionEmailLower && cleanEmail === sessionEmailLower) {
         return;
       }
 
@@ -2668,6 +2811,8 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           cycleStartedAt: nowIso,
           updatedAt: nowIso,
           updatedBy: user.email,
+          userId: targetUserId,
+          email: targetEmail,
         };
 
         if (targetUserId) {
@@ -2675,6 +2820,9 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         }
         if (targetEmail) {
           currentMap[targetEmail] = record;
+        }
+        if (targetUserId && targetEmail) {
+          rememberUidEmailMapping(targetUserId, targetEmail);
         }
 
         if (isCloudReady && supabase) {
