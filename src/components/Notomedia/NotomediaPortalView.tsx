@@ -17,9 +17,11 @@ import {
   AlertCircle,
   Bell,
   ArrowLeft,
+  Clock,
 } from 'lucide-react';
 import { AppUser } from '../../hooks/useAuth';
 import {
+  AchievementBadgeId,
   NotomediaInboxItem,
   SocialNoteTag,
   SocialPost,
@@ -28,6 +30,11 @@ import {
 } from '../../types';
 import { BrandLogo } from '../Brand/BrandLogo';
 import { parseReplyMarker, useNotomedia } from '../../hooks/useNotomedia';
+import {
+  formatQuotaInfoToastMessage,
+  formatQuotaLimitToastMessage,
+  getDefaultAchievementMetrics,
+} from '../../lib/notomediaAchievements';
 import { PostCard } from './PostCard';
 import { PostComposerView } from './PostComposerView';
 import { SocialProfileSubView, SocialProfileView } from './SocialProfileView';
@@ -42,7 +49,7 @@ interface NotomediaPortalViewProps {
 
 interface PortalToast {
   id: number;
-  type: 'success' | 'error' | 'inbox';
+  type: 'success' | 'error' | 'inbox' | 'info';
   message: string;
   subtitle?: string;
   actionTab?: 'inbox';
@@ -99,6 +106,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   const [portalTab, setPortalTab] = useState<'feed' | 'inbox' | 'profile'>('feed');
   const [profileSubView, setProfileSubView] = useState<SocialProfileSubView>('overview');
   const [selectedProfilePostId, setSelectedProfilePostId] = useState<string | null>(null);
+  const [selectedBadgeId, setSelectedBadgeId] = useState<AchievementBadgeId | null>(null);
   const [isDark, setIsDark] = useState<boolean>(readInitialNotomediaDark);
   const [composerOpen, setComposerOpen] = useState(false);
 
@@ -242,6 +250,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
       setComposerOpen(false);
       setProfileSubView('overview');
       setSelectedProfilePostId(null);
+      setSelectedBadgeId(null);
       if (user && targetUserId === user.id) {
         setViewedProfile(null);
         setPortalTab('profile');
@@ -271,6 +280,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     setViewedProfile(null);
     setProfileSubView('overview');
     setSelectedProfilePostId(null);
+    setSelectedBadgeId(null);
     setPortalTab('feed');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (alreadyOnFeed) {
@@ -283,6 +293,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     setViewedProfile(null);
     setProfileSubView('overview');
     setSelectedProfilePostId(null);
+    setSelectedBadgeId(null);
     setPortalTab('inbox');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     void notomedia.refreshInbox();
@@ -300,6 +311,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     setViewedProfile(null);
     setProfileSubView('overview');
     setSelectedProfilePostId(null);
+    setSelectedBadgeId(null);
     setPortalTab('profile');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (alreadyOnOwnProfileOverview) {
@@ -307,10 +319,30 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     }
   }, [composerOpen, notomedia, portalTab, profileSubView, selectedProfilePostId, viewedProfile]);
 
-  const handleOpenComposer = useCallback(() => {
+  const handleQuotaIndicatorClick = useCallback(async () => {
+    const freshQuota = await notomedia.refreshQuota();
+    const info = formatQuotaInfoToastMessage(
+      freshQuota.quotaUsed,
+      notomedia.quotaLimit,
+      freshQuota.nextQuotaResetAt
+    );
+    showToast(freshQuota.isQuotaReached ? 'error' : 'info', info.message, {
+      subtitle: info.subtitle,
+      durationMs: 4200,
+    });
+  }, [notomedia, showToast]);
+
+  const handleOpenComposer = useCallback(async () => {
+    const freshQuota = await notomedia.refreshQuota();
+    if (freshQuota.isQuotaReached) {
+      showToast('error', formatQuotaLimitToastMessage(freshQuota.nextQuotaResetAt), {
+        durationMs: 4800,
+      });
+      return;
+    }
     setComposerOpen(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  }, [notomedia, showToast]);
 
   const handleSaveToNotes = (post: SocialPost) => {
     onSavePostToNotes(post);
@@ -324,6 +356,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
       setViewedProfile(null);
       setProfileSubView('overview');
       setSelectedProfilePostId(null);
+      setSelectedBadgeId(null);
       setPortalTab('feed');
     }
   };
@@ -340,6 +373,10 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         'success',
         input.postType === 'photo' ? 'Foto berhasil diterbitkan' : 'Catatan berhasil diterbitkan'
       );
+    } else if (res.quotaReached) {
+      showToast('error', res.error || formatQuotaLimitToastMessage(res.nextResetAt ?? null), {
+        durationMs: 4800,
+      });
     } else if (res.error) {
       showToast('error', res.error);
     }
@@ -529,6 +566,23 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     profileSubView === 'overview' &&
     Boolean(selectedProfilePostId && activeProfilePosts.some((p) => p.id === selectedProfilePostId));
 
+  const isAchievementDetailOpen =
+    portalTab === 'profile' &&
+    profileSubView === 'achievement' &&
+    Boolean(selectedBadgeId);
+
+  const handleChangeProfileSubView = useCallback(
+    (nextSubView: SocialProfileSubView) => {
+      setProfileSubView(nextSubView);
+      if (nextSubView !== 'achievement') {
+        setSelectedBadgeId(null);
+      } else if (activeProfileData?.id) {
+        void notomedia.fetchAchievementMetrics(activeProfileData.id);
+      }
+    },
+    [activeProfileData?.id, notomedia]
+  );
+
   const unreadCount = notomedia.unreadInboxCount;
 
   return (
@@ -537,7 +591,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         isDark ? 'bg-[#000000] text-[#F5F5F5]' : 'bg-[#FAF7F2] text-[#2B241E]'
       }`}
     >
-      {/* Full-Width Sticky Header — Logo Stays Pinned at Top-Left */}
+      {/* Full-Width Sticky Header — Brand at Top-Left & Plain-Text Upload Quota at Top-Right */}
       <header
         className={`sticky top-0 z-30 w-full h-16 border-b backdrop-blur-md shrink-0 transition-colors duration-200 ${
           isDark
@@ -545,7 +599,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
             : 'border-[#D9CEBF] bg-[#FAF7F2]/95'
         }`}
       >
-        <div className="w-full px-4 sm:px-6 h-full flex items-center justify-start">
+        <div className="w-full px-4 sm:px-6 h-full flex items-center justify-between gap-4">
           <button
             type="button"
             onClick={onReturnToNotomee}
@@ -554,6 +608,24 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
             className="flex items-center text-left group cursor-pointer active:scale-95 transition-transform shrink-0"
           >
             <BrandLogo size="sm" brandName="Notomedia" darkMode={isDark} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleQuotaIndicatorClick()}
+            aria-label={`Kuota unggahan 24 jam: ${notomedia.quotaUsed} dari ${notomedia.quotaLimit}`}
+            title="Ketuk untuk melihat info kuota unggah 24 jam"
+            className={`font-sans text-xs sm:text-sm font-semibold tabular-nums cursor-pointer transition-colors px-1 py-1 shrink-0 ${
+              notomedia.isQuotaReached
+                ? isDark
+                  ? 'text-amber-400 hover:text-amber-300'
+                  : 'text-amber-500 hover:text-amber-600'
+                : isDark
+                ? 'text-[#A8A8A8] hover:text-[#F5F5F5]'
+                : 'text-[#6F645A] hover:text-[#2B241E]'
+            }`}
+          >
+            {notomedia.quotaUsed}/{notomedia.quotaLimit}
           </button>
         </div>
       </header>
@@ -772,7 +844,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                     )}
                     <button
                       type="button"
-                      onClick={handleOpenComposer}
+                      onClick={() => void handleOpenComposer()}
                       className="min-h-[44px] px-4 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
                     >
                       <Feather className="w-4 h-4" />
@@ -845,13 +917,22 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               loading={loadingMemberProfile}
               refreshing={Boolean(isViewingOwnProfile && notomedia.refreshingProfile)}
               subView={profileSubView}
-              onChangeSubView={setProfileSubView}
+              onChangeSubView={handleChangeProfileSubView}
               selectedPostId={selectedProfilePostId}
               onSelectPost={setSelectedProfilePostId}
+              selectedBadgeId={selectedBadgeId}
+              onSelectBadge={setSelectedBadgeId}
+              achievementMetrics={
+                notomedia.achievementMetricsByUser[activeProfileData.id] ||
+                getDefaultAchievementMetrics()
+              }
+              loadingAchievements={notomedia.loadingAchievementsForUser === activeProfileData.id}
               isDark={isDark}
               onToggleTheme={handleToggleNotomediaTheme}
               isAuthorAdmin={notomedia.isAuthorAdmin}
               onUpdateProfile={handleUpdateProfileWithToast}
+              onUpdateEquippedBadges={notomedia.updateEquippedBadges}
+              onShowToast={(type, message) => showToast(type, message)}
               onToggleLike={handleToggleLike}
               onVotePoll={handleVotePoll}
               onOpenComments={(target) => setActiveCommentPostId(target.id)}
@@ -880,15 +961,23 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
       {!composerOpen && (
         <div className="fixed bottom-20 left-0 right-0 z-30 pointer-events-none">
           <div className="max-w-[680px] w-full mx-auto px-4 sm:px-5 flex flex-col items-end gap-3">
-            {isProfilePostDetailOpen && (
+            {(isProfilePostDetailOpen || isAchievementDetailOpen) && (
               <button
                 type="button"
                 onClick={() => {
-                  setSelectedProfilePostId(null);
+                  if (isAchievementDetailOpen) {
+                    setSelectedBadgeId(null);
+                  } else {
+                    setSelectedProfilePostId(null);
+                  }
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                aria-label="Kembali ke grid profil"
-                title="Kembali ke grid profil"
+                aria-label={
+                  isAchievementDetailOpen ? 'Kembali ke daftar Achievement' : 'Kembali ke grid profil'
+                }
+                title={
+                  isAchievementDetailOpen ? 'Kembali ke daftar Achievement' : 'Kembali ke grid profil'
+                }
                 className={`pointer-events-auto w-14 h-14 rounded-full shadow-lg border flex items-center justify-center transition-all active:scale-95 cursor-pointer touch-manipulation ${
                   isDark
                     ? 'bg-[#121212] hover:bg-[#1E1E1E] text-[#F5F5F5] border-[#262626]'
@@ -901,7 +990,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
             <button
               type="button"
-              onClick={handleOpenComposer}
+              onClick={() => void handleOpenComposer()}
               aria-label="Buat Media"
               title="Buat Media"
               className="pointer-events-auto w-14 h-14 rounded-full bg-[#C85A32] hover:bg-[#B24E29] active:scale-95 text-white shadow-lg border border-[#A84824] flex items-center justify-center transition-all cursor-pointer touch-manipulation"
@@ -1037,6 +1126,10 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               ? isDark
                 ? 'bg-[#121212] border-[#C85A32] text-[#F5F5F5] cursor-pointer hover:bg-[#1A1A1A]'
                 : 'bg-[#FFFDF9] border-[#C85A32] text-[#2B241E] cursor-pointer hover:bg-[#FAF7F2]'
+              : toast.type === 'info'
+              ? isDark
+                ? 'bg-[#121212] border-[#C85A32]/70 text-[#F5F5F5]'
+                : 'bg-[#FFFDF9] border-[#C85A32]/70 text-[#2B241E]'
               : isDark
               ? 'bg-[#121212] border-[#5B7A58] text-[#F5F5F5]'
               : 'bg-[#FFFDF9] border-[#5B7A58] text-[#2B241E]'
@@ -1046,6 +1139,8 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
             <CheckCircle2 className="w-4 h-4 text-[#5B7A58] shrink-0 mt-0.5" />
           ) : toast.type === 'inbox' ? (
             <Bell className="w-4 h-4 text-[#C85A32] shrink-0 mt-0.5" />
+          ) : toast.type === 'info' ? (
+            <Clock className="w-4 h-4 text-[#C85A32] shrink-0 mt-0.5" />
           ) : (
             <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
           )}
@@ -1053,7 +1148,17 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
           <div className="min-w-0 flex-1">
             <p className="leading-snug">{toast.message}</p>
             {toast.subtitle && (
-              <p className="text-xs font-medium text-[#C85A32] mt-0.5">{toast.subtitle}</p>
+              <p
+                className={`text-xs font-medium mt-0.5 ${
+                  toast.type === 'error'
+                    ? isDark
+                      ? 'text-rose-300'
+                      : 'text-rose-700'
+                    : 'text-[#C85A32]'
+                }`}
+              >
+                {toast.subtitle}
+              </p>
             )}
           </div>
 

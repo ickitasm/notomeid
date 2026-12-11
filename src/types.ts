@@ -248,12 +248,49 @@ export type SocialPostType = 'photo' | 'note';
 
 export type SocialNoteTag = 'Catatan' | 'Kutipan' | 'Momen' | 'Ulasan';
 
+export type AchievementBadgeId =
+  | 'notomee'
+  | 'first_note'
+  | 'socinote'
+  | 'apprenote'
+  | 'fednote'
+  | 'highnote'
+  | 'highnotees'
+  | 'note_bucket'
+  | 'note_factory'
+  | 'the_editor';
+
+export type AchievementMetricType =
+  | 'account_active'
+  | 'posts_uploaded'
+  | 'external_interactions'
+  | 'likes_received'
+  | 'comments_received';
+
+export interface AchievementDefinition {
+  id: AchievementBadgeId;
+  code: string;
+  title: string;
+  description: string;
+  target: number;
+  metric: AchievementMetricType;
+  accentColor: string;
+}
+
+export interface SocialAchievementMetrics {
+  postsUploaded: number;
+  externalInteractions: number;
+  likesReceived: number;
+  commentsReceived: number;
+}
+
 export interface SocialProfile {
   id: string; // auth.users UUID
   username: string;
   displayName: string;
   avatarUrl?: string;
   bio: string;
+  equippedBadges?: AchievementBadgeId[];
   createdAt: string;
   updatedAt: string;
 }

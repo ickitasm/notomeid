@@ -11,6 +11,8 @@ import {
   SocialPostType,
   SocialNoteTag,
   NotomediaInboxItem,
+  AchievementBadgeId,
+  SocialAchievementMetrics,
 } from '../types';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { AppUser, checkIsAdmin } from './useAuth';
@@ -25,6 +27,17 @@ import {
   parsePollVoteIndex,
   stripNotomediaHtmlToPlainText,
 } from '../lib/notomediaContent';
+import {
+  MAX_SOCIAL_BIO_CHARS,
+  MAX_EQUIPPED_BADGES,
+  DAILY_UPLOAD_QUOTA,
+  QUOTA_WINDOW_MS,
+  parseProfileBioAndBadges,
+  composeProfileBioWithBadges,
+  getDefaultAchievementMetrics,
+  getUnlockedBadgeIds,
+  formatQuotaLimitToastMessage,
+} from '../lib/notomediaAchievements';
 
 const PAGE_SIZE = 10;
 const USERNAME_REGEX = /^[a-z0-9_]{3,24}$/;
@@ -69,13 +82,61 @@ function sanitizeUsernameCandidate(raw: string): string {
   return `${cleaned || 'anggota'}_${Math.floor(100 + Math.random() * 900)}`.slice(0, 20);
 }
 
+interface QuotaLogEntry {
+  id: string;
+  ts: number;
+}
+
+function pruneQuotaEntries(entries: QuotaLogEntry[], nowMs: number): QuotaLogEntry[] {
+  const cutoff = nowMs - QUOTA_WINDOW_MS;
+  const byId = new Map<string, number>();
+  entries.forEach((entry) => {
+    if (!entry || typeof entry.ts !== 'number' || Number.isNaN(entry.ts)) return;
+    if (entry.ts <= cutoff || entry.ts > nowMs + 60_000) return;
+    const key = entry.id || `ts-${entry.ts}`;
+    const prevTs = byId.get(key);
+    if (prevTs === undefined || entry.ts < prevTs) {
+      byId.set(key, entry.ts);
+    }
+  });
+
+  return Array.from(byId.entries())
+    .map(([id, ts]) => ({ id, ts }))
+    .sort((a, b) => a.ts - b.ts);
+}
+
+function computeQuotaSnapshot(entries: QuotaLogEntry[], nowMs: number) {
+  const active = pruneQuotaEntries(entries, nowMs);
+  const rawCount = active.length;
+  const quotaUsed = Math.min(DAILY_UPLOAD_QUOTA, rawCount);
+  const isQuotaReached = rawCount >= DAILY_UPLOAD_QUOTA;
+
+  let nextQuotaResetAt: number | null = null;
+  if (rawCount >= DAILY_UPLOAD_QUOTA) {
+    // Sorted ascending: index (rawCount - DAILY_UPLOAD_QUOTA) is the oldest of the newest 10 uploads
+    const blockingEntry = active[rawCount - DAILY_UPLOAD_QUOTA];
+    nextQuotaResetAt = blockingEntry ? blockingEntry.ts + QUOTA_WINDOW_MS : null;
+  } else if (rawCount > 0) {
+    nextQuotaResetAt = active[0].ts + QUOTA_WINDOW_MS;
+  }
+
+  return {
+    activeEntries: active,
+    quotaUsed,
+    isQuotaReached,
+    nextQuotaResetAt,
+  };
+}
+
 function mapProfileRow(row: any): SocialProfile {
+  const parsedBio = parseProfileBioAndBadges(String(row.bio ?? ''));
   return {
     id: String(row.id),
     username: String(row.username ?? 'anggota'),
     displayName: String(row.display_name ?? 'Anggota Notomee'),
     avatarUrl: row.avatar_url ?? undefined,
-    bio: String(row.bio ?? ''),
+    bio: parsedBio.cleanBio,
+    equippedBadges: parsedBio.equippedBadges,
     createdAt: row.created_at || new Date().toISOString(),
     updatedAt: row.updated_at || row.created_at || new Date().toISOString(),
   };
@@ -88,6 +149,7 @@ function fallbackProfile(userId: string): SocialProfile {
     username: 'anggota',
     displayName: 'Anggota Notomee',
     bio: '',
+    equippedBadges: ['notomee'],
     createdAt: now,
     updatedAt: now,
   };
@@ -155,6 +217,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
   const actionLogsKey = user ? `notomedia_action_logs_v1_${user.id}` : null;
   const readInboxKey = user ? `notomedia_inbox_read_v1_${user.id}` : null;
+  const quotaLogKey = user ? `notomedia_quota_log_v1_${user.id}` : null;
 
   const [actionLogs, setActionLogs] = useState<Omit<NotomediaInboxItem, 'isRead'>[]>(() =>
     actionLogsKey ? loadLocal(actionLogsKey, []) : []
@@ -163,17 +226,43 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     readInboxKey ? loadLocal(readInboxKey, []) : []
   );
 
+  const [quotaEntries, setQuotaEntries] = useState<QuotaLogEntry[]>(() =>
+    quotaLogKey ? pruneQuotaEntries(loadLocal<QuotaLogEntry[]>(quotaLogKey, []), Date.now()) : []
+  );
+  const [quotaNowTick, setQuotaNowTick] = useState<number>(() => Date.now());
+
+  const [achievementMetricsByUser, setAchievementMetricsByUser] = useState<
+    Record<string, SocialAchievementMetrics>
+  >({});
+  const [loadingAchievementsForUser, setLoadingAchievementsForUser] = useState<string | null>(null);
+
   const offsetRef = useRef(0);
   const myProfileRef = useRef<SocialProfile | null>(null);
   myProfileRef.current = myProfile;
+  const achievementMetricsRef = useRef<Record<string, SocialAchievementMetrics>>({});
+  achievementMetricsRef.current = achievementMetricsByUser;
 
   const isCloudReady = Boolean(isSupabaseConfigured && supabase && user && user.provider !== 'guest');
 
-  // Re-sync local action logs & read IDs when user switches
+  // Re-sync local action logs, read IDs, and quota entries when user switches
   useEffect(() => {
     setActionLogs(actionLogsKey ? loadLocal(actionLogsKey, []) : []);
     setReadInboxIds(readInboxKey ? loadLocal(readInboxKey, []) : []);
-  }, [actionLogsKey, readInboxKey]);
+    setQuotaEntries(
+      quotaLogKey ? pruneQuotaEntries(loadLocal<QuotaLogEntry[]>(quotaLogKey, []), Date.now()) : []
+    );
+    setAchievementMetricsByUser({});
+  }, [actionLogsKey, quotaLogKey, readInboxKey]);
+
+  // Periodically refresh rolling 24h window clock while Notomedia is active
+  useEffect(() => {
+    if (!enabled) return;
+    setQuotaNowTick(Date.now());
+    const timer = window.setInterval(() => {
+      setQuotaNowTick(Date.now());
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [enabled]);
 
   // Helper: Aggregate per-user latest poll votes into counts + current user choice
   const computePollTallies = useCallback(
@@ -332,8 +421,14 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     if (!isCloudReady || !supabase) {
       const localProfiles = loadLocal<Record<string, SocialProfile>>(LOCAL_SOCIAL_PROFILES_KEY, {});
       if (localProfiles[user.id]) {
-        setMyProfile(localProfiles[user.id]);
-        return localProfiles[user.id];
+        const parsed = parseProfileBioAndBadges(localProfiles[user.id].bio);
+        const normalized: SocialProfile = {
+          ...localProfiles[user.id],
+          bio: parsed.cleanBio,
+          equippedBadges: localProfiles[user.id].equippedBadges ?? parsed.equippedBadges,
+        };
+        setMyProfile(normalized);
+        return normalized;
       }
       const now = new Date().toISOString();
       const baseName = user.fullName?.trim() || user.email.split('@')[0] || 'Anggota Notomee';
@@ -343,6 +438,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         displayName: baseName,
         avatarUrl: user.avatarUrl,
         bio: '',
+        equippedBadges: ['notomee'],
         createdAt: now,
         updatedAt: now,
       };
@@ -373,6 +469,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       const emailPrefix = user.email ? user.email.split('@')[0] : 'anggota';
       const displayName = (user.fullName || emailPrefix || 'Anggota Notomee').trim().slice(0, 60);
       let candidateUsername = sanitizeUsernameCandidate(emailPrefix);
+      const initialBioWithDefaultBadge = composeProfileBioWithBadges('', ['notomee']);
 
       let insertRes = await supabase
         .from('social_profiles')
@@ -382,7 +479,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
             username: candidateUsername,
             display_name: displayName,
             avatar_url: user.avatarUrl || null,
-            bio: '',
+            bio: initialBioWithDefaultBadge,
           },
         ])
         .select('*')
@@ -399,7 +496,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
               username: candidateUsername,
               display_name: displayName,
               avatar_url: user.avatarUrl || null,
-              bio: '',
+              bio: initialBioWithDefaultBadge,
             },
           ])
           .select('*')
@@ -858,6 +955,214 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     [hydratePosts, isCloudReady, posts, user]
   );
 
+  // Compute accurate real-time metrics for the 10-badge Achievement system
+  const fetchAchievementMetrics = useCallback(
+    async (targetUserId: string): Promise<SocialAchievementMetrics> => {
+      if (!targetUserId) return getDefaultAchievementMetrics();
+      setLoadingAchievementsForUser(targetUserId);
+
+      try {
+        if (!isCloudReady || !supabase) {
+          const localPosts = loadLocal<SocialPost[]>(LOCAL_SOCIAL_POSTS_KEY, []);
+          const ownPosts = localPosts.filter((p) => p.userId === targetUserId);
+          const postsUploaded = ownPosts.length;
+          const likesReceived = ownPosts.reduce((sum, p) => sum + p.likesCount, 0);
+          const commentsReceived = ownPosts.reduce(
+            (sum, p) => sum + p.comments.filter((c) => !isPollVoteContent(c.content)).length,
+            0
+          );
+
+          let externalInteractions = 0;
+          localPosts.forEach((p) => {
+            if (p.userId === targetUserId) return;
+            if (user && targetUserId === user.id && p.likedByMe) {
+              externalInteractions += 1;
+            }
+            p.comments.forEach((c) => {
+              if (c.userId === targetUserId && !isPollVoteContent(c.content)) {
+                externalInteractions += 1;
+              }
+            });
+          });
+
+          const metrics: SocialAchievementMetrics = {
+            postsUploaded,
+            externalInteractions,
+            likesReceived,
+            commentsReceived,
+          };
+          setAchievementMetricsByUser((prev) => ({ ...prev, [targetUserId]: metrics }));
+          return metrics;
+        }
+
+        const client = supabase;
+
+        const { data: ownPostRows } = await client
+          .from('social_posts')
+          .select('id')
+          .eq('user_id', targetUserId)
+          .limit(2000);
+
+        const ownPostIds = (ownPostRows || []).map((r: any) => String(r.id));
+        const ownPostIdSet = new Set(ownPostIds);
+        const postsUploaded = ownPostIds.length;
+
+        const [givenLikesRes, givenCommentsRes] = await Promise.all([
+          client
+            .from('social_likes')
+            .select('post_id')
+            .eq('user_id', targetUserId)
+            .limit(1000),
+          client
+            .from('social_comments')
+            .select('post_id')
+            .eq('user_id', targetUserId)
+            .not('content', 'like', '[[pollvote:%')
+            .limit(1000),
+        ]);
+
+        const externalLikesCount = (givenLikesRes.data || []).filter(
+          (row: any) => !ownPostIdSet.has(String(row.post_id))
+        ).length;
+        const externalCommentsCount = (givenCommentsRes.data || []).filter(
+          (row: any) => !ownPostIdSet.has(String(row.post_id))
+        ).length;
+        const externalInteractions = externalLikesCount + externalCommentsCount;
+
+        let likesReceived = 0;
+        let commentsReceived = 0;
+
+        if (ownPostIds.length > 0) {
+          const CHUNK_SIZE = 200;
+          const chunks: string[][] = [];
+          for (let i = 0; i < ownPostIds.length; i += CHUNK_SIZE) {
+            chunks.push(ownPostIds.slice(i, i + CHUNK_SIZE));
+          }
+
+          const chunkCounts = await Promise.all(
+            chunks.map(async (chunkIds) => {
+              const [likesCountRes, commentsCountRes] = await Promise.all([
+                client
+                  .from('social_likes')
+                  .select('post_id', { count: 'exact', head: true })
+                  .in('post_id', chunkIds),
+                client
+                  .from('social_comments')
+                  .select('id', { count: 'exact', head: true })
+                  .in('post_id', chunkIds)
+                  .not('content', 'like', '[[pollvote:%'),
+              ]);
+              return {
+                likes: likesCountRes.count || 0,
+                comments: commentsCountRes.count || 0,
+              };
+            })
+          );
+
+          chunkCounts.forEach((c) => {
+            likesReceived += c.likes;
+            commentsReceived += c.comments;
+          });
+        }
+
+        const metrics: SocialAchievementMetrics = {
+          postsUploaded,
+          externalInteractions,
+          likesReceived,
+          commentsReceived,
+        };
+        setAchievementMetricsByUser((prev) => ({ ...prev, [targetUserId]: metrics }));
+        return metrics;
+      } catch (err) {
+        console.warn('Failed to fetch achievement metrics:', err);
+        return achievementMetricsRef.current[targetUserId] || getDefaultAchievementMetrics();
+      } finally {
+        setLoadingAchievementsForUser((prev) => (prev === targetUserId ? null : prev));
+      }
+    },
+    [isCloudReady, user]
+  );
+
+  // Sync rolling 24h upload quota from cloud social_posts + persistent local upload timestamps
+  const refreshQuota = useCallback(async () => {
+    const nowMs = Date.now();
+    setQuotaNowTick(nowMs);
+    if (!user) {
+      return { quotaUsed: 0, isQuotaReached: false, nextQuotaResetAt: null as number | null };
+    }
+
+    const storedLocal = quotaLogKey ? loadLocal<QuotaLogEntry[]>(quotaLogKey, []) : [];
+    const cutoffIso = new Date(nowMs - QUOTA_WINDOW_MS).toISOString();
+
+    let combined: QuotaLogEntry[] = [...storedLocal];
+
+    if (!isCloudReady || !supabase) {
+      const localPosts = loadLocal<SocialPost[]>(LOCAL_SOCIAL_POSTS_KEY, []);
+      localPosts.forEach((p) => {
+        if (p.userId !== user.id) return;
+        const ts = Date.parse(p.createdAt);
+        if (!Number.isNaN(ts)) {
+          combined.push({ id: p.id, ts });
+        }
+      });
+    } else {
+      try {
+        const { data } = await supabase
+          .from('social_posts')
+          .select('id, created_at')
+          .eq('user_id', user.id)
+          .gte('created_at', cutoffIso)
+          .order('created_at', { ascending: true })
+          .limit(30);
+
+        (data || []).forEach((row: any) => {
+          const ts = Date.parse(String(row.created_at || ''));
+          if (!Number.isNaN(ts)) {
+            combined.push({ id: String(row.id), ts });
+          }
+        });
+      } catch (err) {
+        console.warn('Failed to refresh upload quota from cloud:', err);
+      }
+    }
+
+    const snapshot = computeQuotaSnapshot(combined, nowMs);
+    if (quotaLogKey) {
+      saveLocal(quotaLogKey, snapshot.activeEntries);
+    }
+    setQuotaEntries(snapshot.activeEntries);
+    return {
+      quotaUsed: snapshot.quotaUsed,
+      isQuotaReached: snapshot.isQuotaReached,
+      nextQuotaResetAt: snapshot.nextQuotaResetAt,
+    };
+  }, [isCloudReady, quotaLogKey, user]);
+
+  const recordQuotaUpload = useCallback(
+    (postId: string, createdAtIso: string) => {
+      const nowMs = Date.now();
+      const ts = Date.parse(createdAtIso);
+      const entry: QuotaLogEntry = {
+        id: postId,
+        ts: Number.isNaN(ts) ? nowMs : ts,
+      };
+      setQuotaNowTick(nowMs);
+      setQuotaEntries((prev) => {
+        const next = pruneQuotaEntries([...prev, entry], nowMs);
+        if (quotaLogKey) {
+          saveLocal(quotaLogKey, next);
+        }
+        return next;
+      });
+    },
+    [quotaLogKey]
+  );
+
+  const quotaSnapshot = useMemo(
+    () => computeQuotaSnapshot(quotaEntries, quotaNowTick),
+    [quotaEntries, quotaNowTick]
+  );
+
   useEffect(() => {
     if (!enabled || !user) return;
     let cancelled = false;
@@ -868,12 +1173,23 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       }
     });
     void loadFeed(true);
+    void refreshQuota();
+    void fetchAchievementMetrics(user.id);
     return () => {
       cancelled = true;
     };
-  }, [enabled, user, syncPrimaryAdminIdentity, ensureMyProfile, loadFeed, loadInboxActivity]);
+  }, [
+    enabled,
+    user,
+    syncPrimaryAdminIdentity,
+    ensureMyProfile,
+    loadFeed,
+    loadInboxActivity,
+    refreshQuota,
+    fetchAchievementMetrics,
+  ]);
 
-  // Fetch another member's profile + their posts
+  // Fetch another member's profile + their posts + achievement metrics
   const fetchMemberProfileAndPosts = useCallback(
     async (targetUserId: string): Promise<{ profile: SocialProfile | null; posts: SocialPost[] }> => {
       if (!isCloudReady || !supabase) {
@@ -881,8 +1197,21 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         const localPosts = loadLocal<SocialPost[]>(LOCAL_SOCIAL_POSTS_KEY, []).filter(
           (p) => p.userId === targetUserId
         );
+        await fetchAchievementMetrics(targetUserId);
+        const rawLocal = localProfiles[targetUserId];
+        if (rawLocal) {
+          const parsed = parseProfileBioAndBadges(rawLocal.bio);
+          return {
+            profile: {
+              ...rawLocal,
+              bio: parsed.cleanBio,
+              equippedBadges: rawLocal.equippedBadges ?? parsed.equippedBadges,
+            },
+            posts: localPosts,
+          };
+        }
         return {
-          profile: localProfiles[targetUserId] || fallbackProfile(targetUserId),
+          profile: fallbackProfile(targetUserId),
           posts: localPosts,
         };
       }
@@ -895,23 +1224,30 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           .eq('user_id', targetUserId)
           .order('created_at', { ascending: false })
           .limit(30),
+        fetchAchievementMetrics(targetUserId),
       ]);
 
       const profile = profRes.data ? mapProfileRow(profRes.data) : fallbackProfile(targetUserId);
       const hydrated = await hydratePosts(postsRes.data || [], user?.id);
       return { profile, posts: hydrated };
     },
-    [hydratePosts, isCloudReady, user?.id]
+    [fetchAchievementMetrics, hydratePosts, isCloudReady, user?.id]
   );
 
-  // Create a new photo or note post
+  // Create a new photo or note post (with rolling 24h quota enforcement)
   const createPost = useCallback(
     async (input: {
       postType: SocialPostType;
       content: string;
       noteTag?: SocialNoteTag;
       imageFile?: File | null;
-    }): Promise<{ success: boolean; post?: SocialPost; error?: string }> => {
+    }): Promise<{
+      success: boolean;
+      post?: SocialPost;
+      error?: string;
+      quotaReached?: boolean;
+      nextResetAt?: number | null;
+    }> => {
       if (!user) return { success: false, error: 'Anda belum masuk.' };
 
       const ensuredProfile = myProfileRef.current || (await ensureMyProfile());
@@ -923,6 +1259,16 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       }
       if (input.postType === 'photo' && !input.imageFile) {
         return { success: false, error: 'Pilih gambar untuk diunggah.' };
+      }
+
+      const freshQuota = await refreshQuota();
+      if (freshQuota.isQuotaReached) {
+        return {
+          success: false,
+          quotaReached: true,
+          nextResetAt: freshQuota.nextQuotaResetAt,
+          error: formatQuotaLimitToastMessage(freshQuota.nextQuotaResetAt),
+        };
       }
 
       if (!isCloudReady || !supabase) {
@@ -957,6 +1303,8 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           return next;
         });
         recordActionLog('log_post_created', input.postType, trimmedContent, newPost.id);
+        recordQuotaUpload(newPost.id, newPost.createdAt);
+        void fetchAchievementMetrics(user.id);
         return { success: true, post: newPost };
       }
 
@@ -1034,15 +1382,25 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
         setPosts((prev) => [newPost, ...prev]);
         recordActionLog('log_post_created', newPost.postType, trimmedContent, newPost.id);
+        recordQuotaUpload(newPost.id, newPost.createdAt);
+        void fetchAchievementMetrics(user.id);
         return { success: true, post: newPost };
       } catch (err: any) {
         return { success: false, error: err?.message || 'Gagal menerbitkan postingan.' };
       }
     },
-    [ensureMyProfile, isCloudReady, recordActionLog, user]
+    [
+      ensureMyProfile,
+      fetchAchievementMetrics,
+      isCloudReady,
+      recordActionLog,
+      recordQuotaUpload,
+      refreshQuota,
+      user,
+    ]
   );
 
-  // Delete own post (and clean up uploaded WebP from Storage)
+  // Delete own post (and clean up uploaded WebP from Storage; does NOT restore 24h upload quota)
   const deletePost = useCallback(
     async (post: SocialPost): Promise<{ success: boolean; error?: string }> => {
       if (!user || post.userId !== user.id) {
@@ -1056,6 +1414,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           return next;
         });
         recordActionLog('log_post_deleted', post.postType, post.content, post.id);
+        void fetchAchievementMetrics(user.id);
         return { success: true };
       }
 
@@ -1074,12 +1433,13 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
         setPosts((prev) => prev.filter((p) => p.id !== post.id));
         recordActionLog('log_post_deleted', post.postType, post.content, post.id);
+        void fetchAchievementMetrics(user.id);
         return { success: true };
       } catch (err: any) {
         return { success: false, error: err?.message || 'Gagal menghapus postingan.' };
       }
     },
-    [isCloudReady, recordActionLog, user]
+    [fetchAchievementMetrics, isCloudReady, recordActionLog, user]
   );
 
   // Toggle Apresiasi (Like) with optimistic update
@@ -1110,7 +1470,10 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         return next;
       });
 
-      if (!isCloudReady || !supabase) return;
+      if (!isCloudReady || !supabase) {
+        void fetchAchievementMetrics(user.id);
+        return;
+      }
 
       try {
         if (currentlyLiked) {
@@ -1126,13 +1489,14 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
             .insert([{ post_id: postId, user_id: user.id }]);
           if (insErr && insErr.code !== '23505') throw insErr;
         }
+        void fetchAchievementMetrics(user.id);
       } catch (err) {
         console.error('Failed to toggle like:', err);
         // Rollback on failure
         setPosts((prev) => applyToggle(prev));
       }
     },
-    [isCloudReady, posts, user]
+    [fetchAchievementMetrics, isCloudReady, posts, user]
   );
 
   // Vote or switch vote on a post's optional poll (zero SQL migration via [[pollvote:...]] marker)
@@ -1236,6 +1600,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           saveLocal(LOCAL_SOCIAL_POSTS_KEY, next);
           return next;
         });
+        void fetchAchievementMetrics(user.id);
         return { success: true, comment: newComment };
       }
 
@@ -1260,12 +1625,13 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         setPosts((prev) =>
           prev.map((p) => (p.id === postId ? { ...p, comments: [...p.comments, newComment] } : p))
         );
+        void fetchAchievementMetrics(user.id);
         return { success: true, comment: newComment };
       } catch (err: any) {
         return { success: false, error: err?.message || 'Gagal mengirim komentar.' };
       }
     },
-    [ensureMyProfile, isCloudReady, user]
+    [ensureMyProfile, fetchAchievementMetrics, isCloudReady, user]
   );
 
   // Delete own comment
@@ -1283,6 +1649,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           saveLocal(LOCAL_SOCIAL_POSTS_KEY, next);
           return next;
         });
+        void fetchAchievementMetrics(user.id);
         return { success: true };
       }
 
@@ -1302,15 +1669,16 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
               : p
           )
         );
+        void fetchAchievementMetrics(user.id);
         return { success: true };
       } catch (err: any) {
         return { success: false, error: err?.message || 'Gagal menghapus komentar.' };
       }
     },
-    [isCloudReady, user]
+    [fetchAchievementMetrics, isCloudReady, user]
   );
 
-  // Update own profile (Display Name, Username, Bio, 256x256 WebP Avatar)
+  // Update own profile (Display Name, Username, 120-char Bio preserving [[badges:...]], 256x256 WebP Avatar)
   const updateProfile = useCallback(
     async (input: {
       displayName: string;
@@ -1322,7 +1690,10 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
       const cleanDisplayName = input.displayName.trim();
       const cleanUsername = input.username.trim().toLowerCase().replace(/^@+/, '');
-      const cleanBio = input.bio.trim().slice(0, 140);
+      const cleanBio = parseProfileBioAndBadges(input.bio)
+        .cleanBio.slice(0, MAX_SOCIAL_BIO_CHARS)
+        .trim();
+      const preservedBadges = myProfileRef.current?.equippedBadges ?? ['notomee'];
 
       if (!cleanDisplayName) {
         return { success: false, error: 'Nama tampilan tidak boleh kosong.' };
@@ -1345,6 +1716,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           displayName: cleanDisplayName,
           username: cleanUsername,
           bio: cleanBio,
+          equippedBadges: preservedBadges,
           avatarUrl: nextAvatar,
           updatedAt: new Date().toISOString(),
         };
@@ -1383,6 +1755,8 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           nextAvatarUrl = urlRes.data.publicUrl;
         }
 
+        const serializedBio = composeProfileBioWithBadges(cleanBio, preservedBadges);
+
         const { data, error: upErr } = await supabase
           .from('social_profiles')
           .upsert(
@@ -1391,7 +1765,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
                 id: user.id,
                 display_name: cleanDisplayName,
                 username: cleanUsername,
-                bio: cleanBio,
+                bio: serializedBio,
                 avatar_url: nextAvatarUrl,
                 updated_at: new Date().toISOString(),
               },
@@ -1434,6 +1808,81 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       }
     },
     [isCloudReady, user]
+  );
+
+  // Equip or unequip up to 3 unlocked Achievement emblems synced inside social_profiles.bio
+  const updateEquippedBadges = useCallback(
+    async (
+      nextBadges: AchievementBadgeId[]
+    ): Promise<{ success: boolean; equippedBadges?: AchievementBadgeId[]; error?: string }> => {
+      if (!user) return { success: false, error: 'Anda belum masuk.' };
+
+      const currentProfile = myProfileRef.current || (await ensureMyProfile());
+      if (!currentProfile) {
+        return { success: false, error: 'Profil belum siap.' };
+      }
+
+      const metrics =
+        achievementMetricsRef.current[user.id] || (await fetchAchievementMetrics(user.id));
+      const unlockedSet = new Set(getUnlockedBadgeIds(metrics));
+
+      const validatedBadges: AchievementBadgeId[] = [];
+      const seen = new Set<AchievementBadgeId>();
+      for (const badgeId of nextBadges) {
+        if (!unlockedSet.has(badgeId) || seen.has(badgeId)) continue;
+        seen.add(badgeId);
+        validatedBadges.push(badgeId);
+        if (validatedBadges.length >= MAX_EQUIPPED_BADGES) break;
+      }
+
+      if (nextBadges.length > MAX_EQUIPPED_BADGES) {
+        return {
+          success: false,
+          error: `Maksimal ${MAX_EQUIPPED_BADGES} emblem pencapaian dapat dipasang bersamaan.`,
+        };
+      }
+
+      if (!isCloudReady || !supabase) {
+        const updated: SocialProfile = {
+          ...currentProfile,
+          equippedBadges: validatedBadges,
+          updatedAt: new Date().toISOString(),
+        };
+        const localProfiles = loadLocal<Record<string, SocialProfile>>(LOCAL_SOCIAL_PROFILES_KEY, {});
+        localProfiles[user.id] = updated;
+        saveLocal(LOCAL_SOCIAL_PROFILES_KEY, localProfiles);
+        setMyProfile(updated);
+        setPosts((prev) =>
+          prev.map((p) => (p.userId === user.id ? { ...p, author: updated } : p))
+        );
+        return { success: true, equippedBadges: validatedBadges };
+      }
+
+      try {
+        const serializedBio = composeProfileBioWithBadges(currentProfile.bio, validatedBadges);
+        const { data, error: upErr } = await supabase
+          .from('social_profiles')
+          .update({
+            bio: serializedBio,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', user.id)
+          .select('*')
+          .single();
+
+        if (upErr) throw upErr;
+
+        const updated = mapProfileRow(data);
+        setMyProfile(updated);
+        setPosts((prev) =>
+          prev.map((p) => (p.userId === user.id ? { ...p, author: updated } : p))
+        );
+        return { success: true, equippedBadges: updated.equippedBadges || [] };
+      } catch (err: any) {
+        return { success: false, error: err?.message || 'Gagal menyimpan emblem profil.' };
+      }
+    },
+    [ensureMyProfile, fetchAchievementMetrics, isCloudReady, user]
   );
 
   // Client-side search filter applied cleanly over loaded posts (plain text + poll + author)
@@ -1536,7 +1985,13 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       if (!user) return;
       setRefreshingProfile(true);
       try {
-        await Promise.all([ensureMyProfile(), loadFeed(true), loadInboxActivity()]);
+        await Promise.all([
+          ensureMyProfile(),
+          loadFeed(true),
+          loadInboxActivity(),
+          refreshQuota(),
+          fetchAchievementMetrics(user.id),
+        ]);
       } finally {
         setRefreshingProfile(false);
       }
@@ -1550,6 +2005,15 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     addComment,
     deleteComment,
     updateProfile,
+    updateEquippedBadges,
+    achievementMetricsByUser,
+    loadingAchievementsForUser,
+    fetchAchievementMetrics,
+    quotaUsed: quotaSnapshot.quotaUsed,
+    quotaLimit: DAILY_UPLOAD_QUOTA,
+    isQuotaReached: quotaSnapshot.isQuotaReached,
+    nextQuotaResetAt: quotaSnapshot.nextQuotaResetAt,
+    refreshQuota,
     isAuthorAdmin,
     inboxItems,
     unreadInboxCount,

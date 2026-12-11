@@ -1,0 +1,404 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
+import { AchievementBadgeId } from '../../types';
+import { getAchievementById } from '../../lib/notomediaAchievements';
+
+interface AchievementBadgeIconProps {
+  badgeId: AchievementBadgeId;
+  size?: 'xs' | 'sm' | 'md' | 'lg';
+  locked?: boolean;
+  className?: string;
+}
+
+export const AchievementBadgeIcon: React.FC<AchievementBadgeIconProps> = ({
+  badgeId,
+  size = 'md',
+  locked = false,
+  className = '',
+}) => {
+  const sizeClass =
+    size === 'xs'
+      ? 'w-4 h-4'
+      : size === 'sm'
+      ? 'w-[18px] h-[18px]'
+      : size === 'lg'
+      ? 'w-20 h-20'
+      : 'w-9 h-9';
+
+  const lockedClass = locked ? 'grayscale opacity-45' : '';
+  const mergedClass = `${sizeClass} ${lockedClass} shrink-0 ${className}`.trim();
+
+  switch (badgeId) {
+    // 1. Notomee — Ikon centang terverifikasi
+    case 'notomee':
+      return (
+        <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
+          <circle cx="16" cy="16" r="13" fill="#10B981" fillOpacity="0.16" stroke="#10B981" strokeWidth="2.2" />
+          <path
+            d="M10.5 16.3L14.2 20L21.5 12.2"
+            stroke="#10B981"
+            strokeWidth="2.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+
+    // 2. First Note — Ikon balok kayu tunggal / log
+    case 'first_note':
+      return (
+        <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
+          <path
+            d="M6 12.5C6 10.567 7.79 9 10 9H22.5C24.71 9 26.5 10.567 26.5 12.5V19.5C26.5 21.433 24.71 23 22.5 23H10C7.79 23 6 21.433 6 19.5V12.5Z"
+            fill="#9A5B32"
+          />
+          <ellipse cx="22.5" cy="16" rx="4" ry="7" fill="#E3C099" stroke="#784220" strokeWidth="1.6" />
+          <ellipse cx="22.5" cy="16" rx="1.6" ry="3.2" stroke="#9A5B32" strokeWidth="1.2" />
+          <path d="M9.5 13.5H15.5" stroke="#D7A97C" strokeWidth="1.6" strokeLinecap="round" />
+          <path d="M11 18.5H16.5" stroke="#6B3A1D" strokeWidth="1.6" strokeLinecap="round" />
+          <path d="M11.5 9V7.5M14.5 9L16 7.5" stroke="#784220" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+      );
+
+    // 3. Socinote — Ikon rumput / sprout
+    case 'socinote':
+      return (
+        <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
+          <path
+            d="M7 25.5H25"
+            stroke="#785B45"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
+          <path
+            d="M16 25V13"
+            stroke="#4D8B55"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
+          <path
+            d="M16 15.5C11 15.5 7.5 12.5 7.5 7.5C12.5 7.5 16 10.5 16 15.5Z"
+            fill="#65A30D"
+          />
+          <path
+            d="M16 18C21 18 24.5 15 24.5 10C19.5 10 16 13 16 18Z"
+            fill="#4D8B55"
+          />
+        </svg>
+      );
+
+    // 4. Apprenote — Ikon jamur
+    case 'apprenote':
+      return (
+        <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
+          <path
+            d="M13 17.5H19V24.5C19 25.605 18.105 26.5 17 26.5H15C13.895 26.5 13 25.605 13 24.5V17.5Z"
+            fill="#E7D6C1"
+            stroke="#A48A72"
+            strokeWidth="1.5"
+          />
+          <path
+            d="M5.5 17.5C5.5 11.425 10.201 6.5 16 6.5C21.799 6.5 26.5 11.425 26.5 17.5C26.5 18.328 25.828 19 25 19H7C6.172 19 5.5 18.328 5.5 17.5Z"
+            fill="#C85A32"
+          />
+          <circle cx="11.5" cy="12.5" r="2" fill="#FFFDF9" />
+          <circle cx="19" cy="11" r="1.7" fill="#FFFDF9" />
+          <circle cx="21.5" cy="15.2" r="1.3" fill="#FFFDF9" />
+          <circle cx="14.5" cy="15.8" r="1.1" fill="#FFFDF9" />
+        </svg>
+      );
+
+    // 5. Fednote — Ikon padi / wheat
+    case 'fednote':
+      return (
+        <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
+          <path
+            d="M16 27V8"
+            stroke="#B47B17"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+          <ellipse cx="12" cy="20" rx="3" ry="1.8" transform="rotate(-35 12 20)" fill="#EAB308" />
+          <ellipse cx="20" cy="20" rx="3" ry="1.8" transform="rotate(35 20 20)" fill="#D99B26" />
+          <ellipse cx="12" cy="15" rx="3" ry="1.8" transform="rotate(-35 12 15)" fill="#EAB308" />
+          <ellipse cx="20" cy="15" rx="3" ry="1.8" transform="rotate(35 20 15)" fill="#D99B26" />
+          <ellipse cx="12.5" cy="10.2" rx="2.7" ry="1.6" transform="rotate(-35 12.5 10.2)" fill="#FACC15" />
+          <ellipse cx="19.5" cy="10.2" rx="2.7" ry="1.6" transform="rotate(35 19.5 10.2)" fill="#EAB308" />
+          <ellipse cx="16" cy="6.8" rx="1.7" ry="2.8" fill="#FACC15" />
+        </svg>
+      );
+
+    // 6. Highnote — Ikon semut
+    case 'highnote':
+      return (
+        <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
+          <ellipse cx="16" cy="22.5" rx="4.2" ry="5" fill="#9A4D24" />
+          <circle cx="16" cy="14.5" r="2.7" fill="#B45309" />
+          <circle cx="16" cy="9" r="3.1" fill="#9A4D24" />
+          <path d="M14 6.5L11.5 4M18 6.5L20.5 4" stroke="#7C3F23" strokeWidth="1.6" strokeLinecap="round" />
+          <path
+            d="M13.5 13.5L8.5 11.5M18.5 13.5L23.5 11.5M13.3 15.5L8 16.5M18.7 15.5L24 16.5M12.5 19.5L8.5 22.5M19.5 19.5L23.5 22.5"
+            stroke="#7C3F23"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+          <circle cx="14.9" cy="8.5" r="0.65" fill="#FFFDF9" />
+          <circle cx="17.1" cy="8.5" r="0.65" fill="#FFFDF9" />
+        </svg>
+      );
+
+    // 7. Highnotees — Ikon burung
+    case 'highnotees':
+      return (
+        <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
+          <path
+            d="M23.5 12.5L27.5 11.5L24.5 14.8C24.2 20.5 19.6 25 13.5 25C9.8 25 6.8 23.2 5 20.5C8.5 20.5 10.5 18.8 11.8 16.5C12.8 11.2 16 7.5 20 7.5C22.2 7.5 23.7 9.4 23.5 12.5Z"
+            fill="#2563EB"
+          />
+          <path
+            d="M12.2 16.2C14.8 14.5 18 14.5 19.8 16.5C17.5 19.5 14 20.2 11.2 19.2"
+            fill="#60A5FA"
+          />
+          <circle cx="20.6" cy="11.2" r="1" fill="#FFFDF9" />
+        </svg>
+      );
+
+    // 8. Note Bucket — Ikon lampu / lightbulb
+    case 'note_bucket':
+      return (
+        <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
+          <path
+            d="M16 4V6M7.5 7.5L9 9M24.5 7.5L23 9M4.5 15H6.5M25.5 15H27.5"
+            stroke="#EAB308"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+          <path
+            d="M10.2 15C10.2 11.6 12.8 9 16 9C19.2 9 21.8 11.6 21.8 15C21.8 17.3 20.6 19.1 19.2 20.4C18.7 20.9 18.4 21.5 18.3 22.2H13.7C13.6 21.5 13.3 20.9 12.8 20.4C11.4 19.1 10.2 17.3 10.2 15Z"
+            fill="#FACC15"
+            stroke="#CA8A04"
+            strokeWidth="1.6"
+          />
+          <rect x="13" y="23.5" width="6" height="2" rx="1" fill="#94A3B8" />
+          <rect x="14" y="26.5" width="4" height="1.8" rx="0.9" fill="#64748B" />
+          <path d="M14.3 15.2L16 17L17.7 15.2" stroke="#854D0E" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+
+    // 9. Note Factory — Ikon kertas berserakan / files
+    case 'note_factory':
+      return (
+        <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
+          <rect
+            x="5.5"
+            y="8.5"
+            width="13"
+            height="16.5"
+            rx="1.8"
+            transform="rotate(-11 5.5 8.5)"
+            fill="#CBD5E1"
+            stroke="#64748B"
+            strokeWidth="1.4"
+          />
+          <rect
+            x="14.2"
+            y="6"
+            width="13"
+            height="16.5"
+            rx="1.8"
+            transform="rotate(9 14.2 6)"
+            fill="#E2E8F0"
+            stroke="#64748B"
+            strokeWidth="1.4"
+          />
+          <rect
+            x="9.5"
+            y="8"
+            width="13.5"
+            height="17"
+            rx="1.8"
+            fill="#FFFDF9"
+            stroke="#475569"
+            strokeWidth="1.6"
+          />
+          <path d="M12.5 13H20M12.5 16.5H20M12.5 20H17.5" stroke="#C85A32" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+      );
+
+    // 10. The Editor — Ikon komputer / monitor
+    case 'the_editor':
+      return (
+        <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
+          <rect x="4.5" y="6.5" width="23" height="15.5" rx="2.2" fill="#4F46E5" stroke="#3730A3" strokeWidth="1.6" />
+          <rect x="7" y="9" width="18" height="10.5" rx="1" fill="#EEF2FF" />
+          <path d="M9.5 12H16.5M9.5 14.8H21M9.5 17.3H14.5" stroke="#4F46E5" strokeWidth="1.5" strokeLinecap="round" />
+          <circle cx="20.5" cy="12" r="1.4" fill="#C85A32" />
+          <path d="M13 22L12 26H20L19 22" fill="#6366F1" />
+          <path d="M10 26.2H22" stroke="#3730A3" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+  }
+};
+
+interface AchievementProfileEmblemProps {
+  badgeId: AchievementBadgeId;
+  isDark?: boolean;
+}
+
+const POPOVER_WIDTH = 256;
+
+interface PopoverCoords {
+  top: number;
+  left: number;
+  arrowLeft: number;
+  placement: 'bottom' | 'top';
+}
+
+export const AchievementProfileEmblem: React.FC<AchievementProfileEmblemProps> = ({
+  badgeId,
+  isDark = false,
+}) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [coords, setCoords] = useState<PopoverCoords | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+
+  const badge = getAchievementById(badgeId);
+
+  const computePosition = useCallback(() => {
+    const btn = buttonRef.current;
+    if (!btn || typeof window === 'undefined') return;
+
+    const rect = btn.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const width = Math.min(POPOVER_WIDTH, vw - 24);
+    const centerX = rect.left + rect.width / 2;
+
+    const left = Math.max(12, Math.min(centerX - width / 2, vw - width - 12));
+    const arrowLeft = Math.max(10, Math.min(centerX - left - 5, width - 20));
+
+    const preferTop = rect.bottom + 115 > vh && rect.top > 125;
+    const top = preferTop ? rect.top - 8 : rect.bottom + 8;
+
+    setCoords({
+      top,
+      left,
+      arrowLeft,
+      placement: preferTop ? 'top' : 'bottom',
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    computePosition();
+
+    const handlePointerDown = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (buttonRef.current?.contains(target)) return;
+      if (popoverRef.current?.contains(target)) return;
+      setIsOpen(false);
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+
+    const handleReposition = () => computePosition();
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('touchstart', handlePointerDown, { passive: true });
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', handleReposition);
+    window.addEventListener('scroll', handleReposition, true);
+
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('touchstart', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', handleReposition);
+      window.removeEventListener('scroll', handleReposition, true);
+    };
+  }, [isOpen, computePosition]);
+
+  const surfaceClasses = isDark
+    ? 'bg-[#121212] text-[#F5F5F5] border-[#262626]'
+    : 'bg-[#FFFDF9] text-[#2B241E] border-[#D8CEC1]';
+
+  const bodyTextClasses = isDark ? 'text-[#A8A8A8]' : 'text-[#594E44]';
+  const arrowSurfaceClasses = isDark
+    ? 'bg-[#121212] border-[#262626]'
+    : 'bg-[#FFFDF9] border-[#D8CEC1]';
+
+  return (
+    <span className="relative inline-flex items-center shrink-0">
+      <button
+        ref={buttonRef}
+        type="button"
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          setIsOpen((prev) => !prev);
+        }}
+        aria-label={`Lencana ${badge.title}`}
+        aria-expanded={isOpen}
+        title={badge.title}
+        className={`w-7 h-7 inline-flex items-center justify-center rounded-[2px] transition-colors cursor-pointer touch-manipulation ${
+          isOpen
+            ? isDark
+              ? 'bg-[#1E1E1E] ring-1 ring-[#C85A32]/60'
+              : 'bg-[#F4ECE3] ring-1 ring-[#C85A32]/50'
+            : isDark
+            ? 'hover:bg-[#1A1A1A]'
+            : 'hover:bg-[#F4ECE3]'
+        }`}
+      >
+        <AchievementBadgeIcon badgeId={badge.id} size="sm" />
+      </button>
+
+      {isOpen &&
+        coords &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            data-achievement-emblem-popover="true"
+            role="status"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              position: 'fixed',
+              top: coords.top,
+              left: coords.left,
+              width: Math.min(POPOVER_WIDTH, window.innerWidth - 24),
+              transform: coords.placement === 'top' ? 'translateY(-100%)' : undefined,
+            }}
+            className={`z-[90] rounded-[2px] border p-3 shadow-xl text-xs leading-relaxed animate-in fade-in duration-150 ${surfaceClasses}`}
+          >
+            <span
+              aria-hidden="true"
+              style={{ left: coords.arrowLeft }}
+              className={`absolute w-2.5 h-2.5 rotate-45 ${arrowSurfaceClasses} ${
+                coords.placement === 'bottom'
+                  ? '-top-[6px] border-l border-t'
+                  : '-bottom-[6px] border-r border-b'
+              }`}
+            />
+
+            <div className="relative flex items-center gap-2 font-bold">
+              <AchievementBadgeIcon badgeId={badge.id} size="xs" />
+              <span>{badge.title}</span>
+            </div>
+            <p className={`relative mt-1.5 ${bodyTextClasses}`}>{badge.description}</p>
+          </div>,
+          document.body
+        )}
+    </span>
+  );
+};
