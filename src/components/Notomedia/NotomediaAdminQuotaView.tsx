@@ -149,7 +149,7 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
   };
 
   return (
-    <div className="font-sans pb-24">
+    <div className="font-sans pb-16">
       {/* Flush Header */}
       <section
         className={`border-b px-4 sm:px-5 py-4 space-y-3 ${
@@ -252,7 +252,7 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
           Tidak ada anggota yang cocok dengan pencarian “{search}”.
         </div>
       ) : (
-        <div className="pb-36">
+        <div className="pb-32">
           <div
             className={`divide-y border-b ${
               isDark
