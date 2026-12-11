@@ -15,6 +15,7 @@ import {
 
 interface PostComposerModalProps {
   isOpen: boolean;
+  isDark?: boolean;
   onClose: () => void;
   onCreatePost: (input: {
     postType: SocialPostType;
@@ -28,6 +29,7 @@ const NOTE_TAGS: SocialNoteTag[] = ['Catatan', 'Kutipan', 'Momen', 'Ulasan'];
 
 export const PostComposerModal: React.FC<PostComposerModalProps> = ({
   isOpen,
+  isDark = false,
   onClose,
   onCreatePost,
 }) => {
@@ -120,21 +122,20 @@ export const PostComposerModal: React.FC<PostComposerModalProps> = ({
       return;
     }
     if (postType === 'note' && !content.trim()) {
-      setError('Isi catatan tidak boleh kosong.');
+      setError('Tulis catatan terlebih dahulu sebelum menerbitkan.');
       return;
     }
 
     setSubmitting(true);
     setError(null);
-
     const res = await onCreatePost({
       postType,
       content,
       noteTag,
-      imageFile: postType === 'photo' ? selectedFile : null,
+      imageFile: selectedFile,
     });
-
     setSubmitting(false);
+
     if (res.success) {
       resetForm();
       onClose();
@@ -144,12 +145,16 @@ export const PostComposerModal: React.FC<PostComposerModalProps> = ({
   };
 
   const footer = (
-    <div className="flex items-center justify-end gap-2.5">
+    <div className="flex items-center justify-end gap-2.5 font-sans">
       <button
         type="button"
         onClick={handleClose}
         disabled={submitting}
-        className="min-h-[44px] px-4 py-2 rounded-[2px] border border-[#D8CEC1] text-sm font-medium text-[#7B6F63] hover:text-[#2B241E] hover:bg-[#F4ECE3] transition-colors cursor-pointer"
+        className={`min-h-[44px] px-4 py-2 rounded-[2px] border text-sm font-medium transition-colors cursor-pointer ${
+          isDark
+            ? 'border-[#262626] text-[#A8A8A8] hover:text-[#F5F5F5] hover:bg-[#1E1E1E]'
+            : 'border-[#D8CEC1] text-[#7B6F63] hover:text-[#2B241E] hover:bg-[#F4ECE3]'
+        }`}
       >
         Batal
       </button>
@@ -174,10 +179,15 @@ export const PostComposerModal: React.FC<PostComposerModalProps> = ({
       onSubmit={handleSubmit}
       footer={footer}
       maxWidthClass="md:max-w-xl"
+      forceDark={isDark}
     >
-      <div className="space-y-5">
+      <div className="notomedia-portal font-sans space-y-5">
         {/* Segmented Mode Selector */}
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-[2px] bg-[#FAF7F2] border border-[#D9CEBF]">
+        <div
+          className={`grid grid-cols-2 gap-1 p-1 rounded-[2px] border ${
+            isDark ? 'bg-[#000000] border-[#262626]' : 'bg-[#FAF7F2] border-[#D9CEBF]'
+          }`}
+        >
           <button
             type="button"
             onClick={() => {
@@ -186,7 +196,11 @@ export const PostComposerModal: React.FC<PostComposerModalProps> = ({
             }}
             className={`min-h-[44px] px-3 rounded-[2px] text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
               postType === 'photo'
-                ? 'bg-[#FFFDF9] text-[#C85A32] border border-[#C85A32]/40'
+                ? isDark
+                  ? 'bg-[#121212] text-[#C85A32] border border-[#C85A32]/50'
+                  : 'bg-[#FFFDF9] text-[#C85A32] border border-[#C85A32]/40'
+                : isDark
+                ? 'text-[#A8A8A8] hover:text-[#F5F5F5]'
                 : 'text-[#6F645A] hover:text-[#2B241E]'
             }`}
           >
@@ -202,7 +216,11 @@ export const PostComposerModal: React.FC<PostComposerModalProps> = ({
             }}
             className={`min-h-[44px] px-3 rounded-[2px] text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
               postType === 'note'
-                ? 'bg-[#FFFDF9] text-[#C85A32] border border-[#C85A32]/40'
+                ? isDark
+                  ? 'bg-[#121212] text-[#C85A32] border border-[#C85A32]/50'
+                  : 'bg-[#FFFDF9] text-[#C85A32] border border-[#C85A32]/40'
+                : isDark
+                ? 'text-[#A8A8A8] hover:text-[#F5F5F5]'
                 : 'text-[#6F645A] hover:text-[#2B241E]'
             }`}
           >
@@ -223,13 +241,23 @@ export const PostComposerModal: React.FC<PostComposerModalProps> = ({
             />
 
             {previewUrl ? (
-              <div className="relative rounded-[2px] border border-[#D9CEBF] bg-[#FAF7F2] overflow-hidden">
+              <div
+                className={`relative rounded-[2px] border overflow-hidden ${
+                  isDark ? 'border-[#262626] bg-[#000000]' : 'border-[#D9CEBF] bg-[#FAF7F2]'
+                }`}
+              >
                 <img
                   src={previewUrl}
                   alt="Pratinjau foto unggahan"
                   className="w-full max-h-72 object-contain mx-auto block"
                 />
-                <div className="px-3 py-2 border-t border-[#EAE2D8] bg-[#FFFDF9] flex items-center justify-between gap-2 text-xs font-mono text-[#6F645A]">
+                <div
+                  className={`px-3 py-2 border-t flex items-center justify-between gap-2 text-xs ${
+                    isDark
+                      ? 'border-[#262626] bg-[#121212] text-[#A8A8A8]'
+                      : 'border-[#EAE2D8] bg-[#FFFDF9] text-[#6F645A]'
+                  }`}
+                >
                   <span className="tabular-nums">
                     {compressedInfo
                       ? `WebP ${compressedInfo.width}×${compressedInfo.height} · ${formatBytesCompact(compressedInfo.sizeBytes)}`
@@ -239,7 +267,7 @@ export const PostComposerModal: React.FC<PostComposerModalProps> = ({
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="text-[#C85A32] hover:underline font-sans font-semibold cursor-pointer"
+                      className="text-[#C85A32] hover:underline font-semibold cursor-pointer"
                     >
                       Ganti Foto
                     </button>
@@ -247,7 +275,11 @@ export const PostComposerModal: React.FC<PostComposerModalProps> = ({
                       type="button"
                       onClick={handleClearImage}
                       aria-label="Hapus foto pilihan"
-                      className="p-1 text-[#7B6F63] hover:text-rose-600 cursor-pointer"
+                      className={`p-1 cursor-pointer ${
+                        isDark
+                          ? 'text-[#A8A8A8] hover:text-rose-400'
+                          : 'text-[#7B6F63] hover:text-rose-600'
+                      }`}
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -259,22 +291,34 @@ export const PostComposerModal: React.FC<PostComposerModalProps> = ({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={compressingPreview}
-                className="w-full py-8 px-4 rounded-[2px] border border-dashed border-[#CBBFAE] hover:border-[#C85A32] bg-[#FAF7F2] hover:bg-[#F5EFE6] text-center flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer"
+                className={`w-full py-8 px-4 rounded-[2px] border border-dashed text-center flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer ${
+                  isDark
+                    ? 'border-[#333333] hover:border-[#C85A32] bg-[#000000] hover:bg-[#1A1A1A]'
+                    : 'border-[#CBBFAE] hover:border-[#C85A32] bg-[#FAF7F2] hover:bg-[#F5EFE6]'
+                }`}
               >
                 {compressingPreview ? (
                   <>
                     <Loader2 className="w-6 h-6 text-[#C85A32] animate-spin" />
-                    <span className="text-sm font-medium text-[#2B241E]">
+                    <span
+                      className={`text-sm font-medium ${
+                        isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                      }`}
+                    >
                       Mengompresi gambar ke WebP...
                     </span>
                   </>
                 ) : (
                   <>
                     <Upload className="w-6 h-6 text-[#C85A32]" />
-                    <span className="text-sm font-semibold text-[#2B241E]">
+                    <span
+                      className={`text-sm font-semibold ${
+                        isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                      }`}
+                    >
                       Pilih Foto dari Perangkat
                     </span>
-                    <span className="text-xs text-[#7B6F63]">
+                    <span className={`text-xs ${isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'}`}>
                       Otomatis diubah ke WebP (maks. 1080px) agar ringan dan tetap tajam
                     </span>
                   </>
@@ -286,7 +330,11 @@ export const PostComposerModal: React.FC<PostComposerModalProps> = ({
 
         {/* Editorial Tag Selector */}
         <div className="space-y-1.5">
-          <label className="block text-xs font-mono font-semibold uppercase tracking-wider text-[#6F645A]">
+          <label
+            className={`block text-xs font-semibold uppercase tracking-wider ${
+              isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'
+            }`}
+          >
             Kategori Label
           </label>
           <div className="flex flex-wrap gap-2">
@@ -297,9 +345,11 @@ export const PostComposerModal: React.FC<PostComposerModalProps> = ({
                   key={tag}
                   type="button"
                   onClick={() => setNoteTag(tag)}
-                  className={`min-h-[38px] px-3 rounded-[2px] border text-xs font-mono font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                  className={`min-h-[38px] px-3 rounded-[2px] border text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
                     active
-                      ? 'border-[#C85A32] bg-[#C85A32]/10 text-[#C85A32]'
+                      ? 'border-[#C85A32] bg-[#C85A32]/15 text-[#C85A32]'
+                      : isDark
+                      ? 'border-[#262626] bg-[#000000] text-[#A8A8A8] hover:text-[#F5F5F5]'
                       : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#6F645A] hover:text-[#2B241E]'
                   }`}
                 >
@@ -315,11 +365,13 @@ export const PostComposerModal: React.FC<PostComposerModalProps> = ({
           <div className="flex items-center justify-between text-xs">
             <label
               htmlFor="notomedia-post-content"
-              className="font-mono font-semibold uppercase tracking-wider text-[#6F645A]"
+              className={`font-semibold uppercase tracking-wider ${
+                isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'
+              }`}
             >
               {postType === 'photo' ? 'Keterangan Foto (Opsional)' : 'Isi Catatan'}
             </label>
-            <span className="font-mono text-[#8F8275] tabular-nums">
+            <span className={`tabular-nums ${isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'}`}>
               {content.length}/1500
             </span>
           </div>
@@ -334,12 +386,22 @@ export const PostComposerModal: React.FC<PostComposerModalProps> = ({
                 ? 'Ceritakan konteks singkat di balik foto ini...'
                 : 'Tulis gagasan, kutipan, atau ulasan ringkas untuk dibagikan...'
             }
-            className="w-full px-3.5 py-3 rounded-[2px] border border-[#D9CEBF] bg-[#FFFDF9] text-[15px] text-[#2B241E] placeholder-[#8F8275] leading-relaxed focus:outline-hidden focus:border-[#C85A32] resize-y"
+            className={`w-full px-3.5 py-3 rounded-[2px] border text-[15px] leading-relaxed focus:outline-hidden focus:border-[#C85A32] resize-y ${
+              isDark
+                ? 'border-[#262626] bg-[#000000] text-[#F5F5F5] placeholder-[#A8A8A8]'
+                : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] placeholder-[#8F8275]'
+            }`}
           />
         </div>
 
         {error && (
-          <div className="p-3 rounded-[2px] border border-rose-300 bg-rose-50 text-xs font-medium text-rose-700">
+          <div
+            className={`p-3 rounded-[2px] border text-xs font-medium ${
+              isDark
+                ? 'border-rose-900/50 bg-rose-950/40 text-rose-300'
+                : 'border-rose-300 bg-rose-50 text-rose-700'
+            }`}
+          >
             {error}
           </div>
         )}

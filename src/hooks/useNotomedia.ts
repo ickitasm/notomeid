@@ -123,6 +123,7 @@ function saveLocal<T>(key: string, data: T) {
 export function useNotomedia(user: AppUser | null, enabled: boolean) {
   const [myProfile, setMyProfile] = useState<SocialProfile | null>(null);
   const [initializingProfile, setInitializingProfile] = useState(false);
+  const [refreshingProfile, setRefreshingProfile] = useState(false);
 
   const [posts, setPosts] = useState<SocialPost[]>([]);
   const [loadingPosts, setLoadingPosts] = useState(false);
@@ -1328,6 +1329,16 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     refreshFeed: () => {
       void loadInboxActivity();
       return loadFeed(true);
+    },
+    refreshingProfile,
+    refreshMyProfile: async () => {
+      if (!user) return;
+      setRefreshingProfile(true);
+      try {
+        await Promise.all([ensureMyProfile(), loadFeed(true), loadInboxActivity()]);
+      } finally {
+        setRefreshingProfile(false);
+      }
     },
     fetchMemberProfileAndPosts,
     ensurePostLoaded,

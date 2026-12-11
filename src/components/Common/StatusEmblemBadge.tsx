@@ -11,6 +11,7 @@ export interface StatusEmblemBadgeProps {
   variant: 'verified' | 'admin';
   size?: 'xs' | 'sm';
   forceWarmPaper?: boolean;
+  forceDark?: boolean;
 }
 
 interface PopoverCoords {
@@ -26,6 +27,7 @@ export const StatusEmblemBadge: React.FC<StatusEmblemBadgeProps> = ({
   variant,
   size = 'xs',
   forceWarmPaper = false,
+  forceDark = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [coords, setCoords] = useState<PopoverCoords | null>(null);
@@ -103,15 +105,21 @@ export const StatusEmblemBadge: React.FC<StatusEmblemBadgeProps> = ({
   const iconSizeClass = size === 'sm' ? 'w-4 h-4' : 'w-3.5 h-3.5';
   const btnPaddingClass = size === 'sm' ? 'w-7 h-7' : 'w-5 h-5';
 
-  const surfaceClasses = forceWarmPaper
+  const surfaceClasses = forceDark
+    ? 'bg-[#121212] text-[#F5F5F5] border-[#262626]'
+    : forceWarmPaper
     ? 'bg-[#FFFDF9] text-[#2B241E] border-[#D8CEC1]'
     : 'bg-[#FFFDF9] dark:bg-[#1C1815] text-[#2B241E] dark:text-[#EFE9E2] border-[#D8CEC1] dark:border-[#3D352E]';
 
-  const bodyTextClasses = forceWarmPaper
+  const bodyTextClasses = forceDark
+    ? 'text-[#A8A8A8]'
+    : forceWarmPaper
     ? 'text-[#594E44]'
     : 'text-[#594E44] dark:text-[#C5B8AA]';
 
-  const arrowSurfaceClasses = forceWarmPaper
+  const arrowSurfaceClasses = forceDark
+    ? 'bg-[#121212] border-[#262626]'
+    : forceWarmPaper
     ? 'bg-[#FFFDF9] border-[#D8CEC1]'
     : 'bg-[#FFFDF9] dark:bg-[#1C1815] border-[#D8CEC1] dark:border-[#3D352E]';
 

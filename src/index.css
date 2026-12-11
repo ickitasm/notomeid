@@ -52,6 +52,11 @@
     font-family: var(--font-mono) !important;
     font-variant-numeric: tabular-nums;
   }
+
+  .notomedia-portal .tabular-nums {
+    font-family: var(--font-sans) !important;
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 /* Custom sharp subtle scrollbar */

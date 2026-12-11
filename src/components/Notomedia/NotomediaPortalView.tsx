@@ -29,7 +29,7 @@ import { BrandLogo } from '../Brand/BrandLogo';
 import { parseReplyMarker, useNotomedia } from '../../hooks/useNotomedia';
 import { PostCard } from './PostCard';
 import { PostComposerModal } from './PostComposerModal';
-import { SocialProfileView } from './SocialProfileView';
+import { SocialProfileSubView, SocialProfileView } from './SocialProfileView';
 import { NotomediaInboxView } from './NotomediaInboxView';
 import { CommentBottomSheetModal } from './CommentBottomSheetModal';
 
@@ -48,6 +48,15 @@ interface PortalToast {
 }
 
 const EDITORIAL_TAGS: SocialNoteTag[] = ['Catatan', 'Kutipan', 'Momen', 'Ulasan'];
+const NOTOMEDIA_THEME_KEY = 'notomedia_theme_v1';
+
+function readInitialNotomediaDark(): boolean {
+  try {
+    return localStorage.getItem(NOTOMEDIA_THEME_KEY) === 'dark';
+  } catch {
+    return false;
+  }
+}
 
 function formatInboxSummaryToast(items: NotomediaInboxItem[]): {
   message: string;
@@ -87,6 +96,8 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   const notomedia = useNotomedia(user, true);
 
   const [portalTab, setPortalTab] = useState<'feed' | 'inbox' | 'profile'>('feed');
+  const [profileSubView, setProfileSubView] = useState<SocialProfileSubView>('overview');
+  const [isDark, setIsDark] = useState<boolean>(readInitialNotomediaDark);
   const [composerOpen, setComposerOpen] = useState(false);
 
   // Active post whose Instagram-style Comment Bottom Sheet is open
@@ -106,6 +117,18 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   const toastTimerRef = useRef<number | null>(null);
   const notifiedInboxIdsRef = useRef<Set<string>>(new Set());
   const lastFocusSyncRef = useRef<number>(0);
+
+  const handleToggleNotomediaTheme = useCallback(() => {
+    setIsDark((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(NOTOMEDIA_THEME_KEY, next ? 'dark' : 'light');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
 
   const showToast = useCallback(
     (
@@ -214,6 +237,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
   const handleSelectAuthor = useCallback(
     async (targetUserId: string) => {
+      setProfileSubView('overview');
       if (user && targetUserId === user.id) {
         setViewedProfile(null);
         setPortalTab('profile');
@@ -240,6 +264,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   const handleFeedTabClick = useCallback(() => {
     const alreadyOnFeed = portalTab === 'feed' && !viewedProfile;
     setViewedProfile(null);
+    setProfileSubView('overview');
     setPortalTab('feed');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (alreadyOnFeed) {
@@ -249,16 +274,24 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
   const handleInboxTabClick = useCallback(() => {
     setViewedProfile(null);
+    setProfileSubView('overview');
     setPortalTab('inbox');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     void notomedia.refreshInbox();
   }, [notomedia]);
 
+  // Clicking Profil Saya returns to own profile overview, or refreshes + scrolls top when already there
   const handleProfileTabClick = useCallback(() => {
+    const alreadyOnOwnProfileOverview =
+      portalTab === 'profile' && !viewedProfile && profileSubView === 'overview';
     setViewedProfile(null);
+    setProfileSubView('overview');
     setPortalTab('profile');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+    if (alreadyOnOwnProfileOverview) {
+      void notomedia.refreshMyProfile();
+    }
+  }, [notomedia, portalTab, profileSubView, viewedProfile]);
 
   const handleSaveToNotes = (post: SocialPost) => {
     onSavePostToNotes(post);
@@ -269,6 +302,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     notomedia.setTagFilter((prev) => (prev === tag ? null : tag));
     if (portalTab !== 'feed') {
       setViewedProfile(null);
+      setProfileSubView('overview');
       setPortalTab('feed');
     }
   };
@@ -309,6 +343,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
       }
 
       setViewedProfile(null);
+      setProfileSubView('overview');
       setPortalTab('feed');
       setHighlightedPostId(item.postId);
 
@@ -437,9 +472,19 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   const unreadCount = notomedia.unreadInboxCount;
 
   return (
-    <div className="min-h-screen w-full flex flex-col bg-[#FAF7F2] text-[#2B241E]">
+    <div
+      className={`notomedia-portal font-sans min-h-screen w-full flex flex-col transition-colors duration-200 ${
+        isDark ? 'bg-[#000000] text-[#F5F5F5]' : 'bg-[#FAF7F2] text-[#2B241E]'
+      }`}
+    >
       {/* Full-Width Sticky Header — Logo Stays Pinned at Top-Left */}
-      <header className="sticky top-0 z-30 w-full h-16 border-b border-[#D9CEBF] bg-[#FAF7F2]/95 backdrop-blur-md shrink-0">
+      <header
+        className={`sticky top-0 z-30 w-full h-16 border-b backdrop-blur-md shrink-0 transition-colors duration-200 ${
+          isDark
+            ? 'border-[#262626] bg-[#121212]/95'
+            : 'border-[#D9CEBF] bg-[#FAF7F2]/95'
+        }`}
+      >
         <div className="w-full px-4 sm:px-6 h-full flex items-center justify-start">
           <button
             type="button"
@@ -448,210 +493,301 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
             aria-label="Kembali ke Notomee"
             className="flex items-center text-left group cursor-pointer active:scale-95 transition-transform shrink-0"
           >
-            <BrandLogo size="sm" brandName="Notomedia" />
+            <BrandLogo size="sm" brandName="Notomedia" darkMode={isDark} />
           </button>
         </div>
       </header>
 
       {/* Centered Vertical Column (max-w-[680px]) From Below Header to Bottom of Screen */}
-      <div className="flex-1 flex flex-col max-w-[680px] w-full mx-auto bg-[#FAF7F2] md:border-x md:border-[#D9CEBF]">
+      <div
+        className={`flex-1 flex flex-col max-w-[680px] w-full mx-auto md:border-x transition-colors duration-200 ${
+          isDark
+            ? 'bg-[#000000] md:border-[#262626]'
+            : 'bg-[#FAF7F2] md:border-[#D9CEBF]'
+        }`}
+      >
         <main className="flex-1 w-full px-4 sm:px-5 py-4 sm:py-5 pb-6">
-        {portalTab === 'feed' ? (
-          <div className="space-y-4 pb-28">
-            {/* Minimalist Feed Filter Card (Search Input + Tag Chips Only) */}
-            <section className="bg-[#FFFDF9] border border-[#E0D7CB] rounded-[2px] p-3.5 sm:p-4 space-y-2.5">
-              <div className="relative">
-                <Search className="w-4 h-4 text-[#8F8275] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={notomedia.searchQuery}
-                  onChange={(e) => notomedia.setSearchQuery(e.target.value)}
-                  placeholder="Cari isi postingan, nama, atau @username"
-                  className="w-full min-h-[44px] pl-9 pr-9 py-2 rounded-[2px] border border-[#D9CEBF] bg-[#FAF7F2] text-sm text-[#2B241E] placeholder-[#8F8275] focus:outline-hidden focus:border-[#C85A32] focus:bg-[#FFFDF9]"
-                />
-                {notomedia.searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => notomedia.setSearchQuery('')}
-                    aria-label="Hapus pencarian"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#8F8275] hover:text-[#2B241E] cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                {EDITORIAL_TAGS.map((tag) => {
-                  const active = notomedia.tagFilter === tag;
-                  return (
+          {portalTab === 'feed' ? (
+            <div className="space-y-4 pb-28">
+              {/* Minimalist Feed Filter Card (Search Input + Tag Chips Only) */}
+              <section
+                className={`border rounded-[2px] p-3.5 sm:p-4 space-y-2.5 ${
+                  isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#E0D7CB]'
+                }`}
+              >
+                <div className="relative">
+                  <Search
+                    className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${
+                      isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'
+                    }`}
+                  />
+                  <input
+                    type="text"
+                    value={notomedia.searchQuery}
+                    onChange={(e) => notomedia.setSearchQuery(e.target.value)}
+                    placeholder="Cari isi postingan, nama, atau @username"
+                    className={`w-full min-h-[44px] pl-9 pr-9 py-2 rounded-[2px] border text-sm focus:outline-hidden focus:border-[#C85A32] ${
+                      isDark
+                        ? 'border-[#262626] bg-[#000000] text-[#F5F5F5] placeholder-[#A8A8A8]'
+                        : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E] placeholder-[#8F8275] focus:bg-[#FFFDF9]'
+                    }`}
+                  />
+                  {notomedia.searchQuery && (
                     <button
-                      key={tag}
                       type="button"
-                      onClick={() => handleTagFilterClick(tag)}
-                      className={`px-2.5 py-1 rounded-[2px] border text-[11px] font-mono font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
-                        active
-                          ? 'border-[#C85A32] bg-[#C85A32] text-white'
-                          : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#6F645A] hover:border-[#C85A32]/60 hover:text-[#2B241E]'
+                      onClick={() => notomedia.setSearchQuery('')}
+                      aria-label="Hapus pencarian"
+                      className={`absolute right-2.5 top-1/2 -translate-y-1/2 p-1 cursor-pointer ${
+                        isDark
+                          ? 'text-[#A8A8A8] hover:text-[#F5F5F5]'
+                          : 'text-[#8F8275] hover:text-[#2B241E]'
                       }`}
                     >
-                      {tag}
-                    </button>
-                  );
-                })}
-
-                {notomedia.tagFilter && (
-                  <button
-                    type="button"
-                    onClick={() => notomedia.setTagFilter(null)}
-                    className="px-2 py-1 text-xs font-medium text-[#C85A32] hover:underline cursor-pointer"
-                  >
-                    Reset
-                  </button>
-                )}
-              </div>
-            </section>
-
-            {/* Subtle Top Sync Indicator when Refreshing Existing Feed */}
-            {notomedia.loadingPosts && notomedia.posts.length > 0 && (
-              <div className="flex items-center justify-center gap-2 py-1 text-xs font-mono text-[#7B6F63]">
-                <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#C85A32]" />
-                <span>Menyegarkan Feed...</span>
-              </div>
-            )}
-
-            {/* Error State */}
-            {notomedia.error && (
-              <div className="p-4 rounded-[2px] border border-rose-300 bg-rose-50 flex items-center justify-between gap-3 text-sm text-rose-800">
-                <div className="flex items-center gap-2.5">
-                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
-                  <span>{notomedia.error}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void notomedia.refreshFeed()}
-                  className="px-3 py-1.5 rounded-[2px] border border-rose-300 bg-white text-xs font-semibold hover:bg-rose-100 cursor-pointer shrink-0"
-                >
-                  Coba Lagi
-                </button>
-              </div>
-            )}
-
-            {/* Feed Stream */}
-            {notomedia.loadingPosts && notomedia.posts.length === 0 ? (
-              <div className="space-y-4">
-                {[1, 2, 3].map((idx) => (
-                  <div
-                    key={idx}
-                    className="bg-[#FFFDF9] border border-[#E0D7CB] rounded-[2px] p-5 space-y-3 animate-pulse"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-[2px] bg-[#EAE2D8]" />
-                      <div className="space-y-1.5 flex-1">
-                        <div className="h-3.5 w-40 bg-[#EAE2D8] rounded-[2px]" />
-                        <div className="h-3 w-24 bg-[#F2ECE3] rounded-[2px]" />
-                      </div>
-                    </div>
-                    <div className="h-16 bg-[#F4ECE3] rounded-[2px]" />
-                  </div>
-                ))}
-              </div>
-            ) : notomedia.posts.length === 0 ? (
-              <div className="bg-[#FFFDF9] border border-[#E0D7CB] rounded-[2px] p-10 text-center space-y-3">
-                <p className="text-base font-bold text-[#2B241E]">
-                  Belum ada postingan yang cocok
-                </p>
-                <p className="text-sm text-[#7B6F63] max-w-md mx-auto">
-                  {notomedia.searchQuery || notomedia.tagFilter
-                    ? 'Ubah filter atau kata kunci pencarian untuk melihat postingan lain.'
-                    : 'Jadilah yang pertama membagikan momen foto atau kartu catatan di ruang Notomedia.'}
-                </p>
-                <div className="pt-1 flex items-center justify-center gap-2">
-                  {(notomedia.searchQuery || notomedia.tagFilter) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        notomedia.setSearchQuery('');
-                        notomedia.setTagFilter(null);
-                      }}
-                      className="min-h-[44px] px-4 py-2 rounded-[2px] border border-[#D9CEBF] bg-[#FAF7F2] text-sm font-medium text-[#2B241E] cursor-pointer"
-                    >
-                      Reset Filter
+                      <X className="w-4 h-4" />
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => setComposerOpen(true)}
-                    className="min-h-[44px] px-4 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
-                  >
-                    <Feather className="w-4 h-4" />
-                    <span>Buat Postingan</span>
-                  </button>
                 </div>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {notomedia.posts.map((post) => (
-                  <PostCard
-                    key={post.id}
-                    post={post}
-                    currentUserId={user?.id}
-                    isHighlighted={highlightedPostId === post.id}
-                    onToggleLike={notomedia.toggleLike}
-                    onOpenComments={(target) => setActiveCommentPostId(target.id)}
-                    onDeletePost={handleDeletePostWithToast}
-                    onSaveToNotes={handleSaveToNotes}
-                    onSelectAuthor={handleSelectAuthor}
-                    onSelectTag={handleTagFilterClick}
-                  />
-                ))}
 
-                {notomedia.hasMore && (
-                  <div className="pt-2 flex justify-center">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {EDITORIAL_TAGS.map((tag) => {
+                    const active = notomedia.tagFilter === tag;
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => handleTagFilterClick(tag)}
+                        className={`px-2.5 py-1 rounded-[2px] border text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                          active
+                            ? 'border-[#C85A32] bg-[#C85A32] text-white'
+                            : isDark
+                            ? 'border-[#262626] bg-[#000000] text-[#A8A8A8] hover:border-[#C85A32]/60 hover:text-[#F5F5F5]'
+                            : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#6F645A] hover:border-[#C85A32]/60 hover:text-[#2B241E]'
+                        }`}
+                      >
+                        {tag}
+                      </button>
+                    );
+                  })}
+
+                  {notomedia.tagFilter && (
                     <button
                       type="button"
-                      onClick={() => void notomedia.loadMore()}
-                      disabled={notomedia.loadingMore}
-                      className="min-h-[44px] px-6 py-2.5 rounded-[2px] border border-[#D9CEBF] bg-[#FFFDF9] hover:border-[#C85A32] text-sm font-semibold text-[#2B241E] transition-colors cursor-pointer disabled:opacity-50"
+                      onClick={() => notomedia.setTagFilter(null)}
+                      className="px-2 py-1 text-xs font-medium text-[#C85A32] hover:underline cursor-pointer"
                     >
-                      {notomedia.loadingMore ? 'Memuat postingan...' : 'Muat lebih banyak'}
+                      Reset
+                    </button>
+                  )}
+                </div>
+              </section>
+
+              {/* Subtle Top Sync Indicator when Refreshing Existing Feed */}
+              {notomedia.loadingPosts && notomedia.posts.length > 0 && (
+                <div
+                  className={`flex items-center justify-center gap-2 py-1 text-xs ${
+                    isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'
+                  }`}
+                >
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#C85A32]" />
+                  <span>Menyegarkan Feed...</span>
+                </div>
+              )}
+
+              {/* Error State */}
+              {notomedia.error && (
+                <div
+                  className={`p-4 rounded-[2px] border flex items-center justify-between gap-3 text-sm ${
+                    isDark
+                      ? 'border-rose-900/70 bg-rose-950/50 text-rose-200'
+                      : 'border-rose-300 bg-rose-50 text-rose-800'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
+                    <span>{notomedia.error}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void notomedia.refreshFeed()}
+                    className={`px-3 py-1.5 rounded-[2px] border text-xs font-semibold cursor-pointer shrink-0 ${
+                      isDark
+                        ? 'border-rose-900 bg-[#121212] text-rose-200 hover:bg-rose-950'
+                        : 'border-rose-300 bg-white text-rose-800 hover:bg-rose-100'
+                    }`}
+                  >
+                    Coba Lagi
+                  </button>
+                </div>
+              )}
+
+              {/* Feed Stream */}
+              {notomedia.loadingPosts && notomedia.posts.length === 0 ? (
+                <div className="space-y-4">
+                  {[1, 2, 3].map((idx) => (
+                    <div
+                      key={idx}
+                      className={`border rounded-[2px] p-5 space-y-3 animate-pulse ${
+                        isDark
+                          ? 'bg-[#121212] border-[#262626]'
+                          : 'bg-[#FFFDF9] border-[#E0D7CB]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={`w-10 h-10 rounded-[2px] ${
+                            isDark ? 'bg-[#262626]' : 'bg-[#EAE2D8]'
+                          }`}
+                        />
+                        <div className="space-y-1.5 flex-1">
+                          <div
+                            className={`h-3.5 w-40 rounded-[2px] ${
+                              isDark ? 'bg-[#262626]' : 'bg-[#EAE2D8]'
+                            }`}
+                          />
+                          <div
+                            className={`h-3 w-24 rounded-[2px] ${
+                              isDark ? 'bg-[#1A1A1A]' : 'bg-[#F2ECE3]'
+                            }`}
+                          />
+                        </div>
+                      </div>
+                      <div
+                        className={`h-16 rounded-[2px] ${
+                          isDark ? 'bg-[#1A1A1A]' : 'bg-[#F4ECE3]'
+                        }`}
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : notomedia.posts.length === 0 ? (
+                <div
+                  className={`border rounded-[2px] p-10 text-center space-y-3 ${
+                    isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#E0D7CB]'
+                  }`}
+                >
+                  <p
+                    className={`text-base font-bold ${
+                      isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                    }`}
+                  >
+                    Belum ada postingan yang cocok
+                  </p>
+                  <p
+                    className={`text-sm max-w-md mx-auto ${
+                      isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'
+                    }`}
+                  >
+                    {notomedia.searchQuery || notomedia.tagFilter
+                      ? 'Ubah filter atau kata kunci pencarian untuk melihat postingan lain.'
+                      : 'Jadilah yang pertama membagikan momen foto atau kartu catatan di ruang Notomedia.'}
+                  </p>
+                  <div className="pt-1 flex items-center justify-center gap-2">
+                    {(notomedia.searchQuery || notomedia.tagFilter) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          notomedia.setSearchQuery('');
+                          notomedia.setTagFilter(null);
+                        }}
+                        className={`min-h-[44px] px-4 py-2 rounded-[2px] border text-sm font-medium cursor-pointer ${
+                          isDark
+                            ? 'border-[#262626] bg-[#000000] text-[#F5F5F5]'
+                            : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E]'
+                        }`}
+                      >
+                        Reset Filter
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setComposerOpen(true)}
+                      className="min-h-[44px] px-4 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+                    >
+                      <Feather className="w-4 h-4" />
+                      <span>Buat Postingan</span>
                     </button>
                   </div>
-                )}
-              </div>
-            )}
-          </div>
-        ) : portalTab === 'inbox' ? (
-          <NotomediaInboxView
-            items={notomedia.inboxItems}
-            unreadCount={notomedia.unreadInboxCount}
-            loading={notomedia.loadingInbox}
-            onMarkAllRead={notomedia.markAllInboxRead}
-            onSelectItem={(item) => void handleSelectInboxItem(item)}
-          />
-        ) : activeProfileData ? (
-          <SocialProfileView
-            profile={activeProfileData}
-            posts={activeProfilePosts}
-            isOwnProfile={Boolean(isViewingOwnProfile)}
-            currentUserId={user?.id}
-            loading={loadingMemberProfile}
-            isAuthorAdmin={notomedia.isAuthorAdmin}
-            onUpdateProfile={handleUpdateProfileWithToast}
-            onToggleLike={handleToggleLike}
-            onOpenComments={(target) => setActiveCommentPostId(target.id)}
-            onDeletePost={handleDeletePostWithToast}
-            onSaveToNotes={handleSaveToNotes}
-            onSelectAuthor={handleSelectAuthor}
-            onSelectTag={handleTagFilterClick}
-          />
-        ) : (
-          <div className="bg-[#FFFDF9] border border-[#E0D7CB] rounded-[2px] p-10 text-center text-sm text-[#7B6F63]">
-            {notomedia.initializingProfile || loadingMemberProfile
-              ? 'Menyiapkan profil Notomedia...'
-              : 'Profil belum tersedia.'}
-          </div>
-        )}
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {notomedia.posts.map((post) => (
+                    <PostCard
+                      key={post.id}
+                      post={post}
+                      currentUserId={user?.id}
+                      isHighlighted={highlightedPostId === post.id}
+                      isDark={isDark}
+                      onToggleLike={notomedia.toggleLike}
+                      onOpenComments={(target) => setActiveCommentPostId(target.id)}
+                      onDeletePost={handleDeletePostWithToast}
+                      onSaveToNotes={handleSaveToNotes}
+                      onSelectAuthor={handleSelectAuthor}
+                      onSelectTag={handleTagFilterClick}
+                    />
+                  ))}
+
+                  {notomedia.hasMore && (
+                    <div className="pt-2 flex justify-center">
+                      <button
+                        type="button"
+                        onClick={() => void notomedia.loadMore()}
+                        disabled={notomedia.loadingMore}
+                        className={`min-h-[44px] px-6 py-2.5 rounded-[2px] border text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                          isDark
+                            ? 'border-[#262626] bg-[#121212] text-[#F5F5F5] hover:border-[#C85A32]'
+                            : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] hover:border-[#C85A32]'
+                        }`}
+                      >
+                        {notomedia.loadingMore ? 'Memuat postingan...' : 'Muat lebih banyak'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : portalTab === 'inbox' ? (
+            <NotomediaInboxView
+              items={notomedia.inboxItems}
+              unreadCount={notomedia.unreadInboxCount}
+              loading={notomedia.loadingInbox}
+              isDark={isDark}
+              onMarkAllRead={notomedia.markAllInboxRead}
+              onSelectItem={(item) => void handleSelectInboxItem(item)}
+            />
+          ) : activeProfileData ? (
+            <SocialProfileView
+              profile={activeProfileData}
+              posts={activeProfilePosts}
+              isOwnProfile={Boolean(isViewingOwnProfile)}
+              currentUserId={user?.id}
+              loading={loadingMemberProfile}
+              refreshing={Boolean(isViewingOwnProfile && notomedia.refreshingProfile)}
+              subView={profileSubView}
+              onChangeSubView={setProfileSubView}
+              isDark={isDark}
+              onToggleTheme={handleToggleNotomediaTheme}
+              isAuthorAdmin={notomedia.isAuthorAdmin}
+              onUpdateProfile={handleUpdateProfileWithToast}
+              onToggleLike={handleToggleLike}
+              onOpenComments={(target) => setActiveCommentPostId(target.id)}
+              onDeletePost={handleDeletePostWithToast}
+              onSaveToNotes={handleSaveToNotes}
+              onSelectAuthor={handleSelectAuthor}
+              onSelectTag={handleTagFilterClick}
+            />
+          ) : (
+            <div
+              className={`border rounded-[2px] p-10 text-center text-sm ${
+                isDark
+                  ? 'bg-[#121212] border-[#262626] text-[#A8A8A8]'
+                  : 'bg-[#FFFDF9] border-[#E0D7CB] text-[#7B6F63]'
+              }`}
+            >
+              {notomedia.initializingProfile || loadingMemberProfile
+                ? 'Menyiapkan profil Notomedia...'
+                : 'Profil belum tersedia.'}
+            </div>
+          )}
         </main>
       </div>
 
@@ -672,7 +808,13 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
       {/* Persistent Bottom Navigation (All Viewports: Mobile, Tablet & Desktop): 3 Tabs (Feed | Inbox | Profil Saya) */}
       <div className="fixed bottom-0 left-0 right-0 z-40 pointer-events-none">
-        <div className="pointer-events-auto max-w-[680px] w-full mx-auto bg-[#FAF7F2]/95 backdrop-blur-xl border-t md:border-x border-[#D9CEBF] safe-area-pb select-none shadow-[0_-4px_16px_rgba(43,36,30,0.04)]">
+        <div
+          className={`pointer-events-auto max-w-[680px] w-full mx-auto backdrop-blur-xl border-t md:border-x safe-area-pb select-none transition-colors duration-200 ${
+            isDark
+              ? 'bg-[#121212]/95 border-[#262626] shadow-[0_-4px_16px_rgba(0,0,0,0.45)]'
+              : 'bg-[#FAF7F2]/95 border-[#D9CEBF] shadow-[0_-4px_16px_rgba(43,36,30,0.04)]'
+          }`}
+        >
           <nav
             aria-label="Navigasi Portal Notomedia"
             className="grid grid-cols-3 items-center h-16 px-2"
@@ -682,7 +824,11 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               onClick={handleFeedTabClick}
               title={portalTab === 'feed' ? 'Klik untuk menyegarkan Feed' : 'Buka Feed'}
               className={`flex flex-col items-center justify-center min-h-[48px] py-1 transition-all cursor-pointer ${
-                portalTab === 'feed' ? 'text-[#C85A32] font-bold' : 'text-[#594E44] hover:text-[#2B241E] font-semibold'
+                portalTab === 'feed'
+                  ? 'text-[#C85A32] font-bold'
+                  : isDark
+                  ? 'text-[#A8A8A8] hover:text-[#F5F5F5] font-semibold'
+                  : 'text-[#594E44] hover:text-[#2B241E] font-semibold'
               }`}
             >
               {portalTab === 'feed' && notomedia.loadingPosts ? (
@@ -698,7 +844,11 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               onClick={handleInboxTabClick}
               title={portalTab === 'inbox' ? 'Klik untuk menyegarkan Inbox' : 'Buka Inbox'}
               className={`relative flex flex-col items-center justify-center min-h-[48px] py-1 transition-all cursor-pointer ${
-                portalTab === 'inbox' ? 'text-[#C85A32] font-bold' : 'text-[#594E44] hover:text-[#2B241E] font-semibold'
+                portalTab === 'inbox'
+                  ? 'text-[#C85A32] font-bold'
+                  : isDark
+                  ? 'text-[#A8A8A8] hover:text-[#F5F5F5] font-semibold'
+                  : 'text-[#594E44] hover:text-[#2B241E] font-semibold'
               }`}
             >
               <div className="relative">
@@ -708,7 +858,11 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                   <Inbox className="w-5 h-5" />
                 )}
                 {unreadCount > 0 && (
-                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-[2px] bg-[#C85A32] text-white text-[9px] font-mono font-bold tabular-nums flex items-center justify-center leading-none border border-[#FAF7F2]">
+                  <span
+                    className={`absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-[2px] bg-[#C85A32] text-white text-[9px] font-bold tabular-nums flex items-center justify-center leading-none border ${
+                      isDark ? 'border-[#121212]' : 'border-[#FAF7F2]'
+                    }`}
+                  >
                     {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
                 )}
@@ -719,11 +873,24 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
             <button
               type="button"
               onClick={handleProfileTabClick}
+              title={
+                portalTab === 'profile' && !viewedProfile && profileSubView === 'overview'
+                  ? 'Klik untuk menyegarkan Profil'
+                  : 'Buka Profil Saya'
+              }
               className={`flex flex-col items-center justify-center min-h-[48px] py-1 transition-all cursor-pointer ${
-                portalTab === 'profile' ? 'text-[#C85A32] font-bold' : 'text-[#594E44] hover:text-[#2B241E] font-semibold'
+                portalTab === 'profile'
+                  ? 'text-[#C85A32] font-bold'
+                  : isDark
+                  ? 'text-[#A8A8A8] hover:text-[#F5F5F5] font-semibold'
+                  : 'text-[#594E44] hover:text-[#2B241E] font-semibold'
               }`}
             >
-              <UserIcon className="w-5 h-5" />
+              {portalTab === 'profile' && !viewedProfile && notomedia.refreshingProfile ? (
+                <RefreshCw className="w-5 h-5 animate-spin" />
+              ) : (
+                <UserIcon className="w-5 h-5" />
+              )}
               <span className="text-[11px] mt-1">Profil Saya</span>
             </button>
           </nav>
@@ -735,6 +902,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         post={activeCommentPost}
         isOpen={Boolean(activeCommentPost)}
         currentUserId={user?.id}
+        isDark={isDark}
         onClose={() => setActiveCommentPostId(null)}
         onAddComment={handleAddComment}
         onDeleteComment={handleDeleteComment}
@@ -744,6 +912,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
       {/* Post Composer Modal */}
       <PostComposerModal
         isOpen={composerOpen}
+        isDark={isDark}
         onClose={() => setComposerOpen(false)}
         onCreatePost={handleCreatePostWithToast}
       />
@@ -760,9 +929,15 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
           }}
           className={`fixed top-20 right-4 sm:right-6 z-50 max-w-[calc(100vw-2rem)] sm:max-w-sm px-4 py-3 rounded-[2px] border shadow-lg flex items-start gap-2.5 text-sm font-medium animate-in fade-in duration-150 ${
             toast.type === 'error'
-              ? 'bg-rose-50 border-rose-300 text-rose-800'
+              ? isDark
+                ? 'bg-rose-950 border-rose-800 text-rose-200'
+                : 'bg-rose-50 border-rose-300 text-rose-800'
               : toast.type === 'inbox'
-              ? 'bg-[#FFFDF9] border-[#C85A32] text-[#2B241E] cursor-pointer hover:bg-[#FAF7F2]'
+              ? isDark
+                ? 'bg-[#121212] border-[#C85A32] text-[#F5F5F5] cursor-pointer hover:bg-[#1A1A1A]'
+                : 'bg-[#FFFDF9] border-[#C85A32] text-[#2B241E] cursor-pointer hover:bg-[#FAF7F2]'
+              : isDark
+              ? 'bg-[#121212] border-[#5B7A58] text-[#F5F5F5]'
               : 'bg-[#FFFDF9] border-[#5B7A58] text-[#2B241E]'
           }`}
         >
@@ -771,13 +946,13 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
           ) : toast.type === 'inbox' ? (
             <Bell className="w-4 h-4 text-[#C85A32] shrink-0 mt-0.5" />
           ) : (
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
           )}
 
           <div className="min-w-0 flex-1">
             <p className="leading-snug">{toast.message}</p>
             {toast.subtitle && (
-              <p className="text-xs font-mono text-[#C85A32] mt-0.5">{toast.subtitle}</p>
+              <p className="text-xs font-medium text-[#C85A32] mt-0.5">{toast.subtitle}</p>
             )}
           </div>
 
@@ -788,7 +963,11 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               setToast(null);
             }}
             aria-label="Tutup notifikasi"
-            className="p-0.5 -mr-1 text-[#8F8275] hover:text-[#2B241E] cursor-pointer shrink-0"
+            className={`p-0.5 -mr-1 cursor-pointer shrink-0 ${
+              isDark
+                ? 'text-[#A8A8A8] hover:text-[#F5F5F5]'
+                : 'text-[#8F8275] hover:text-[#2B241E]'
+            }`}
           >
             <X className="w-3.5 h-3.5" />
           </button>

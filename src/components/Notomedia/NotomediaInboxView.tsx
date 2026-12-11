@@ -23,6 +23,7 @@ interface NotomediaInboxViewProps {
   items: NotomediaInboxItem[];
   unreadCount: number;
   loading?: boolean;
+  isDark?: boolean;
   onMarkAllRead: () => void;
   onSelectItem: (item: NotomediaInboxItem) => void;
 }
@@ -33,6 +34,7 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
   items,
   unreadCount,
   loading = false,
+  isDark = false,
   onMarkAllRead,
   onSelectItem,
 }) => {
@@ -56,31 +58,51 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
     switch (item.kind) {
       case 'social_like':
         return (
-          <div className="w-9 h-9 rounded-[2px] border border-[#E0D7CB] bg-[#C85A32]/10 text-[#C85A32] flex items-center justify-center shrink-0">
+          <div
+            className={`w-9 h-9 rounded-[2px] border bg-[#C85A32]/12 text-[#C85A32] flex items-center justify-center shrink-0 ${
+              isDark ? 'border-[#262626]' : 'border-[#E0D7CB]'
+            }`}
+          >
             <Heart className="w-4 h-4 fill-[#C85A32]" />
           </div>
         );
       case 'social_reply':
         return (
-          <div className="w-9 h-9 rounded-[2px] border border-[#E0D7CB] bg-[#C85A32]/10 text-[#C85A32] flex items-center justify-center shrink-0">
+          <div
+            className={`w-9 h-9 rounded-[2px] border bg-[#C85A32]/12 text-[#C85A32] flex items-center justify-center shrink-0 ${
+              isDark ? 'border-[#262626]' : 'border-[#E0D7CB]'
+            }`}
+          >
             <CornerDownRight className="w-4 h-4" />
           </div>
         );
       case 'social_comment':
         return (
-          <div className="w-9 h-9 rounded-[2px] border border-[#E0D7CB] bg-[#FAF7F2] text-[#2B241E] flex items-center justify-center shrink-0">
+          <div
+            className={`w-9 h-9 rounded-[2px] border flex items-center justify-center shrink-0 ${
+              isDark
+                ? 'border-[#262626] bg-[#000000] text-[#F5F5F5]'
+                : 'border-[#E0D7CB] bg-[#FAF7F2] text-[#2B241E]'
+            }`}
+          >
             <MessageSquare className="w-4 h-4 text-[#C85A32]" />
           </div>
         );
       case 'log_post_created':
         return (
-          <div className="w-9 h-9 rounded-[2px] border border-[#5B7A58]/35 bg-[#5B7A58]/10 text-[#5B7A58] flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-[2px] border border-[#5B7A58]/40 bg-[#5B7A58]/15 text-[#5B7A58] flex items-center justify-center shrink-0">
             <Upload className="w-4 h-4" />
           </div>
         );
       case 'log_post_deleted':
         return (
-          <div className="w-9 h-9 rounded-[2px] border border-rose-200 bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+          <div
+            className={`w-9 h-9 rounded-[2px] border flex items-center justify-center shrink-0 ${
+              isDark
+                ? 'border-rose-900/50 bg-rose-950/40 text-rose-400'
+                : 'border-rose-200 bg-rose-50 text-rose-600'
+            }`}
+          >
             <Trash2 className="w-4 h-4" />
           </div>
         );
@@ -107,13 +129,23 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
   };
 
   return (
-    <div className="space-y-4 pb-28">
+    <div className="font-sans space-y-4 pb-28">
       {/* Clean Header & Filter Strip */}
-      <section className="bg-[#FFFDF9] border border-[#E0D7CB] rounded-[2px] p-3.5 sm:p-4 space-y-3">
-        <h1 className="text-base sm:text-lg font-bold text-[#2B241E]">Inbox</h1>
+      <section
+        className={`border rounded-[2px] p-3.5 sm:p-4 space-y-3 ${
+          isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#E0D7CB]'
+        }`}
+      >
+        <h1 className={`text-base sm:text-lg font-bold ${isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'}`}>
+          Inbox
+        </h1>
 
         {/* Filter Bar: Semua / Aktivitas / Log Pribadi + Divider + Icon-Only Tandai Semua Dibaca */}
-        <div className="flex items-stretch p-1 rounded-[2px] border border-[#D9CEBF] bg-[#FAF7F2]">
+        <div
+          className={`flex items-stretch p-1 rounded-[2px] border ${
+            isDark ? 'border-[#262626] bg-[#000000]' : 'border-[#D9CEBF] bg-[#FAF7F2]'
+          }`}
+        >
           <div className="flex-1 grid grid-cols-3 gap-1 min-w-0">
             {(
               [
@@ -130,18 +162,25 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
                   onClick={() => setFilter(tab.id)}
                   className={`min-h-[36px] px-2 rounded-[2px] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#FFFDF9] text-[#C85A32] border border-[#C85A32]/40'
+                      ? isDark
+                        ? 'bg-[#121212] text-[#C85A32] border border-[#C85A32]/50'
+                        : 'bg-[#FFFDF9] text-[#C85A32] border border-[#C85A32]/40'
+                      : isDark
+                      ? 'text-[#A8A8A8] hover:text-[#F5F5F5] border border-transparent'
                       : 'text-[#6F645A] hover:text-[#2B241E] border border-transparent'
                   }`}
                 >
                   <span className="truncate">{tab.label}</span>
-                  <span className="font-mono text-[11px] opacity-80 tabular-nums">{tab.count}</span>
+                  <span className="text-[11px] opacity-80 tabular-nums">{tab.count}</span>
                 </button>
               );
             })}
           </div>
 
-          <div className="mx-1 w-px bg-[#D9CEBF] self-stretch shrink-0" aria-hidden="true" />
+          <div
+            className={`mx-1 w-px self-stretch shrink-0 ${isDark ? 'bg-[#262626]' : 'bg-[#D9CEBF]'}`}
+            aria-hidden="true"
+          />
 
           <button
             type="button"
@@ -151,7 +190,11 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
             title={unreadCount > 0 ? 'Tandai semua dibaca' : 'Semua sudah dibaca'}
             className={`min-h-[36px] min-w-[38px] px-2.5 rounded-[2px] flex items-center justify-center transition-colors shrink-0 ${
               unreadCount > 0
-                ? 'text-[#5B7A58] hover:bg-[#FFFDF9] hover:text-[#3D5A3A] cursor-pointer'
+                ? isDark
+                  ? 'text-[#5B7A58] hover:bg-[#121212] hover:text-[#7FA57B] cursor-pointer'
+                  : 'text-[#5B7A58] hover:bg-[#FFFDF9] hover:text-[#3D5A3A] cursor-pointer'
+                : isDark
+                ? 'text-[#555555] cursor-default'
                 : 'text-[#B5AAA0] cursor-default'
             }`}
           >
@@ -162,7 +205,11 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
 
       {/* Subtle Sync Indicator when Refreshing via Inbox Nav Tab */}
       {loading && (
-        <div className="flex items-center justify-center gap-2 py-1 text-xs font-mono text-[#7B6F63]">
+        <div
+          className={`flex items-center justify-center gap-2 py-1 text-xs ${
+            isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'
+          }`}
+        >
           <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#C85A32]" />
           <span>Menyegarkan Inbox...</span>
         </div>
@@ -170,10 +217,16 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
 
       {/* Notification List */}
       {filteredItems.length === 0 ? (
-        <div className="bg-[#FFFDF9] border border-[#E0D7CB] rounded-[2px] p-10 text-center space-y-2">
+        <div
+          className={`border rounded-[2px] p-10 text-center space-y-2 ${
+            isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#E0D7CB]'
+          }`}
+        >
           <Inbox className="w-10 h-10 mx-auto text-[#C85A32]/50" />
-          <p className="text-base font-bold text-[#2B241E]">Belum ada pemberitahuan</p>
-          <p className="text-sm text-[#7B6F63] max-w-md mx-auto">
+          <p className={`text-base font-bold ${isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'}`}>
+            Belum ada pemberitahuan
+          </p>
+          <p className={`text-sm max-w-md mx-auto ${isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'}`}>
             {filter === 'activity'
               ? 'Komentar, balasan, dan apresiasi dari anggota lain akan muncul di sini.'
               : filter === 'personal_log'
@@ -186,6 +239,7 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
           {filteredItems.map((item) => {
             const isSocial = item.category === 'activity';
             const actor = item.actorProfile;
+            const actorUsername = actor?.username || 'anggota';
 
             return (
               <div
@@ -201,24 +255,33 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
                 }}
                 className={`w-full text-left p-3.5 sm:p-4 rounded-[2px] border transition-colors cursor-pointer flex items-start gap-3 ${
                   item.isRead
-                    ? 'border-[#E0D7CB] bg-[#FFFDF9] hover:bg-[#FAF7F2]'
+                    ? isDark
+                      ? 'border-[#262626] bg-[#121212] hover:bg-[#1A1A1A]'
+                      : 'border-[#E0D7CB] bg-[#FFFDF9] hover:bg-[#FAF7F2]'
+                    : isDark
+                    ? 'border-[#C85A32]/50 bg-[#C85A32]/12 hover:bg-[#C85A32]/18'
                     : 'border-[#C85A32]/45 bg-[#C85A32]/8 hover:bg-[#C85A32]/12'
                 }`}
               >
                 {/* Avatar or Action Icon */}
                 {isSocial && actor ? (
                   <div className="relative shrink-0">
-                    <div className="w-9 h-9 rounded-[2px] overflow-hidden border border-[#D9CEBF] bg-[#C85A32] text-white flex items-center justify-center font-bold text-xs">
+                    <div
+                      className={`w-9 h-9 rounded-[2px] overflow-hidden border bg-[#C85A32] text-white flex items-center justify-center font-bold text-xs ${
+                        isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'
+                      }`}
+                    >
                       {isSafeImageUrl(actor.avatarUrl) ? (
                         <img
                           src={actor.avatarUrl}
-                          alt={actor.displayName}
+                          alt={`@${actorUsername}`}
+                          referrerPolicy="no-referrer"
                           className="w-full h-full object-cover"
                           loading="lazy"
                           decoding="async"
                         />
                       ) : (
-                        (actor.displayName || actor.username || 'N').charAt(0).toUpperCase()
+                        actorUsername.charAt(0).toUpperCase()
                       )}
                     </div>
                   </div>
@@ -226,7 +289,7 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
                   renderItemBadgeIcon(item)
                 )}
 
-                {/* Content */}
+                {/* Content (@username only, DM Sans) */}
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm">
                     {!item.isRead && (
@@ -238,41 +301,65 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
 
                     {isSocial && actor ? (
                       <>
-                        <span className="font-bold text-[#2B241E] truncate max-w-[180px]">
-                          {actor.displayName}
+                        <span
+                          className={`font-bold truncate max-w-[180px] ${
+                            isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                          }`}
+                        >
+                          @{actorUsername}
                         </span>
-                        <span className="text-[#594E44]">{renderActionPhrase(item)}</span>
+                        <span className={isDark ? 'text-[#A8A8A8]' : 'text-[#594E44]'}>
+                          {renderActionPhrase(item)}
+                        </span>
                       </>
                     ) : (
-                      <span className="font-semibold text-[#2B241E]">
+                      <span
+                        className={`font-semibold ${
+                          isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                        }`}
+                      >
                         {renderActionPhrase(item)}
                       </span>
                     )}
 
-                    <span className="text-[#8F8275]">·</span>
+                    <span className={isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'}>·</span>
                     <time
                       dateTime={item.createdAt}
-                      className="font-mono text-xs text-[#8F8275] tabular-nums"
+                      className={`text-xs tabular-nums ${
+                        isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'
+                      }`}
                     >
                       {formatRelativeTimeId(item.createdAt)}
                     </time>
                   </div>
 
                   {item.previewText && (
-                    <p className="text-sm text-[#2B241E] line-clamp-2 break-words">
+                    <p
+                      className={`text-sm line-clamp-2 break-words ${
+                        isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                      }`}
+                    >
                       {item.previewText}
                     </p>
                   )}
 
                   {item.targetSnippet && (
-                    <p className="text-xs text-[#7B6F63] font-mono truncate">
+                    <p
+                      className={`text-xs truncate ${
+                        isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'
+                      }`}
+                    >
                       Pada: “{item.targetSnippet}”
                     </p>
                   )}
                 </div>
 
                 {item.postId && item.kind !== 'log_post_deleted' && (
-                  <ChevronRight className="w-4 h-4 text-[#8F8275] shrink-0 mt-1" />
+                  <ChevronRight
+                    className={`w-4 h-4 shrink-0 mt-1 ${
+                      isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'
+                    }`}
+                  />
                 )}
               </div>
             );

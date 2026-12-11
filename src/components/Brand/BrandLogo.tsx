@@ -13,6 +13,7 @@ interface BrandLogoProps {
   animatePulse?: boolean;
   brandName?: string;
   subtitleText?: string;
+  darkMode?: boolean;
 }
 
 export const BrandLogo: React.FC<BrandLogoProps> = ({
@@ -23,6 +24,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   animatePulse = false,
   brandName = 'Notomee',
   subtitleText = 'Ruang Pribadi',
+  darkMode,
 }) => {
   // Dimensions and styling based on size variant
   const emblemSizes = {
@@ -77,7 +79,13 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
           style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
         >
           <span
-            className={`${titleSizes[size]} font-bold tracking-tight text-[#2B241E] dark:text-[#EFE9E2] group-hover:text-[#C85A32] transition-colors leading-none select-none pointer-events-none`}
+            className={`${titleSizes[size]} font-bold tracking-tight ${
+              darkMode === true
+                ? 'text-[#F5F5F5]'
+                : darkMode === false
+                ? 'text-[#2B241E]'
+                : 'text-[#2B241E] dark:text-[#EFE9E2]'
+            } group-hover:text-[#C85A32] transition-colors leading-none select-none pointer-events-none`}
             style={{
               userSelect: 'none',
               WebkitUserSelect: 'none',
