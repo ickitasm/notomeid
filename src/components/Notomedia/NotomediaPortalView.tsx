@@ -437,25 +437,24 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   const unreadCount = notomedia.unreadInboxCount;
 
   return (
-    <div className="min-h-screen w-full bg-[#FAF7F2] md:bg-[#F4EFE6] text-[#2B241E]">
-      {/* Centered Single-Column Vertical Frame (max-w-[520px]) with Full-Height Straight Borders */}
-      <div className="max-w-[520px] w-full mx-auto min-h-screen flex flex-col bg-[#FAF7F2] md:border-x md:border-[#D9CEBF]">
-        {/* Minimalist Top Bar (All Viewports) — Top-Left [N] Notomedia Logo Only */}
-        <header className="sticky top-0 z-30 h-16 border-b border-[#D9CEBF] bg-[#FAF7F2]/95 backdrop-blur-md">
-          <div className="px-4 h-full flex items-center justify-start">
-            <button
-              type="button"
-              onClick={onReturnToNotomee}
-              title="Klik untuk kembali ke Notomee"
-              aria-label="Kembali ke Notomee"
-              className="flex items-center text-left group cursor-pointer active:scale-95 transition-transform shrink-0"
-            >
-              <BrandLogo size="sm" brandName="Notomedia" />
-            </button>
-          </div>
-        </header>
+    <div className="min-h-screen w-full flex flex-col bg-[#FAF7F2] text-[#2B241E]">
+      {/* Full-Width Sticky Header — Logo Stays Pinned at Top-Left */}
+      <header className="sticky top-0 z-30 w-full h-16 border-b border-[#D9CEBF] bg-[#FAF7F2]/95 backdrop-blur-md shrink-0">
+        <div className="w-full px-4 sm:px-6 h-full flex items-center justify-start">
+          <button
+            type="button"
+            onClick={onReturnToNotomee}
+            title="Klik untuk kembali ke Notomee"
+            aria-label="Kembali ke Notomee"
+            className="flex items-center text-left group cursor-pointer active:scale-95 transition-transform shrink-0"
+          >
+            <BrandLogo size="sm" brandName="Notomedia" />
+          </button>
+        </div>
+      </header>
 
-        {/* Main Content Container inside Centered Column */}
+      {/* Centered Vertical Column (max-w-[560px]) From Below Header to Bottom of Screen */}
+      <div className="flex-1 flex flex-col max-w-[560px] w-full mx-auto bg-[#FAF7F2] md:border-x md:border-[#D9CEBF]">
         <main className="flex-1 w-full px-4 py-4 sm:py-5 pb-28">
         {portalTab === 'feed' ? (
           <div className="space-y-4">
@@ -657,9 +656,9 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         </main>
       </div>
 
-      {/* Floating Create Post Button (+) aligned inside right side of 520px column at bottom-20 on all viewports */}
+      {/* Floating Create Post Button (+) aligned inside right side of 560px column at bottom-20 on all viewports */}
       <div className="fixed bottom-20 left-0 right-0 z-30 pointer-events-none">
-        <div className="max-w-[520px] w-full mx-auto px-4 flex justify-end">
+        <div className="max-w-[560px] w-full mx-auto px-4 flex justify-end">
           <button
             type="button"
             onClick={() => setComposerOpen(true)}
@@ -674,7 +673,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
       {/* Persistent Bottom Navigation (All Viewports: Mobile, Tablet & Desktop): 3 Tabs (Feed | Inbox | Profil Saya) */}
       <div className="fixed bottom-0 left-0 right-0 z-40 pointer-events-none">
-        <div className="pointer-events-auto max-w-[520px] w-full mx-auto bg-[#FAF7F2]/95 backdrop-blur-xl border-t md:border-x border-[#D9CEBF] safe-area-pb select-none shadow-[0_-4px_16px_rgba(43,36,30,0.04)]">
+        <div className="pointer-events-auto max-w-[560px] w-full mx-auto bg-[#FAF7F2]/95 backdrop-blur-xl border-t md:border-x border-[#D9CEBF] safe-area-pb select-none shadow-[0_-4px_16px_rgba(43,36,30,0.04)]">
           <nav
             aria-label="Navigasi Portal Notomedia"
             className="grid grid-cols-3 items-center h-16 px-2"
