@@ -172,7 +172,7 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
     const composedContent = composeNotomediaContent({
       postType,
       body: noteHtml,
-      moreText,
+      moreText: postType === 'photo' ? moreText : '',
       poll: resolvedPoll,
       noteBackground,
     });
@@ -204,7 +204,7 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
       {/* Dedicated Top Bar: Back Button + Clean "Buat Media" Title */}
       <div
         className={`border-b px-4 sm:px-5 py-3 flex items-center gap-3 ${
-          isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#D9CEBF]'
+          isDark ? 'bg-[#000000] border-[#262626]' : 'bg-[#FAF7F2] border-[#D9CEBF]'
         }`}
       >
         <button
@@ -478,39 +478,37 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
           </>
         )}
 
-        {/* MORE Input (Consistent Across Both Media & Note Modes) */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-xs">
-            <label htmlFor="notomedia-post-more" className={labelClass}>
-              MORE
-            </label>
-            <span className={`tabular-nums ${isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'}`}>
-              {moreText.length}/{MAX_MORE_CHARS}
-            </span>
+        {/* MORE Input (Media Mode Only — Hidden in Note Mode) */}
+        {postType === 'photo' && (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <label htmlFor="notomedia-post-more" className={labelClass}>
+                MORE
+              </label>
+              <span className={`tabular-nums ${isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'}`}>
+                {moreText.length}/{MAX_MORE_CHARS}
+              </span>
+            </div>
+            <textarea
+              id="notomedia-post-more"
+              value={moreText}
+              onChange={(e) => setMoreText(e.target.value.slice(0, MAX_MORE_CHARS))}
+              maxLength={MAX_MORE_CHARS}
+              rows={3}
+              placeholder="Ceritakan konteks singkat di balik foto ini (opsional)..."
+              className={`w-full px-3.5 py-3 rounded-[2px] border text-[15px] leading-relaxed focus:outline-hidden focus:border-[#C85A32] resize-y ${
+                isDark
+                  ? 'border-[#262626] bg-[#0A0A0A] text-[#F5F5F5] placeholder-[#A8A8A8]'
+                  : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] placeholder-[#8F8275]'
+              }`}
+            />
           </div>
-          <textarea
-            id="notomedia-post-more"
-            value={moreText}
-            onChange={(e) => setMoreText(e.target.value.slice(0, MAX_MORE_CHARS))}
-            maxLength={MAX_MORE_CHARS}
-            rows={postType === 'photo' ? 3 : 2}
-            placeholder={
-              postType === 'photo'
-                ? 'Ceritakan konteks singkat di balik foto ini (opsional)...'
-                : 'Tambahkan keterangan atau catatan tambahan (opsional)...'
-            }
-            className={`w-full px-3.5 py-3 rounded-[2px] border text-[15px] leading-relaxed focus:outline-hidden focus:border-[#C85A32] resize-y ${
-              isDark
-                ? 'border-[#262626] bg-[#000000] text-[#F5F5F5] placeholder-[#A8A8A8]'
-                : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] placeholder-[#8F8275]'
-            }`}
-          />
-        </div>
+        )}
 
         {/* Optional Poll Toggle & Builder (Both Media & Note) */}
         <div
           className={`rounded-[2px] border overflow-hidden ${
-            isDark ? 'border-[#262626] bg-[#121212]' : 'border-[#D9CEBF] bg-[#FFFDF9]'
+            isDark ? 'border-[#262626] bg-[#000000]' : 'border-[#D9CEBF] bg-[#FAF7F2]'
           }`}
         >
           <div className="px-4 py-3 flex items-center justify-between gap-3">

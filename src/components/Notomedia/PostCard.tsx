@@ -12,6 +12,7 @@ import {
   Check,
   Image as ImageIcon,
   BarChart2,
+  Settings,
 } from 'lucide-react';
 import { SocialNoteTag, SocialPost } from '../../types';
 import { formatRelativeTimeId } from '../../hooks/useNotomedia';
@@ -37,6 +38,8 @@ interface PostCardProps {
   onSaveToNotes: (post: SocialPost) => void;
   onSelectAuthor: (userId: string) => void;
   onSelectTag?: (tag: SocialNoteTag) => void;
+  showModerationAction?: boolean;
+  onModeratePost?: (post: SocialPost) => void;
 }
 
 export const PostCard: React.FC<PostCardProps> = ({
@@ -52,12 +55,15 @@ export const PostCard: React.FC<PostCardProps> = ({
   onSaveToNotes,
   onSelectAuthor,
   onSelectTag,
+  showModerationAction = false,
+  onModeratePost,
 }) => {
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [savedJustNow, setSavedJustNow] = useState(false);
   const [imageBroken, setImageBroken] = useState(false);
 
   const isOwner = Boolean(currentUserId && post.userId === currentUserId);
+  const canModerate = Boolean(showModerationAction && onModeratePost && !isOwner);
   const hasSafePhoto = post.postType === 'photo' && isSafeImageUrl(post.imageUrl) && !imageBroken;
 
   const handleSaveClick = () => {
@@ -90,7 +96,7 @@ export const PostCard: React.FC<PostCardProps> = ({
     <article
       id={`notomedia-post-${post.id}`}
       className={`font-sans transition-all duration-300 ${
-        isDark ? 'bg-[#121212]' : 'bg-[#FFFDF9]'
+        isDark ? 'bg-[#000000]' : 'bg-[#FAF7F2]'
       } ${
         flush
           ? isHighlighted
@@ -222,15 +228,15 @@ export const PostCard: React.FC<PostCardProps> = ({
         </div>
       )}
 
-      {/* Editorial Body Copy + Optional MORE Note (Background applies ONLY here for colored Notes) */}
+      {/* Editorial Body Copy + Optional MORE Note (1:1 minimum square for colored Notes, vertically centered) */}
       {hasBodyOrMore && (
         <div
-          className={`px-4 sm:px-5 space-y-2.5 ${
+          className={`space-y-2.5 ${
             noteBgOption
-              ? `${noteBgOption.bgClass} py-4 border-t ${
+              ? `${noteBgOption.bgClass} aspect-square w-full flex flex-col justify-center px-6 sm:px-10 py-8 border-t ${
                   isDark ? 'border-[#262626]' : 'border-[#EAE2D8]'
                 }`
-              : 'py-3.5'
+              : 'px-4 sm:px-5 py-3.5'
           }`}
         >
           {bodyContent &&
@@ -375,9 +381,9 @@ export const PostCard: React.FC<PostCardProps> = ({
         </div>
       )}
 
-      {/* 3 Equal Horizontal Action Buttons (Icon + Pure Tabular Number / Icon Only Bookmark) */}
+      {/* Action Buttons: 3 Columns (or 4 Columns with Admin Moderation Gear on Other Members' Posts) */}
       <div
-        className={`grid grid-cols-3 divide-x border-t ${
+        className={`grid ${canModerate ? 'grid-cols-4' : 'grid-cols-3'} divide-x border-t ${
           isDark ? 'divide-[#262626] border-[#262626]' : 'divide-[#EAE2D8] border-[#EAE2D8]'
         }`}
       >
@@ -391,8 +397,8 @@ export const PostCard: React.FC<PostCardProps> = ({
             post.likedByMe
               ? 'text-[#C85A32] bg-[#C85A32]/12 font-semibold'
               : isDark
-              ? 'text-[#A8A8A8] hover:text-[#F5F5F5] hover:bg-[#1A1A1A]'
-              : 'text-[#6F645A] hover:text-[#2B241E] hover:bg-[#FAF7F2]'
+              ? 'text-[#A8A8A8] hover:text-[#F5F5F5] hover:bg-[#121212]'
+              : 'text-[#6F645A] hover:text-[#2B241E] hover:bg-[#F2ECE3]'
           }`}
         >
           <Heart
@@ -408,8 +414,8 @@ export const PostCard: React.FC<PostCardProps> = ({
           title="Komentar"
           className={`min-h-[44px] flex items-center justify-center gap-2 transition-colors cursor-pointer touch-manipulation ${
             isDark
-              ? 'text-[#A8A8A8] hover:text-[#F5F5F5] hover:bg-[#1A1A1A]'
-              : 'text-[#6F645A] hover:text-[#2B241E] hover:bg-[#FAF7F2]'
+              ? 'text-[#A8A8A8] hover:text-[#F5F5F5] hover:bg-[#121212]'
+              : 'text-[#6F645A] hover:text-[#2B241E] hover:bg-[#F2ECE3]'
           }`}
         >
           <MessageSquare className="w-4 h-4 shrink-0" />
@@ -425,8 +431,8 @@ export const PostCard: React.FC<PostCardProps> = ({
             savedJustNow
               ? 'text-[#5B7A58] bg-[#5B7A58]/15'
               : isDark
-              ? 'text-[#A8A8A8] hover:text-[#C85A32] hover:bg-[#1A1A1A]'
-              : 'text-[#6F645A] hover:text-[#C85A32] hover:bg-[#FAF7F2]'
+              ? 'text-[#A8A8A8] hover:text-[#C85A32] hover:bg-[#121212]'
+              : 'text-[#6F645A] hover:text-[#C85A32] hover:bg-[#F2ECE3]'
           }`}
         >
           {savedJustNow ? (
@@ -435,6 +441,22 @@ export const PostCard: React.FC<PostCardProps> = ({
             <Bookmark className="w-4 h-4 shrink-0" />
           )}
         </button>
+
+        {canModerate && (
+          <button
+            type="button"
+            onClick={() => onModeratePost?.(post)}
+            aria-label="Moderasi postingan"
+            title="Moderasi postingan"
+            className={`min-h-[44px] flex items-center justify-center transition-colors cursor-pointer touch-manipulation ${
+              isDark
+                ? 'text-[#A8A8A8] hover:text-[#C85A32] hover:bg-[#121212]'
+                : 'text-[#6F645A] hover:text-[#C85A32] hover:bg-[#F2ECE3]'
+            }`}
+          >
+            <Settings className="w-4 h-4 shrink-0" />
+          </button>
+        )}
       </div>
 
       <ConfirmDeleteModal

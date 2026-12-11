@@ -13,6 +13,9 @@ import {
   NotomediaInboxItem,
   AchievementBadgeId,
   SocialAchievementMetrics,
+  QuotaOverrideRecord,
+  ModeratedPostRecord,
+  AdminNoticeRecord,
 } from '../types';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { AppUser, checkIsAdmin } from './useAuth';
@@ -32,6 +35,7 @@ import {
   MAX_EQUIPPED_BADGES,
   DAILY_UPLOAD_QUOTA,
   QUOTA_WINDOW_MS,
+  clampUploadQuotaLimit,
   parseProfileBioAndBadges,
   composeProfileBioWithBadges,
   getDefaultAchievementMetrics,
@@ -45,8 +49,15 @@ const LOCAL_SOCIAL_PROFILES_KEY = 'notomedia_profiles_v1';
 const LOCAL_SOCIAL_POSTS_KEY = 'notomedia_posts_v1';
 const LOCAL_POLL_VOTES_KEY = 'notomedia_poll_votes_v1';
 const LOCAL_PRIMARY_ADMIN_UID_KEY = 'notomedia_primary_admin_uid_v1';
+const LOCAL_QUOTA_OVERRIDES_KEY = 'notomedia_quota_overrides_v1';
+const LOCAL_MODERATED_POSTS_KEY = 'notomedia_moderated_posts_v1';
+const LOCAL_ADMIN_NOTICES_KEY = 'notomedia_admin_notices_v1';
 const APP_SETTINGS_PRIMARY_ADMIN_KEY = 'notomedia_primary_admin_id';
+const APP_SETTINGS_QUOTA_OVERRIDES_KEY = 'notomedia_quota_overrides';
+const APP_SETTINGS_MODERATED_POSTS_KEY = 'notomedia_moderated_posts';
+const APP_SETTINGS_ADMIN_NOTICES_KEY = 'notomedia_admin_notices';
 const MAX_ACTION_LOGS = 80;
+const MAX_ADMIN_NOTICES = 200;
 
 const REPLY_MARKER_REGEX = /^\[\[reply:([^\]:\s]+):@([^\]]+)\]\]\s*([\s\S]*)$/;
 
@@ -105,16 +116,57 @@ function pruneQuotaEntries(entries: QuotaLogEntry[], nowMs: number): QuotaLogEnt
     .sort((a, b) => a.ts - b.ts);
 }
 
-function computeQuotaSnapshot(entries: QuotaLogEntry[], nowMs: number) {
+function computeQuotaSnapshot(
+  entries: QuotaLogEntry[],
+  nowMs: number,
+  override?: QuotaOverrideRecord | null
+) {
+  const effectiveLimit = override ? clampUploadQuotaLimit(override.limit) : DAILY_UPLOAD_QUOTA;
+  const cycleAnchorMs = override?.cycleStartedAt ? Date.parse(override.cycleStartedAt) : Number.NaN;
+  const hasCycleOverride = Boolean(override && !Number.isNaN(cycleAnchorMs));
+
+  if (hasCycleOverride) {
+    const elapsed = Math.max(0, nowMs - cycleAnchorMs);
+    const completedCycles = Math.floor(elapsed / QUOTA_WINDOW_MS);
+    const currentCycleStartMs = cycleAnchorMs + completedCycles * QUOTA_WINDOW_MS;
+    const nextCycleResetAtMs = currentCycleStartMs + QUOTA_WINDOW_MS;
+
+    const byId = new Map<string, number>();
+    entries.forEach((entry) => {
+      if (!entry || typeof entry.ts !== 'number' || Number.isNaN(entry.ts)) return;
+      if (entry.ts < currentCycleStartMs || entry.ts > nowMs + 60_000) return;
+      const key = entry.id || `ts-${entry.ts}`;
+      const prevTs = byId.get(key);
+      if (prevTs === undefined || entry.ts < prevTs) {
+        byId.set(key, entry.ts);
+      }
+    });
+
+    const cycleEntries = Array.from(byId.entries())
+      .map(([id, ts]) => ({ id, ts }))
+      .sort((a, b) => a.ts - b.ts);
+
+    const rawCount = cycleEntries.length;
+    const quotaUsed = Math.min(effectiveLimit, rawCount);
+    const isQuotaReached = rawCount >= effectiveLimit;
+
+    return {
+      activeEntries: pruneQuotaEntries(entries, nowMs),
+      quotaLimit: effectiveLimit,
+      quotaUsed,
+      isQuotaReached,
+      nextQuotaResetAt: nextCycleResetAtMs,
+    };
+  }
+
   const active = pruneQuotaEntries(entries, nowMs);
   const rawCount = active.length;
-  const quotaUsed = Math.min(DAILY_UPLOAD_QUOTA, rawCount);
-  const isQuotaReached = rawCount >= DAILY_UPLOAD_QUOTA;
+  const quotaUsed = Math.min(effectiveLimit, rawCount);
+  const isQuotaReached = rawCount >= effectiveLimit;
 
   let nextQuotaResetAt: number | null = null;
-  if (rawCount >= DAILY_UPLOAD_QUOTA) {
-    // Sorted ascending: index (rawCount - DAILY_UPLOAD_QUOTA) is the oldest of the newest 10 uploads
-    const blockingEntry = active[rawCount - DAILY_UPLOAD_QUOTA];
+  if (rawCount >= effectiveLimit) {
+    const blockingEntry = active[rawCount - effectiveLimit];
     nextQuotaResetAt = blockingEntry ? blockingEntry.ts + QUOTA_WINDOW_MS : null;
   } else if (rawCount > 0) {
     nextQuotaResetAt = active[0].ts + QUOTA_WINDOW_MS;
@@ -122,6 +174,7 @@ function computeQuotaSnapshot(entries: QuotaLogEntry[], nowMs: number) {
 
   return {
     activeEntries: active,
+    quotaLimit: effectiveLimit,
     quotaUsed,
     isQuotaReached,
     nextQuotaResetAt,
@@ -236,11 +289,26 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
   >({});
   const [loadingAchievementsForUser, setLoadingAchievementsForUser] = useState<string | null>(null);
 
+  const [quotaOverrides, setQuotaOverrides] = useState<Record<string, QuotaOverrideRecord>>(() =>
+    loadLocal<Record<string, QuotaOverrideRecord>>(LOCAL_QUOTA_OVERRIDES_KEY, {})
+  );
+  const [moderatedPostsMap, setModeratedPostsMap] = useState<Record<string, ModeratedPostRecord>>(() =>
+    loadLocal<Record<string, ModeratedPostRecord>>(LOCAL_MODERATED_POSTS_KEY, {})
+  );
+  const [adminNotices, setAdminNotices] = useState<AdminNoticeRecord[]>(() =>
+    loadLocal<AdminNoticeRecord[]>(LOCAL_ADMIN_NOTICES_KEY, [])
+  );
+
   const offsetRef = useRef(0);
   const myProfileRef = useRef<SocialProfile | null>(null);
   myProfileRef.current = myProfile;
   const achievementMetricsRef = useRef<Record<string, SocialAchievementMetrics>>({});
   achievementMetricsRef.current = achievementMetricsByUser;
+  const quotaOverridesRef = useRef<Record<string, QuotaOverrideRecord>>(quotaOverrides);
+  quotaOverridesRef.current = quotaOverrides;
+  const moderatedPostsRef = useRef<Record<string, ModeratedPostRecord>>(moderatedPostsMap);
+  moderatedPostsRef.current = moderatedPostsMap;
+  const cleanedOwnedModeratedIdsRef = useRef<Set<string>>(new Set());
 
   const isCloudReady = Boolean(isSupabaseConfigured && supabase && user && user.provider !== 'guest');
 
@@ -525,7 +593,9 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       if (!user) return;
 
       if (!isCloudReady || !supabase) {
-        const localPosts = loadLocal<SocialPost[]>(LOCAL_SOCIAL_POSTS_KEY, []);
+        const localPosts = loadLocal<SocialPost[]>(LOCAL_SOCIAL_POSTS_KEY, []).filter(
+          (p) => !moderatedPostsRef.current[p.id]
+        );
         const localVotes = loadLocal<Record<string, Record<string, number>>>(LOCAL_POLL_VOTES_KEY, {});
         const hydratedLocal = localPosts.map((post) => {
           const parsed = parseNotomediaContent(post.content, post.postType);
@@ -576,7 +646,8 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         if (queryErr) throw queryErr;
 
         const rows = data || [];
-        const hydrated = await hydratePosts(rows, user.id);
+        const visibleRows = rows.filter((r: any) => !moderatedPostsRef.current[String(r.id)]);
+        const hydrated = await hydratePosts(visibleRows, user.id);
 
         if (reset) {
           setPosts(hydrated);
@@ -584,7 +655,9 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         } else {
           setPosts((prev) => {
             const existingIds = new Set(prev.map((p) => p.id));
-            const uniqueNew = hydrated.filter((p) => !existingIds.has(p.id));
+            const uniqueNew = hydrated.filter(
+              (p) => !existingIds.has(p.id) && !moderatedPostsRef.current[p.id]
+            );
             return [...prev, ...uniqueNew];
           });
           offsetRef.current = start + rows.length;
@@ -682,6 +755,112 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       }
     }
   }, [isCloudReady, user]);
+
+  // Apply parsed app_settings governance values cleanly
+  const applyGovernanceRow = useCallback((key: string, rawValue: unknown) => {
+    if (key === APP_SETTINGS_QUOTA_OVERRIDES_KEY && rawValue && typeof rawValue === 'object') {
+      const normalized: Record<string, QuotaOverrideRecord> = {};
+      Object.entries(rawValue as Record<string, any>).forEach(([uid, rec]) => {
+        if (!rec || typeof rec !== 'object') return;
+        const limitNum = clampUploadQuotaLimit(Number(rec.limit));
+        normalized[uid] = {
+          limit: limitNum,
+          cycleStartedAt:
+            typeof rec.cycleStartedAt === 'string' && rec.cycleStartedAt
+              ? rec.cycleStartedAt
+              : new Date().toISOString(),
+          updatedAt:
+            typeof rec.updatedAt === 'string' && rec.updatedAt
+              ? rec.updatedAt
+              : new Date().toISOString(),
+          updatedBy: typeof rec.updatedBy === 'string' ? rec.updatedBy : undefined,
+        };
+      });
+      quotaOverridesRef.current = normalized;
+      setQuotaOverrides(normalized);
+      saveLocal(LOCAL_QUOTA_OVERRIDES_KEY, normalized);
+      return;
+    }
+
+    if (key === APP_SETTINGS_MODERATED_POSTS_KEY && rawValue && typeof rawValue === 'object') {
+      const normalized: Record<string, ModeratedPostRecord> = {};
+      Object.entries(rawValue as Record<string, any>).forEach(([pid, rec]) => {
+        if (!rec || typeof rec !== 'object') return;
+        normalized[pid] = {
+          postId: String(rec.postId || pid),
+          ownerUserId: String(rec.ownerUserId || ''),
+          reason: String(rec.reason || ''),
+          category: typeof rec.category === 'string' ? rec.category : undefined,
+          moderatedAt: String(rec.moderatedAt || new Date().toISOString()),
+          moderatedBy: String(rec.moderatedBy || ''),
+        };
+      });
+      moderatedPostsRef.current = normalized;
+      setModeratedPostsMap(normalized);
+      saveLocal(LOCAL_MODERATED_POSTS_KEY, normalized);
+      setPosts((prev) => prev.filter((p) => !normalized[p.id]));
+      return;
+    }
+
+    if (key === APP_SETTINGS_ADMIN_NOTICES_KEY && rawValue && typeof rawValue === 'object') {
+      const rawItems = Array.isArray((rawValue as { items?: unknown[] }).items)
+        ? ((rawValue as { items: any[] }).items)
+        : [];
+      const normalized: AdminNoticeRecord[] = rawItems
+        .filter((item) => item && typeof item === 'object' && typeof item.id === 'string')
+        .map((item) => ({
+          id: String(item.id),
+          targetUserId: String(item.targetUserId || ''),
+          kind:
+            item.kind === 'moderation_warning' || item.kind === 'moderation_deleted'
+              ? item.kind
+              : 'admin_quota_updated',
+          createdAt: String(item.createdAt || new Date().toISOString()),
+          category: typeof item.category === 'string' ? item.category : undefined,
+          reason: typeof item.reason === 'string' ? item.reason : undefined,
+          quotaLimit: typeof item.quotaLimit === 'number' ? item.quotaLimit : undefined,
+          postId: typeof item.postId === 'string' ? item.postId : undefined,
+          postType:
+            item.postType === 'photo' || item.postType === 'note' ? item.postType : undefined,
+          targetSnippet: typeof item.targetSnippet === 'string' ? item.targetSnippet : undefined,
+          actorName: typeof item.actorName === 'string' ? item.actorName : undefined,
+        }))
+        .slice(0, MAX_ADMIN_NOTICES);
+      setAdminNotices(normalized);
+      saveLocal(LOCAL_ADMIN_NOTICES_KEY, normalized);
+    }
+  }, []);
+
+  const syncGovernanceSettings = useCallback(async () => {
+    if (!isCloudReady || !supabase) {
+      const localOverrides = loadLocal<Record<string, QuotaOverrideRecord>>(LOCAL_QUOTA_OVERRIDES_KEY, {});
+      const localModerated = loadLocal<Record<string, ModeratedPostRecord>>(LOCAL_MODERATED_POSTS_KEY, {});
+      const localNotices = loadLocal<AdminNoticeRecord[]>(LOCAL_ADMIN_NOTICES_KEY, []);
+      quotaOverridesRef.current = localOverrides;
+      moderatedPostsRef.current = localModerated;
+      setQuotaOverrides(localOverrides);
+      setModeratedPostsMap(localModerated);
+      setAdminNotices(localNotices);
+      return;
+    }
+
+    try {
+      const { data } = await supabase
+        .from('app_settings')
+        .select('key, value')
+        .in('key', [
+          APP_SETTINGS_QUOTA_OVERRIDES_KEY,
+          APP_SETTINGS_MODERATED_POSTS_KEY,
+          APP_SETTINGS_ADMIN_NOTICES_KEY,
+        ]);
+
+      (data || []).forEach((row: any) => {
+        applyGovernanceRow(String(row.key), row.value);
+      });
+    } catch (err) {
+      console.warn('Failed to sync Notomedia governance settings:', err);
+    }
+  }, [applyGovernanceRow, isCloudReady]);
 
   // Assemble chronological social activity notifications for current user from existing tables
   const loadInboxActivity = useCallback(
@@ -927,6 +1106,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
   // Ensure a post ID is present in posts state (used when jumping from Inbox to an older post)
   const ensurePostLoaded = useCallback(
     async (postId: string): Promise<boolean> => {
+      if (moderatedPostsRef.current[postId]) return false;
       if (posts.some((p) => p.id === postId)) return true;
       if (!isCloudReady || !supabase || !user) return false;
 
@@ -963,7 +1143,9 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
       try {
         if (!isCloudReady || !supabase) {
-          const localPosts = loadLocal<SocialPost[]>(LOCAL_SOCIAL_POSTS_KEY, []);
+          const localPosts = loadLocal<SocialPost[]>(LOCAL_SOCIAL_POSTS_KEY, []).filter(
+            (p) => !moderatedPostsRef.current[p.id]
+          );
           const ownPosts = localPosts.filter((p) => p.userId === targetUserId);
           const postsUploaded = ownPosts.length;
           const likesReceived = ownPosts.reduce((sum, p) => sum + p.likesCount, 0);
@@ -1003,7 +1185,9 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           .eq('user_id', targetUserId)
           .limit(2000);
 
-        const ownPostIds = (ownPostRows || []).map((r: any) => String(r.id));
+        const ownPostIds = (ownPostRows || [])
+          .map((r: any) => String(r.id))
+          .filter((pid) => !moderatedPostsRef.current[pid]);
         const ownPostIdSet = new Set(ownPostIds);
         const postsUploaded = ownPostIds.length;
 
@@ -1083,12 +1267,36 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     [isCloudReady, user]
   );
 
-  // Sync rolling 24h upload quota from cloud social_posts + persistent local upload timestamps
+  // Sync rolling/cycle 24h upload quota from cloud social_posts + app_settings overrides
   const refreshQuota = useCallback(async () => {
     const nowMs = Date.now();
     setQuotaNowTick(nowMs);
     if (!user) {
-      return { quotaUsed: 0, isQuotaReached: false, nextQuotaResetAt: null as number | null };
+      return {
+        quotaLimit: DAILY_UPLOAD_QUOTA,
+        quotaUsed: 0,
+        isQuotaReached: false,
+        nextQuotaResetAt: null as number | null,
+      };
+    }
+
+    let activeOverride: QuotaOverrideRecord | null = quotaOverridesRef.current[user.id] || null;
+
+    if (isCloudReady && supabase) {
+      try {
+        const { data: overrideRow } = await supabase
+          .from('app_settings')
+          .select('value')
+          .eq('key', APP_SETTINGS_QUOTA_OVERRIDES_KEY)
+          .maybeSingle();
+
+        if (overrideRow?.value) {
+          applyGovernanceRow(APP_SETTINGS_QUOTA_OVERRIDES_KEY, overrideRow.value);
+          activeOverride = quotaOverridesRef.current[user.id] || null;
+        }
+      } catch {
+        // fallback to latest cached override
+      }
     }
 
     const storedLocal = quotaLogKey ? loadLocal<QuotaLogEntry[]>(quotaLogKey, []) : [];
@@ -1113,7 +1321,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           .eq('user_id', user.id)
           .gte('created_at', cutoffIso)
           .order('created_at', { ascending: true })
-          .limit(30);
+          .limit(60);
 
         (data || []).forEach((row: any) => {
           const ts = Date.parse(String(row.created_at || ''));
@@ -1126,17 +1334,18 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       }
     }
 
-    const snapshot = computeQuotaSnapshot(combined, nowMs);
+    const snapshot = computeQuotaSnapshot(combined, nowMs, activeOverride);
     if (quotaLogKey) {
       saveLocal(quotaLogKey, snapshot.activeEntries);
     }
     setQuotaEntries(snapshot.activeEntries);
     return {
+      quotaLimit: snapshot.quotaLimit,
       quotaUsed: snapshot.quotaUsed,
       isQuotaReached: snapshot.isQuotaReached,
       nextQuotaResetAt: snapshot.nextQuotaResetAt,
     };
-  }, [isCloudReady, quotaLogKey, user]);
+  }, [applyGovernanceRow, isCloudReady, quotaLogKey, user]);
 
   const recordQuotaUpload = useCallback(
     (postId: string, createdAtIso: string) => {
@@ -1158,22 +1367,28 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     [quotaLogKey]
   );
 
+  const myQuotaOverride = user ? quotaOverrides[user.id] || null : null;
+
   const quotaSnapshot = useMemo(
-    () => computeQuotaSnapshot(quotaEntries, quotaNowTick),
-    [quotaEntries, quotaNowTick]
+    () => computeQuotaSnapshot(quotaEntries, quotaNowTick, myQuotaOverride),
+    [myQuotaOverride, quotaEntries, quotaNowTick]
   );
 
   useEffect(() => {
     if (!enabled || !user) return;
     let cancelled = false;
     void syncPrimaryAdminIdentity();
+    void syncGovernanceSettings().then(() => {
+      if (!cancelled) {
+        void loadFeed(true);
+        void refreshQuota();
+      }
+    });
     void ensureMyProfile().then((prof) => {
       if (!cancelled) {
         void loadInboxActivity(prof);
       }
     });
-    void loadFeed(true);
-    void refreshQuota();
     void fetchAchievementMetrics(user.id);
     return () => {
       cancelled = true;
@@ -1182,6 +1397,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     enabled,
     user,
     syncPrimaryAdminIdentity,
+    syncGovernanceSettings,
     ensureMyProfile,
     loadFeed,
     loadInboxActivity,
@@ -1189,13 +1405,81 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     fetchAchievementMetrics,
   ]);
 
+  // Realtime + polling sync on app_settings for quota overrides, moderated posts, and admin Inbox notices
+  useEffect(() => {
+    if (!enabled || !user) return;
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'hidden') return;
+      void syncGovernanceSettings();
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    const pollInterval = window.setInterval(() => {
+      void syncGovernanceSettings();
+    }, 20000);
+
+    const channel =
+      isCloudReady && supabase
+        ? supabase
+            .channel(`notomedia_governance_${user.id}`)
+            .on(
+              'postgres_changes',
+              {
+                event: '*',
+                schema: 'public',
+                table: 'app_settings',
+              },
+              (payload) => {
+                const row = payload.new as { key?: string; value?: unknown } | undefined;
+                if (row?.key) {
+                  applyGovernanceRow(row.key, row.value);
+                }
+              }
+            )
+            .subscribe()
+        : null;
+
+    return () => {
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.clearInterval(pollInterval);
+      if (channel && supabase) {
+        void supabase.removeChannel(channel);
+      }
+    };
+  }, [applyGovernanceRow, enabled, isCloudReady, syncGovernanceSettings, user]);
+
+  // Background cleanup when the current user's own post was moderated-deleted by admin
+  useEffect(() => {
+    if (!enabled || !isCloudReady || !supabase || !user) return;
+    const client = supabase;
+    const ownedModerated = Object.values(moderatedPostsMap).filter(
+      (rec) => rec.ownerUserId === user.id && !cleanedOwnedModeratedIdsRef.current.has(rec.postId)
+    );
+    if (ownedModerated.length === 0) return;
+
+    ownedModerated.forEach((rec) => {
+      cleanedOwnedModeratedIdsRef.current.add(rec.postId);
+      void client
+        .from('social_posts')
+        .delete()
+        .eq('id', rec.postId)
+        .eq('user_id', user.id)
+        .then(() => {
+          void fetchAchievementMetrics(user.id);
+        });
+    });
+  }, [enabled, fetchAchievementMetrics, isCloudReady, moderatedPostsMap, user]);
+
   // Fetch another member's profile + their posts + achievement metrics
   const fetchMemberProfileAndPosts = useCallback(
     async (targetUserId: string): Promise<{ profile: SocialProfile | null; posts: SocialPost[] }> => {
       if (!isCloudReady || !supabase) {
         const localProfiles = loadLocal<Record<string, SocialProfile>>(LOCAL_SOCIAL_PROFILES_KEY, {});
         const localPosts = loadLocal<SocialPost[]>(LOCAL_SOCIAL_POSTS_KEY, []).filter(
-          (p) => p.userId === targetUserId
+          (p) => p.userId === targetUserId && !moderatedPostsRef.current[p.id]
         );
         await fetchAchievementMetrics(targetUserId);
         const rawLocal = localProfiles[targetUserId];
@@ -1228,7 +1512,10 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       ]);
 
       const profile = profRes.data ? mapProfileRow(profRes.data) : fallbackProfile(targetUserId);
-      const hydrated = await hydratePosts(postsRes.data || [], user?.id);
+      const visibleRows = (postsRes.data || []).filter(
+        (row: any) => !moderatedPostsRef.current[String(row.id)]
+      );
+      const hydrated = await hydratePosts(visibleRows, user?.id);
       return { profile, posts: hydrated };
     },
     [fetchAchievementMetrics, hydratePosts, isCloudReady, user?.id]
@@ -1267,7 +1554,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           success: false,
           quotaReached: true,
           nextResetAt: freshQuota.nextQuotaResetAt,
-          error: formatQuotaLimitToastMessage(freshQuota.nextQuotaResetAt),
+          error: formatQuotaLimitToastMessage(freshQuota.nextQuotaResetAt, freshQuota.quotaLimit),
         };
       }
 
@@ -1885,8 +2172,9 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     [ensureMyProfile, fetchAchievementMetrics, isCloudReady, user]
   );
 
-  // Client-side search filter applied cleanly over loaded posts (plain text + poll + author)
+  // Client-side search filter applied cleanly over loaded posts (excluding moderated-deleted posts)
   const filteredPosts = posts.filter((post) => {
+    if (moderatedPostsMap[post.id]) return false;
     if (typeFilter !== 'all' && post.postType !== typeFilter) return false;
     if (tagFilter && post.noteTag !== tagFilter) return false;
     const q = searchQuery.toLowerCase().trim();
@@ -1921,17 +2209,355 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     [primaryAdminUserId, user]
   );
 
-  // Unified chronological Inbox list (social interactions + personal action logs)
+  // Admin: fetch all registered Notomedia member profiles (including admin self)
+  const fetchAllMembersForAdmin = useCallback(async (): Promise<SocialProfile[]> => {
+    if (!user || !checkIsAdmin(user.email)) return [];
+
+    if (!isCloudReady || !supabase) {
+      const localProfiles = loadLocal<Record<string, SocialProfile>>(LOCAL_SOCIAL_PROFILES_KEY, {});
+      const list = Object.values(localProfiles).map((p) => ({
+        ...p,
+        bio: parseProfileBioAndBadges(p.bio).cleanBio,
+      }));
+      if (myProfileRef.current && !list.some((p) => p.id === myProfileRef.current?.id)) {
+        list.unshift(myProfileRef.current);
+      }
+      return list;
+    }
+
+    try {
+      const { data, error: fetchErr } = await supabase
+        .from('social_profiles')
+        .select('*')
+        .order('updated_at', { ascending: false })
+        .limit(200);
+
+      if (fetchErr) throw fetchErr;
+      const mapped = (data || []).map(mapProfileRow);
+      if (myProfileRef.current && !mapped.some((p) => p.id === myProfileRef.current?.id)) {
+        mapped.unshift(myProfileRef.current);
+      }
+      return mapped;
+    } catch (err) {
+      console.warn('Failed to fetch members for admin quota panel:', err);
+      return myProfileRef.current ? [myProfileRef.current] : [];
+    }
+  }, [isCloudReady, user]);
+
+  // Helper: append an admin notice to app_settings (and local mirror)
+  const appendAdminNotice = useCallback(
+    async (notice: AdminNoticeRecord) => {
+      if (!user || !checkIsAdmin(user.email)) return;
+
+      let existingNotices: AdminNoticeRecord[] = loadLocal<AdminNoticeRecord[]>(
+        LOCAL_ADMIN_NOTICES_KEY,
+        []
+      );
+
+      if (isCloudReady && supabase) {
+        try {
+          const { data } = await supabase
+            .from('app_settings')
+            .select('value')
+            .eq('key', APP_SETTINGS_ADMIN_NOTICES_KEY)
+            .maybeSingle();
+          const cloudItems = (data?.value as { items?: AdminNoticeRecord[] } | null)?.items;
+          if (Array.isArray(cloudItems)) {
+            existingNotices = cloudItems;
+          }
+        } catch {
+          // fallback to current state
+        }
+      }
+
+      const nextNotices = [
+        notice,
+        ...existingNotices.filter((item) => item && item.id !== notice.id),
+      ].slice(0, MAX_ADMIN_NOTICES);
+
+      setAdminNotices(nextNotices);
+      saveLocal(LOCAL_ADMIN_NOTICES_KEY, nextNotices);
+
+      if (isCloudReady && supabase) {
+        const { error: upErr } = await supabase.from('app_settings').upsert(
+          {
+            key: APP_SETTINGS_ADMIN_NOTICES_KEY,
+            value: { items: nextNotices },
+            updated_at: new Date().toISOString(),
+            updated_by: user.email,
+          },
+          { onConflict: 'key' }
+        );
+        if (upErr) throw upErr;
+      }
+    },
+    [isCloudReady, user]
+  );
+
+  // Admin: update daily upload quota (10-25) for any user & notify their Inbox
+  const updateMemberQuotaLimit = useCallback(
+    async (
+      targetProfile: SocialProfile,
+      newLimitInput: number
+    ): Promise<{ success: boolean; limit?: number; error?: string }> => {
+      if (!user || !checkIsAdmin(user.email)) {
+        return { success: false, error: 'Akses ditolak: hanya Primary Admin.' };
+      }
+
+      const safeLimit = clampUploadQuotaLimit(newLimitInput);
+      const nowIso = new Date().toISOString();
+
+      try {
+        let currentMap: Record<string, QuotaOverrideRecord> = { ...quotaOverridesRef.current };
+
+        if (isCloudReady && supabase) {
+          const { data } = await supabase
+            .from('app_settings')
+            .select('value')
+            .eq('key', APP_SETTINGS_QUOTA_OVERRIDES_KEY)
+            .maybeSingle();
+          if (data?.value && typeof data.value === 'object') {
+            currentMap = { ...(data.value as Record<string, QuotaOverrideRecord>) };
+          }
+        }
+
+        currentMap[targetProfile.id] = {
+          limit: safeLimit,
+          cycleStartedAt: nowIso,
+          updatedAt: nowIso,
+          updatedBy: user.email,
+        };
+
+        if (isCloudReady && supabase) {
+          const { error: upErr } = await supabase.from('app_settings').upsert(
+            {
+              key: APP_SETTINGS_QUOTA_OVERRIDES_KEY,
+              value: currentMap,
+              updated_at: nowIso,
+              updated_by: user.email,
+            },
+            { onConflict: 'key' }
+          );
+          if (upErr) throw upErr;
+        }
+
+        quotaOverridesRef.current = currentMap;
+        setQuotaOverrides(currentMap);
+        saveLocal(LOCAL_QUOTA_OVERRIDES_KEY, currentMap);
+
+        await appendAdminNotice({
+          id: `quota-${targetProfile.id}-${Date.now()}`,
+          targetUserId: targetProfile.id,
+          kind: 'admin_quota_updated',
+          createdAt: nowIso,
+          quotaLimit: safeLimit,
+          actorName: 'Primary Admin',
+        });
+
+        if (targetProfile.id === user.id) {
+          void refreshQuota();
+        }
+
+        return { success: true, limit: safeLimit };
+      } catch (err: any) {
+        return { success: false, error: err?.message || 'Gagal memperbarui kuota anggota.' };
+      }
+    },
+    [appendAdminNotice, isCloudReady, refreshQuota, user]
+  );
+
+  // Admin: warn post owner (Inbox notice only, post stays live)
+  const warnPostOwner = useCallback(
+    async (
+      post: SocialPost,
+      category: string,
+      reason: string
+    ): Promise<{ success: boolean; error?: string }> => {
+      if (!user || !checkIsAdmin(user.email)) {
+        return { success: false, error: 'Akses ditolak: hanya Primary Admin.' };
+      }
+      if (post.userId === user.id) {
+        return { success: false, error: 'Tidak dapat memoderasi postingan milik sendiri.' };
+      }
+
+      const cleanCategory = category.trim();
+      const cleanReason = reason.trim();
+      if (!cleanCategory && !cleanReason) {
+        return { success: false, error: 'Pilih kategori atau isi alasan peringatan.' };
+      }
+
+      const cleanPlain = stripNotomediaHtmlToPlainText(post.content);
+      const snippet =
+        cleanPlain.slice(0, 80) ||
+        post.poll?.question.slice(0, 80) ||
+        (post.postType === 'photo' ? 'Postingan foto' : 'Kartu catatan');
+
+      try {
+        await appendAdminNotice({
+          id: `warn-${post.id}-${Date.now()}`,
+          targetUserId: post.userId,
+          kind: 'moderation_warning',
+          createdAt: new Date().toISOString(),
+          category: cleanCategory || undefined,
+          reason: cleanReason || undefined,
+          postId: post.id,
+          postType: post.postType,
+          targetSnippet: snippet,
+          actorName: 'Primary Admin',
+        });
+
+        return { success: true };
+      } catch (err: any) {
+        return { success: false, error: err?.message || 'Gagal mengirim peringatan moderasi.' };
+      }
+    },
+    [appendAdminNotice, user]
+  );
+
+  // Admin: delete/hide another user's post globally with reason & deliver Inbox notice
+  const moderateDeletePost = useCallback(
+    async (
+      post: SocialPost,
+      category: string,
+      reason: string
+    ): Promise<{ success: boolean; error?: string }> => {
+      if (!user || !checkIsAdmin(user.email)) {
+        return { success: false, error: 'Akses ditolak: hanya Primary Admin.' };
+      }
+      if (post.userId === user.id) {
+        return { success: false, error: 'Gunakan tombol hapus biasa untuk postingan milik sendiri.' };
+      }
+
+      const cleanCategory = category.trim();
+      const cleanReason = reason.trim();
+      if (!cleanCategory && !cleanReason) {
+        return { success: false, error: 'Pilih kategori atau isi alasan penghapusan.' };
+      }
+
+      const nowIso = new Date().toISOString();
+      const cleanPlain = stripNotomediaHtmlToPlainText(post.content);
+      const snippet =
+        cleanPlain.slice(0, 80) ||
+        post.poll?.question.slice(0, 80) ||
+        (post.postType === 'photo' ? 'Postingan foto' : 'Kartu catatan');
+
+      try {
+        let currentModerated: Record<string, ModeratedPostRecord> = {
+          ...moderatedPostsRef.current,
+        };
+
+        if (isCloudReady && supabase) {
+          const { data } = await supabase
+            .from('app_settings')
+            .select('value')
+            .eq('key', APP_SETTINGS_MODERATED_POSTS_KEY)
+            .maybeSingle();
+          if (data?.value && typeof data.value === 'object') {
+            currentModerated = { ...(data.value as Record<string, ModeratedPostRecord>) };
+          }
+        }
+
+        currentModerated[post.id] = {
+          postId: post.id,
+          ownerUserId: post.userId,
+          category: cleanCategory || undefined,
+          reason: cleanReason || cleanCategory,
+          moderatedAt: nowIso,
+          moderatedBy: user.email,
+        };
+
+        if (isCloudReady && supabase) {
+          const { error: upErr } = await supabase.from('app_settings').upsert(
+            {
+              key: APP_SETTINGS_MODERATED_POSTS_KEY,
+              value: currentModerated,
+              updated_at: nowIso,
+              updated_by: user.email,
+            },
+            { onConflict: 'key' }
+          );
+          if (upErr) throw upErr;
+
+          // Best-effort DB delete if RLS allows; otherwise moderated_posts sync hides it globally
+          await supabase.from('social_posts').delete().eq('id', post.id);
+        }
+
+        moderatedPostsRef.current = currentModerated;
+        setModeratedPostsMap(currentModerated);
+        saveLocal(LOCAL_MODERATED_POSTS_KEY, currentModerated);
+
+        setPosts((prev) => {
+          const next = prev.filter((p) => p.id !== post.id);
+          if (!isCloudReady) saveLocal(LOCAL_SOCIAL_POSTS_KEY, next);
+          return next;
+        });
+
+        await appendAdminNotice({
+          id: `moddel-${post.id}-${Date.now()}`,
+          targetUserId: post.userId,
+          kind: 'moderation_deleted',
+          createdAt: nowIso,
+          category: cleanCategory || undefined,
+          reason: cleanReason || undefined,
+          postId: post.id,
+          postType: post.postType,
+          targetSnippet: snippet,
+          actorName: 'Primary Admin',
+        });
+
+        void fetchAchievementMetrics(post.userId);
+        return { success: true };
+      } catch (err: any) {
+        return { success: false, error: err?.message || 'Gagal menghapus postingan melalui moderasi.' };
+      }
+    },
+    [appendAdminNotice, fetchAchievementMetrics, isCloudReady, user]
+  );
+
+  // Unified chronological Inbox list (social interactions + admin/moderation notices + personal logs)
   const inboxItems: NotomediaInboxItem[] = useMemo(() => {
     const readSet = new Set(readInboxIds);
-    return [...socialActivityItems, ...actionLogs]
+    const myAdminNoticeItems: Omit<NotomediaInboxItem, 'isRead'>[] = user
+      ? adminNotices
+          .filter((n) => n.targetUserId === user.id)
+          .map((n) => {
+            if (n.kind === 'admin_quota_updated') {
+              return {
+                id: n.id,
+                kind: 'admin_quota_updated',
+                category: 'activity',
+                createdAt: n.createdAt,
+                previewText: `Batas unggahan harian Anda kini ${n.quotaLimit ?? DAILY_UPLOAD_QUOTA} postingan per 24 jam (siklus baru dimulai).`,
+                badgeLabel: 'Info Kuota Admin',
+              };
+            }
+            const reasonJoined = [n.category, n.reason].filter(Boolean).join(' — ');
+            return {
+              id: n.id,
+              kind: n.kind,
+              category: 'activity',
+              createdAt: n.createdAt,
+              postId: n.kind === 'moderation_warning' ? n.postId : undefined,
+              postType: n.postType,
+              previewText:
+                reasonJoined ||
+                (n.kind === 'moderation_deleted'
+                  ? 'Postingan dihapus oleh Primary Admin karena melanggar ketentuan komunitas.'
+                  : 'Peringatan moderasi dari Primary Admin.'),
+              targetSnippet: n.targetSnippet,
+              badgeLabel: n.category,
+            };
+          })
+      : [];
+
+    return [...socialActivityItems, ...myAdminNoticeItems, ...actionLogs]
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .slice(0, 120)
       .map((item) => ({
         ...item,
         isRead: readSet.has(item.id),
       }));
-  }, [actionLogs, readInboxIds, socialActivityItems]);
+  }, [actionLogs, adminNotices, readInboxIds, socialActivityItems, user]);
 
   const unreadInboxCount = useMemo(
     () => inboxItems.filter((item) => !item.isRead).length,
@@ -1977,6 +2603,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     setSearchQuery,
     loadMore: () => loadFeed(false),
     refreshFeed: () => {
+      void syncGovernanceSettings();
       void loadInboxActivity();
       return loadFeed(true);
     },
@@ -1985,6 +2612,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       if (!user) return;
       setRefreshingProfile(true);
       try {
+        await syncGovernanceSettings();
         await Promise.all([
           ensureMyProfile(),
           loadFeed(true),
@@ -2010,15 +2638,23 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     loadingAchievementsForUser,
     fetchAchievementMetrics,
     quotaUsed: quotaSnapshot.quotaUsed,
-    quotaLimit: DAILY_UPLOAD_QUOTA,
+    quotaLimit: quotaSnapshot.quotaLimit,
     isQuotaReached: quotaSnapshot.isQuotaReached,
     nextQuotaResetAt: quotaSnapshot.nextQuotaResetAt,
     refreshQuota,
+    quotaOverrides,
+    fetchAllMembersForAdmin,
+    updateMemberQuotaLimit,
+    warnPostOwner,
+    moderateDeletePost,
     isAuthorAdmin,
     inboxItems,
     unreadInboxCount,
     loadingInbox,
-    refreshInbox: () => loadInboxActivity(),
+    refreshInbox: () => {
+      void syncGovernanceSettings();
+      return loadInboxActivity();
+    },
     markInboxItemRead,
     markAllInboxRead,
   };

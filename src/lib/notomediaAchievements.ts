@@ -13,7 +13,13 @@ export const MAX_SOCIAL_BIO_CHARS = 120;
 export const MAX_DB_BIO_CHARS = 140;
 export const MAX_EQUIPPED_BADGES = 3;
 export const DAILY_UPLOAD_QUOTA = 10;
+export const MAX_ADMIN_UPLOAD_QUOTA = 25;
 export const QUOTA_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export function clampUploadQuotaLimit(value: number): number {
+  if (!Number.isFinite(value)) return DAILY_UPLOAD_QUOTA;
+  return Math.min(MAX_ADMIN_UPLOAD_QUOTA, Math.max(DAILY_UPLOAD_QUOTA, Math.round(value)));
+}
 
 const BADGES_MARKER_REGEX = /\s*\[\[badges:([^\]]*)\]\]/g;
 
@@ -320,13 +326,18 @@ export function formatQuotaCountdownId(msRemaining: number): string {
   return `${minutes} menit`;
 }
 
-export function formatQuotaLimitToastMessage(nextResetAtMs: number | null, nowMs = Date.now()): string {
+export function formatQuotaLimitToastMessage(
+  nextResetAtMs: number | null,
+  quotaLimit = DAILY_UPLOAD_QUOTA,
+  nowMs = Date.now()
+): string {
+  const safeLimit = clampUploadQuotaLimit(quotaLimit);
   if (!nextResetAtMs) {
-    return 'Batas 10 postingan per 24 jam tercapai. Silakan coba lagi nanti.';
+    return `Batas ${safeLimit} postingan per 24 jam tercapai. Silakan coba lagi nanti.`;
   }
   const remainingMs = Math.max(0, nextResetAtMs - nowMs);
   const countdown = formatQuotaCountdownId(remainingMs);
-  return `Batas 10 postingan per 24 jam tercapai. Kuota berikutnya tersedia dalam ${countdown} lagi.`;
+  return `Batas ${safeLimit} postingan per 24 jam tercapai. Kuota berikutnya tersedia dalam ${countdown} lagi.`;
 }
 
 export function formatQuotaInfoToastMessage(

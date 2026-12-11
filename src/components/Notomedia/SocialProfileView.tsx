@@ -87,6 +87,8 @@ interface SocialProfileViewProps {
   onSaveToNotes: (post: SocialPost) => void;
   onSelectAuthor: (userId: string) => void;
   onSelectTag?: (tag: SocialNoteTag) => void;
+  showModerationAction?: boolean;
+  onModeratePost?: (post: SocialPost) => void;
 }
 
 export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
@@ -117,6 +119,8 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
   onSaveToNotes,
   onSelectAuthor,
   onSelectTag,
+  showModerationAction = false,
+  onModeratePost,
 }) => {
   const cleanInitialBio = parseProfileBioAndBadges(profile.bio)
     .cleanBio.slice(0, MAX_SOCIAL_BIO_CHARS);
@@ -255,8 +259,8 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
   };
 
   const subViewCardSurface = isDark
-    ? 'bg-[#121212] border-[#262626]'
-    : 'bg-[#FFFDF9] border-[#E0D7CB]';
+    ? 'bg-[#000000] border-[#262626]'
+    : 'bg-[#FAF7F2] border-[#E0D7CB]';
 
   // Sub-view 1: Dedicated Edit Profile Page (Back action moved to floating square button at bottom-right)
   if (subView === 'edit' && isOwnProfile) {
@@ -522,7 +526,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
           {/* Top Progress Bar */}
           <div
             className={`px-4 sm:px-5 py-4 border-b space-y-2 ${
-              isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#D9CEBF]'
+              isDark ? 'bg-[#000000] border-[#262626]' : 'bg-[#FAF7F2] border-[#D9CEBF]'
             }`}
           >
             <div className="flex items-center justify-between gap-3 text-xs font-semibold tabular-nums">
@@ -557,7 +561,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
           {/* Middle Badge Illustration + Description + Exact Count Status + Owner Toggle */}
           <section
             className={`px-5 sm:px-8 py-10 sm:py-12 border-b text-center flex flex-col items-center ${
-              isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#D9CEBF]'
+              isDark ? 'bg-[#000000] border-[#262626]' : 'bg-[#FAF7F2] border-[#D9CEBF]'
             }`}
           >
             <div
@@ -672,7 +676,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
       <div className="font-sans pb-44">
         <div
           className={`px-4 sm:px-5 py-3.5 border-b flex items-center justify-between gap-3 ${
-            isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#D9CEBF]'
+            isDark ? 'bg-[#000000] border-[#262626]' : 'bg-[#FAF7F2] border-[#D9CEBF]'
           }`}
         >
           <h2
@@ -708,8 +712,8 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
         <div
           className={`divide-y border-b ${
             isDark
-              ? 'divide-[#262626] border-[#262626] bg-[#121212]'
-              : 'divide-[#D9CEBF] border-[#D9CEBF] bg-[#FFFDF9]'
+              ? 'divide-[#262626] border-[#262626] bg-[#000000]'
+              : 'divide-[#D9CEBF] border-[#D9CEBF] bg-[#FAF7F2]'
           }`}
         >
           {ACHIEVEMENT_CATALOG.map((badge) => {
@@ -725,7 +729,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 className={`w-full min-h-[72px] px-4 sm:px-5 py-3.5 flex items-center gap-4 text-left transition-colors cursor-pointer touch-manipulation ${
-                  isDark ? 'hover:bg-[#1A1A1A]' : 'hover:bg-[#FAF7F2]'
+                  isDark ? 'hover:bg-[#121212]' : 'hover:bg-[#F2ECE3]'
                 }`}
               >
                 <div
@@ -820,6 +824,8 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
             onSaveToNotes={onSaveToNotes}
             onSelectAuthor={onSelectAuthor}
             onSelectTag={onSelectTag}
+            showModerationAction={showModerationAction}
+            onModeratePost={onModeratePost}
           />
         </div>
       </div>
@@ -846,7 +852,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
       {/* Flush Editorial Profile Header + Attached Bottom Action Bar */}
       <section
         className={`border-b ${
-          isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#D9CEBF]'
+          isDark ? 'bg-[#000000] border-[#262626]' : 'bg-[#FAF7F2] border-[#D9CEBF]'
         }`}
       >
         <div className="p-5 sm:p-6">
@@ -1023,8 +1029,8 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
           <div
             className={`border-b p-10 text-center text-sm ${
               isDark
-                ? 'bg-[#121212] border-[#262626] text-[#A8A8A8]'
-                : 'bg-[#FFFDF9] border-[#D9CEBF] text-[#7B6F63]'
+                ? 'bg-[#000000] border-[#262626] text-[#A8A8A8]'
+                : 'bg-[#FAF7F2] border-[#D9CEBF] text-[#7B6F63]'
             }`}
           >
             Memuat publikasi anggota...
@@ -1032,7 +1038,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
         ) : posts.length === 0 ? (
           <div
             className={`border-b p-10 text-center ${
-              isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#D9CEBF]'
+              isDark ? 'bg-[#000000] border-[#262626]' : 'bg-[#FAF7F2] border-[#D9CEBF]'
             }`}
           >
             <p className={`text-sm ${isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'}`}>
@@ -1079,8 +1085,8 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                     idx % 2 === 0 ? 'border-r' : ''
                   } ${
                     isDark
-                      ? 'border-[#262626] bg-[#121212]'
-                      : 'border-[#D9CEBF] bg-[#FFFDF9]'
+                      ? 'border-[#262626] bg-[#000000]'
+                      : 'border-[#D9CEBF] bg-[#FAF7F2]'
                   }`}
                 >
                   {isPhoto ? (
@@ -1128,8 +1134,8 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                         noteBg
                           ? `${noteBg.bgClass} group-hover:brightness-[0.98]`
                           : isDark
-                          ? 'bg-[#121212] group-hover:bg-[#1A1A1A]'
-                          : 'bg-[#FFFDF9] group-hover:bg-[#FAF7F2]'
+                          ? 'bg-[#000000] group-hover:bg-[#121212]'
+                          : 'bg-[#FAF7F2] group-hover:bg-[#F2ECE3]'
                       }`}
                     >
                       <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-[#C85A32] truncate">

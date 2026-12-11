@@ -14,6 +14,9 @@ import {
   CheckCheck,
   ChevronRight,
   RefreshCw,
+  Shield,
+  AlertTriangle,
+  ShieldAlert,
 } from 'lucide-react';
 import { NotomediaInboxItem } from '../../types';
 import { formatRelativeTimeId } from '../../hooks/useNotomedia';
@@ -106,6 +109,42 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
             <Trash2 className="w-4 h-4" />
           </div>
         );
+      case 'admin_quota_updated':
+        return (
+          <div
+            className={`w-9 h-9 rounded-[2px] border flex items-center justify-center shrink-0 ${
+              isDark
+                ? 'border-[#C85A32]/50 bg-[#C85A32]/15 text-[#C85A32]'
+                : 'border-[#C85A32]/40 bg-[#C85A32]/10 text-[#C85A32]'
+            }`}
+          >
+            <Shield className="w-4 h-4" />
+          </div>
+        );
+      case 'moderation_warning':
+        return (
+          <div
+            className={`w-9 h-9 rounded-[2px] border flex items-center justify-center shrink-0 ${
+              isDark
+                ? 'border-amber-700/60 bg-amber-950/40 text-amber-400'
+                : 'border-amber-300 bg-amber-50 text-amber-600'
+            }`}
+          >
+            <AlertTriangle className="w-4 h-4" />
+          </div>
+        );
+      case 'moderation_deleted':
+        return (
+          <div
+            className={`w-9 h-9 rounded-[2px] border flex items-center justify-center shrink-0 ${
+              isDark
+                ? 'border-rose-900/60 bg-rose-950/50 text-rose-400'
+                : 'border-rose-300 bg-rose-50 text-rose-600'
+            }`}
+          >
+            <ShieldAlert className="w-4 h-4" />
+          </div>
+        );
     }
   };
 
@@ -125,6 +164,12 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
         return item.postType === 'photo'
           ? 'Anda menghapus postingan foto'
           : 'Anda menghapus postingan catatan';
+      case 'admin_quota_updated':
+        return 'Pembaruan kuota harian oleh Admin';
+      case 'moderation_warning':
+        return 'Peringatan moderasi dari Admin';
+      case 'moderation_deleted':
+        return 'Postingan dihapus oleh Admin';
     }
   };
 
@@ -133,7 +178,7 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
       {/* Clean Flush Header & Filter Strip */}
       <section
         className={`border-b px-4 sm:px-5 py-3.5 sm:py-4 space-y-3 ${
-          isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#D9CEBF]'
+          isDark ? 'bg-[#000000] border-[#262626]' : 'bg-[#FAF7F2] border-[#D9CEBF]'
         }`}
       >
         <h1 className={`text-base sm:text-lg font-bold ${isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'}`}>
@@ -221,7 +266,7 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
       {filteredItems.length === 0 ? (
         <div
           className={`border-b p-10 text-center space-y-2 ${
-            isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#D9CEBF]'
+            isDark ? 'bg-[#000000] border-[#262626]' : 'bg-[#FAF7F2] border-[#D9CEBF]'
           }`}
         >
           <Inbox className="w-10 h-10 mx-auto text-[#C85A32]/50" />
@@ -264,8 +309,8 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
                 className={`w-full text-left px-4 sm:px-5 py-3.5 sm:py-4 transition-colors cursor-pointer flex items-start gap-3 ${
                   item.isRead
                     ? isDark
-                      ? 'bg-[#121212] hover:bg-[#1A1A1A]'
-                      : 'bg-[#FFFDF9] hover:bg-[#FAF7F2]'
+                      ? 'bg-[#000000] hover:bg-[#121212]'
+                      : 'bg-[#FAF7F2] hover:bg-[#F2ECE3]'
                     : isDark
                     ? 'bg-[#C85A32]/12 hover:bg-[#C85A32]/18'
                     : 'bg-[#C85A32]/8 hover:bg-[#C85A32]/12'
@@ -330,6 +375,15 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
                       </span>
                     )}
 
+                    {item.badgeLabel && (
+                      <>
+                        <span className={isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'}>·</span>
+                        <span className="text-xs font-semibold text-[#C85A32]">
+                          {item.badgeLabel}
+                        </span>
+                      </>
+                    )}
+
                     <span className={isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'}>·</span>
                     <time
                       dateTime={item.createdAt}
@@ -362,13 +416,15 @@ export const NotomediaInboxView: React.FC<NotomediaInboxViewProps> = ({
                   )}
                 </div>
 
-                {item.postId && item.kind !== 'log_post_deleted' && (
-                  <ChevronRight
-                    className={`w-4 h-4 shrink-0 mt-1 ${
-                      isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'
-                    }`}
-                  />
-                )}
+                {item.postId &&
+                  item.kind !== 'log_post_deleted' &&
+                  item.kind !== 'moderation_deleted' && (
+                    <ChevronRight
+                      className={`w-4 h-4 shrink-0 mt-1 ${
+                        isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'
+                      }`}
+                    />
+                  )}
               </div>
             );
           })}

@@ -344,7 +344,10 @@ export type NotomediaInboxKind =
   | 'social_reply'
   | 'social_like'
   | 'log_post_created'
-  | 'log_post_deleted';
+  | 'log_post_deleted'
+  | 'admin_quota_updated'
+  | 'moderation_warning'
+  | 'moderation_deleted';
 
 export interface NotomediaInboxItem {
   id: string;
@@ -356,7 +359,39 @@ export interface NotomediaInboxItem {
   postType?: SocialPostType;
   previewText: string;
   targetSnippet?: string;
+  badgeLabel?: string;
   isRead: boolean;
 }
+
+export interface QuotaOverrideRecord {
+  limit: number;
+  cycleStartedAt: string;
+  updatedAt: string;
+  updatedBy?: string;
+}
+
+export interface ModeratedPostRecord {
+  postId: string;
+  ownerUserId: string;
+  reason: string;
+  category?: string;
+  moderatedAt: string;
+  moderatedBy: string;
+}
+
+export interface AdminNoticeRecord {
+  id: string;
+  targetUserId: string;
+  kind: 'admin_quota_updated' | 'moderation_warning' | 'moderation_deleted';
+  createdAt: string;
+  category?: string;
+  reason?: string;
+  quotaLimit?: number;
+  postId?: string;
+  postType?: SocialPostType;
+  targetSnippet?: string;
+  actorName?: string;
+}
+
 
 

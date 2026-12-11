@@ -18,8 +18,9 @@ import {
   Bell,
   ArrowLeft,
   Clock,
+  Shield,
 } from 'lucide-react';
-import { AppUser } from '../../hooks/useAuth';
+import { AppUser, checkIsAdmin } from '../../hooks/useAuth';
 import {
   AchievementBadgeId,
   NotomediaInboxItem,
@@ -40,6 +41,8 @@ import { PostComposerView } from './PostComposerView';
 import { SocialProfileSubView, SocialProfileView } from './SocialProfileView';
 import { NotomediaInboxView } from './NotomediaInboxView';
 import { CommentBottomSheetModal } from './CommentBottomSheetModal';
+import { NotomediaAdminQuotaView } from './NotomediaAdminQuotaView';
+import { NotomediaModerationView } from './NotomediaModerationView';
 
 interface NotomediaPortalViewProps {
   user: AppUser | null;
@@ -73,17 +76,26 @@ function formatInboxSummaryToast(items: NotomediaInboxItem[]): {
   let comments = 0;
   let replies = 0;
   let likes = 0;
+  let adminNotices = 0;
 
   items.forEach((item) => {
     if (item.kind === 'social_comment') comments += 1;
     else if (item.kind === 'social_reply') replies += 1;
     else if (item.kind === 'social_like') likes += 1;
+    else if (
+      item.kind === 'admin_quota_updated' ||
+      item.kind === 'moderation_warning' ||
+      item.kind === 'moderation_deleted'
+    ) {
+      adminNotices += 1;
+    }
   });
 
   const parts: string[] = [];
   if (comments > 0) parts.push(`${comments} komentar`);
   if (replies > 0) parts.push(`${replies} balasan`);
   if (likes > 0) parts.push(`${likes} apresiasi`);
+  if (adminNotices > 0) parts.push(`${adminNotices} info admin`);
 
   const message =
     parts.length > 0
@@ -102,6 +114,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   onSavePostToNotes,
 }) => {
   const notomedia = useNotomedia(user, true);
+  const isPrimaryAdmin = checkIsAdmin(user?.email);
 
   const [portalTab, setPortalTab] = useState<'feed' | 'inbox' | 'profile'>('feed');
   const [profileSubView, setProfileSubView] = useState<SocialProfileSubView>('overview');
@@ -109,6 +122,8 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   const [selectedBadgeId, setSelectedBadgeId] = useState<AchievementBadgeId | null>(null);
   const [isDark, setIsDark] = useState<boolean>(readInitialNotomediaDark);
   const [composerOpen, setComposerOpen] = useState(false);
+  const [adminQuotaOpen, setAdminQuotaOpen] = useState(false);
+  const [moderatingPost, setModeratingPost] = useState<SocialPost | null>(null);
 
   // Active post whose Instagram-style Comment Bottom Sheet is open
   const [activeCommentPostId, setActiveCommentPostId] = useState<string | null>(null);
@@ -248,6 +263,8 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   const handleSelectAuthor = useCallback(
     async (targetUserId: string) => {
       setComposerOpen(false);
+      setAdminQuotaOpen(false);
+      setModeratingPost(null);
       setProfileSubView('overview');
       setSelectedProfilePostId(null);
       setSelectedBadgeId(null);
@@ -275,8 +292,15 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
   // Clicking Feed tab switches to Feed, or refreshes + scrolls to top when already on Feed
   const handleFeedTabClick = useCallback(() => {
-    const alreadyOnFeed = !composerOpen && portalTab === 'feed' && !viewedProfile;
+    const alreadyOnFeed =
+      !composerOpen &&
+      !adminQuotaOpen &&
+      !moderatingPost &&
+      portalTab === 'feed' &&
+      !viewedProfile;
     setComposerOpen(false);
+    setAdminQuotaOpen(false);
+    setModeratingPost(null);
     setViewedProfile(null);
     setProfileSubView('overview');
     setSelectedProfilePostId(null);
@@ -286,10 +310,12 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     if (alreadyOnFeed) {
       void notomedia.refreshFeed();
     }
-  }, [composerOpen, notomedia, portalTab, viewedProfile]);
+  }, [adminQuotaOpen, composerOpen, moderatingPost, notomedia, portalTab, viewedProfile]);
 
   const handleInboxTabClick = useCallback(() => {
     setComposerOpen(false);
+    setAdminQuotaOpen(false);
+    setModeratingPost(null);
     setViewedProfile(null);
     setProfileSubView('overview');
     setSelectedProfilePostId(null);
@@ -303,11 +329,15 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   const handleProfileTabClick = useCallback(() => {
     const alreadyOnOwnProfileOverview =
       !composerOpen &&
+      !adminQuotaOpen &&
+      !moderatingPost &&
       portalTab === 'profile' &&
       !viewedProfile &&
       profileSubView === 'overview' &&
       !selectedProfilePostId;
     setComposerOpen(false);
+    setAdminQuotaOpen(false);
+    setModeratingPost(null);
     setViewedProfile(null);
     setProfileSubView('overview');
     setSelectedProfilePostId(null);
@@ -317,7 +347,16 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     if (alreadyOnOwnProfileOverview) {
       void notomedia.refreshMyProfile();
     }
-  }, [composerOpen, notomedia, portalTab, profileSubView, selectedProfilePostId, viewedProfile]);
+  }, [
+    adminQuotaOpen,
+    composerOpen,
+    moderatingPost,
+    notomedia,
+    portalTab,
+    profileSubView,
+    selectedProfilePostId,
+    viewedProfile,
+  ]);
 
   const handleQuotaIndicatorClick = useCallback(async () => {
     const freshQuota = await notomedia.refreshQuota();
@@ -335,11 +374,17 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   const handleOpenComposer = useCallback(async () => {
     const freshQuota = await notomedia.refreshQuota();
     if (freshQuota.isQuotaReached) {
-      showToast('error', formatQuotaLimitToastMessage(freshQuota.nextQuotaResetAt), {
-        durationMs: 4800,
-      });
+      showToast(
+        'error',
+        formatQuotaLimitToastMessage(freshQuota.nextQuotaResetAt, freshQuota.quotaLimit),
+        {
+          durationMs: 4800,
+        }
+      );
       return;
     }
+    setAdminQuotaOpen(false);
+    setModeratingPost(null);
     setComposerOpen(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [notomedia, showToast]);
@@ -351,8 +396,10 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
   const handleTagFilterClick = (tag: SocialNoteTag) => {
     notomedia.setTagFilter((prev) => (prev === tag ? null : tag));
-    if (portalTab !== 'feed' || composerOpen) {
+    if (portalTab !== 'feed' || composerOpen || adminQuotaOpen || moderatingPost) {
       setComposerOpen(false);
+      setAdminQuotaOpen(false);
+      setModeratingPost(null);
       setViewedProfile(null);
       setProfileSubView('overview');
       setSelectedProfilePostId(null);
@@ -387,7 +434,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     async (item: NotomediaInboxItem) => {
       notomedia.markInboxItemRead(item.id);
 
-      if (!item.postId || item.kind === 'log_post_deleted') {
+      if (!item.postId || item.kind === 'log_post_deleted' || item.kind === 'moderation_deleted') {
         return;
       }
 
@@ -400,6 +447,8 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         return;
       }
 
+      setAdminQuotaOpen(false);
+      setModeratingPost(null);
       setViewedProfile(null);
       setProfileSubView('overview');
       setSelectedProfilePostId(null);
@@ -455,6 +504,30 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     }
     return res;
   };
+
+  const handleOpenModerationForPost = useCallback((target: SocialPost) => {
+    setComposerOpen(false);
+    setAdminQuotaOpen(false);
+    setModeratingPost(target);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleModerateDeleteWithSync = useCallback(
+    async (target: SocialPost, category: string, reason: string) => {
+      const res = await notomedia.moderateDeletePost(target, category, reason);
+      if (res.success) {
+        setViewedPosts((prev) => prev.filter((p) => p.id !== target.id));
+        if (activeCommentPostId === target.id) {
+          setActiveCommentPostId(null);
+        }
+        if (selectedProfilePostId === target.id) {
+          setSelectedProfilePostId(null);
+        }
+      }
+      return res;
+    },
+    [activeCommentPostId, notomedia, selectedProfilePostId]
+  );
 
   const handleToggleLike = (postId: string) => {
     const target = viewedPosts.find((p) => p.id === postId);
@@ -593,6 +666,18 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     [activeProfileData?.id, notomedia]
   );
 
+  const isModerationOpen = Boolean(isPrimaryAdmin && moderatingPost);
+  const isAdminQuotaPanelOpen = Boolean(isPrimaryAdmin && adminQuotaOpen && !isModerationOpen);
+
+  const hasBackContext = Boolean(
+    isModerationOpen ||
+      isAdminQuotaPanelOpen ||
+      isEditProfileOpen ||
+      isAchievementDetailOpen ||
+      isAchievementListOpen ||
+      isProfilePostDetailOpen
+  );
+
   const unreadCount = notomedia.unreadInboxCount;
 
   return (
@@ -605,7 +690,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
       <header
         className={`sticky top-0 z-30 w-full h-16 border-b backdrop-blur-md shrink-0 transition-colors duration-200 ${
           isDark
-            ? 'border-[#262626] bg-[#121212]/95'
+            ? 'border-[#262626] bg-[#000000]/95'
             : 'border-[#D9CEBF] bg-[#FAF7F2]/95'
         }`}
       >
@@ -655,12 +740,38 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               onCancel={() => setComposerOpen(false)}
               onCreatePost={handleCreatePostWithToast}
             />
+          ) : isModerationOpen && moderatingPost ? (
+            <NotomediaModerationView
+              post={moderatingPost}
+              isDark={isDark}
+              onWarnOwner={notomedia.warnPostOwner}
+              onDeleteWithReason={handleModerateDeleteWithSync}
+              onDone={(action) => {
+                const targetUsername = moderatingPost.author.username || 'anggota';
+                setModeratingPost(null);
+                showToast(
+                  'success',
+                  action === 'delete'
+                    ? `Postingan @${targetUsername} dihapus & alasan dikirim ke Inbox`
+                    : `Peringatan dikirim ke Inbox @${targetUsername}`
+                );
+              }}
+            />
+          ) : isAdminQuotaPanelOpen ? (
+            <NotomediaAdminQuotaView
+              currentUserId={user?.id}
+              isDark={isDark}
+              quotaOverrides={notomedia.quotaOverrides}
+              fetchMembers={notomedia.fetchAllMembersForAdmin}
+              onUpdateQuota={notomedia.updateMemberQuotaLimit}
+              onShowToast={(type, message) => showToast(type, message)}
+            />
           ) : portalTab === 'feed' ? (
             <div className="pb-36">
               {/* Flush Feed Filter Strip (Attached Seamlessly to Top Header & First Post) */}
               <section
                 className={`border-b px-4 sm:px-5 py-3.5 sm:py-4 space-y-2.5 ${
-                  isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#D9CEBF]'
+                  isDark ? 'bg-[#000000] border-[#262626]' : 'bg-[#FAF7F2] border-[#D9CEBF]'
                 }`}
               >
                 <div className="relative">
@@ -783,7 +894,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                     <div
                       key={idx}
                       className={`p-4 sm:p-5 space-y-3 animate-pulse ${
-                        isDark ? 'bg-[#121212]' : 'bg-[#FFFDF9]'
+                        isDark ? 'bg-[#000000]' : 'bg-[#FAF7F2]'
                       }`}
                     >
                       <div className="flex items-center gap-3">
@@ -816,7 +927,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               ) : notomedia.posts.length === 0 ? (
                 <div
                   className={`border-b p-10 text-center space-y-3 ${
-                    isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#D9CEBF]'
+                    isDark ? 'bg-[#000000] border-[#262626]' : 'bg-[#FAF7F2] border-[#D9CEBF]'
                   }`}
                 >
                   <p
@@ -886,6 +997,8 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                         onSaveToNotes={handleSaveToNotes}
                         onSelectAuthor={handleSelectAuthor}
                         onSelectTag={handleTagFilterClick}
+                        showModerationAction={isPrimaryAdmin}
+                        onModeratePost={handleOpenModerationForPost}
                       />
                     ))}
                   </div>
@@ -898,8 +1011,8 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                         disabled={notomedia.loadingMore}
                         className={`min-h-[44px] px-6 py-2.5 rounded-[2px] border text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
                           isDark
-                            ? 'border-[#262626] bg-[#121212] text-[#F5F5F5] hover:border-[#C85A32]'
-                            : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] hover:border-[#C85A32]'
+                            ? 'border-[#262626] bg-[#000000] text-[#F5F5F5] hover:border-[#C85A32]'
+                            : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E] hover:border-[#C85A32]'
                         }`}
                       >
                         {notomedia.loadingMore ? 'Memuat postingan...' : 'Muat lebih banyak'}
@@ -950,13 +1063,15 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               onSaveToNotes={handleSaveToNotes}
               onSelectAuthor={handleSelectAuthor}
               onSelectTag={handleTagFilterClick}
+              showModerationAction={isPrimaryAdmin}
+              onModeratePost={handleOpenModerationForPost}
             />
           ) : (
             <div
               className={`border-b p-10 text-center text-sm ${
                 isDark
-                  ? 'bg-[#121212] border-[#262626] text-[#A8A8A8]'
-                  : 'bg-[#FFFDF9] border-[#D9CEBF] text-[#7B6F63]'
+                  ? 'bg-[#000000] border-[#262626] text-[#A8A8A8]'
+                  : 'bg-[#FAF7F2] border-[#D9CEBF] text-[#7B6F63]'
               }`}
             >
               {notomedia.initializingProfile || loadingMemberProfile
@@ -967,18 +1082,19 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         </main>
       </div>
 
-      {/* Floating Right Controls inside 680px column at bottom-24: Square Back (above +) + Square Create Post (+) */}
+      {/* Floating Right Controls inside 680px column at bottom-24: Square Back or Admin Shield (above +) + Square Create Post (+) */}
       {!composerOpen && (
         <div className="fixed bottom-24 left-0 right-0 z-30 pointer-events-none">
           <div className="max-w-[680px] w-full mx-auto px-4 sm:px-5 flex flex-col items-end gap-3">
-            {(isEditProfileOpen ||
-              isAchievementDetailOpen ||
-              isAchievementListOpen ||
-              isProfilePostDetailOpen) && (
+            {hasBackContext ? (
               <button
                 type="button"
                 onClick={() => {
-                  if (isEditProfileOpen) {
+                  if (isModerationOpen) {
+                    setModeratingPost(null);
+                  } else if (isAdminQuotaPanelOpen) {
+                    setAdminQuotaOpen(false);
+                  } else if (isEditProfileOpen) {
                     handleChangeProfileSubView('overview');
                   } else if (isAchievementDetailOpen) {
                     setSelectedBadgeId(null);
@@ -990,14 +1106,22 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 aria-label={
-                  isAchievementDetailOpen
+                  isModerationOpen
+                    ? 'Kembali dari moderasi postingan'
+                    : isAdminQuotaPanelOpen
+                    ? 'Tutup Panel Admin Kuota'
+                    : isAchievementDetailOpen
                     ? 'Kembali ke daftar Achievement'
                     : isEditProfileOpen || isAchievementListOpen
                     ? 'Kembali ke profil'
                     : 'Kembali ke grid profil'
                 }
                 title={
-                  isAchievementDetailOpen
+                  isModerationOpen
+                    ? 'Kembali dari moderasi postingan'
+                    : isAdminQuotaPanelOpen
+                    ? 'Tutup Panel Admin Kuota'
+                    : isAchievementDetailOpen
                     ? 'Kembali ke daftar Achievement'
                     : isEditProfileOpen || isAchievementListOpen
                     ? 'Kembali ke profil'
@@ -1005,13 +1129,30 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                 }
                 className={`pointer-events-auto w-14 h-14 rounded-[4px] shadow-lg border flex items-center justify-center transition-all active:scale-95 cursor-pointer touch-manipulation ${
                   isDark
-                    ? 'bg-[#121212] hover:bg-[#1E1E1E] text-[#F5F5F5] border-[#262626]'
-                    : 'bg-[#FFFDF9] hover:bg-[#FAF7F2] text-[#2B241E] border-[#D9CEBF]'
+                    ? 'bg-[#000000] hover:bg-[#121212] text-[#F5F5F5] border-[#262626]'
+                    : 'bg-[#FAF7F2] hover:bg-[#F2ECE3] text-[#2B241E] border-[#D9CEBF]'
                 }`}
               >
                 <ArrowLeft className="w-6 h-6 stroke-[2.2]" />
               </button>
-            )}
+            ) : isPrimaryAdmin ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setAdminQuotaOpen(true);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                aria-label="Panel Admin Kuota Harian"
+                title="Panel Admin Kuota Harian"
+                className={`pointer-events-auto w-14 h-14 rounded-[4px] shadow-lg border flex items-center justify-center transition-all active:scale-95 cursor-pointer touch-manipulation ${
+                  isDark
+                    ? 'bg-[#000000] hover:bg-[#121212] text-[#C85A32] border-[#262626]'
+                    : 'bg-[#FAF7F2] hover:bg-[#F2ECE3] text-[#C85A32] border-[#D9CEBF]'
+                }`}
+              >
+                <Shield className="w-6 h-6 stroke-[2.1]" />
+              </button>
+            ) : null}
 
             <button
               type="button"
@@ -1031,7 +1172,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         <div
           className={`pointer-events-auto max-w-[680px] w-full mx-auto backdrop-blur-xl border-t md:border-x safe-area-pb select-none transition-colors duration-200 ${
             isDark
-              ? 'bg-[#121212]/95 border-[#262626] shadow-[0_-4px_16px_rgba(0,0,0,0.45)]'
+              ? 'bg-[#000000]/95 border-[#262626] shadow-[0_-4px_16px_rgba(0,0,0,0.45)]'
               : 'bg-[#FAF7F2]/95 border-[#D9CEBF] shadow-[0_-4px_16px_rgba(43,36,30,0.04)]'
           }`}
         >
@@ -1080,7 +1221,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                 {unreadCount > 0 && (
                   <span
                     className={`absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-[2px] bg-[#C85A32] text-white text-[9px] font-bold tabular-nums flex items-center justify-center leading-none border ${
-                      isDark ? 'border-[#121212]' : 'border-[#FAF7F2]'
+                      isDark ? 'border-[#000000]' : 'border-[#FAF7F2]'
                     }`}
                   >
                     {unreadCount > 99 ? '99+' : unreadCount}
