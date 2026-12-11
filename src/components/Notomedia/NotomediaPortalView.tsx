@@ -1083,11 +1083,11 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         </main>
       </div>
 
-      {/* Floating Right Controls inside 680px column at bottom-24: Square Back or Admin Shield (above +) + Square Create Post (+) */}
+      {/* Floating Right Controls inside 680px column at bottom-24: Square Back (above + when in sub-view) + Square Create Post (+) */}
       {!composerOpen && (
         <div className="fixed bottom-24 left-0 right-0 z-30 pointer-events-none">
           <div className="max-w-[680px] w-full mx-auto px-4 sm:px-5 flex flex-col items-end gap-3">
-            {hasBackContext ? (
+            {hasBackContext && (
               <button
                 type="button"
                 onClick={() => {
@@ -1136,24 +1136,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               >
                 <ArrowLeft className="w-6 h-6 stroke-[2.2]" />
               </button>
-            ) : isPrimaryAdmin ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setAdminQuotaOpen(true);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                aria-label="Panel Admin Kuota Harian"
-                title="Panel Admin Kuota Harian"
-                className={`pointer-events-auto w-14 h-14 rounded-[4px] shadow-lg border flex items-center justify-center transition-all active:scale-95 cursor-pointer touch-manipulation ${
-                  isDark
-                    ? 'bg-[#000000] hover:bg-[#121212] text-[#C85A32] border-[#262626]'
-                    : 'bg-[#FAF7F2] hover:bg-[#F2ECE3] text-[#C85A32] border-[#D9CEBF]'
-                }`}
-              >
-                <Shield className="w-6 h-6 stroke-[2.1]" />
-              </button>
-            ) : null}
+            )}
 
             <button
               type="button"
@@ -1168,10 +1151,10 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         </div>
       )}
 
-      {/* Persistent Bottom Navigation (All Viewports: Mobile, Tablet & Desktop): 3 Tabs (Feed | Inbox | Profil Saya) */}
+      {/* Persistent Bottom Navigation + Primary Admin Shield Positioned Right Outside Footer Bar */}
       <div className="fixed bottom-0 left-0 right-0 z-40 pointer-events-none">
         <div
-          className={`pointer-events-auto max-w-[680px] w-full mx-auto backdrop-blur-xl border-t md:border-x safe-area-pb select-none transition-colors duration-200 ${
+          className={`pointer-events-auto relative max-w-[680px] w-full mx-auto backdrop-blur-xl border-t md:border-x safe-area-pb select-none transition-colors duration-200 flex items-center ${
             isDark
               ? 'bg-[#000000]/95 border-[#262626] shadow-[0_-4px_16px_rgba(0,0,0,0.45)]'
               : 'bg-[#FAF7F2]/95 border-[#D9CEBF] shadow-[0_-4px_16px_rgba(43,36,30,0.04)]'
@@ -1179,7 +1162,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         >
           <nav
             aria-label="Navigasi Portal Notomedia"
-            className="grid grid-cols-3 items-center h-16 px-2"
+            className="flex-1 grid grid-cols-3 items-center h-16 px-2"
           >
             <button
               type="button"
@@ -1259,6 +1242,28 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               <span className="text-[11px] mt-1">Profil Saya</span>
             </button>
           </nav>
+
+          {isPrimaryAdmin && !composerOpen && (
+            <button
+              type="button"
+              onClick={() => {
+                setModeratingPost(null);
+                setAdminQuotaOpen((prev) => !prev);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              aria-label="Panel Admin Kuota Harian"
+              title={isAdminQuotaPanelOpen ? 'Tutup Panel Admin Kuota' : 'Panel Admin Kuota Harian'}
+              className={`shrink-0 w-11 h-11 mr-2.5 min-[820px]:mr-0 min-[820px]:w-14 min-[820px]:h-14 min-[820px]:absolute min-[820px]:left-full min-[820px]:ml-3 min-[820px]:top-1/2 min-[820px]:-translate-y-1/2 rounded-[4px] border flex items-center justify-center transition-all active:scale-95 cursor-pointer touch-manipulation ${
+                isAdminQuotaPanelOpen
+                  ? 'bg-[#C85A32] border-[#A84824] text-white shadow-lg'
+                  : isDark
+                  ? 'bg-[#000000] hover:bg-[#121212] text-[#C85A32] border-[#262626] min-[820px]:shadow-lg'
+                  : 'bg-[#FAF7F2] hover:bg-[#F2ECE3] text-[#C85A32] border-[#D9CEBF] min-[820px]:shadow-lg'
+              }`}
+            >
+              <Shield className="w-5 h-5 min-[820px]:w-6 min-[820px]:h-6 stroke-[2.1]" />
+            </button>
+          )}
         </div>
       </div>
 

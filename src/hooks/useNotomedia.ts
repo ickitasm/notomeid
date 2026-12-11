@@ -338,13 +338,14 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
   // Re-sync local action logs, read IDs, and quota entries when user switches
   useEffect(() => {
+    setMyProfile((prev) => (prev && user && prev.id === user.id ? prev : null));
     setActionLogs(actionLogsKey ? loadLocal(actionLogsKey, []) : []);
     setReadInboxIds(readInboxKey ? loadLocal(readInboxKey, []) : []);
     setQuotaEntries(
       quotaLogKey ? pruneQuotaEntries(loadLocal<QuotaLogEntry[]>(quotaLogKey, []), Date.now()) : []
     );
     setAchievementMetricsByUser({});
-  }, [actionLogsKey, quotaLogKey, readInboxKey]);
+  }, [actionLogsKey, quotaLogKey, readInboxKey, user]);
 
   // Periodically refresh rolling 24h window clock while Notomedia is active
   useEffect(() => {
@@ -2290,16 +2291,13 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         ...p,
         bio: parseProfileBioAndBadges(p.bio).cleanBio,
       }));
-      const hasAnyRealUuid =
-        isValidUuid(user.id) ||
-        isValidUuid(myProfileRef.current?.id) ||
-        allLocal.some((p) => isValidUuid(p.id));
 
       allLocal.forEach((p) => {
-        if (hasAnyRealUuid && !isValidUuid(p.id)) return;
+        // Drop legacy dummy/guest cache entries without a real UUID unless it belongs to the active local session
+        if (!isValidUuid(p.id) && p.id !== user.id) return;
         upsertProfile(p);
       });
-      if (myProfileRef.current && (!hasAnyRealUuid || isValidUuid(myProfileRef.current.id))) {
+      if (myProfileRef.current && myProfileRef.current.id === user.id) {
         upsertProfile(myProfileRef.current);
       }
 
@@ -2335,12 +2333,12 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
       cloudProfiles.forEach((p) => upsertProfile(p));
 
-      // Only fall back to in-memory myProfileRef if Supabase didn't return a row for the active user UUID
+      // Only fall back to in-memory myProfileRef for the active user UUID if Supabase has no row for it
       if (
         myProfileRef.current &&
+        myProfileRef.current.id === user.id &&
         isValidUuid(myProfileRef.current.id) &&
-        !profileById.has(myProfileRef.current.id) &&
-        (profilesRes.error || myProfileRef.current.id === user.id)
+        !profileById.has(user.id)
       ) {
         upsertProfile(myProfileRef.current);
       }
