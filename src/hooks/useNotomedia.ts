@@ -2253,30 +2253,59 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     [primaryAdminUserId, user]
   );
 
-  // Admin: fetch merged member list from social_profiles + invited_users (including inactive invites)
+  // Admin: fetch merged member list from social_profiles + invited_users (strictly 1 row per account)
   const fetchAllMembersForAdmin = useCallback(async (): Promise<AdminQuotaMember[]> => {
     if (!user || !checkIsAdmin(user.email)) return [];
 
-    let socialProfiles: SocialProfile[] = [];
-    let invitedList: Array<{
+    const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const isValidUuid = (val?: string | null): boolean => Boolean(val && UUID_REGEX.test(val.trim()));
+
+    const profileById = new Map<string, SocialProfile>();
+    const upsertProfile = (candidate: SocialProfile) => {
+      const existing = profileById.get(candidate.id);
+      if (!existing) {
+        profileById.set(candidate.id, candidate);
+        return;
+      }
+      const existingTs = Date.parse(existing.updatedAt || existing.createdAt || '');
+      const candidateTs = Date.parse(candidate.updatedAt || candidate.createdAt || '');
+      if (Number.isFinite(candidateTs) && (!Number.isFinite(existingTs) || candidateTs >= existingTs)) {
+        profileById.set(candidate.id, candidate);
+      }
+    };
+
+    interface RawInviteRow {
+      rowId?: string;
+      rawUserId?: string;
       email: string;
       fullName?: string;
       role: 'primary_admin' | 'member';
       status: 'active' | 'revoked';
-    }> = [];
+    }
+    let invitedList: RawInviteRow[] = [];
 
     if (!isCloudReady || !supabase) {
       const localProfiles = loadLocal<Record<string, SocialProfile>>(LOCAL_SOCIAL_PROFILES_KEY, {});
-      socialProfiles = Object.values(localProfiles).map((p) => ({
+      const allLocal = Object.values(localProfiles).map((p) => ({
         ...p,
         bio: parseProfileBioAndBadges(p.bio).cleanBio,
       }));
-      if (myProfileRef.current && !socialProfiles.some((p) => p.id === myProfileRef.current?.id)) {
-        socialProfiles.unshift(myProfileRef.current);
+      const hasAnyRealUuid =
+        isValidUuid(user.id) ||
+        isValidUuid(myProfileRef.current?.id) ||
+        allLocal.some((p) => isValidUuid(p.id));
+
+      allLocal.forEach((p) => {
+        if (hasAnyRealUuid && !isValidUuid(p.id)) return;
+        upsertProfile(p);
+      });
+      if (myProfileRef.current && (!hasAnyRealUuid || isValidUuid(myProfileRef.current.id))) {
+        upsertProfile(myProfileRef.current);
       }
 
       const localInvites = loadLocal<InvitedUser[]>(LOCAL_INVITED_USERS_KEY, []);
       invitedList = localInvites.map((u) => ({
+        rowId: typeof u.id === 'string' && isValidUuid(u.id) ? u.id.trim() : undefined,
         email: String(u.email || '').toLowerCase().trim(),
         fullName: u.fullName?.trim() || undefined,
         role: u.role === 'primary_admin' ? 'primary_admin' : 'member',
@@ -2291,7 +2320,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           .limit(200),
         supabase
           .from('invited_users')
-          .select('email, full_name, role, status, created_at')
+          .select('*')
           .order('created_at', { ascending: false })
           .limit(500),
       ]);
@@ -2299,66 +2328,116 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       if (profilesRes.error) {
         console.warn('Failed to fetch social_profiles for admin quota panel:', profilesRes.error.message);
       }
-      socialProfiles = (profilesRes.data || []).map(mapProfileRow);
-      if (myProfileRef.current && !socialProfiles.some((p) => p.id === myProfileRef.current?.id)) {
-        socialProfiles.unshift(myProfileRef.current);
+
+      const cloudProfiles = (profilesRes.data || [])
+        .map(mapProfileRow)
+        .filter((p) => isValidUuid(p.id));
+
+      cloudProfiles.forEach((p) => upsertProfile(p));
+
+      // Only fall back to in-memory myProfileRef if Supabase didn't return a row for the active user UUID
+      if (
+        myProfileRef.current &&
+        isValidUuid(myProfileRef.current.id) &&
+        !profileById.has(myProfileRef.current.id) &&
+        (profilesRes.error || myProfileRef.current.id === user.id)
+      ) {
+        upsertProfile(myProfileRef.current);
       }
 
       if (invitesRes.error) {
         console.warn('Failed to fetch invited_users for admin quota panel:', invitesRes.error.message);
         const localInvites = loadLocal<InvitedUser[]>(LOCAL_INVITED_USERS_KEY, []);
         invitedList = localInvites.map((u) => ({
+          rowId: typeof u.id === 'string' && isValidUuid(u.id) ? u.id.trim() : undefined,
           email: String(u.email || '').toLowerCase().trim(),
           fullName: u.fullName?.trim() || undefined,
           role: u.role === 'primary_admin' ? 'primary_admin' : 'member',
           status: u.status === 'revoked' ? 'revoked' : 'active',
         }));
       } else {
-        invitedList = (invitesRes.data || []).map((u: any) => ({
-          email: String(u.email || '').toLowerCase().trim(),
-          fullName: typeof u.full_name === 'string' && u.full_name.trim() ? u.full_name.trim() : undefined,
-          role: u.role === 'primary_admin' ? 'primary_admin' : 'member',
-          status: u.status === 'revoked' ? 'revoked' : 'active',
-        }));
+        invitedList = (invitesRes.data || []).map((u: any) => {
+          const explicitUid =
+            typeof u.user_id === 'string' && isValidUuid(u.user_id)
+              ? u.user_id.trim()
+              : typeof u.auth_user_id === 'string' && isValidUuid(u.auth_user_id)
+              ? u.auth_user_id.trim()
+              : undefined;
+          return {
+            rowId: typeof u.id === 'string' && isValidUuid(u.id) ? u.id.trim() : undefined,
+            rawUserId: explicitUid,
+            email: String(u.email || '').toLowerCase().trim(),
+            fullName:
+              typeof u.full_name === 'string' && u.full_name.trim() ? u.full_name.trim() : undefined,
+            role: u.role === 'primary_admin' ? 'primary_admin' : 'member',
+            status: u.status === 'revoked' ? 'revoked' : 'active',
+          };
+        });
       }
     }
 
-    // Deduplicate invited users by lowercase email and guarantee Primary Admin email is present
-    const inviteByEmail = new Map<
-      string,
-      {
-        email: string;
-        fullName?: string;
-        role: 'primary_admin' | 'member';
-        status: 'active' | 'revoked';
-      }
-    >();
+    const socialProfiles = Array.from(profileById.values());
+
+    // Deduplicate invited users by lowercase email and guarantee active admin session email is represented
+    const inviteByEmail = new Map<string, RawInviteRow>();
     invitedList.forEach((inv) => {
       const clean = inv.email.toLowerCase().trim();
       if (!clean) return;
-      if (!inviteByEmail.has(clean)) {
+      const prev = inviteByEmail.get(clean);
+      if (!prev) {
         inviteByEmail.set(clean, { ...inv, email: clean });
+        return;
       }
+      inviteByEmail.set(clean, {
+        ...prev,
+        rowId: prev.rowId || inv.rowId,
+        rawUserId: prev.rawUserId || inv.rawUserId,
+        fullName: prev.fullName || inv.fullName,
+        role: prev.role === 'primary_admin' || inv.role === 'primary_admin' ? 'primary_admin' : 'member',
+        status: prev.status === 'active' || inv.status === 'active' ? 'active' : 'revoked',
+      });
     });
-    const adminEmailLower = (user.email || PRIMARY_ADMIN_EMAIL).toLowerCase().trim();
-    if (!inviteByEmail.has(adminEmailLower)) {
-      inviteByEmail.set(adminEmailLower, {
-        email: adminEmailLower,
+
+    const sessionEmailLower = (user.email || PRIMARY_ADMIN_EMAIL).toLowerCase().trim();
+    if (sessionEmailLower && !inviteByEmail.has(sessionEmailLower)) {
+      inviteByEmail.set(sessionEmailLower, {
+        rawUserId: isValidUuid(user.id) ? user.id : undefined,
+        email: sessionEmailLower,
         fullName: user.fullName || 'Mike Rafael',
         role: 'primary_admin',
         status: 'active',
       });
+    } else if (sessionEmailLower && inviteByEmail.has(sessionEmailLower) && isValidUuid(user.id)) {
+      const existingAdminInv = inviteByEmail.get(sessionEmailLower)!;
+      if (!existingAdminInv.rawUserId) {
+        inviteByEmail.set(sessionEmailLower, { ...existingAdminInv, rawUserId: user.id });
+      }
     }
 
     const dedupedInvites = Array.from(inviteByEmail.values());
     const matchedInviteEmailByProfileId = new Map<string, string>();
     const claimedInviteEmails = new Set<string>();
 
-    // Pass 1: Current logged-in Primary Admin exact link
-    const myProfileMatch = socialProfiles.find((p) => p.id === user.id);
-    if (myProfileMatch && inviteByEmail.has(adminEmailLower)) {
-      matchedInviteEmailByProfileId.set(myProfileMatch.id, adminEmailLower);
-      claimedInviteEmails.add(adminEmailLower);
+    // Pass 0: Direct UUID link from invited_users (user_id, auth_user_id, or id matching social_profiles.id)
+    dedupedInvites.forEach((inv) => {
+      const linkedUid =
+        inv.rawUserId || (inv.rowId && profileById.has(inv.rowId) ? inv.rowId : undefined);
+      if (
+        linkedUid &&
+        profileById.has(linkedUid) &&
+        !matchedInviteEmailByProfileId.has(linkedUid) &&
+        !claimedInviteEmails.has(inv.email)
+      ) {
+        matchedInviteEmailByProfileId.set(linkedUid, inv.email);
+        claimedInviteEmails.add(inv.email);
+      }
+    });
+
+    // Pass 1: Active Primary Admin session exact user.id <-> email link
+    const myProfileMatch = profileById.get(user.id);
+    if (myProfileMatch && sessionEmailLower && !matchedInviteEmailByProfileId.has(myProfileMatch.id)) {
+      matchedInviteEmailByProfileId.set(myProfileMatch.id, sessionEmailLower);
+      claimedInviteEmails.add(sessionEmailLower);
     }
 
     const sanitizePrefix = (email: string) => {
@@ -2413,12 +2492,19 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       }
     });
 
-    const merged: AdminQuotaMember[] = [];
+    // Strict 2-key deduplication Maps: userId (primary) + lowercase email (secondary)
+    const memberByUserId = new Map<string, AdminQuotaMember>();
+    const memberByEmail = new Map<string, AdminQuotaMember>();
 
     socialProfiles.forEach((profile) => {
-      const matchedEmail = matchedInviteEmailByProfileId.get(profile.id);
+      const matchedEmail = matchedInviteEmailByProfileId.get(profile.id)?.toLowerCase().trim();
       const matchedInvite = matchedEmail ? inviteByEmail.get(matchedEmail) : undefined;
-      merged.push({
+
+      if (memberByUserId.has(profile.id) || (matchedEmail && memberByEmail.has(matchedEmail))) {
+        return;
+      }
+
+      const member: AdminQuotaMember = {
         key: profile.id,
         userId: profile.id,
         email: matchedEmail,
@@ -2428,24 +2514,58 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         avatarUrl: profile.avatarUrl,
         inviteStatus: matchedInvite?.status,
         role: matchedInvite?.role || (profile.id === user.id ? 'primary_admin' : undefined),
-      });
+      };
+
+      memberByUserId.set(profile.id, member);
+      if (matchedEmail) {
+        memberByEmail.set(matchedEmail, member);
+      }
     });
 
     dedupedInvites.forEach((inv) => {
-      if (claimedInviteEmails.has(inv.email)) return;
-      merged.push({
-        key: inv.email,
-        email: inv.email,
+      const cleanEmail = inv.email.toLowerCase().trim();
+      if (!cleanEmail) return;
+
+      const invUid =
+        inv.rawUserId ||
+        (inv.rowId && memberByUserId.has(inv.rowId) ? inv.rowId : undefined) ||
+        (cleanEmail === sessionEmailLower && isValidUuid(user.id) ? user.id : undefined);
+
+      const existing =
+        (invUid ? memberByUserId.get(invUid) : undefined) || memberByEmail.get(cleanEmail);
+
+      if (existing) {
+        if (!existing.email) existing.email = cleanEmail;
+        if (!existing.inviteStatus) existing.inviteStatus = inv.status;
+        if (!existing.role) existing.role = inv.role;
+        if (existing.userId) memberByUserId.set(existing.userId, existing);
+        memberByEmail.set(cleanEmail, existing);
+        return;
+      }
+
+      const member: AdminQuotaMember = {
+        key: invUid || cleanEmail,
+        userId: invUid,
+        email: cleanEmail,
         hasSocialProfile: false,
-        displayName: inv.fullName || inv.email,
+        displayName: inv.fullName || cleanEmail,
         inviteStatus: inv.status,
         role: inv.role,
-      });
+      };
+
+      if (invUid) {
+        memberByUserId.set(invUid, member);
+      }
+      memberByEmail.set(cleanEmail, member);
     });
 
-    return merged.sort((a, b) => {
-      const aSelf = a.userId === user.id || a.email === adminEmailLower;
-      const bSelf = b.userId === user.id || b.email === adminEmailLower;
+    const uniqueMembers = Array.from(
+      new Set<AdminQuotaMember>([...memberByUserId.values(), ...memberByEmail.values()])
+    );
+
+    return uniqueMembers.sort((a, b) => {
+      const aSelf = a.userId === user.id || (sessionEmailLower ? a.email === sessionEmailLower : false);
+      const bSelf = b.userId === user.id || (sessionEmailLower ? b.email === sessionEmailLower : false);
       if (aSelf && !bSelf) return -1;
       if (!aSelf && bSelf) return 1;
       if (a.hasSocialProfile !== b.hasSocialProfile) {

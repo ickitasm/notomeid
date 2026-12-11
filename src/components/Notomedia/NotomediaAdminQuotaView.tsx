@@ -86,25 +86,29 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
     try {
       const list = await fetchMembers();
       setMembers(list);
-      setDraftLimits((prev) => {
-        const next: Record<string, number> = { ...prev };
-        list.forEach((m) => {
-          const resolved = resolveQuotaOverrideForMember(quotaOverrides, m.userId, m.email);
-          const active = clampUploadQuotaLimit(resolved?.limit ?? DAILY_UPLOAD_QUOTA);
-          if (next[m.key] === undefined) {
-            next[m.key] = active;
-          }
-        });
-        return next;
-      });
     } finally {
       setLoading(false);
     }
-  }, [fetchMembers, quotaOverrides]);
+  }, [fetchMembers]);
 
   useEffect(() => {
     void loadMembers();
   }, [loadMembers]);
+
+  useEffect(() => {
+    if (members.length === 0) return;
+    setDraftLimits((prev) => {
+      const next: Record<string, number> = { ...prev };
+      members.forEach((m) => {
+        const resolved = resolveQuotaOverrideForMember(quotaOverrides, m.userId, m.email);
+        const active = clampUploadQuotaLimit(resolved?.limit ?? DAILY_UPLOAD_QUOTA);
+        if (next[m.key] === undefined) {
+          next[m.key] = active;
+        }
+      });
+      return next;
+    });
+  }, [members, quotaOverrides]);
 
   const filteredMembers = useMemo(() => {
     const q = search.toLowerCase().trim();
@@ -145,7 +149,7 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
   };
 
   return (
-    <div className="font-sans pb-44">
+    <div className="font-sans pb-24">
       {/* Flush Header */}
       <section
         className={`border-b px-4 sm:px-5 py-4 space-y-3 ${
@@ -248,13 +252,14 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
           Tidak ada anggota yang cocok dengan pencarian “{search}”.
         </div>
       ) : (
-        <div
-          className={`divide-y border-b ${
-            isDark
-              ? 'divide-[#262626] border-[#262626] bg-[#000000]'
-              : 'divide-[#D9CEBF] border-[#D9CEBF] bg-[#FAF7F2]'
-          }`}
-        >
+        <div className="pb-36">
+          <div
+            className={`divide-y border-b ${
+              isDark
+                ? 'divide-[#262626] border-[#262626] bg-[#000000]'
+                : 'divide-[#D9CEBF] border-[#D9CEBF] bg-[#FAF7F2]'
+            }`}
+          >
           {filteredMembers.map((member) => {
             const override = resolveQuotaOverrideForMember(
               quotaOverrides,
@@ -447,6 +452,7 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
               </div>
             );
           })}
+          </div>
         </div>
       )}
 
