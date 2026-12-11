@@ -18,11 +18,19 @@ import {
   compressFeedPhotoToWebP,
   compressAvatarToWebP,
 } from '../lib/imageCompression';
+import {
+  formatPollVoteContent,
+  isPollVoteContent,
+  parseNotomediaContent,
+  parsePollVoteIndex,
+  stripNotomediaHtmlToPlainText,
+} from '../lib/notomediaContent';
 
 const PAGE_SIZE = 10;
 const USERNAME_REGEX = /^[a-z0-9_]{3,24}$/;
 const LOCAL_SOCIAL_PROFILES_KEY = 'notomedia_profiles_v1';
 const LOCAL_SOCIAL_POSTS_KEY = 'notomedia_posts_v1';
+const LOCAL_POLL_VOTES_KEY = 'notomedia_poll_votes_v1';
 const LOCAL_PRIMARY_ADMIN_UID_KEY = 'notomedia_primary_admin_uid_v1';
 const APP_SETTINGS_PRIMARY_ADMIN_KEY = 'notomedia_primary_admin_id';
 const MAX_ACTION_LOGS = 80;
@@ -167,7 +175,40 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     setReadInboxIds(readInboxKey ? loadLocal(readInboxKey, []) : []);
   }, [actionLogsKey, readInboxKey]);
 
-  // Helper: Enrich raw social_posts rows with profiles, likes, and comments
+  // Helper: Aggregate per-user latest poll votes into counts + current user choice
+  const computePollTallies = useCallback(
+    (
+      optionCount: number,
+      votes: Array<{ userId: string; optionIndex: number }>,
+      currentUserId?: string
+    ) => {
+      const latestByUser = new Map<string, number>();
+      votes.forEach((v) => {
+        if (v.optionIndex >= 0 && v.optionIndex < optionCount) {
+          latestByUser.set(v.userId, v.optionIndex);
+        }
+      });
+
+      const pollVotes: Record<number, number> = {};
+      latestByUser.forEach((optIdx) => {
+        pollVotes[optIdx] = (pollVotes[optIdx] || 0) + 1;
+      });
+
+      const myPollVote =
+        currentUserId && latestByUser.has(currentUserId)
+          ? latestByUser.get(currentUserId) ?? null
+          : null;
+
+      return {
+        pollVotes,
+        totalPollVotes: latestByUser.size,
+        myPollVote,
+      };
+    },
+    []
+  );
+
+  // Helper: Enrich raw social_posts rows with profiles, likes, comments, and poll tallies
   const hydratePosts = useCallback(
     async (rawRows: any[], currentUserId?: string): Promise<SocialPost[]> => {
       if (!supabase || rawRows.length === 0) return [];
@@ -186,7 +227,11 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
       const likesRows = likesRes.data || [];
       const commentsRows = commentsRes.data || [];
-      commentsRows.forEach((c: any) => authorIds.add(String(c.user_id)));
+      commentsRows.forEach((c: any) => {
+        if (!isPollVoteContent(String(c.content ?? ''))) {
+          authorIds.add(String(c.user_id));
+        }
+      });
 
       const { data: profilesData } = await supabase
         .from('social_profiles')
@@ -210,15 +255,31 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       });
 
       const commentsMap = new Map<string, SocialComment[]>();
+      const pollVotesRawMap = new Map<string, Array<{ userId: string; optionIndex: number }>>();
+
       commentsRows.forEach((c: any) => {
         const pid = String(c.post_id);
         const uid = String(c.user_id);
+        const rawText = String(c.content ?? '');
+
+        const voteIdx = parsePollVoteIndex(rawText);
+        if (voteIdx !== null) {
+          const voteList = pollVotesRawMap.get(pid) || [];
+          voteList.push({ userId: uid, optionIndex: voteIdx });
+          pollVotesRawMap.set(pid, voteList);
+          return;
+        }
+
+        if (isPollVoteContent(rawText)) {
+          return;
+        }
+
         const list = commentsMap.get(pid) || [];
         list.push({
           id: String(c.id),
           postId: pid,
           userId: uid,
-          content: String(c.content ?? ''),
+          content: rawText,
           createdAt: c.created_at || new Date().toISOString(),
           author: profileMap.get(uid) || fallbackProfile(uid),
         });
@@ -228,11 +289,23 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       return rawRows.map((row) => {
         const pid = String(row.id);
         const uid = String(row.user_id);
+        const postType: SocialPostType = row.post_type === 'photo' ? 'photo' : 'note';
+        const rawContent = String(row.content ?? '');
+        const parsedContent = parseNotomediaContent(rawContent, postType);
+        const poll = parsedContent.poll;
+        const tallies = poll
+          ? computePollTallies(
+              poll.options.length,
+              pollVotesRawMap.get(pid) || [],
+              currentUserId
+            )
+          : { pollVotes: undefined, totalPollVotes: undefined, myPollVote: undefined };
+
         return {
           id: pid,
           userId: uid,
-          postType: row.post_type === 'photo' ? 'photo' : 'note',
-          content: String(row.content ?? ''),
+          postType,
+          content: rawContent,
           imageUrl: row.image_url ?? undefined,
           imagePath: row.image_path ?? undefined,
           noteTag: row.note_tag ?? undefined,
@@ -242,10 +315,14 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           likesCount: likesCountMap.get(pid) || 0,
           likedByMe: likedByMeSet.has(pid),
           comments: commentsMap.get(pid) || [],
+          poll,
+          pollVotes: tallies.pollVotes,
+          totalPollVotes: tallies.totalPollVotes,
+          myPollVote: tallies.myPollVote,
         };
       });
     },
-    []
+    [computePollTallies]
   );
 
   // Ensure current user's social_profiles row exists automatically
@@ -352,7 +429,23 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
       if (!isCloudReady || !supabase) {
         const localPosts = loadLocal<SocialPost[]>(LOCAL_SOCIAL_POSTS_KEY, []);
-        setPosts(localPosts);
+        const localVotes = loadLocal<Record<string, Record<string, number>>>(LOCAL_POLL_VOTES_KEY, {});
+        const hydratedLocal = localPosts.map((post) => {
+          const parsed = parseNotomediaContent(post.content, post.postType);
+          if (!parsed.poll) return post;
+          const postVoteMap = localVotes[post.id] || {};
+          const voteEntries = Object.entries(postVoteMap).map(([uid, optionIndex]) => ({
+            userId: uid,
+            optionIndex,
+          }));
+          const tallies = computePollTallies(parsed.poll.options.length, voteEntries, user.id);
+          return {
+            ...post,
+            poll: parsed.poll,
+            ...tallies,
+          };
+        });
+        setPosts(hydratedLocal);
         setHasMore(false);
         return;
       }
@@ -423,7 +516,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       postId?: string
     ) => {
       if (!actionLogsKey) return;
-      const trimmed = contentSnippet.trim();
+      const trimmed = stripNotomediaHtmlToPlainText(contentSnippet);
       const previewText = trimmed
         ? trimmed.slice(0, 120) + (trimmed.length > 120 ? '...' : '')
         : postType === 'photo'
@@ -511,18 +604,21 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
         const items: Omit<NotomediaInboxItem, 'isRead'>[] = [];
         localPosts.forEach((post) => {
+          const cleanPlain = stripNotomediaHtmlToPlainText(post.content);
+          const parsed = parseNotomediaContent(post.content, post.postType);
           const postSnippet =
-            post.content.trim().slice(0, 80) ||
+            cleanPlain.slice(0, 80) ||
+            parsed.poll?.question.slice(0, 80) ||
             (post.postType === 'photo' ? 'Postingan foto' : 'Kartu catatan');
 
           post.comments.forEach((c) => {
-            if (c.userId === user.id) return;
-            const parsed = parseReplyMarker(c.content);
+            if (c.userId === user.id || isPollVoteContent(c.content)) return;
+            const parsedReply = parseReplyMarker(c.content);
             const isReplyToMe = Boolean(
-              (parsed.parentId && myCommentIds.has(parsed.parentId)) ||
+              (parsedReply.parentId && myCommentIds.has(parsedReply.parentId)) ||
                 (myUsername &&
-                  parsed.replyToUsername &&
-                  parsed.replyToUsername.toLowerCase() === myUsername)
+                  parsedReply.replyToUsername &&
+                  parsedReply.replyToUsername.toLowerCase() === myUsername)
             );
             const isCommentOnMyPost = myPostIds.has(post.id);
 
@@ -536,7 +632,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
               actorProfile: c.author || fallbackProfile(c.userId),
               postId: post.id,
               postType: post.postType,
-              previewText: parsed.cleanContent,
+              previewText: parsedReply.cleanContent,
               targetSnippet: postSnippet,
             });
           });
@@ -557,7 +653,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
             .limit(50),
           supabase
             .from('social_comments')
-            .select('id, post_id')
+            .select('id, post_id, content')
             .eq('user_id', user.id)
             .order('created_at', { ascending: false })
             .limit(100),
@@ -573,16 +669,25 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         const ownPosts = ownPostsRes.data || [];
         const ownPostMap = new Map<string, { postType: SocialPostType; snippet: string }>();
         ownPosts.forEach((p: any) => {
-          const text = String(p.content ?? '').trim();
+          const pType: SocialPostType = p.post_type === 'photo' ? 'photo' : 'note';
+          const rawStr = String(p.content ?? '');
+          const cleanPlain = stripNotomediaHtmlToPlainText(rawStr);
+          const parsed = parseNotomediaContent(rawStr, pType);
           ownPostMap.set(String(p.id), {
-            postType: p.post_type === 'photo' ? 'photo' : 'note',
+            postType: pType,
             snippet:
-              text.slice(0, 80) || (p.post_type === 'photo' ? 'Postingan foto' : 'Kartu catatan'),
+              cleanPlain.slice(0, 80) ||
+              parsed.poll?.question.slice(0, 80) ||
+              (pType === 'photo' ? 'Postingan foto' : 'Kartu catatan'),
           });
         });
 
         const ownPostIds = Array.from(ownPostMap.keys());
-        const myCommentIds = new Set((myCommentsRes.data || []).map((c: any) => String(c.id)));
+        const myCommentIds = new Set(
+          (myCommentsRes.data || [])
+            .filter((c: any) => !isPollVoteContent(String(c.content ?? '')))
+            .map((c: any) => String(c.id))
+        );
 
         const [likesRes, ownPostCommentsRes] =
           ownPostIds.length > 0
@@ -608,12 +713,14 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         const commentMap = new Map<string, any>();
 
         (ownPostCommentsRes.data || []).forEach((c: any) => {
+          if (isPollVoteContent(String(c.content ?? ''))) return;
           commentMap.set(String(c.id), c);
         });
 
         // Include replies directed at my comment ID or @username (even on others' posts)
         const extraPostIds = new Set<string>();
         (replyCommentsRes.data || []).forEach((c: any) => {
+          if (isPollVoteContent(String(c.content ?? ''))) return;
           const parsed = parseReplyMarker(String(c.content ?? ''));
           const targetsMe = Boolean(
             (parsed.parentId && myCommentIds.has(parsed.parentId)) ||
@@ -636,12 +743,16 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
             .select('id, post_type, content')
             .in('id', Array.from(extraPostIds));
           (extPosts || []).forEach((p: any) => {
-            const text = String(p.content ?? '').trim();
+            const pType: SocialPostType = p.post_type === 'photo' ? 'photo' : 'note';
+            const rawStr = String(p.content ?? '');
+            const cleanPlain = stripNotomediaHtmlToPlainText(rawStr);
+            const parsed = parseNotomediaContent(rawStr, pType);
             ownPostMap.set(String(p.id), {
-              postType: p.post_type === 'photo' ? 'photo' : 'note',
+              postType: pType,
               snippet:
-                text.slice(0, 80) ||
-                (p.post_type === 'photo' ? 'Postingan foto' : 'Kartu catatan'),
+                cleanPlain.slice(0, 80) ||
+                parsed.poll?.question.slice(0, 80) ||
+                (pType === 'photo' ? 'Postingan foto' : 'Kartu catatan'),
             });
           });
         }
@@ -821,6 +932,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           localPreview = compressed.previewUrl;
         }
         const now = new Date().toISOString();
+        const parsedCreated = parseNotomediaContent(trimmedContent, input.postType);
         const newPost: SocialPost = {
           id: `local-${Date.now()}`,
           userId: user.id,
@@ -834,6 +946,10 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           likesCount: 0,
           likedByMe: false,
           comments: [],
+          poll: parsedCreated.poll,
+          pollVotes: parsedCreated.poll ? {} : undefined,
+          totalPollVotes: parsedCreated.poll ? 0 : undefined,
+          myPollVote: parsedCreated.poll ? null : undefined,
         };
         setPosts((prev) => {
           const next = [newPost, ...prev];
@@ -893,11 +1009,14 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           throw insertErr;
         }
 
+        const pType: SocialPostType = inserted.post_type === 'photo' ? 'photo' : 'note';
+        const storedContent = String(inserted.content ?? '');
+        const parsedCreated = parseNotomediaContent(storedContent, pType);
         const newPost: SocialPost = {
           id: String(inserted.id),
           userId: String(inserted.user_id),
-          postType: inserted.post_type === 'photo' ? 'photo' : 'note',
-          content: String(inserted.content ?? ''),
+          postType: pType,
+          content: storedContent,
           imageUrl: inserted.image_url ?? undefined,
           imagePath: inserted.image_path ?? undefined,
           noteTag: inserted.note_tag ?? undefined,
@@ -907,6 +1026,10 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           likesCount: 0,
           likedByMe: false,
           comments: [],
+          poll: parsedCreated.poll,
+          pollVotes: parsedCreated.poll ? {} : undefined,
+          totalPollVotes: parsedCreated.poll ? 0 : undefined,
+          myPollVote: parsedCreated.poll ? null : undefined,
         };
 
         setPosts((prev) => [newPost, ...prev]);
@@ -1007,6 +1130,79 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         console.error('Failed to toggle like:', err);
         // Rollback on failure
         setPosts((prev) => applyToggle(prev));
+      }
+    },
+    [isCloudReady, posts, user]
+  );
+
+  // Vote or switch vote on a post's optional poll (zero SQL migration via [[pollvote:...]] marker)
+  const votePoll = useCallback(
+    async (
+      postId: string,
+      optionIndex: number,
+      currentVoteOverride?: number | null
+    ): Promise<{ success: boolean; error?: string }> => {
+      if (!user) return { success: false, error: 'Anda belum masuk.' };
+      if (optionIndex < 0 || optionIndex > 3) {
+        return { success: false, error: 'Pilihan polling tidak valid.' };
+      }
+
+      const target = posts.find((p) => p.id === postId);
+      const previousVote =
+        currentVoteOverride !== undefined ? currentVoteOverride : (target?.myPollVote ?? null);
+
+      const applyVote = (list: SocialPost[], prevVote: number | null, nextVote: number | null) =>
+        list.map((p) => {
+          if (p.id !== postId) return p;
+          const nextVotes: Record<number, number> = { ...(p.pollVotes || {}) };
+          if (prevVote !== null && prevVote !== undefined && nextVotes[prevVote]) {
+            nextVotes[prevVote] = Math.max(0, nextVotes[prevVote] - 1);
+          }
+          if (nextVote !== null && nextVote !== undefined) {
+            nextVotes[nextVote] = (nextVotes[nextVote] || 0) + 1;
+          }
+          const totalPollVotes = Object.values(nextVotes).reduce((sum, n) => sum + n, 0);
+          return {
+            ...p,
+            pollVotes: nextVotes,
+            totalPollVotes,
+            myPollVote: nextVote,
+          };
+        });
+
+      // Avoid unnecessary write if clicking the exact same already-selected option
+      if (previousVote === optionIndex) {
+        return { success: true };
+      }
+
+      setPosts((prev) => applyVote(prev, previousVote, optionIndex));
+
+      if (!isCloudReady || !supabase) {
+        const localVotes = loadLocal<Record<string, Record<string, number>>>(LOCAL_POLL_VOTES_KEY, {});
+        const postVoteMap = { ...(localVotes[postId] || {}), [user.id]: optionIndex };
+        localVotes[postId] = postVoteMap;
+        saveLocal(LOCAL_POLL_VOTES_KEY, localVotes);
+        return { success: true };
+      }
+
+      try {
+        await supabase
+          .from('social_comments')
+          .delete()
+          .eq('post_id', postId)
+          .eq('user_id', user.id)
+          .like('content', '[[pollvote:%');
+
+        const { error: insErr } = await supabase
+          .from('social_comments')
+          .insert([{ post_id: postId, user_id: user.id, content: formatPollVoteContent(optionIndex) }]);
+
+        if (insErr) throw insErr;
+        return { success: true };
+      } catch (err: any) {
+        console.error('Failed to save poll vote:', err);
+        setPosts((prev) => applyVote(prev, optionIndex, previousVote));
+        return { success: false, error: err?.message || 'Gagal menyimpan pilihan polling.' };
       }
     },
     [isCloudReady, posts, user]
@@ -1240,14 +1436,19 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     [isCloudReady, user]
   );
 
-  // Client-side search filter applied cleanly over loaded posts
+  // Client-side search filter applied cleanly over loaded posts (plain text + poll + author)
   const filteredPosts = posts.filter((post) => {
     if (typeFilter !== 'all' && post.postType !== typeFilter) return false;
     if (tagFilter && post.noteTag !== tagFilter) return false;
     const q = searchQuery.toLowerCase().trim();
     if (!q) return true;
+    const plainBody = stripNotomediaHtmlToPlainText(post.content).toLowerCase();
+    const pollText = post.poll
+      ? `${post.poll.question} ${post.poll.options.join(' ')}`.toLowerCase()
+      : '';
     return (
-      post.content.toLowerCase().includes(q) ||
+      plainBody.includes(q) ||
+      pollText.includes(q) ||
       post.author.displayName.toLowerCase().includes(q) ||
       post.author.username.toLowerCase().includes(q) ||
       (post.noteTag && post.noteTag.toLowerCase().includes(q))
@@ -1345,6 +1546,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     createPost,
     deletePost,
     toggleLike,
+    votePoll,
     addComment,
     deleteComment,
     updateProfile,

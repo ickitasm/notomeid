@@ -23,6 +23,10 @@ import {
   isSafeImageUrl,
   validateImageFile,
 } from '../../lib/imageCompression';
+import {
+  parseNotomediaContent,
+  stripNotomediaHtmlToPlainText,
+} from '../../lib/notomediaContent';
 import { PostCard } from './PostCard';
 import { StatusEmblemBadge } from '../Common/StatusEmblemBadge';
 
@@ -49,6 +53,7 @@ interface SocialProfileViewProps {
     avatarFile?: File | null;
   }) => Promise<{ success: boolean; profile?: SocialProfile; error?: string }>;
   onToggleLike: (postId: string) => void;
+  onVotePoll?: (postId: string, optionIndex: number) => void;
   onOpenComments: (post: SocialPost) => void;
   onDeletePost: (post: SocialPost) => Promise<{ success: boolean; error?: string }>;
   onSaveToNotes: (post: SocialPost) => void;
@@ -72,6 +77,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
   isAuthorAdmin,
   onUpdateProfile,
   onToggleLike,
+  onVotePoll,
   onOpenComments,
   onDeletePost,
   onSaveToNotes,
@@ -490,6 +496,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
             isDark={isDark}
             flush
             onToggleLike={onToggleLike}
+            onVotePoll={onVotePoll}
             onOpenComments={onOpenComments}
             onDeletePost={onDeletePost}
             onSaveToNotes={onSaveToNotes}
@@ -798,7 +805,9 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                             isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
                           }`}
                         >
-                          {post.content}
+                          {stripNotomediaHtmlToPlainText(post.content) ||
+                            parseNotomediaContent(post.content, post.postType).poll?.question ||
+                            'Kartu catatan'}
                         </p>
                       </div>
 

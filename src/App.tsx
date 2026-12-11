@@ -31,6 +31,7 @@ import { BrandLogo } from './components/Brand/BrandLogo';
 import { useDeviceDetection } from './hooks/useDeviceDetection';
 import { ModuleId, AppDimension, SocialPost } from './types';
 import { NotomediaPortalView } from './components/Notomedia/NotomediaPortalView';
+import { parseNotomediaContent, stripNotomediaHtmlToPlainText } from './lib/notomediaContent';
 
 export const MODULE_TO_TAB: Record<ModuleId, ActiveTab> = {
   notes: 'notes',
@@ -142,17 +143,31 @@ export default function App() {
   };
 
   const handleSaveNotomediaPostToNotes = (post: SocialPost) => {
-    const firstLine = post.content
+    const parsed = parseNotomediaContent(post.content, post.postType);
+    const plainBody = stripNotomediaHtmlToPlainText(parsed.bodyContent);
+    const firstLine = plainBody
       .split('\n')
       .map((line) => line.trim())
       .find(Boolean);
     const titleBase = firstLine
       ? firstLine.slice(0, 64) + (firstLine.length > 64 ? '...' : '')
-      : `Postingan ${post.postType === 'photo' ? 'Foto' : 'Catatan'} oleh ${post.author.displayName}`;
+      : parsed.poll
+      ? parsed.poll.question.slice(0, 64)
+      : `Postingan ${post.postType === 'photo' ? 'Foto' : 'Catatan'} oleh @${post.author.username}`;
 
     const sections: string[] = [];
-    if (post.content.trim()) {
-      sections.push(post.content.trim());
+    if (plainBody) {
+      sections.push(plainBody);
+    }
+    if (parsed.moreText) {
+      sections.push(parsed.moreText);
+    }
+    if (parsed.poll) {
+      const pollLines = [
+        `Polling: ${parsed.poll.question}`,
+        ...parsed.poll.options.map((opt, idx) => `${idx + 1}. ${opt}`),
+      ];
+      sections.push(pollLines.join('\n'));
     }
     if (post.imageUrl) {
       sections.push(`Lampiran Foto Notomedia: ${post.imageUrl}`);

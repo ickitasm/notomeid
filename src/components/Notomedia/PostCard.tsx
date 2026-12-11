@@ -11,11 +11,17 @@ import {
   Trash2,
   Check,
   Image as ImageIcon,
+  BarChart2,
 } from 'lucide-react';
 import { SocialNoteTag, SocialPost } from '../../types';
 import { formatRelativeTimeId } from '../../hooks/useNotomedia';
 import { isSafeImageUrl } from '../../lib/imageCompression';
+import {
+  parseNotomediaContent,
+  stripNotomediaHtmlToPlainText,
+} from '../../lib/notomediaContent';
 import { ConfirmDeleteModal } from '../Common/ConfirmDeleteModal';
+import { NoteRichTextRenderer } from './NoteRichTextRenderer';
 
 interface PostCardProps {
   post: SocialPost;
@@ -24,6 +30,7 @@ interface PostCardProps {
   isDark?: boolean;
   flush?: boolean;
   onToggleLike: (postId: string) => void;
+  onVotePoll?: (postId: string, optionIndex: number) => void;
   onOpenComments: (post: SocialPost) => void;
   onDeletePost: (post: SocialPost) => Promise<{ success: boolean; error?: string }>;
   onSaveToNotes: (post: SocialPost) => void;
@@ -38,6 +45,7 @@ export const PostCard: React.FC<PostCardProps> = ({
   isDark = false,
   flush = false,
   onToggleLike,
+  onVotePoll,
   onOpenComments,
   onDeletePost,
   onSaveToNotes,
@@ -59,6 +67,21 @@ export const PostCard: React.FC<PostCardProps> = ({
 
   const username = post.author.username || 'anggota';
   const initials = username.charAt(0).toUpperCase();
+
+  const parsedContent = parseNotomediaContent(post.content, post.postType);
+  const bodyContent = parsedContent.bodyContent;
+  const moreText = parsedContent.moreText;
+  const poll = post.poll || parsedContent.poll;
+
+  const hasBodyOrMore = Boolean(bodyContent || moreText);
+  const myPollVote = post.myPollVote ?? null;
+  const hasVoted = myPollVote !== null && myPollVote !== undefined;
+  const totalPollVotes = post.totalPollVotes ?? 0;
+
+  const cleanSnippetForDelete =
+    stripNotomediaHtmlToPlainText(post.content).slice(0, 60) ||
+    poll?.question.slice(0, 60) ||
+    `Postingan ${post.postType === 'photo' ? 'Foto' : 'Catatan'}`;
 
   return (
     <article
@@ -172,7 +195,11 @@ export const PostCard: React.FC<PostCardProps> = ({
           {hasSafePhoto ? (
             <img
               src={post.imageUrl}
-              alt={post.content ? post.content.slice(0, 80) : `Foto oleh @${username}`}
+              alt={
+                bodyContent
+                  ? stripNotomediaHtmlToPlainText(bodyContent).slice(0, 80)
+                  : `Foto oleh @${username}`
+              }
               referrerPolicy="no-referrer"
               className="w-full max-h-[72vh] object-contain mx-auto block"
               loading="lazy"
@@ -192,16 +219,142 @@ export const PostCard: React.FC<PostCardProps> = ({
         </div>
       )}
 
-      {/* Editorial Body Copy */}
-      {post.content && (
-        <div className="px-4 sm:px-5 py-3.5">
-          <p
-            className={`whitespace-pre-wrap break-words leading-relaxed ${
-              isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
-            } ${post.postType === 'note' ? 'text-[16px] sm:text-[17px]' : 'text-[15px]'}`}
+      {/* Editorial Body Copy + Optional MORE Note */}
+      {hasBodyOrMore && (
+        <div className="px-4 sm:px-5 py-3.5 space-y-2.5">
+          {bodyContent &&
+            (post.postType === 'note' ? (
+              <NoteRichTextRenderer content={bodyContent} isDark={isDark} />
+            ) : (
+              <p
+                className={`whitespace-pre-wrap break-words leading-relaxed text-[15px] ${
+                  isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                }`}
+              >
+                {bodyContent}
+              </p>
+            ))}
+
+          {post.postType === 'note' && moreText && (
+            <p
+              className={`pt-2 border-t whitespace-pre-wrap break-words text-sm leading-relaxed ${
+                isDark
+                  ? 'border-[#262626] text-[#A8A8A8]'
+                  : 'border-[#EAE2D8] text-[#594E44]'
+              }`}
+            >
+              {moreText}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* Integrated Interactive Poll (Directly Below Description/Note Inside Same Post Container) */}
+      {poll && (
+        <div
+          className={`px-4 sm:px-5 pb-4 space-y-2.5 ${
+            hasBodyOrMore ? 'pt-1' : 'pt-3.5'
+          }`}
+        >
+          <div
+            className={`pt-3 ${
+              hasBodyOrMore
+                ? `border-t ${isDark ? 'border-[#262626]' : 'border-[#EAE2D8]'}`
+                : ''
+            } space-y-2.5`}
           >
-            {post.content}
-          </p>
+            <div className="flex items-start gap-2">
+              <BarChart2 className="w-4 h-4 text-[#C85A32] shrink-0 mt-0.5" />
+              <p
+                className={`text-sm font-bold leading-snug ${
+                  isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                }`}
+              >
+                {poll.question}
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              {poll.options.map((optionText, idx) => {
+                const isChosen = myPollVote === idx;
+                const optionCount = post.pollVotes?.[idx] || 0;
+                const pct =
+                  hasVoted && totalPollVotes > 0
+                    ? Math.round((optionCount / totalPollVotes) * 100)
+                    : 0;
+
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => onVotePoll?.(post.id, idx)}
+                    aria-pressed={isChosen}
+                    className={`relative w-full min-h-[42px] px-3 py-2 rounded-[2px] border overflow-hidden text-left transition-colors cursor-pointer touch-manipulation ${
+                      isChosen
+                        ? 'border-[#C85A32]'
+                        : isDark
+                        ? 'border-[#262626] bg-[#000000] hover:border-[#C85A32]/60'
+                        : 'border-[#D9CEBF] bg-[#FAF7F2] hover:border-[#C85A32]/60'
+                    }`}
+                  >
+                    {/* Visual Percentage Bar Fill (Shown Only After User Votes) */}
+                    {hasVoted && (
+                      <span
+                        aria-hidden="true"
+                        style={{ width: `${pct}%` }}
+                        className={`absolute inset-y-0 left-0 transition-all duration-300 ${
+                          isChosen
+                            ? 'bg-[#C85A32]/20'
+                            : isDark
+                            ? 'bg-[#262626]/70'
+                            : 'bg-[#EAE2D8]/75'
+                        }`}
+                      />
+                    )}
+
+                    <div className="relative flex items-center justify-between gap-3 text-sm">
+                      <span
+                        className={`flex items-center gap-2 min-w-0 ${
+                          isChosen
+                            ? 'font-bold text-[#C85A32]'
+                            : isDark
+                            ? 'font-medium text-[#F5F5F5]'
+                            : 'font-medium text-[#2B241E]'
+                        }`}
+                      >
+                        {isChosen && <Check className="w-3.5 h-3.5 shrink-0 text-[#C85A32]" />}
+                        <span className="break-words">{optionText}</span>
+                      </span>
+
+                      {hasVoted && (
+                        <span
+                          className={`text-xs font-semibold tabular-nums shrink-0 ${
+                            isChosen
+                              ? 'text-[#C85A32]'
+                              : isDark
+                              ? 'text-[#A8A8A8]'
+                              : 'text-[#6F645A]'
+                          }`}
+                        >
+                          {pct}% ({optionCount})
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <p
+              className={`text-xs tabular-nums ${
+                isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'
+              }`}
+            >
+              {hasVoted
+                ? `${totalPollVotes} suara · Ketuk opsi lain untuk ubah pilihan`
+                : 'Pilih salah satu opsi untuk melihat hasil suara'}
+            </p>
+          </div>
         </div>
       )}
 
@@ -274,11 +427,7 @@ export const PostCard: React.FC<PostCardProps> = ({
           void onDeletePost(post);
         }}
         title="Hapus Postingan Notomedia"
-        itemName={
-          post.content
-            ? post.content.slice(0, 60)
-            : `Postingan ${post.postType === 'photo' ? 'Foto' : 'Catatan'}`
-        }
+        itemName={cleanSnippetForDelete}
         description="Postingan ini beserta foto dan komentar di dalamnya akan dihapus permanen."
         forceDark={isDark}
       />

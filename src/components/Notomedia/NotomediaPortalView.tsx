@@ -29,7 +29,7 @@ import {
 import { BrandLogo } from '../Brand/BrandLogo';
 import { parseReplyMarker, useNotomedia } from '../../hooks/useNotomedia';
 import { PostCard } from './PostCard';
-import { PostComposerModal } from './PostComposerModal';
+import { PostComposerView } from './PostComposerView';
 import { SocialProfileSubView, SocialProfileView } from './SocialProfileView';
 import { NotomediaInboxView } from './NotomediaInboxView';
 import { CommentBottomSheetModal } from './CommentBottomSheetModal';
@@ -239,6 +239,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
   const handleSelectAuthor = useCallback(
     async (targetUserId: string) => {
+      setComposerOpen(false);
       setProfileSubView('overview');
       setSelectedProfilePostId(null);
       if (user && targetUserId === user.id) {
@@ -265,7 +266,8 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
   // Clicking Feed tab switches to Feed, or refreshes + scrolls to top when already on Feed
   const handleFeedTabClick = useCallback(() => {
-    const alreadyOnFeed = portalTab === 'feed' && !viewedProfile;
+    const alreadyOnFeed = !composerOpen && portalTab === 'feed' && !viewedProfile;
+    setComposerOpen(false);
     setViewedProfile(null);
     setProfileSubView('overview');
     setSelectedProfilePostId(null);
@@ -274,9 +276,10 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     if (alreadyOnFeed) {
       void notomedia.refreshFeed();
     }
-  }, [notomedia, portalTab, viewedProfile]);
+  }, [composerOpen, notomedia, portalTab, viewedProfile]);
 
   const handleInboxTabClick = useCallback(() => {
+    setComposerOpen(false);
     setViewedProfile(null);
     setProfileSubView('overview');
     setSelectedProfilePostId(null);
@@ -288,10 +291,12 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   // Clicking Profil Saya returns to own profile overview, or refreshes + scrolls top when already there
   const handleProfileTabClick = useCallback(() => {
     const alreadyOnOwnProfileOverview =
+      !composerOpen &&
       portalTab === 'profile' &&
       !viewedProfile &&
       profileSubView === 'overview' &&
       !selectedProfilePostId;
+    setComposerOpen(false);
     setViewedProfile(null);
     setProfileSubView('overview');
     setSelectedProfilePostId(null);
@@ -300,7 +305,12 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     if (alreadyOnOwnProfileOverview) {
       void notomedia.refreshMyProfile();
     }
-  }, [notomedia, portalTab, profileSubView, selectedProfilePostId, viewedProfile]);
+  }, [composerOpen, notomedia, portalTab, profileSubView, selectedProfilePostId, viewedProfile]);
+
+  const handleOpenComposer = useCallback(() => {
+    setComposerOpen(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
 
   const handleSaveToNotes = (post: SocialPost) => {
     onSavePostToNotes(post);
@@ -309,7 +319,8 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
   const handleTagFilterClick = (tag: SocialNoteTag) => {
     notomedia.setTagFilter((prev) => (prev === tag ? null : tag));
-    if (portalTab !== 'feed') {
+    if (portalTab !== 'feed' || composerOpen) {
+      setComposerOpen(false);
       setViewedProfile(null);
       setProfileSubView('overview');
       setSelectedProfilePostId(null);
@@ -424,6 +435,36 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     void notomedia.toggleLike(postId, target?.likedByMe);
   };
 
+  const handleVotePoll = async (postId: string, optionIndex: number) => {
+    const viewedTarget = viewedPosts.find((p) => p.id === postId);
+    const feedTarget = notomedia.posts.find((p) => p.id === postId);
+    const previousVote = viewedTarget?.myPollVote ?? feedTarget?.myPollVote ?? null;
+
+    if (previousVote === optionIndex) return;
+
+    setViewedPosts((prev) =>
+      prev.map((p) => {
+        if (p.id !== postId) return p;
+        const nextVotes: Record<number, number> = { ...(p.pollVotes || {}) };
+        if (previousVote !== null && previousVote !== undefined && nextVotes[previousVote]) {
+          nextVotes[previousVote] = Math.max(0, nextVotes[previousVote] - 1);
+        }
+        nextVotes[optionIndex] = (nextVotes[optionIndex] || 0) + 1;
+        return {
+          ...p,
+          pollVotes: nextVotes,
+          totalPollVotes: Object.values(nextVotes).reduce((sum, n) => sum + n, 0),
+          myPollVote: optionIndex,
+        };
+      })
+    );
+
+    const res = await notomedia.votePoll(postId, optionIndex, previousVote);
+    if (!res.success && res.error) {
+      showToast('error', res.error);
+    }
+  };
+
   const handleAddComment = async (postId: string, content: string) => {
     const res = await notomedia.addComment(postId, content);
     if (res.success && res.comment) {
@@ -526,7 +567,13 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         }`}
       >
         <main className="flex-1 w-full">
-          {portalTab === 'feed' ? (
+          {composerOpen ? (
+            <PostComposerView
+              isDark={isDark}
+              onCancel={() => setComposerOpen(false)}
+              onCreatePost={handleCreatePostWithToast}
+            />
+          ) : portalTab === 'feed' ? (
             <div className="pb-28">
               {/* Flush Feed Filter Strip (Attached Seamlessly to Top Header & First Post) */}
               <section
@@ -725,11 +772,11 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                     )}
                     <button
                       type="button"
-                      onClick={() => setComposerOpen(true)}
+                      onClick={handleOpenComposer}
                       className="min-h-[44px] px-4 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
                     >
                       <Feather className="w-4 h-4" />
-                      <span>Buat Postingan</span>
+                      <span>Buat Media</span>
                     </button>
                   </div>
                 </div>
@@ -751,6 +798,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                         isDark={isDark}
                         flush
                         onToggleLike={notomedia.toggleLike}
+                        onVotePoll={handleVotePoll}
                         onOpenComments={(target) => setActiveCommentPostId(target.id)}
                         onDeletePost={handleDeletePostWithToast}
                         onSaveToNotes={handleSaveToNotes}
@@ -805,6 +853,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               isAuthorAdmin={notomedia.isAuthorAdmin}
               onUpdateProfile={handleUpdateProfileWithToast}
               onToggleLike={handleToggleLike}
+              onVotePoll={handleVotePoll}
               onOpenComments={(target) => setActiveCommentPostId(target.id)}
               onDeletePost={handleDeletePostWithToast}
               onSaveToNotes={handleSaveToNotes}
@@ -828,38 +877,40 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
       </div>
 
       {/* Floating Right Controls inside 680px column at bottom-20: Conditional Back (above +) + Create Post (+) */}
-      <div className="fixed bottom-20 left-0 right-0 z-30 pointer-events-none">
-        <div className="max-w-[680px] w-full mx-auto px-4 sm:px-5 flex flex-col items-end gap-3">
-          {isProfilePostDetailOpen && (
+      {!composerOpen && (
+        <div className="fixed bottom-20 left-0 right-0 z-30 pointer-events-none">
+          <div className="max-w-[680px] w-full mx-auto px-4 sm:px-5 flex flex-col items-end gap-3">
+            {isProfilePostDetailOpen && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedProfilePostId(null);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                aria-label="Kembali ke grid profil"
+                title="Kembali ke grid profil"
+                className={`pointer-events-auto w-14 h-14 rounded-full shadow-lg border flex items-center justify-center transition-all active:scale-95 cursor-pointer touch-manipulation ${
+                  isDark
+                    ? 'bg-[#121212] hover:bg-[#1E1E1E] text-[#F5F5F5] border-[#262626]'
+                    : 'bg-[#FFFDF9] hover:bg-[#FAF7F2] text-[#2B241E] border-[#D9CEBF]'
+                }`}
+              >
+                <ArrowLeft className="w-6 h-6 stroke-[2.2]" />
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={() => {
-                setSelectedProfilePostId(null);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              aria-label="Kembali ke grid profil"
-              title="Kembali ke grid profil"
-              className={`pointer-events-auto w-14 h-14 rounded-full shadow-lg border flex items-center justify-center transition-all active:scale-95 cursor-pointer touch-manipulation ${
-                isDark
-                  ? 'bg-[#121212] hover:bg-[#1E1E1E] text-[#F5F5F5] border-[#262626]'
-                  : 'bg-[#FFFDF9] hover:bg-[#FAF7F2] text-[#2B241E] border-[#D9CEBF]'
-              }`}
+              onClick={handleOpenComposer}
+              aria-label="Buat Media"
+              title="Buat Media"
+              className="pointer-events-auto w-14 h-14 rounded-full bg-[#C85A32] hover:bg-[#B24E29] active:scale-95 text-white shadow-lg border border-[#A84824] flex items-center justify-center transition-all cursor-pointer touch-manipulation"
             >
-              <ArrowLeft className="w-6 h-6 stroke-[2.2]" />
+              <Plus className="w-6 h-6 stroke-[2.5]" />
             </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setComposerOpen(true)}
-            aria-label="Buat postingan baru"
-            title="Buat postingan baru"
-            className="pointer-events-auto w-14 h-14 rounded-full bg-[#C85A32] hover:bg-[#B24E29] active:scale-95 text-white shadow-lg border border-[#A84824] flex items-center justify-center transition-all cursor-pointer touch-manipulation"
-          >
-            <Plus className="w-6 h-6 stroke-[2.5]" />
-          </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Persistent Bottom Navigation (All Viewports: Mobile, Tablet & Desktop): 3 Tabs (Feed | Inbox | Profil Saya) */}
       <div className="fixed bottom-0 left-0 right-0 z-40 pointer-events-none">
@@ -965,14 +1016,6 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         onAddComment={handleAddComment}
         onDeleteComment={handleDeleteComment}
         onSelectAuthor={handleSelectAuthor}
-      />
-
-      {/* Post Composer Modal */}
-      <PostComposerModal
-        isOpen={composerOpen}
-        isDark={isDark}
-        onClose={() => setComposerOpen(false)}
-        onCreatePost={handleCreatePostWithToast}
       />
 
       {/* Top-Right Floating Feedback Toast (Actions + Clickable Inbox Summary) */}

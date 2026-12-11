@@ -267,6 +267,11 @@ export interface SocialComment {
   author?: SocialProfile;
 }
 
+export interface SocialPollData {
+  question: string;
+  options: string[];
+}
+
 export interface SocialPost {
   id: string;
   userId: string;
@@ -281,6 +286,10 @@ export interface SocialPost {
   likesCount: number;
   likedByMe: boolean;
   comments: SocialComment[];
+  poll?: SocialPollData;
+  pollVotes?: Record<number, number>;
+  totalPollVotes?: number;
+  myPollVote?: number | null;
 }
 
 export type NotomediaInboxKind =
