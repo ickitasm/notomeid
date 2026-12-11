@@ -3,11 +3,97 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { SocialPollData, SocialPostType } from '../types';
+import { NoteBackgroundId, SocialPollData, SocialPostType } from '../types';
 
 const POLL_BLOCK_REGEX = /\[\[poll:([^\]]+)\]\]/g;
 const MORE_BLOCK_REGEX = /\[\[more:([^\]]+)\]\]/g;
+const BG_BLOCK_REGEX = /\[\[bg:([^\]]+)\]\]/g;
 const POLL_VOTE_REGEX = /^\[\[pollvote:(\d+)\]\]$/;
+
+export interface NoteBackgroundOption {
+  id: NoteBackgroundId;
+  label: string;
+  kind: 'default' | 'solid' | 'gradient';
+  backgroundCss: string;
+  bgClass: string;
+}
+
+export const NOTE_BACKGROUNDS: NoteBackgroundOption[] = [
+  {
+    id: 'default',
+    label: 'Default',
+    kind: 'default',
+    backgroundCss: '',
+    bgClass: '',
+  },
+  {
+    id: 'sand',
+    label: 'Warm Cream',
+    kind: 'solid',
+    backgroundCss: '#F7EFE2',
+    bgClass: 'bg-[#F7EFE2]',
+  },
+  {
+    id: 'sage',
+    label: 'Soft Sage',
+    kind: 'solid',
+    backgroundCss: '#E8F1E8',
+    bgClass: 'bg-[#E8F1E8]',
+  },
+  {
+    id: 'mist',
+    label: 'Mist Blue',
+    kind: 'solid',
+    backgroundCss: '#E6EFF7',
+    bgClass: 'bg-[#E6EFF7]',
+  },
+  {
+    id: 'rose',
+    label: 'Blush Rose',
+    kind: 'solid',
+    backgroundCss: '#F8E8EA',
+    bgClass: 'bg-[#F8E8EA]',
+  },
+  {
+    id: 'sunrise',
+    label: 'Sunrise Warm',
+    kind: 'gradient',
+    backgroundCss: 'linear-gradient(135deg, #FBF0DF 0%, #F7DFCF 100%)',
+    bgClass: 'bg-[linear-gradient(135deg,#FBF0DF_0%,#F7DFCF_100%)]',
+  },
+  {
+    id: 'morning',
+    label: 'Morning Mist',
+    kind: 'gradient',
+    backgroundCss: 'linear-gradient(135deg, #E8F3F1 0%, #E7EDF9 100%)',
+    bgClass: 'bg-[linear-gradient(135deg,#E8F3F1_0%,#E7EDF9_100%)]',
+  },
+  {
+    id: 'dusk',
+    label: 'Dusk Lavender',
+    kind: 'gradient',
+    backgroundCss: 'linear-gradient(135deg, #EFEAF8 0%, #F8E8EE 100%)',
+    bgClass: 'bg-[linear-gradient(135deg,#EFEAF8_0%,#F8E8EE_100%)]',
+  },
+];
+
+const NOTE_BACKGROUND_MAP = new Map<NoteBackgroundId, NoteBackgroundOption>(
+  NOTE_BACKGROUNDS.map((opt) => [opt.id, opt])
+);
+
+export function normalizeNoteBackgroundId(candidate?: string | null): NoteBackgroundId {
+  if (!candidate) return 'default';
+  const cleaned = candidate.trim().toLowerCase() as NoteBackgroundId;
+  return NOTE_BACKGROUND_MAP.has(cleaned) ? cleaned : 'default';
+}
+
+export function getNoteBackgroundOption(
+  candidate?: string | null
+): NoteBackgroundOption | null {
+  const normalized = normalizeNoteBackgroundId(candidate);
+  if (normalized === 'default') return null;
+  return NOTE_BACKGROUND_MAP.get(normalized) || null;
+}
 
 const ALLOWED_TAGS = new Set([
   'p',
@@ -124,6 +210,7 @@ export function composeNotomediaContent(input: {
   body: string;
   moreText?: string;
   poll?: SocialPollData | null;
+  noteBackground?: NoteBackgroundId;
 }): string {
   const trimmedMore = (input.moreText || '').trim();
   const cleanBody =
@@ -145,6 +232,11 @@ export function composeNotomediaContent(input: {
     parts.push(`[[poll:${encodeUtf8Base64(JSON.stringify(validPoll))}]]`);
   }
 
+  const bgId = normalizeNoteBackgroundId(input.noteBackground);
+  if (input.postType === 'note' && bgId !== 'default') {
+    parts.push(`[[bg:${bgId}]]`);
+  }
+
   return parts.join('\n');
 }
 
@@ -155,10 +247,12 @@ export function parseNotomediaContent(
   bodyContent: string;
   moreText: string;
   poll?: SocialPollData;
+  noteBackground: NoteBackgroundId;
 } {
   let working = rawContent || '';
   let poll: SocialPollData | undefined;
   let moreText = '';
+  let noteBackground: NoteBackgroundId = 'default';
 
   working = working.replace(POLL_BLOCK_REGEX, (_full, payload: string) => {
     const parsed = decodePollPayload(payload);
@@ -177,12 +271,21 @@ export function parseNotomediaContent(
     return '';
   });
 
+  working = working.replace(BG_BLOCK_REGEX, (_full, payload: string) => {
+    const resolved = normalizeNoteBackgroundId(payload);
+    if (resolved !== 'default') {
+      noteBackground = resolved;
+    }
+    return '';
+  });
+
   const bodyContent = working.trim();
   if (postType === 'photo') {
     return {
       bodyContent,
       moreText: '',
       poll,
+      noteBackground: 'default',
     };
   }
 
@@ -190,6 +293,7 @@ export function parseNotomediaContent(
     bodyContent,
     moreText,
     poll,
+    noteBackground,
   };
 }
 
@@ -262,9 +366,10 @@ export function sanitizeNotomediaRichHtml(rawHtml: string): string {
 export function stripNotomediaHtmlToPlainText(rawOrHtml: string): string {
   if (!rawOrHtml) return '';
 
-  // Strip any poll/more metadata markers first
+  // Strip any poll/more/background metadata markers first
   const withoutMarkers = rawOrHtml
     .replace(POLL_BLOCK_REGEX, '')
+    .replace(BG_BLOCK_REGEX, '')
     .replace(MORE_BLOCK_REGEX, (_full, payload: string) => {
       const decoded = decodeUtf8Base64(payload);
       return decoded ? `\n${decoded}` : '';

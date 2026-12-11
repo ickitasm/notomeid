@@ -9,6 +9,7 @@ import { hasHtmlTags } from '../../lib/notomediaContent';
 interface NoteRichTextRendererProps {
   content: string;
   isDark?: boolean;
+  forceLightSurface?: boolean;
 }
 
 const DROP_WITH_CONTENT = new Set([
@@ -157,7 +158,9 @@ function renderDomNode(
 export const NoteRichTextRenderer: React.FC<NoteRichTextRendererProps> = ({
   content,
   isDark = false,
+  forceLightSurface = false,
 }) => {
+  const effectiveDark = isDark && !forceLightSurface;
   const isMarkup = hasHtmlTags(content);
 
   const renderedNodes = useMemo(() => {
@@ -165,9 +168,9 @@ export const NoteRichTextRenderer: React.FC<NoteRichTextRendererProps> = ({
     const parser = new DOMParser();
     const doc = parser.parseFromString(content, 'text/html');
     return Array.from(doc.body.childNodes).map((node, idx) =>
-      renderDomNode(node, `rich-${idx}`, isDark)
+      renderDomNode(node, `rich-${idx}`, effectiveDark)
     );
-  }, [content, isDark, isMarkup]);
+  }, [content, effectiveDark, isMarkup]);
 
   if (!content.trim()) return null;
 
@@ -175,7 +178,7 @@ export const NoteRichTextRenderer: React.FC<NoteRichTextRendererProps> = ({
     return (
       <p
         className={`whitespace-pre-wrap break-words leading-relaxed text-[16px] sm:text-[17px] ${
-          isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+          effectiveDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
         }`}
       >
         {content}
@@ -186,7 +189,7 @@ export const NoteRichTextRenderer: React.FC<NoteRichTextRendererProps> = ({
   return (
     <div
       className={`text-[16px] sm:text-[17px] leading-relaxed break-words [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 ${
-        isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+        effectiveDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
       }`}
     >
       {renderedNodes}

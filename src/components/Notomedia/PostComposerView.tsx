@@ -14,15 +14,18 @@ import {
   BarChart2,
   Plus,
   Trash2,
+  Check,
 } from 'lucide-react';
-import { SocialNoteTag, SocialPollData, SocialPostType } from '../../types';
+import { NoteBackgroundId, SocialNoteTag, SocialPollData, SocialPostType } from '../../types';
 import {
   compressFeedPhotoToWebP,
   formatBytesCompact,
   validateImageFile,
 } from '../../lib/imageCompression';
 import {
+  NOTE_BACKGROUNDS,
   composeNotomediaContent,
+  getNoteBackgroundOption,
   hasRichContentText,
   stripNotomediaHtmlToPlainText,
 } from '../../lib/notomediaContent';
@@ -52,6 +55,7 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
   const [noteHtml, setNoteHtml] = useState('');
   const [moreText, setMoreText] = useState('');
   const [noteTag, setNoteTag] = useState<SocialNoteTag>('Catatan');
+  const [noteBackground, setNoteBackground] = useState<NoteBackgroundId>('default');
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -170,6 +174,7 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
       body: noteHtml,
       moreText,
       poll: resolvedPoll,
+      noteBackground,
     });
 
     setSubmitting(true);
@@ -400,19 +405,77 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
           </div>
         </div>
 
-        {/* ISI CATATAN with MS Word-Style Rich Text Editor (Note Mode) */}
+        {/* Note Background Color Selector + Live Rich Text Editor (Note Mode) */}
         {postType === 'note' && (
-          <div className="space-y-1.5">
-            <label htmlFor="notomedia-note-editor" className={labelClass}>
-              ISI CATATAN
-            </label>
-            <NoteRichEditor
-              value={noteHtml}
-              onChange={setNoteHtml}
-              isDark={isDark}
-              maxPlainLength={MAX_NOTE_PLAIN_CHARS}
-            />
-          </div>
+          <>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className={labelClass}>WARNA LATAR</span>
+                <span className={isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}>
+                  {getNoteBackgroundOption(noteBackground)?.label || 'Default'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
+                {NOTE_BACKGROUNDS.map((opt) => {
+                  const active = noteBackground === opt.id;
+                  const swatchBgClass =
+                    opt.id === 'default'
+                      ? isDark
+                        ? 'bg-[#121212]'
+                        : 'bg-[#FFFDF9]'
+                      : opt.bgClass;
+
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setNoteBackground(opt.id)}
+                      aria-label={`Warna latar ${opt.label}${opt.kind === 'gradient' ? ' (Gradasi)' : ''}`}
+                      aria-pressed={active}
+                      title={opt.label}
+                      className={`group relative h-11 rounded-[2px] border flex items-center justify-center transition-all cursor-pointer touch-manipulation ${swatchBgClass} ${
+                        active
+                          ? 'border-[#C85A32] ring-2 ring-[#C85A32]/40'
+                          : isDark
+                          ? 'border-[#262626] hover:border-[#C85A32]/70'
+                          : 'border-[#D9CEBF] hover:border-[#C85A32]/70'
+                      }`}
+                    >
+                      {opt.id === 'default' && !active ? (
+                        <span
+                          className={`text-[10px] font-semibold uppercase tracking-wider ${
+                            isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'
+                          }`}
+                        >
+                          Polos
+                        </span>
+                      ) : active ? (
+                        <Check
+                          className={`w-4 h-4 stroke-[2.5] ${
+                            opt.id === 'default' && isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                          }`}
+                        />
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="notomedia-note-editor" className={labelClass}>
+                ISI CATATAN
+              </label>
+              <NoteRichEditor
+                value={noteHtml}
+                onChange={setNoteHtml}
+                isDark={isDark}
+                noteBackground={noteBackground}
+                maxPlainLength={MAX_NOTE_PLAIN_CHARS}
+              />
+            </div>
+          </>
         )}
 
         {/* MORE Input (Consistent Across Both Media & Note Modes) */}

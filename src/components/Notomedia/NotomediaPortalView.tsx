@@ -561,6 +561,11 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     ? notomedia.posts.filter((p) => user && p.userId === user.id)
     : viewedPosts;
 
+  const isEditProfileOpen =
+    portalTab === 'profile' &&
+    profileSubView === 'edit' &&
+    Boolean(isViewingOwnProfile);
+
   const isProfilePostDetailOpen =
     portalTab === 'profile' &&
     profileSubView === 'overview' &&
@@ -570,6 +575,11 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     portalTab === 'profile' &&
     profileSubView === 'achievement' &&
     Boolean(selectedBadgeId);
+
+  const isAchievementListOpen =
+    portalTab === 'profile' &&
+    profileSubView === 'achievement' &&
+    !selectedBadgeId;
 
   const handleChangeProfileSubView = useCallback(
     (nextSubView: SocialProfileSubView) => {
@@ -646,7 +656,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               onCreatePost={handleCreatePostWithToast}
             />
           ) : portalTab === 'feed' ? (
-            <div className="pb-28">
+            <div className="pb-36">
               {/* Flush Feed Filter Strip (Attached Seamlessly to Top Header & First Post) */}
               <section
                 className={`border-b px-4 sm:px-5 py-3.5 sm:py-4 space-y-2.5 ${
@@ -957,28 +967,43 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         </main>
       </div>
 
-      {/* Floating Right Controls inside 680px column at bottom-20: Conditional Back (above +) + Create Post (+) */}
+      {/* Floating Right Controls inside 680px column at bottom-24: Square Back (above +) + Square Create Post (+) */}
       {!composerOpen && (
-        <div className="fixed bottom-20 left-0 right-0 z-30 pointer-events-none">
+        <div className="fixed bottom-24 left-0 right-0 z-30 pointer-events-none">
           <div className="max-w-[680px] w-full mx-auto px-4 sm:px-5 flex flex-col items-end gap-3">
-            {(isProfilePostDetailOpen || isAchievementDetailOpen) && (
+            {(isEditProfileOpen ||
+              isAchievementDetailOpen ||
+              isAchievementListOpen ||
+              isProfilePostDetailOpen) && (
               <button
                 type="button"
                 onClick={() => {
-                  if (isAchievementDetailOpen) {
+                  if (isEditProfileOpen) {
+                    handleChangeProfileSubView('overview');
+                  } else if (isAchievementDetailOpen) {
                     setSelectedBadgeId(null);
+                  } else if (isAchievementListOpen) {
+                    handleChangeProfileSubView('overview');
                   } else {
                     setSelectedProfilePostId(null);
                   }
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 aria-label={
-                  isAchievementDetailOpen ? 'Kembali ke daftar Achievement' : 'Kembali ke grid profil'
+                  isAchievementDetailOpen
+                    ? 'Kembali ke daftar Achievement'
+                    : isEditProfileOpen || isAchievementListOpen
+                    ? 'Kembali ke profil'
+                    : 'Kembali ke grid profil'
                 }
                 title={
-                  isAchievementDetailOpen ? 'Kembali ke daftar Achievement' : 'Kembali ke grid profil'
+                  isAchievementDetailOpen
+                    ? 'Kembali ke daftar Achievement'
+                    : isEditProfileOpen || isAchievementListOpen
+                    ? 'Kembali ke profil'
+                    : 'Kembali ke grid profil'
                 }
-                className={`pointer-events-auto w-14 h-14 rounded-full shadow-lg border flex items-center justify-center transition-all active:scale-95 cursor-pointer touch-manipulation ${
+                className={`pointer-events-auto w-14 h-14 rounded-[4px] shadow-lg border flex items-center justify-center transition-all active:scale-95 cursor-pointer touch-manipulation ${
                   isDark
                     ? 'bg-[#121212] hover:bg-[#1E1E1E] text-[#F5F5F5] border-[#262626]'
                     : 'bg-[#FFFDF9] hover:bg-[#FAF7F2] text-[#2B241E] border-[#D9CEBF]'
@@ -993,7 +1018,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               onClick={() => void handleOpenComposer()}
               aria-label="Buat Media"
               title="Buat Media"
-              className="pointer-events-auto w-14 h-14 rounded-full bg-[#C85A32] hover:bg-[#B24E29] active:scale-95 text-white shadow-lg border border-[#A84824] flex items-center justify-center transition-all cursor-pointer touch-manipulation"
+              className="pointer-events-auto w-14 h-14 rounded-[4px] bg-[#C85A32] hover:bg-[#B24E29] active:scale-95 text-white shadow-lg border border-[#A84824] flex items-center justify-center transition-all cursor-pointer touch-manipulation"
             >
               <Plus className="w-6 h-6 stroke-[2.5]" />
             </button>

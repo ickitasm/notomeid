@@ -248,6 +248,16 @@ export type SocialPostType = 'photo' | 'note';
 
 export type SocialNoteTag = 'Catatan' | 'Kutipan' | 'Momen' | 'Ulasan';
 
+export type NoteBackgroundId =
+  | 'default'
+  | 'sand'
+  | 'sage'
+  | 'mist'
+  | 'rose'
+  | 'sunrise'
+  | 'morning'
+  | 'dusk';
+
 export type AchievementBadgeId =
   | 'notomee'
   | 'first_note'

@@ -19,12 +19,18 @@ import {
   AlignRight,
   RemoveFormatting,
 } from 'lucide-react';
-import { sanitizeNotomediaRichHtml, stripNotomediaHtmlToPlainText } from '../../lib/notomediaContent';
+import { NoteBackgroundId } from '../../types';
+import {
+  getNoteBackgroundOption,
+  sanitizeNotomediaRichHtml,
+  stripNotomediaHtmlToPlainText,
+} from '../../lib/notomediaContent';
 
 interface NoteRichEditorProps {
   value: string;
   onChange: (sanitizedHtml: string) => void;
   isDark?: boolean;
+  noteBackground?: NoteBackgroundId;
   maxPlainLength?: number;
   placeholder?: string;
 }
@@ -63,6 +69,7 @@ export const NoteRichEditor: React.FC<NoteRichEditorProps> = ({
   value,
   onChange,
   isDark = false,
+  noteBackground = 'default',
   maxPlainLength = 1500,
   placeholder = 'Tulis gagasan, kutipan, atau ulasan ringkas untuk dibagikan...',
 }) => {
@@ -72,6 +79,8 @@ export const NoteRichEditor: React.FC<NoteRichEditorProps> = ({
 
   const plainText = stripNotomediaHtmlToPlainText(value);
   const isEmpty = plainText.length === 0;
+  const noteBgOption = getNoteBackgroundOption(noteBackground);
+  const effectiveEditorDark = isDark && !noteBgOption;
 
   // Sync external reset/clear without disturbing user cursor during typing
   useEffect(() => {
@@ -361,13 +370,17 @@ export const NoteRichEditor: React.FC<NoteRichEditorProps> = ({
         </button>
       </div>
 
-      {/* Editable Rich Text Area */}
-      <div className="relative">
+      {/* Editable Rich Text Area (Live Pastel/Gradient Preview when selected) */}
+      <div className={`relative transition-colors ${noteBgOption ? noteBgOption.bgClass : ''}`}>
         {isEmpty && (
           <p
             aria-hidden="true"
             className={`pointer-events-none absolute top-3 left-3.5 right-3.5 text-[15px] leading-relaxed select-none ${
-              isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'
+              effectiveEditorDark
+                ? 'text-[#A8A8A8]'
+                : noteBgOption
+                ? 'text-[#6F645A]'
+                : 'text-[#8F8275]'
             }`}
           >
             {placeholder}
@@ -395,7 +408,7 @@ export const NoteRichEditor: React.FC<NoteRichEditorProps> = ({
           onMouseUp={refreshActiveFormats}
           onPaste={handlePaste}
           className={`min-h-[200px] max-h-[420px] overflow-y-auto px-3.5 py-3 text-[15px] leading-relaxed focus:outline-hidden break-words [&_p]:my-1 [&_h1]:text-xl [&_h1]:font-bold [&_h1]:leading-snug [&_h1]:my-1.5 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:leading-snug [&_h2]:my-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:my-1.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-1.5 [&_li]:my-0.5 [&_blockquote]:border-l-2 [&_blockquote]:border-[#C85A32] [&_blockquote]:pl-3 [&_blockquote]:italic [&_blockquote]:my-2 ${
-            isDark
+            effectiveEditorDark
               ? 'text-[#F5F5F5] [&_blockquote]:text-[#D4D4D4]'
               : 'text-[#2B241E] [&_blockquote]:text-[#594E44]'
           }`}

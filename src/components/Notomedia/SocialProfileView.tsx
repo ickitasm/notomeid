@@ -11,7 +11,6 @@ import {
   Trophy,
   Moon,
   Sun,
-  ArrowLeft,
   RefreshCw,
   Heart,
   MessageSquare,
@@ -32,6 +31,7 @@ import {
   validateImageFile,
 } from '../../lib/imageCompression';
 import {
+  getNoteBackgroundOption,
   parseNotomediaContent,
   stripNotomediaHtmlToPlainText,
 } from '../../lib/notomediaContent';
@@ -143,6 +143,17 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
     };
   }, [avatarPreview]);
 
+  useEffect(() => {
+    if (subView !== 'edit') {
+      setAvatarFile(null);
+      setAvatarPreview((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+      setEditError(null);
+    }
+  }, [subView]);
+
   const parsedProfile = parseProfileBioAndBadges(profile.bio);
   const displayBio = parsedProfile.cleanBio;
   const equippedBadges = (profile.equippedBadges ?? parsedProfile.equippedBadges).slice(
@@ -247,28 +258,10 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
     ? 'bg-[#121212] border-[#262626]'
     : 'bg-[#FFFDF9] border-[#E0D7CB]';
 
-  const backButtonClass = `min-h-[40px] px-3 py-1.5 rounded-[2px] border text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer ${
-    isDark
-      ? 'border-[#262626] bg-[#121212] text-[#F5F5F5] hover:border-[#C85A32]'
-      : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] hover:border-[#C85A32]'
-  }`;
-
-  // Sub-view 1: Dedicated Edit Profile Page
+  // Sub-view 1: Dedicated Edit Profile Page (Back action moved to floating square button at bottom-right)
   if (subView === 'edit' && isOwnProfile) {
     return (
-      <div className="font-sans px-4 sm:px-5 py-4 sm:py-5 pb-28 space-y-4">
-        <div>
-          <button
-            type="button"
-            onClick={handleBackToOverview}
-            disabled={saving}
-            className={backButtonClass}
-          >
-            <ArrowLeft className="w-4 h-4 text-[#C85A32]" />
-            <span>Profil Saya</span>
-          </button>
-        </div>
-
+      <div className="font-sans px-4 sm:px-5 py-4 sm:py-5 pb-44 space-y-4">
         <section className={`border rounded-[2px] overflow-hidden ${subViewCardSurface}`}>
           <div
             className={`px-5 py-4 border-b ${
@@ -483,6 +476,9 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
 
   // Sub-view 2: 10-Badge Achievement List & Single Badge Detail View
   if (subView === 'achievement') {
+    const unlockedBadgesCount = ACHIEVEMENT_CATALOG.filter(
+      (badge) => getAchievementProgress(badge, achievementMetrics).unlocked
+    ).length;
     const selectedBadge = selectedBadgeId ? getAchievementById(selectedBadgeId) : null;
 
     if (selectedBadge) {
@@ -522,7 +518,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
       };
 
       return (
-        <div className="font-sans pb-32">
+        <div className="font-sans pb-44">
           {/* Top Progress Bar */}
           <div
             className={`px-4 sm:px-5 py-4 border-b space-y-2 ${
@@ -671,26 +667,21 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
       );
     }
 
-    // List View: Tight Vertical Stack Starting from Top Row (No Banner / No Card Gaps)
+    // List View: Clean Emblem : x/10 Header + Tight Vertical Stack Starting from Top Row
     return (
-      <div className="font-sans pb-28">
+      <div className="font-sans pb-44">
         <div
-          className={`px-4 sm:px-5 py-3 border-b flex items-center justify-between gap-3 ${
+          className={`px-4 sm:px-5 py-3.5 border-b flex items-center justify-between gap-3 ${
             isDark ? 'bg-[#121212] border-[#262626]' : 'bg-[#FFFDF9] border-[#D9CEBF]'
           }`}
         >
-          <button
-            type="button"
-            onClick={() => {
-              onSelectBadge(null);
-              onChangeSubView('overview');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className={backButtonClass}
+          <h2
+            className={`text-sm sm:text-base font-bold tracking-tight tabular-nums ${
+              isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+            }`}
           >
-            <ArrowLeft className="w-4 h-4 text-[#C85A32]" />
-            <span>{isOwnProfile ? 'Profil Saya' : 'Kembali ke Profil'}</span>
-          </button>
+            Emblem : {unlockedBadgesCount}/{ACHIEVEMENT_CATALOG.length}
+          </h2>
 
           <span
             className={`text-xs font-medium truncate ${
@@ -815,7 +806,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
   const selectedPost = selectedPostId ? posts.find((p) => p.id === selectedPostId) || null : null;
   if (selectedPost) {
     return (
-      <div className="font-sans pb-28">
+      <div className="font-sans pb-44">
         <div className={`border-b ${isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'}`}>
           <PostCard
             post={selectedPost}
@@ -837,7 +828,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
 
   // Sub-view 3B: Default Profile Overview + Seamless 2-Column Square Grid
   return (
-    <div className="font-sans pb-28">
+    <div className="font-sans pb-36">
       {/* Subtle Top Sync Indicator when Refreshing Own Profile */}
       {refreshing && (
         <div
@@ -1056,6 +1047,18 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
               const isPhoto = post.postType === 'photo';
               const hasPhoto =
                 isPhoto && isSafeImageUrl(post.imageUrl) && !brokenGridImages[post.id];
+              const parsedNote = !isPhoto
+                ? parseNotomediaContent(post.content, post.postType)
+                : null;
+              const noteBg =
+                !isPhoto && parsedNote
+                  ? getNoteBackgroundOption(parsedNote.noteBackground)
+                  : null;
+              const notePlainSnippet = !isPhoto
+                ? stripNotomediaHtmlToPlainText(post.content) ||
+                  parsedNote?.poll?.question ||
+                  'Kartu catatan'
+                : '';
 
               return (
                 <button
@@ -1067,7 +1070,9 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                   }}
                   aria-label={
                     isPhoto
-                      ? `Buka postingan foto ${post.content ? post.content.slice(0, 40) : ''}`.trim()
+                      ? `Buka postingan foto ${
+                          post.content ? stripNotomediaHtmlToPlainText(post.content).slice(0, 40) : ''
+                        }`.trim()
                       : `Buka kartu catatan ${post.noteTag || 'Catatan'}`
                   }
                   className={`group relative aspect-square w-full overflow-hidden text-left cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-[#C85A32] border-b ${
@@ -1085,7 +1090,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                           src={post.imageUrl}
                           alt={
                             post.content
-                              ? post.content.slice(0, 60)
+                              ? stripNotomediaHtmlToPlainText(post.content).slice(0, 60)
                               : `Foto oleh @${profile.username}`
                           }
                           referrerPolicy="no-referrer"
@@ -1119,8 +1124,10 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                     )
                   ) : (
                     <div
-                      className={`w-full h-full p-3.5 sm:p-5 flex flex-col justify-between transition-colors ${
-                        isDark
+                      className={`w-full h-full p-3.5 sm:p-5 flex flex-col justify-between transition-all ${
+                        noteBg
+                          ? `${noteBg.bgClass} group-hover:brightness-[0.98]`
+                          : isDark
                           ? 'bg-[#121212] group-hover:bg-[#1A1A1A]'
                           : 'bg-[#FFFDF9] group-hover:bg-[#FAF7F2]'
                       }`}
@@ -1132,18 +1139,24 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                       <div className="flex-1 flex items-center justify-center py-2 overflow-hidden">
                         <p
                           className={`text-xs sm:text-sm font-medium leading-relaxed text-center line-clamp-4 sm:line-clamp-5 break-words ${
-                            isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                            noteBg
+                              ? 'text-[#2B241E]'
+                              : isDark
+                              ? 'text-[#F5F5F5]'
+                              : 'text-[#2B241E]'
                           }`}
                         >
-                          {stripNotomediaHtmlToPlainText(post.content) ||
-                            parseNotomediaContent(post.content, post.postType).poll?.question ||
-                            'Kartu catatan'}
+                          {notePlainSnippet}
                         </p>
                       </div>
 
                       <div
                         className={`flex items-center justify-center gap-3 text-[11px] tabular-nums opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity duration-150 ${
-                          isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'
+                          noteBg
+                            ? 'text-[#594E44]'
+                            : isDark
+                            ? 'text-[#A8A8A8]'
+                            : 'text-[#7B6F63]'
                         }`}
                       >
                         <span className="inline-flex items-center gap-1">

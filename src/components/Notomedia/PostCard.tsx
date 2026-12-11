@@ -17,6 +17,7 @@ import { SocialNoteTag, SocialPost } from '../../types';
 import { formatRelativeTimeId } from '../../hooks/useNotomedia';
 import { isSafeImageUrl } from '../../lib/imageCompression';
 import {
+  getNoteBackgroundOption,
   parseNotomediaContent,
   stripNotomediaHtmlToPlainText,
 } from '../../lib/notomediaContent';
@@ -72,6 +73,8 @@ export const PostCard: React.FC<PostCardProps> = ({
   const bodyContent = parsedContent.bodyContent;
   const moreText = parsedContent.moreText;
   const poll = post.poll || parsedContent.poll;
+  const noteBgOption =
+    post.postType === 'note' ? getNoteBackgroundOption(parsedContent.noteBackground) : null;
 
   const hasBodyOrMore = Boolean(bodyContent || moreText);
   const myPollVote = post.myPollVote ?? null;
@@ -219,12 +222,24 @@ export const PostCard: React.FC<PostCardProps> = ({
         </div>
       )}
 
-      {/* Editorial Body Copy + Optional MORE Note */}
+      {/* Editorial Body Copy + Optional MORE Note (Background applies ONLY here for colored Notes) */}
       {hasBodyOrMore && (
-        <div className="px-4 sm:px-5 py-3.5 space-y-2.5">
+        <div
+          className={`px-4 sm:px-5 space-y-2.5 ${
+            noteBgOption
+              ? `${noteBgOption.bgClass} py-4 border-t ${
+                  isDark ? 'border-[#262626]' : 'border-[#EAE2D8]'
+                }`
+              : 'py-3.5'
+          }`}
+        >
           {bodyContent &&
             (post.postType === 'note' ? (
-              <NoteRichTextRenderer content={bodyContent} isDark={isDark} />
+              <NoteRichTextRenderer
+                content={bodyContent}
+                isDark={isDark}
+                forceLightSurface={Boolean(noteBgOption)}
+              />
             ) : (
               <p
                 className={`whitespace-pre-wrap break-words leading-relaxed text-[15px] ${
@@ -238,7 +253,9 @@ export const PostCard: React.FC<PostCardProps> = ({
           {post.postType === 'note' && moreText && (
             <p
               className={`pt-2 border-t whitespace-pre-wrap break-words text-sm leading-relaxed ${
-                isDark
+                noteBgOption
+                  ? 'border-[#2B241E]/15 text-[#594E44]'
+                  : isDark
                   ? 'border-[#262626] text-[#A8A8A8]'
                   : 'border-[#EAE2D8] text-[#594E44]'
               }`}
