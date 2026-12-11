@@ -382,6 +382,7 @@ export interface ModeratedPostRecord {
 export interface AdminNoticeRecord {
   id: string;
   targetUserId: string;
+  targetEmail?: string;
   kind: 'admin_quota_updated' | 'moderation_warning' | 'moderation_deleted';
   createdAt: string;
   category?: string;
@@ -391,6 +392,18 @@ export interface AdminNoticeRecord {
   postType?: SocialPostType;
   targetSnippet?: string;
   actorName?: string;
+}
+
+export interface AdminQuotaMember {
+  key: string;
+  userId?: string;
+  email?: string;
+  hasSocialProfile: boolean;
+  displayName: string;
+  username?: string;
+  avatarUrl?: string;
+  inviteStatus?: 'active' | 'revoked';
+  role?: 'primary_admin' | 'member';
 }
 
 

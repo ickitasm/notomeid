@@ -16,9 +16,11 @@ import {
   QuotaOverrideRecord,
   ModeratedPostRecord,
   AdminNoticeRecord,
+  AdminQuotaMember,
+  InvitedUser,
 } from '../types';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import { AppUser, checkIsAdmin } from './useAuth';
+import { AppUser, PRIMARY_ADMIN_EMAIL, checkIsAdmin } from './useAuth';
 import {
   compressFeedPhotoToWebP,
   compressAvatarToWebP,
@@ -49,6 +51,7 @@ const LOCAL_SOCIAL_PROFILES_KEY = 'notomedia_profiles_v1';
 const LOCAL_SOCIAL_POSTS_KEY = 'notomedia_posts_v1';
 const LOCAL_POLL_VOTES_KEY = 'notomedia_poll_votes_v1';
 const LOCAL_PRIMARY_ADMIN_UID_KEY = 'notomedia_primary_admin_uid_v1';
+const LOCAL_INVITED_USERS_KEY = 'notome_invited_users_v1';
 const LOCAL_QUOTA_OVERRIDES_KEY = 'notomedia_quota_overrides_v1';
 const LOCAL_MODERATED_POSTS_KEY = 'notomedia_moderated_posts_v1';
 const LOCAL_ADMIN_NOTICES_KEY = 'notomedia_admin_notices_v1';
@@ -58,6 +61,27 @@ const APP_SETTINGS_MODERATED_POSTS_KEY = 'notomedia_moderated_posts';
 const APP_SETTINGS_ADMIN_NOTICES_KEY = 'notomedia_admin_notices';
 const MAX_ACTION_LOGS = 80;
 const MAX_ADMIN_NOTICES = 200;
+
+export function resolveQuotaOverrideForMember(
+  overrides: Record<string, QuotaOverrideRecord>,
+  userId?: string | null,
+  email?: string | null
+): QuotaOverrideRecord | null {
+  const byId = userId ? overrides[userId] || null : null;
+  const cleanEmail = email ? email.toLowerCase().trim() : '';
+  const byEmail = cleanEmail ? overrides[cleanEmail] || null : null;
+
+  if (byId && byEmail) {
+    const idTs = Date.parse(byId.updatedAt || byId.cycleStartedAt || '');
+    const emailTs = Date.parse(byEmail.updatedAt || byEmail.cycleStartedAt || '');
+    if (Number.isFinite(emailTs) && (!Number.isFinite(idTs) || emailTs > idTs)) {
+      return byEmail;
+    }
+    return byId;
+  }
+
+  return byId || byEmail || null;
+}
 
 const REPLY_MARKER_REGEX = /^\[\[reply:([^\]:\s]+):@([^\]]+)\]\]\s*([\s\S]*)$/;
 
@@ -760,10 +784,12 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
   const applyGovernanceRow = useCallback((key: string, rawValue: unknown) => {
     if (key === APP_SETTINGS_QUOTA_OVERRIDES_KEY && rawValue && typeof rawValue === 'object') {
       const normalized: Record<string, QuotaOverrideRecord> = {};
-      Object.entries(rawValue as Record<string, any>).forEach(([uid, rec]) => {
+      Object.entries(rawValue as Record<string, any>).forEach(([rawKey, rec]) => {
         if (!rec || typeof rec !== 'object') return;
+        const normalizedKey = rawKey.includes('@') ? rawKey.toLowerCase().trim() : rawKey.trim();
+        if (!normalizedKey) return;
         const limitNum = clampUploadQuotaLimit(Number(rec.limit));
-        normalized[uid] = {
+        normalized[normalizedKey] = {
           limit: limitNum,
           cycleStartedAt:
             typeof rec.cycleStartedAt === 'string' && rec.cycleStartedAt
@@ -811,6 +837,10 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         .map((item) => ({
           id: String(item.id),
           targetUserId: String(item.targetUserId || ''),
+          targetEmail:
+            typeof item.targetEmail === 'string' && item.targetEmail.trim()
+              ? item.targetEmail.toLowerCase().trim()
+              : undefined,
           kind:
             item.kind === 'moderation_warning' || item.kind === 'moderation_deleted'
               ? item.kind
@@ -1280,7 +1310,11 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       };
     }
 
-    let activeOverride: QuotaOverrideRecord | null = quotaOverridesRef.current[user.id] || null;
+    let activeOverride: QuotaOverrideRecord | null = resolveQuotaOverrideForMember(
+      quotaOverridesRef.current,
+      user.id,
+      user.email
+    );
 
     if (isCloudReady && supabase) {
       try {
@@ -1292,7 +1326,11 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
         if (overrideRow?.value) {
           applyGovernanceRow(APP_SETTINGS_QUOTA_OVERRIDES_KEY, overrideRow.value);
-          activeOverride = quotaOverridesRef.current[user.id] || null;
+          activeOverride = resolveQuotaOverrideForMember(
+            quotaOverridesRef.current,
+            user.id,
+            user.email
+          );
         }
       } catch {
         // fallback to latest cached override
@@ -1367,7 +1405,13 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     [quotaLogKey]
   );
 
-  const myQuotaOverride = user ? quotaOverrides[user.id] || null : null;
+  const myQuotaOverride = useMemo(
+    () =>
+      user
+        ? resolveQuotaOverrideForMember(quotaOverrides, user.id, user.email)
+        : null,
+    [quotaOverrides, user]
+  );
 
   const quotaSnapshot = useMemo(
     () => computeQuotaSnapshot(quotaEntries, quotaNowTick, myQuotaOverride),
@@ -2209,39 +2253,208 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     [primaryAdminUserId, user]
   );
 
-  // Admin: fetch all registered Notomedia member profiles (including admin self)
-  const fetchAllMembersForAdmin = useCallback(async (): Promise<SocialProfile[]> => {
+  // Admin: fetch merged member list from social_profiles + invited_users (including inactive invites)
+  const fetchAllMembersForAdmin = useCallback(async (): Promise<AdminQuotaMember[]> => {
     if (!user || !checkIsAdmin(user.email)) return [];
+
+    let socialProfiles: SocialProfile[] = [];
+    let invitedList: Array<{
+      email: string;
+      fullName?: string;
+      role: 'primary_admin' | 'member';
+      status: 'active' | 'revoked';
+    }> = [];
 
     if (!isCloudReady || !supabase) {
       const localProfiles = loadLocal<Record<string, SocialProfile>>(LOCAL_SOCIAL_PROFILES_KEY, {});
-      const list = Object.values(localProfiles).map((p) => ({
+      socialProfiles = Object.values(localProfiles).map((p) => ({
         ...p,
         bio: parseProfileBioAndBadges(p.bio).cleanBio,
       }));
-      if (myProfileRef.current && !list.some((p) => p.id === myProfileRef.current?.id)) {
-        list.unshift(myProfileRef.current);
+      if (myProfileRef.current && !socialProfiles.some((p) => p.id === myProfileRef.current?.id)) {
+        socialProfiles.unshift(myProfileRef.current);
       }
-      return list;
+
+      const localInvites = loadLocal<InvitedUser[]>(LOCAL_INVITED_USERS_KEY, []);
+      invitedList = localInvites.map((u) => ({
+        email: String(u.email || '').toLowerCase().trim(),
+        fullName: u.fullName?.trim() || undefined,
+        role: u.role === 'primary_admin' ? 'primary_admin' : 'member',
+        status: u.status === 'revoked' ? 'revoked' : 'active',
+      }));
+    } else {
+      const [profilesRes, invitesRes] = await Promise.all([
+        supabase
+          .from('social_profiles')
+          .select('*')
+          .order('updated_at', { ascending: false })
+          .limit(200),
+        supabase
+          .from('invited_users')
+          .select('email, full_name, role, status, created_at')
+          .order('created_at', { ascending: false })
+          .limit(500),
+      ]);
+
+      if (profilesRes.error) {
+        console.warn('Failed to fetch social_profiles for admin quota panel:', profilesRes.error.message);
+      }
+      socialProfiles = (profilesRes.data || []).map(mapProfileRow);
+      if (myProfileRef.current && !socialProfiles.some((p) => p.id === myProfileRef.current?.id)) {
+        socialProfiles.unshift(myProfileRef.current);
+      }
+
+      if (invitesRes.error) {
+        console.warn('Failed to fetch invited_users for admin quota panel:', invitesRes.error.message);
+        const localInvites = loadLocal<InvitedUser[]>(LOCAL_INVITED_USERS_KEY, []);
+        invitedList = localInvites.map((u) => ({
+          email: String(u.email || '').toLowerCase().trim(),
+          fullName: u.fullName?.trim() || undefined,
+          role: u.role === 'primary_admin' ? 'primary_admin' : 'member',
+          status: u.status === 'revoked' ? 'revoked' : 'active',
+        }));
+      } else {
+        invitedList = (invitesRes.data || []).map((u: any) => ({
+          email: String(u.email || '').toLowerCase().trim(),
+          fullName: typeof u.full_name === 'string' && u.full_name.trim() ? u.full_name.trim() : undefined,
+          role: u.role === 'primary_admin' ? 'primary_admin' : 'member',
+          status: u.status === 'revoked' ? 'revoked' : 'active',
+        }));
+      }
     }
 
-    try {
-      const { data, error: fetchErr } = await supabase
-        .from('social_profiles')
-        .select('*')
-        .order('updated_at', { ascending: false })
-        .limit(200);
-
-      if (fetchErr) throw fetchErr;
-      const mapped = (data || []).map(mapProfileRow);
-      if (myProfileRef.current && !mapped.some((p) => p.id === myProfileRef.current?.id)) {
-        mapped.unshift(myProfileRef.current);
+    // Deduplicate invited users by lowercase email and guarantee Primary Admin email is present
+    const inviteByEmail = new Map<
+      string,
+      {
+        email: string;
+        fullName?: string;
+        role: 'primary_admin' | 'member';
+        status: 'active' | 'revoked';
       }
-      return mapped;
-    } catch (err) {
-      console.warn('Failed to fetch members for admin quota panel:', err);
-      return myProfileRef.current ? [myProfileRef.current] : [];
+    >();
+    invitedList.forEach((inv) => {
+      const clean = inv.email.toLowerCase().trim();
+      if (!clean) return;
+      if (!inviteByEmail.has(clean)) {
+        inviteByEmail.set(clean, { ...inv, email: clean });
+      }
+    });
+    const adminEmailLower = (user.email || PRIMARY_ADMIN_EMAIL).toLowerCase().trim();
+    if (!inviteByEmail.has(adminEmailLower)) {
+      inviteByEmail.set(adminEmailLower, {
+        email: adminEmailLower,
+        fullName: user.fullName || 'Mike Rafael',
+        role: 'primary_admin',
+        status: 'active',
+      });
     }
+
+    const dedupedInvites = Array.from(inviteByEmail.values());
+    const matchedInviteEmailByProfileId = new Map<string, string>();
+    const claimedInviteEmails = new Set<string>();
+
+    // Pass 1: Current logged-in Primary Admin exact link
+    const myProfileMatch = socialProfiles.find((p) => p.id === user.id);
+    if (myProfileMatch && inviteByEmail.has(adminEmailLower)) {
+      matchedInviteEmailByProfileId.set(myProfileMatch.id, adminEmailLower);
+      claimedInviteEmails.add(adminEmailLower);
+    }
+
+    const sanitizePrefix = (email: string) => {
+      const prefix = email.split('@')[0] || '';
+      return prefix
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, '_')
+        .replace(/_+/g, '_')
+        .replace(/^_+|_+$/g, '');
+    };
+
+    // Pass 2: Exact username match with email prefix
+    socialProfiles.forEach((profile) => {
+      if (matchedInviteEmailByProfileId.has(profile.id)) return;
+      const candidates = dedupedInvites.filter(
+        (inv) => !claimedInviteEmails.has(inv.email) && sanitizePrefix(inv.email) === profile.username
+      );
+      if (candidates.length === 1) {
+        matchedInviteEmailByProfileId.set(profile.id, candidates[0].email);
+        claimedInviteEmails.add(candidates[0].email);
+      }
+    });
+
+    // Pass 3: Collision-suffixed username match (prefix_1234)
+    socialProfiles.forEach((profile) => {
+      if (matchedInviteEmailByProfileId.has(profile.id)) return;
+      const candidates = dedupedInvites.filter((inv) => {
+        if (claimedInviteEmails.has(inv.email)) return false;
+        const prefix = sanitizePrefix(inv.email).slice(0, 18);
+        return Boolean(prefix && new RegExp(`^${prefix}_\\d{3,4}$`).test(profile.username));
+      });
+      if (candidates.length === 1) {
+        matchedInviteEmailByProfileId.set(profile.id, candidates[0].email);
+        claimedInviteEmails.add(candidates[0].email);
+      }
+    });
+
+    // Pass 4: Unique case-insensitive fullName === displayName match
+    socialProfiles.forEach((profile) => {
+      if (matchedInviteEmailByProfileId.has(profile.id)) return;
+      const cleanDisplay = profile.displayName.toLowerCase().trim();
+      if (!cleanDisplay) return;
+      const candidates = dedupedInvites.filter(
+        (inv) =>
+          !claimedInviteEmails.has(inv.email) &&
+          inv.fullName &&
+          inv.fullName.toLowerCase().trim() === cleanDisplay
+      );
+      if (candidates.length === 1) {
+        matchedInviteEmailByProfileId.set(profile.id, candidates[0].email);
+        claimedInviteEmails.add(candidates[0].email);
+      }
+    });
+
+    const merged: AdminQuotaMember[] = [];
+
+    socialProfiles.forEach((profile) => {
+      const matchedEmail = matchedInviteEmailByProfileId.get(profile.id);
+      const matchedInvite = matchedEmail ? inviteByEmail.get(matchedEmail) : undefined;
+      merged.push({
+        key: profile.id,
+        userId: profile.id,
+        email: matchedEmail,
+        hasSocialProfile: true,
+        displayName: profile.displayName,
+        username: profile.username,
+        avatarUrl: profile.avatarUrl,
+        inviteStatus: matchedInvite?.status,
+        role: matchedInvite?.role || (profile.id === user.id ? 'primary_admin' : undefined),
+      });
+    });
+
+    dedupedInvites.forEach((inv) => {
+      if (claimedInviteEmails.has(inv.email)) return;
+      merged.push({
+        key: inv.email,
+        email: inv.email,
+        hasSocialProfile: false,
+        displayName: inv.fullName || inv.email,
+        inviteStatus: inv.status,
+        role: inv.role,
+      });
+    });
+
+    return merged.sort((a, b) => {
+      const aSelf = a.userId === user.id || a.email === adminEmailLower;
+      const bSelf = b.userId === user.id || b.email === adminEmailLower;
+      if (aSelf && !bSelf) return -1;
+      if (!aSelf && bSelf) return 1;
+      if (a.hasSocialProfile !== b.hasSocialProfile) {
+        return a.hasSocialProfile ? -1 : 1;
+      }
+      const aLabel = (a.username || a.email || a.displayName).toLowerCase();
+      const bLabel = (b.username || b.email || b.displayName).toLowerCase();
+      return aLabel.localeCompare(bLabel);
+    });
   }, [isCloudReady, user]);
 
   // Helper: append an admin notice to app_settings (and local mirror)
@@ -2294,10 +2507,10 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     [isCloudReady, user]
   );
 
-  // Admin: update daily upload quota (10-25) for any user & notify their Inbox
+  // Admin: update daily upload quota (10-25) keyed by userId and/or lowercase email & notify Inbox
   const updateMemberQuotaLimit = useCallback(
     async (
-      targetProfile: SocialProfile,
+      targetMember: AdminQuotaMember,
       newLimitInput: number
     ): Promise<{ success: boolean; limit?: number; error?: string }> => {
       if (!user || !checkIsAdmin(user.email)) {
@@ -2306,6 +2519,12 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
       const safeLimit = clampUploadQuotaLimit(newLimitInput);
       const nowIso = new Date().toISOString();
+      const targetUserId = targetMember.userId?.trim() || undefined;
+      const targetEmail = targetMember.email?.toLowerCase().trim() || undefined;
+
+      if (!targetUserId && !targetEmail) {
+        return { success: false, error: 'Identitas anggota tidak valid.' };
+      }
 
       try {
         let currentMap: Record<string, QuotaOverrideRecord> = { ...quotaOverridesRef.current };
@@ -2317,16 +2536,28 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
             .eq('key', APP_SETTINGS_QUOTA_OVERRIDES_KEY)
             .maybeSingle();
           if (data?.value && typeof data.value === 'object') {
-            currentMap = { ...(data.value as Record<string, QuotaOverrideRecord>) };
+            const raw = data.value as Record<string, QuotaOverrideRecord>;
+            currentMap = {};
+            Object.entries(raw).forEach(([k, v]) => {
+              const normKey = k.includes('@') ? k.toLowerCase().trim() : k.trim();
+              if (normKey && v) currentMap[normKey] = v;
+            });
           }
         }
 
-        currentMap[targetProfile.id] = {
+        const record: QuotaOverrideRecord = {
           limit: safeLimit,
           cycleStartedAt: nowIso,
           updatedAt: nowIso,
           updatedBy: user.email,
         };
+
+        if (targetUserId) {
+          currentMap[targetUserId] = record;
+        }
+        if (targetEmail) {
+          currentMap[targetEmail] = record;
+        }
 
         if (isCloudReady && supabase) {
           const { error: upErr } = await supabase.from('app_settings').upsert(
@@ -2346,15 +2577,19 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         saveLocal(LOCAL_QUOTA_OVERRIDES_KEY, currentMap);
 
         await appendAdminNotice({
-          id: `quota-${targetProfile.id}-${Date.now()}`,
-          targetUserId: targetProfile.id,
+          id: `quota-${targetUserId || targetEmail}-${Date.now()}`,
+          targetUserId: targetUserId || '',
+          targetEmail,
           kind: 'admin_quota_updated',
           createdAt: nowIso,
           quotaLimit: safeLimit,
           actorName: 'Primary Admin',
         });
 
-        if (targetProfile.id === user.id) {
+        if (
+          (targetUserId && targetUserId === user.id) ||
+          (targetEmail && targetEmail === user.email.toLowerCase().trim())
+        ) {
           void refreshQuota();
         }
 
@@ -2517,9 +2752,14 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
   // Unified chronological Inbox list (social interactions + admin/moderation notices + personal logs)
   const inboxItems: NotomediaInboxItem[] = useMemo(() => {
     const readSet = new Set(readInboxIds);
+    const myEmail = user?.email ? user.email.toLowerCase().trim() : '';
     const myAdminNoticeItems: Omit<NotomediaInboxItem, 'isRead'>[] = user
       ? adminNotices
-          .filter((n) => n.targetUserId === user.id)
+          .filter(
+            (n) =>
+              (n.targetUserId && n.targetUserId === user.id) ||
+              (myEmail && n.targetEmail && n.targetEmail.toLowerCase().trim() === myEmail)
+          )
           .map((n) => {
             if (n.kind === 'admin_quota_updated') {
               return {

@@ -760,6 +760,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
           ) : isAdminQuotaPanelOpen ? (
             <NotomediaAdminQuotaView
               currentUserId={user?.id}
+              currentUserEmail={user?.email}
               isDark={isDark}
               quotaOverrides={notomedia.quotaOverrides}
               fetchMembers={notomedia.fetchAllMembersForAdmin}
