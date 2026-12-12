@@ -181,12 +181,15 @@ export default function App() {
     }, 200);
   };
 
-  const handlePortalEnterComplete = useCallback(() => {
+  const handlePortalBeforeFadeOut = useCallback(() => {
     setNotomediaMountKey((prev) => prev + 1);
     setActiveDimension('notomedia');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, []);
+
+  const handlePortalEnterComplete = useCallback(() => {
     setIsEnteringNotomedia(false);
     setPortalOriginRect(null);
-    window.scrollTo({ top: 0, behavior: 'instant' });
   }, []);
 
   const handleSaveNotomediaPostToNotes = (post: SocialPost) => {
@@ -684,6 +687,7 @@ export default function App() {
       <PortalTransitionOverlay
         isOpen={isEnteringNotomedia}
         originRect={portalOriginRect}
+        onBeforeFadeOut={handlePortalBeforeFadeOut}
         onComplete={handlePortalEnterComplete}
       />
     </div>
