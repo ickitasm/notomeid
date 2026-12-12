@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ArrowLeft,
   ShieldCheck,
@@ -112,12 +112,18 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const activeMembers = invitedUsers.filter((u) => u.status === 'active').length;
   const revokedMembers = invitedUsers.filter((u) => u.status === 'revoked').length;
 
+  useEffect(() => {
+    if (tab === 'feedback' && onRefreshFeedback) {
+      void onRefreshFeedback();
+    }
+  }, [tab, onRefreshFeedback]);
+
   const handleRefreshData = async () => {
-    if (!onRefresh) return;
+    if (!onRefresh && !onRefreshFeedback) return;
     setIsRefreshing(true);
     try {
-      await onRefresh();
-      setStatusMessage(isId ? 'Data anggota berhasil disinkronkan live.' : 'Member data successfully refreshed.');
+      await Promise.all([onRefresh?.(), onRefreshFeedback?.()]);
+      setStatusMessage(isId ? 'Data anggota & inbox berhasil disinkronkan live.' : 'Member data successfully refreshed.');
     } catch {
       setStatusMessage(isId ? 'Gagal menyinkronkan data.' : 'Failed to refresh data.');
     } finally {
@@ -475,11 +481,13 @@ ${TO_CENTER_SQL_SCRIPT}`;
 
   const unreadFeedbackCount = feedbackItems.filter((f) => f.status === 'unread').length;
 
-  const filteredFeedback = feedbackItems.filter((f) => {
-    if (feedbackPortalFilter !== 'all' && f.portal !== feedbackPortalFilter) return false;
-    if (feedbackStatusFilter !== 'all' && f.status !== feedbackStatusFilter) return false;
-    return true;
-  });
+  const filteredFeedback = [...feedbackItems]
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .filter((f) => {
+      if (feedbackPortalFilter !== 'all' && f.portal !== feedbackPortalFilter) return false;
+      if (feedbackStatusFilter !== 'all' && f.status !== feedbackStatusFilter) return false;
+      return true;
+    });
 
   return (
     <div className="max-w-6xl w-full mx-auto pb-20 space-y-6 animate-in fade-in duration-200">
@@ -653,6 +661,24 @@ ${TO_CENTER_SQL_SCRIPT}`;
 
         <button
           type="button"
+          onClick={() => setTab('feedback')}
+          className={`pb-3 px-2 font-semibold text-[13.5px] sm:text-[14.5px] transition-colors border-b-2 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
+            tab === 'feedback'
+              ? 'border-[#9333EA] text-[#9333EA]'
+              : 'border-transparent text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
+          }`}
+        >
+          <MessageSquare className="w-4 h-4" />
+          <span>Inbox Feedback</span>
+          {unreadFeedbackCount > 0 && (
+            <span className="px-1.5 py-0.5 min-w-[20px] text-center rounded-[2px] bg-[#9333EA] text-white text-xs font-mono font-bold tabular-nums">
+              {unreadFeedbackCount}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
           onClick={() => setTab('add')}
           className={`pb-3 px-2 font-semibold text-[13.5px] sm:text-[14.5px] transition-colors border-b-2 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
             tab === 'add'
@@ -680,24 +706,6 @@ ${TO_CENTER_SQL_SCRIPT}`;
           <ShieldAlert className="w-4 h-4" />
           <span>{isId ? 'Mode Pemeliharaan (Pause)' : 'Maintenance Mode'}</span>
           {isMaintenance && <span className="w-2 h-2 rounded-none bg-rose-600 animate-pulse" />}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setTab('feedback')}
-          className={`pb-3 px-2 font-semibold text-[13.5px] sm:text-[14.5px] transition-colors border-b-2 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
-            tab === 'feedback'
-              ? 'border-[#9333EA] text-[#9333EA]'
-              : 'border-transparent text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
-          }`}
-        >
-          <MessageSquare className="w-4 h-4" />
-          <span>Inbox Feedback</span>
-          {unreadFeedbackCount > 0 && (
-            <span className="px-1.5 py-0.5 min-w-[20px] text-center rounded-[2px] bg-[#9333EA] text-white text-xs font-mono font-bold tabular-nums">
-              {unreadFeedbackCount}
-            </span>
-          )}
         </button>
 
         <button
@@ -1174,14 +1182,14 @@ ${TO_CENTER_SQL_SCRIPT}`;
       {tab === 'feedback' && (
         <div className="space-y-4">
           <div className="p-4 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1 p-1 bg-[#FAF7F2] dark:bg-[#201B17] rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B]">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
+              <div className="flex items-center gap-1 p-1 bg-[#FAF7F2] dark:bg-[#201B17] rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] overflow-x-auto flex-nowrap whitespace-nowrap scrollbar-none">
                 {(['all', 'notomee', 'notomedia'] as const).map((p) => (
                   <button
                     key={p}
                     type="button"
                     onClick={() => setFeedbackPortalFilter(p)}
-                    className={`px-3 py-1.5 rounded-[2px] text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-[2px] text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                       feedbackPortalFilter === p
                         ? 'bg-white dark:bg-[#2A231D] text-[#C85A32] shadow-xs'
                         : 'text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
@@ -1192,7 +1200,7 @@ ${TO_CENTER_SQL_SCRIPT}`;
                 ))}
               </div>
 
-              <div className="flex items-center gap-1 p-1 bg-[#FAF7F2] dark:bg-[#201B17] rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B]">
+              <div className="flex items-center gap-1 p-1 bg-[#FAF7F2] dark:bg-[#201B17] rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] overflow-x-auto flex-nowrap whitespace-nowrap scrollbar-none">
                 {(
                   [
                     { id: 'all', label: 'Semua Status' },
@@ -1205,7 +1213,7 @@ ${TO_CENTER_SQL_SCRIPT}`;
                     key={s.id}
                     type="button"
                     onClick={() => setFeedbackStatusFilter(s.id)}
-                    className={`px-3 py-1.5 rounded-[2px] text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-[2px] text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                       feedbackStatusFilter === s.id
                         ? 'bg-white dark:bg-[#2A231D] text-[#9333EA] shadow-xs'
                         : 'text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
@@ -1302,8 +1310,11 @@ ${TO_CENTER_SQL_SCRIPT}`;
                       <h3 className="text-base sm:text-lg font-bold text-[#2B241E] dark:text-[#EFE9E2]">
                         {fb.subject}
                       </h3>
-                      <p className="text-xs font-mono text-[#7B6F63] dark:text-[#9F9184] mt-0.5">
-                        Dari: {fb.senderName ? `${fb.senderName} (${fb.senderEmail})` : fb.senderEmail}
+                      <p className="text-xs font-mono text-[#7B6F63] dark:text-[#9F9184] mt-0.5 break-all">
+                        Dari:{' '}
+                        {fb.senderName && fb.senderEmail
+                          ? `${fb.senderName} (${fb.senderEmail})`
+                          : fb.senderName || fb.senderEmail || 'Anggota Notomee'}
                       </p>
                     </div>
 

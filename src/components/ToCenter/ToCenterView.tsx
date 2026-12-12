@@ -816,8 +816,8 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
           {activePage === 'log' && (
             <div className="space-y-4">
               {/* Filter & Admin Toolbar */}
-              <div className="p-3.5 sm:p-4 rounded-[2px] border border-[#D8CEC1] dark:border-[#38261C] bg-[#FFFDF9] dark:bg-[#1C130E] flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="p-3.5 sm:p-4 rounded-[2px] border border-[#D8CEC1] dark:border-[#38261C] bg-[#FFFDF9] dark:bg-[#1C130E] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap whitespace-nowrap scrollbar-none min-w-0 pb-0.5 sm:pb-0">
                   {(['all', ...LOG_CATEGORY_OPTIONS] as const).map((cat) => {
                     const isActive = logCategoryFilter === cat;
                     return (
@@ -825,7 +825,7 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
                         key={cat}
                         type="button"
                         onClick={() => setLogCategoryFilter(cat)}
-                        className={`px-3 py-1.5 rounded-[2px] border text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                        className={`min-h-[38px] px-3 py-1.5 rounded-[2px] border text-xs sm:text-sm font-semibold shrink-0 whitespace-nowrap transition-colors cursor-pointer ${
                           isActive
                             ? 'border-[#A84824]'
                             : 'border-transparent text-[#6F645A] dark:text-[#A89582] hover:bg-[#EFE8DD] dark:hover:bg-[#261A13]'
@@ -1153,7 +1153,7 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
                 onSubmit={handleSubmitFeedbackForm}
                 className="p-4 sm:p-6 rounded-[2px] border border-[#D8CEC1] dark:border-[#38261C] bg-[#FFFDF9] dark:bg-[#1C130E] space-y-4"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#EFE8DD] dark:border-[#38261C]">
+                <div className="relative flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#EFE8DD] dark:border-[#38261C]">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <h2 className="text-base sm:text-lg font-bold text-[#2B241E] dark:text-[#EDE3D8]">
                       Formulir Masukan Pengguna
@@ -1163,6 +1163,7 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
                       text="Masukan dikirim secara privat ke Inbox Admin Notomee dan tidak tampil di linimasa Notomedia."
                       ariaLabel="Informasi privasi formulir masukan"
                       accentColor="#9333EA"
+                      fullWidthMobile
                     />
                   </div>
                   <span

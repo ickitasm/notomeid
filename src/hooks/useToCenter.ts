@@ -191,13 +191,19 @@ function mapAppLogRow(row: any): AppLog {
 }
 
 function mapAppFeedbackRow(row: any): AppFeedback {
-  const resolvedEmail = row.sender_email ?? row.user_email ?? '';
-  const resolvedName = row.sender_name ?? row.user_name;
+  const resolvedEmail =
+    String(row.sender_email || '').trim() ||
+    String(row.user_email || '').trim() ||
+    '';
+  const resolvedName =
+    String(row.sender_name || '').trim() ||
+    String(row.user_name || '').trim() ||
+    undefined;
   return {
     id: String(row.id),
     userId: String(row.user_id || ''),
-    senderEmail: String(resolvedEmail || ''),
-    senderName: resolvedName ? String(resolvedName) : undefined,
+    senderEmail: resolvedEmail,
+    senderName: resolvedName,
     portal: normalizePortal(row.portal),
     category: normalizeFeedbackCategory(row.category),
     subject: String(row.subject || ''),
@@ -324,8 +330,13 @@ export function useToCenter(
 
   // Fetch public.app_feedback
   const fetchFeedback = useCallback(async () => {
+    const sortNewestFirst = (items: AppFeedback[]) =>
+      [...items].sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+
     if (!canUseCloud || !supabase) {
-      const cached = loadLocalFeedback();
+      const cached = sortNewestFirst(loadLocalFeedback());
       if (isPrimaryAdmin) {
         setFeedbackItems(cached);
       } else if (user?.id) {
@@ -352,7 +363,7 @@ export function useToCenter(
       if (error) {
         console.warn('Supabase app_feedback query note:', error.message);
       } else if (Array.isArray(data)) {
-        const mapped = data.map(mapAppFeedbackRow);
+        const mapped = sortNewestFirst(data.map(mapAppFeedbackRow));
         setFeedbackItems(mapped);
         saveLocalFeedback(mapped);
       }

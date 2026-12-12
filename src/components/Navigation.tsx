@@ -200,6 +200,18 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
             </button>
           )}
 
+          <button
+            type="button"
+            onClick={() => {
+              setIsProfileOpen(false);
+              onOpenSettings();
+            }}
+            className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[2px] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] transition-colors cursor-pointer font-medium text-sm"
+          >
+            <Sliders className={`w-4.5 h-4.5 ${menuIconClass} shrink-0`} />
+            <span>{t.syncAndData}</span>
+          </button>
+
           {isInToCenter && onBackToNotomee && (
             <button
               type="button"
@@ -213,18 +225,6 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
               <span>Kembali ke Notomee</span>
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={() => {
-              setIsProfileOpen(false);
-              onOpenSettings();
-            }}
-            className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[2px] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] transition-colors cursor-pointer font-medium text-sm"
-          >
-            <Sliders className={`w-4.5 h-4.5 ${menuIconClass} shrink-0`} />
-            <span>{t.syncAndData}</span>
-          </button>
 
           {!isInToCenter && onOpenToCenter && (
             <button

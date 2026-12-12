@@ -11,6 +11,7 @@ interface InfoHintProps {
   title?: string;
   ariaLabel?: string;
   accentColor?: string;
+  fullWidthMobile?: boolean;
 }
 
 export const InfoHint: React.FC<InfoHintProps> = ({
@@ -18,6 +19,7 @@ export const InfoHint: React.FC<InfoHintProps> = ({
   title,
   ariaLabel = 'Informasi tambahan',
   accentColor = '#9333EA',
+  fullWidthMobile = false,
 }) => {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -50,7 +52,10 @@ export const InfoHint: React.FC<InfoHintProps> = ({
   }, [open]);
 
   return (
-    <div ref={containerRef} className="relative inline-flex items-center shrink-0">
+    <div
+      ref={containerRef}
+      className={`${fullWidthMobile ? 'static sm:relative' : 'relative'} inline-flex items-center shrink-0`}
+    >
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
@@ -69,7 +74,11 @@ export const InfoHint: React.FC<InfoHintProps> = ({
           id={popoverId}
           role="dialog"
           aria-label={title || ariaLabel}
-          className="absolute left-0 top-full mt-2 z-40 w-72 max-w-[calc(100vw-3rem)] p-3.5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38261C] bg-[#FFFDF9] dark:bg-[#1C130E] shadow-xl text-xs sm:text-sm text-[#4E4339] dark:text-[#D2BFA9] leading-relaxed animate-in fade-in duration-150"
+          className={
+            fullWidthMobile
+              ? 'absolute left-0 right-0 top-full mt-2 z-40 w-full max-w-[calc(100vw-2.5rem)] sm:left-0 sm:right-auto sm:w-72 p-3.5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38261C] bg-[#FFFDF9] dark:bg-[#1C130E] shadow-xl text-xs sm:text-sm text-[#4E4339] dark:text-[#D2BFA9] leading-relaxed animate-in fade-in duration-150'
+              : 'absolute left-0 top-full mt-2 z-40 w-72 max-w-[calc(100vw-2.5rem)] p-3.5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38261C] bg-[#FFFDF9] dark:bg-[#1C130E] shadow-xl text-xs sm:text-sm text-[#4E4339] dark:text-[#D2BFA9] leading-relaxed animate-in fade-in duration-150'
+          }
         >
           {title && (
             <div className="font-bold text-[#2B241E] dark:text-[#EDE3D8] mb-1">
