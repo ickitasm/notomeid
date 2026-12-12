@@ -25,11 +25,12 @@ import {
   Disc3,
   Lock,
   Info,
+  AlertCircle,
 } from 'lucide-react';
 import { UserPreferences, ThemeMode, ModuleId } from '../../types';
 import { isSupabaseConfigured, testSupabaseConnection } from '../../lib/supabase';
 import { translations } from '../../lib/translations';
-import { ALL_MODULE_IDS } from '../../hooks/useStorage';
+import { ALL_MODULE_IDS, CloudSyncResult } from '../../hooks/useStorage';
 import { MassiveResetModal } from './MassiveResetModal';
 
 export interface SettingsViewProps {
@@ -37,8 +38,8 @@ export interface SettingsViewProps {
   previousTabName?: string;
   preferences: UserPreferences;
   onUpdatePreferences: (updates: Partial<UserPreferences>) => void;
-  onExportData: () => void;
-  onImportData: (jsonStr: string) => boolean;
+  onExportData: () => Promise<CloudSyncResult | void> | CloudSyncResult | void;
+  onImportData: (jsonStr: string) => Promise<CloudSyncResult | boolean> | CloudSyncResult | boolean;
   onClearAllData: () => void;
 }
 
@@ -185,10 +186,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [calorieGoal, setCalorieGoal] = useState<number>(preferences?.defaultCalorieGoal ?? 2100);
   const [sugarLimit, setSugarLimit] = useState<number>(preferences?.defaultSugarLimit ?? 36);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [statusType, setStatusType] = useState<'success' | 'error'>('success');
   const [isTestingSupabase, setIsTestingSupabase] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
   const [activeTab, setActiveTab] = useState<'general' | 'cloud'>('general');
   const [isMassiveResetOpen, setIsMassiveResetOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const statusTimerRef = useRef<number | null>(null);
+
+  const showInlineStatus = useCallback((type: 'success' | 'error', msg: string, durationMs = 3500) => {
+    if (statusTimerRef.current !== null) {
+      window.clearTimeout(statusTimerRef.current);
+    }
+    setStatusType(type);
+    setStatusMessage(msg);
+    statusTimerRef.current = window.setTimeout(() => {
+      setStatusMessage(null);
+      statusTimerRef.current = null;
+    }, durationMs);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (statusTimerRef.current !== null) {
+        window.clearTimeout(statusTimerRef.current);
+      }
+    };
+  }, []);
 
   const t = translations.id.settings;
 
@@ -218,24 +243,64 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       defaultCalorieGoal: Number(calorieGoal) || 2100,
       defaultSugarLimit: Number(sugarLimit) || 36,
     });
-    setStatusMessage('Target nutrisi berhasil diperbarui.');
-    setTimeout(() => setStatusMessage(null), 2500);
+    showInlineStatus('success', 'Target nutrisi berhasil diperbarui.', 2500);
+  };
+
+  const handleExportClick = async () => {
+    if (isExporting || isImporting) return;
+    setIsExporting(true);
+    try {
+      const result = await onExportData();
+      if (result && typeof result === 'object' && 'success' in result && !result.success) {
+        showInlineStatus('error', result.error || 'Gagal membuat file cadangan JSON.', 5500);
+      } else {
+        showInlineStatus('success', 'File cadangan JSON berhasil dibuat dan diunduh.', 3500);
+      }
+    } catch (err) {
+      showInlineStatus(
+        'error',
+        err instanceof Error ? err.message : 'Gagal membuat file cadangan JSON.',
+        5500
+      );
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    e.target.value = '';
+    if (!file || isImporting || isExporting) return;
 
+    setIsImporting(true);
     const reader = new FileReader();
-    reader.onload = (event) => {
-      const content = event.target?.result as string;
-      const success = onImportData(content);
-      if (success) {
-        setStatusMessage('Cadangan Notome berhasil dipulihkan!');
-      } else {
-        setStatusMessage('Gagal: Format file cadangan JSON tidak valid.');
+    reader.onerror = () => {
+      setIsImporting(false);
+      showInlineStatus('error', 'Gagal membaca file cadangan JSON dari perangkat.', 5000);
+    };
+    reader.onload = async (event) => {
+      try {
+        const content = String(event.target?.result ?? '');
+        const result = await onImportData(content);
+        const succeeded = typeof result === 'boolean' ? result : Boolean(result?.success);
+        if (succeeded) {
+          showInlineStatus('success', 'Cadangan Notomee berhasil dipulihkan!', 4000);
+        } else {
+          const errDetail =
+            typeof result === 'object' && result?.error
+              ? result.error
+              : 'Format file cadangan JSON tidak valid.';
+          showInlineStatus('error', errDetail, 6500);
+        }
+      } catch (err) {
+        showInlineStatus(
+          'error',
+          err instanceof Error ? err.message : 'Gagal memulihkan data dari file JSON.',
+          6500
+        );
+      } finally {
+        setIsImporting(false);
       }
-      setTimeout(() => setStatusMessage(null), 3000);
     };
     reader.readAsText(file);
   };
@@ -244,12 +309,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setIsTestingSupabase(true);
     const ok = await testSupabaseConnection();
     setIsTestingSupabase(false);
-    setStatusMessage(
+    showInlineStatus(
+      ok ? 'success' : 'error',
       ok
         ? 'Koneksi Cloud Notome aktif & responsif.'
-        : 'Koneksi database Cloud tidak dapat dihubungi.'
+        : 'Koneksi database Cloud tidak dapat dihubungi.',
+      3500
     );
-    setTimeout(() => setStatusMessage(null), 3500);
   };
 
   const allThemes: {
@@ -309,9 +375,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Status Feedback Toast */}
       {statusMessage && (
-        <div className="p-3.5 rounded-[2px] border border-[#5B7A58]/45 bg-[#5B7A58]/15 text-[#324C30] dark:text-[#92C48E] text-sm flex items-center gap-2.5">
-          <CheckCircle2 className="w-4.5 h-4.5 shrink-0 text-[#5B7A58]" />
-          <span className="font-medium">{statusMessage}</span>
+        <div
+          className={`p-3.5 rounded-[2px] border text-sm flex items-center gap-2.5 ${
+            statusType === 'error'
+              ? 'border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200'
+              : 'border-[#5B7A58]/45 bg-[#5B7A58]/15 text-[#324C30] dark:text-[#92C48E]'
+          }`}
+        >
+          {statusType === 'error' ? (
+            <AlertCircle className="w-4.5 h-4.5 shrink-0 text-rose-600 dark:text-rose-400" />
+          ) : (
+            <CheckCircle2 className="w-4.5 h-4.5 shrink-0 text-[#5B7A58]" />
+          )}
+          <span className="font-medium break-words">{statusMessage}</span>
         </div>
       )}
 
@@ -549,25 +625,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <button
                   type="button"
-                  onClick={onExportData}
-                  className="min-h-[44px] flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-sm font-semibold transition-all active:scale-[0.98] touch-manipulation cursor-pointer whitespace-nowrap"
+                  onClick={handleExportClick}
+                  disabled={isExporting || isImporting}
+                  className="min-h-[44px] flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed touch-manipulation cursor-pointer whitespace-nowrap"
                 >
-                  <Download className="w-4 h-4 text-[#8C6D4F]" />
-                  <span>{t.downloadBackup}</span>
+                  {isExporting ? (
+                    <RefreshCw className="w-4 h-4 text-[#8C6D4F] animate-spin" />
+                  ) : (
+                    <Download className="w-4 h-4 text-[#8C6D4F]" />
+                  )}
+                  <span>{isExporting ? 'Mengunduh...' : t.downloadBackup}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="min-h-[44px] flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-sm font-semibold transition-all active:scale-[0.98] touch-manipulation cursor-pointer whitespace-nowrap"
+                  disabled={isExporting || isImporting}
+                  className="min-h-[44px] flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed touch-manipulation cursor-pointer whitespace-nowrap"
                 >
-                  <Upload className="w-4 h-4 text-[#8C6D4F]" />
-                  <span>{t.restoreFile}</span>
+                  {isImporting ? (
+                    <RefreshCw className="w-4 h-4 text-[#8C6D4F] animate-spin" />
+                  ) : (
+                    <Upload className="w-4 h-4 text-[#8C6D4F]" />
+                  )}
+                  <span>{isImporting ? 'Memulihkan...' : t.restoreFile}</span>
                 </button>
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".json"
+                  accept="application/json,.json"
                   onChange={handleFileChange}
                   className="hidden"
                 />
@@ -642,8 +728,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         onClose={() => setIsMassiveResetOpen(false)}
         onExecuteReset={() => {
           onClearAllData();
-          setStatusMessage('Seluruh data berhasil dihapus hingga kosong bersih.');
-          setTimeout(() => setStatusMessage(null), 3000);
+          showInlineStatus('success', 'Seluruh data berhasil dihapus hingga kosong bersih.', 3000);
         }}
       />
     </div>

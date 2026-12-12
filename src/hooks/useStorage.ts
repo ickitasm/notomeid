@@ -131,10 +131,46 @@ function generateClientId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+function generateUuid(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+function todayIsoDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
 function sanitizeNullableDate(val: unknown): string | null {
   if (typeof val !== 'string') return null;
   const trimmed = val.trim();
-  return trimmed ? trimmed : null;
+  if (!trimmed) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  if (/^\d{4}-\d{2}-\d{2}T/.test(trimmed)) return trimmed.slice(0, 10);
+  const parsed = Date.parse(trimmed);
+  if (!Number.isNaN(parsed)) {
+    return new Date(parsed).toISOString().slice(0, 10);
+  }
+  return null;
+}
+
+function sanitizeRequiredDate(val: unknown, fallback?: string): string {
+  return sanitizeNullableDate(val) ?? fallback ?? todayIsoDate();
+}
+
+function sanitizeIsoTimestamp(val: unknown): string {
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (trimmed && !Number.isNaN(Date.parse(trimmed))) {
+      return trimmed;
+    }
+  }
+  return new Date().toISOString();
 }
 
 function sanitizeNullableText(val: unknown): string | null {
@@ -504,69 +540,103 @@ function toMediaDbRow(item: MediaItem, userId: string) {
       }
     : null;
 
+  const validType = item.type === 'series' ? 'series' : 'movie';
+  const validStatus = (['watchlist', 'watching', 'completed', 'dropped'] as const).includes(item.status)
+    ? item.status
+    : 'watchlist';
+  const rawRating = Number(item.rating ?? 0);
+  const cleanRating = Number.isFinite(rawRating)
+    ? Math.round(Math.min(10, Math.max(0, rawRating)) * 10) / 10
+    : 0;
+
   return {
-    id: item.id,
+    id: String(item.id),
     user_id: userId,
-    title: String(item.title ?? '').trim(),
-    type: item.type,
-    status: item.status,
+    title: String(item.title ?? '').trim() || 'Tanpa Judul',
+    type: validType,
+    status: validStatus,
     release_date: sanitizeNullableDate(item.releaseDate),
-    rating: Number.isFinite(Number(item.rating)) ? Number(item.rating) : 0,
+    rating: cleanRating,
     poster_url: sanitizeNullableText(item.posterUrl),
-    genres: Array.isArray(item.genres) ? item.genres : [],
+    genres: Array.isArray(item.genres) ? item.genres.map((g) => String(g).trim()).filter(Boolean) : [],
     notes: sanitizeNullableText(item.notes),
     series_details: cleanSeriesDetails,
     scheduled_watch_date: sanitizeNullableDate(item.scheduledWatchDate),
     duration_notes: cleanDurationNotes,
-    updated_at: item.updatedAt || new Date().toISOString(),
+    updated_at: sanitizeIsoTimestamp(item.updatedAt),
   };
 }
 
 function toNutritionLogDbRow(log: DailyNutritionLog, userId: string) {
+  const cleanDate = sanitizeRequiredDate(log.date);
   return {
-    id: `${userId}_${log.date}`,
+    id: `${userId}_${cleanDate}`,
     user_id: userId,
-    date: sanitizeNullableDate(log.date),
-    calories_consumed: Math.round(Number(log.caloriesConsumed ?? 0) || 0),
-    calorie_goal: Math.round(Number(log.calorieGoal ?? 2100) || 2100),
-    sugar_grams: Number(log.sugarGrams ?? 0) || 0,
-    sugar_limit_grams: Number(log.sugarLimitGrams ?? 36) || 36,
-    weight_kg: log.weightKg != null && !Number.isNaN(Number(log.weightKg)) ? Number(log.weightKg) : null,
-    water_ml: Math.round(Number(log.waterMl ?? 0) || 0),
+    date: cleanDate,
+    calories_consumed: Math.max(0, Math.round(Number(log.caloriesConsumed ?? 0) || 0)),
+    calorie_goal: Math.max(0, Math.round(Number(log.calorieGoal ?? 2100) || 2100)),
+    sugar_grams: Math.max(0, Math.round((Number(log.sugarGrams ?? 0) || 0) * 10) / 10),
+    sugar_limit_grams: Math.max(0, Math.round((Number(log.sugarLimitGrams ?? 36) || 36) * 10) / 10),
+    weight_kg:
+      log.weightKg != null && Number.isFinite(Number(log.weightKg))
+        ? Math.min(999.99, Math.max(0, Math.round(Number(log.weightKg) * 100) / 100))
+        : null,
+    water_ml: Math.max(0, Math.round(Number(log.waterMl ?? 0) || 0)),
     notes: sanitizeNullableText(log.notes),
     updated_at: new Date().toISOString(),
   };
 }
 
 function toMealDbRow(meal: MealItem, dateStr: string, userId: string) {
+  const validMealType = (['breakfast', 'lunch', 'dinner', 'snack'] as const).includes(meal.mealType)
+    ? meal.mealType
+    : 'snack';
   return {
-    id: meal.id,
+    id: String(meal.id),
     user_id: userId,
-    date: sanitizeNullableDate(dateStr),
-    meal_type: meal.mealType,
-    name: String(meal.name ?? '').trim(),
-    calories: Math.round(Number(meal.calories ?? 0) || 0),
-    sugar_grams: Number(meal.sugarGrams ?? 0) || 0,
-    protein_grams: meal.proteinGrams != null && !Number.isNaN(Number(meal.proteinGrams)) ? Number(meal.proteinGrams) : null,
-    carbs_grams: meal.carbsGrams != null && !Number.isNaN(Number(meal.carbsGrams)) ? Number(meal.carbsGrams) : null,
-    fat_grams: meal.fatGrams != null && !Number.isNaN(Number(meal.fatGrams)) ? Number(meal.fatGrams) : null,
+    date: sanitizeRequiredDate(dateStr),
+    meal_type: validMealType,
+    name: String(meal.name ?? '').trim() || 'Makanan',
+    calories: Math.max(0, Math.round(Number(meal.calories ?? 0) || 0)),
+    sugar_grams: Math.max(0, Math.round((Number(meal.sugarGrams ?? 0) || 0) * 10) / 10),
+    protein_grams:
+      meal.proteinGrams != null && Number.isFinite(Number(meal.proteinGrams))
+        ? Math.max(0, Math.round(Number(meal.proteinGrams) * 10) / 10)
+        : null,
+    carbs_grams:
+      meal.carbsGrams != null && Number.isFinite(Number(meal.carbsGrams))
+        ? Math.max(0, Math.round(Number(meal.carbsGrams) * 10) / 10)
+        : null,
+    fat_grams:
+      meal.fatGrams != null && Number.isFinite(Number(meal.fatGrams))
+        ? Math.max(0, Math.round(Number(meal.fatGrams) * 10) / 10)
+        : null,
     time: String(meal.time ?? '12:00').trim() || '12:00',
   };
 }
 
 function toPetDbRow(pet: PetProfile, userId: string) {
+  const validSpecies = (['dog', 'cat', 'bird', 'rabbit', 'other'] as const).includes(pet.species)
+    ? pet.species
+    : 'other';
+  const validGender = pet.gender === 'female' ? 'female' : 'male';
+  const rawWeight = Number(pet.weightKg ?? 0);
+  const cleanWeight = Number.isFinite(rawWeight)
+    ? Math.min(999.99, Math.max(0, Math.round(rawWeight * 100) / 100))
+    : 0;
+
   return {
-    id: pet.id,
+    id: String(pet.id),
     user_id: userId,
-    name: String(pet.name ?? '').trim(),
-    species: pet.species,
+    name: String(pet.name ?? '').trim() || 'Hewan Peliharaan',
+    species: validSpecies,
     breed: String(pet.breed ?? '').trim(),
-    birth_date: sanitizeNullableDate(pet.birthDate),
-    gender: pet.gender,
-    weight_kg: Number(pet.weightKg ?? 0) || 0,
+    birth_date: sanitizeRequiredDate(pet.birthDate),
+    gender: validGender,
+    weight_kg: cleanWeight,
     microchip_id: sanitizeNullableText(pet.microchipId),
     avatar_url: sanitizeNullableText(pet.avatarUrl),
-    allergies: Array.isArray(pet.allergies) ? pet.allergies : [],
+    allergies: Array.isArray(pet.allergies) ? pet.allergies.map((a) => String(a).trim()).filter(Boolean) : [],
     dietary_notes: sanitizeNullableText(pet.dietaryNotes),
     vet_clinic_name: sanitizeNullableText(pet.vetClinicName),
     emergency_contact: sanitizeNullableText(pet.emergencyContact),
@@ -575,45 +645,57 @@ function toPetDbRow(pet: PetProfile, userId: string) {
 }
 
 function toMedicalRecordDbRow(record: PetMedicalRecord, userId: string) {
+  const validType = (
+    ['vaccine', 'checkup', 'medication', 'surgery', 'deworming', 'grooming', 'lab'] as const
+  ).includes(record.type)
+    ? record.type
+    : 'checkup';
+
   return {
-    id: record.id,
+    id: String(record.id),
     user_id: userId,
-    pet_id: record.petId,
-    type: record.type,
-    title: String(record.title ?? '').trim(),
-    date: sanitizeNullableDate(record.date),
+    pet_id: String(record.petId),
+    type: validType,
+    title: String(record.title ?? '').trim() || 'Catatan Medis',
+    date: sanitizeRequiredDate(record.date),
     next_due_date: sanitizeNullableDate(record.nextDueDate),
     clinic_name: sanitizeNullableText(record.clinicName),
     veterinarian: sanitizeNullableText(record.veterinarian),
-    cost: record.cost != null && !Number.isNaN(Number(record.cost)) ? Number(record.cost) : null,
+    cost:
+      record.cost != null && Number.isFinite(Number(record.cost))
+        ? Math.min(999999.99, Math.max(0, Math.round(Number(record.cost) * 100) / 100))
+        : null,
     notes: sanitizeNullableText(record.notes),
-    completed: Boolean(record.completed),
+    completed: Boolean(record.completed ?? true),
   };
 }
 
 function toMedicationDbRow(med: PetMedication, userId: string) {
   return {
-    id: med.id,
+    id: String(med.id),
     user_id: userId,
-    pet_id: med.petId,
-    name: String(med.name ?? '').trim(),
+    pet_id: String(med.petId),
+    name: String(med.name ?? '').trim() || 'Obat',
     dosage: String(med.dosage ?? '').trim(),
     frequency: String(med.frequency ?? '').trim(),
-    start_date: sanitizeNullableDate(med.startDate),
+    start_date: sanitizeRequiredDate(med.startDate),
     end_date: sanitizeNullableDate(med.endDate),
-    is_active: Boolean(med.isActive),
+    is_active: Boolean(med.isActive ?? true),
     notes: sanitizeNullableText(med.notes),
   };
 }
 
 function toEventDbRow(evt: CalendarEvent, userId: string) {
+  const validCategory = (['media', 'nutrition', 'pet', 'personal'] as const).includes(evt.category)
+    ? evt.category
+    : 'personal';
   return {
-    id: evt.id,
+    id: String(evt.id),
     user_id: userId,
-    title: String(evt.title ?? '').trim(),
-    date: sanitizeNullableDate(evt.date),
+    title: String(evt.title ?? '').trim() || 'Acara',
+    date: sanitizeRequiredDate(evt.date),
     time: sanitizeNullableText(evt.time),
-    category: evt.category,
+    category: validCategory,
     description: sanitizeNullableText(evt.description),
     related_id: sanitizeNullableText(evt.relatedId),
     is_completed: Boolean(evt.isCompleted ?? false),
@@ -622,25 +704,27 @@ function toEventDbRow(evt: CalendarEvent, userId: string) {
 
 function toNoteDbRow(note: NoteItem, userId: string) {
   return {
-    id: note.id,
+    id: String(note.id),
     user_id: userId,
     title: String(note.title ?? '').trim() || 'Catatan Tanpa Judul',
     category: normalizeNoteCategory(note.category),
     content: String(note.content ?? ''),
     footnotes: normalizeNoteFootnotes(note.footnotes),
     is_pinned: Boolean(note.isPinned),
-    created_at: note.createdAt || new Date().toISOString(),
-    updated_at: note.updatedAt || new Date().toISOString(),
+    created_at: sanitizeIsoTimestamp(note.createdAt),
+    updated_at: sanitizeIsoTimestamp(note.updatedAt),
   };
 }
 
 function toDreamDbRow(dream: DreamLog, userId: string) {
   const clarity = Math.min(5, Math.max(1, Math.round(Number(dream.clarityLevel ?? 3) || 3)));
   const rawRating = Number(dream.rating ?? 0);
-  const cleanRating = Number.isFinite(rawRating) ? Math.min(10, Math.max(0, rawRating)) : 0;
+  const cleanRating = Number.isFinite(rawRating)
+    ? Math.round(Math.min(10, Math.max(0, rawRating)) * 10) / 10
+    : 0;
 
   return {
-    id: dream.id,
+    id: String(dream.id),
     user_id: userId,
     title: String(dream.title ?? '').trim() || 'Mimpi Tanpa Judul',
     story: String(dream.story ?? ''),
@@ -652,33 +736,37 @@ function toDreamDbRow(dream: DreamLog, userId: string) {
     is_nightmare: Boolean(dream.isNightmare),
     tags: Array.isArray(dream.tags) ? dream.tags.map((t) => String(t).trim()).filter(Boolean) : [],
     private_notes: sanitizeNullableText(dream.privateNotes),
-    created_at: dream.createdAt || new Date().toISOString(),
-    updated_at: dream.updatedAt || new Date().toISOString(),
+    created_at: sanitizeIsoTimestamp(dream.createdAt),
+    updated_at: sanitizeIsoTimestamp(dream.updatedAt),
   };
 }
 
 function toMusicDbRow(track: MusicTrack, userId: string) {
+  const rawRating = Number(track.rating ?? 0);
+  const cleanRating = Number.isFinite(rawRating)
+    ? Math.round(Math.min(10, Math.max(0, rawRating)) * 10) / 10
+    : 0;
   return {
-    id: track.id,
+    id: String(track.id),
     user_id: userId,
     track_uri: sanitizeNullableText(track.trackUri),
-    title: String(track.title ?? '').trim(),
-    artist: String(track.artist ?? '').trim(),
+    title: String(track.title ?? '').trim() || 'Untitled Track',
+    artist: String(track.artist ?? '').trim() || 'Unknown Artist',
     album: sanitizeNullableText(track.album),
     release_date: sanitizeNullableText(track.releaseDate),
-    duration_ms: Math.round(Number(track.durationMs ?? 0) || 0),
+    duration_ms: Math.max(0, Math.round(Number(track.durationMs ?? 0) || 0)),
     cover_url: sanitizeNullableText(track.coverUrl),
     spotify_url: sanitizeNullableText(track.spotifyUrl),
-    playlists: Array.isArray(track.playlists) ? track.playlists : [],
-    genres: Array.isArray(track.genres) ? track.genres : [],
-    mood_tags: Array.isArray(track.moodTags) ? track.moodTags : [],
-    rating: Number(track.rating ?? 0) || 0,
+    playlists: Array.isArray(track.playlists) ? track.playlists.map((p) => String(p).trim()).filter(Boolean) : [],
+    genres: Array.isArray(track.genres) ? track.genres.map((g) => String(g).trim()).filter(Boolean) : [],
+    mood_tags: Array.isArray(track.moodTags) ? track.moodTags.map((m) => String(m).trim()).filter(Boolean) : [],
+    rating: cleanRating,
     favorite_lyric: sanitizeNullableText(track.favoriteLyric),
     memory_notes: sanitizeNullableText(track.memoryNotes),
     is_pinned: Boolean(track.isPinned),
     added_at: sanitizeNullableText(track.addedAt),
-    created_at: track.createdAt || new Date().toISOString(),
-    updated_at: track.updatedAt || new Date().toISOString(),
+    created_at: sanitizeIsoTimestamp(track.createdAt),
+    updated_at: sanitizeIsoTimestamp(track.updatedAt),
   };
 }
 
@@ -787,6 +875,10 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       const { data, error } = await supabase.auth.getSession();
       if (!error && data?.session?.user?.id) {
         return { client: supabase, uid: data.session.user.id };
+      }
+      const { data: userData, error: userErr } = await supabase.auth.getUser();
+      if (!userErr && userData?.user?.id) {
+        return { client: supabase, uid: userData.user.id };
       }
     } catch {
       // Fallback to active userId
@@ -2215,25 +2307,59 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
 
   // --- CLOUD BULK SYNC HELPERS (for import / reset / wipe) ---
   const syncBundleToCloud = useCallback(
-    async (bundle: {
-      mediaItems: MediaItem[];
-      nutritionLogs: DailyNutritionLog[];
-      pets: PetProfile[];
-      medicalRecords: PetMedicalRecord[];
-      medications: PetMedication[];
-      calendarEvents: CalendarEvent[];
-      notes: NoteItem[];
-      dreamLogs: DreamLog[];
-      musicTracks: MusicTrack[];
-    }) => {
-      if (!canSyncCloud) return;
+    async (
+      bundle: {
+        mediaItems: MediaItem[];
+        nutritionLogs: DailyNutritionLog[];
+        pets: PetProfile[];
+        medicalRecords: PetMedicalRecord[];
+        medications: PetMedication[];
+        calendarEvents: CalendarEvent[];
+        notes: NoteItem[];
+        dreamLogs: DreamLog[];
+        musicTracks: MusicTrack[];
+      },
+      options?: { successMessage?: string; errorTitle?: string }
+    ): Promise<CloudSyncResult> => {
+      const ctx = await resolveCloudSession();
+      if (!ctx) {
+        return { success: true };
+      }
 
-      await executeCloudWrite('bulk sync', async ({ client, uid }) => {
-        const delResults = await Promise.all([
+      const { client, uid } = ctx;
+      const errorTitle = options?.errorTitle || 'Gagal menyimpan ke cloud';
+      const successMessage = options?.successMessage || 'Tersimpan ke cloud';
+
+      const upsertChunked = async (
+        table: string,
+        rows: Record<string, any>[],
+        onConflict = 'id',
+        chunkSize = 200
+      ) => {
+        for (let i = 0; i < rows.length; i += chunkSize) {
+          const chunk = rows.slice(i, i + chunkSize);
+          const { error } = await client.from(table).upsert(chunk, { onConflict });
+          if (error) return { error };
+        }
+        return { error: null };
+      };
+
+      try {
+        // 1. Delete existing user rows in strict child-before-parent order to respect FK constraints
+        const childDelResults = await Promise.all([
           client.from('meal_items').delete().eq('user_id', uid),
-          client.from('daily_nutrition_logs').delete().eq('user_id', uid),
           client.from('pet_medical_records').delete().eq('user_id', uid),
           client.from('pet_medications').delete().eq('user_id', uid),
+        ]);
+        const firstChildDelErr = childDelResults.find((r) => r.error)?.error;
+        if (firstChildDelErr) {
+          const { formatted, code } = formatSupabaseError(firstChildDelErr);
+          showCloudToast('error', errorTitle, formatted);
+          return { success: false, error: formatted, code };
+        }
+
+        const parentDelResults = await Promise.all([
+          client.from('daily_nutrition_logs').delete().eq('user_id', uid),
           client.from('pet_profiles').delete().eq('user_id', uid),
           client.from('media_items').delete().eq('user_id', uid),
           client.from('calendar_events').delete().eq('user_id', uid),
@@ -2241,213 +2367,1016 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           client.from('dreams').delete().eq('user_id', uid),
           client.from('music_tracks').delete().eq('user_id', uid),
         ]);
-        const firstDelErr = delResults.find((r) => r.error)?.error;
-        if (firstDelErr) return { error: firstDelErr };
-
-        if (bundle.mediaItems.length > 0) {
-          const { error } = await client
-            .from('media_items')
-            .upsert(bundle.mediaItems.map((m) => toMediaDbRow(m, uid)), { onConflict: 'id' });
-          if (error) return { error };
+        const firstParentDelErr = parentDelResults.find((r) => r.error)?.error;
+        if (firstParentDelErr) {
+          const { formatted, code } = formatSupabaseError(firstParentDelErr);
+          showCloudToast('error', errorTitle, formatted);
+          return { success: false, error: formatted, code };
         }
+
+        // 2. Sequential parent-before-child upserts with uid strictly stamped onto every row
+        if (bundle.pets.length > 0) {
+          const res = await upsertChunked(
+            'pet_profiles',
+            bundle.pets.map((p) => toPetDbRow(p, uid)),
+            'id'
+          );
+          if (res.error) {
+            const { formatted, code } = formatSupabaseError(res.error);
+            showCloudToast('error', errorTitle, formatted);
+            return { success: false, error: formatted, code };
+          }
+        }
+
+        if (bundle.medicalRecords.length > 0) {
+          const res = await upsertChunked(
+            'pet_medical_records',
+            bundle.medicalRecords.map((r) => toMedicalRecordDbRow(r, uid)),
+            'id'
+          );
+          if (res.error) {
+            const { formatted, code } = formatSupabaseError(res.error);
+            showCloudToast('error', errorTitle, formatted);
+            return { success: false, error: formatted, code };
+          }
+        }
+
+        if (bundle.medications.length > 0) {
+          const res = await upsertChunked(
+            'pet_medications',
+            bundle.medications.map((m) => toMedicationDbRow(m, uid)),
+            'id'
+          );
+          if (res.error) {
+            const { formatted, code } = formatSupabaseError(res.error);
+            showCloudToast('error', errorTitle, formatted);
+            return { success: false, error: formatted, code };
+          }
+        }
+
         if (bundle.nutritionLogs.length > 0) {
-          const { error: logErr } = await client
-            .from('daily_nutrition_logs')
-            .upsert(bundle.nutritionLogs.map((l) => toNutritionLogDbRow(l, uid)), {
-              onConflict: 'user_id,date',
-            });
-          if (logErr) return { error: logErr };
+          const resLogs = await upsertChunked(
+            'daily_nutrition_logs',
+            bundle.nutritionLogs.map((l) => toNutritionLogDbRow(l, uid)),
+            'user_id,date'
+          );
+          if (resLogs.error) {
+            const { formatted, code } = formatSupabaseError(resLogs.error);
+            showCloudToast('error', errorTitle, formatted);
+            return { success: false, error: formatted, code };
+          }
+
           const allMeals = bundle.nutritionLogs.flatMap((l) =>
             (l.meals || []).map((meal) => toMealDbRow(meal, l.date, uid))
           );
           if (allMeals.length > 0) {
-            const { error: mealErr } = await client.from('meal_items').upsert(allMeals, { onConflict: 'id' });
-            if (mealErr) return { error: mealErr };
+            const resMeals = await upsertChunked('meal_items', allMeals, 'id');
+            if (resMeals.error) {
+              const { formatted, code } = formatSupabaseError(resMeals.error);
+              showCloudToast('error', errorTitle, formatted);
+              return { success: false, error: formatted, code };
+            }
           }
         }
-        if (bundle.pets.length > 0) {
-          const { error } = await client
-            .from('pet_profiles')
-            .upsert(bundle.pets.map((p) => toPetDbRow(p, uid)), { onConflict: 'id' });
-          if (error) return { error };
-        }
-        if (bundle.medicalRecords.length > 0) {
-          const { error } = await client
-            .from('pet_medical_records')
-            .upsert(bundle.medicalRecords.map((r) => toMedicalRecordDbRow(r, uid)), { onConflict: 'id' });
-          if (error) return { error };
-        }
-        if (bundle.medications.length > 0) {
-          const { error } = await client
-            .from('pet_medications')
-            .upsert(bundle.medications.map((m) => toMedicationDbRow(m, uid)), { onConflict: 'id' });
-          if (error) return { error };
-        }
-        if (bundle.calendarEvents.length > 0) {
-          const { error } = await client
-            .from('calendar_events')
-            .upsert(bundle.calendarEvents.map((e) => toEventDbRow(e, uid)), { onConflict: 'id' });
-          if (error) return { error };
-        }
+
         if (bundle.notes.length > 0) {
-          const { error } = await client
-            .from('notes')
-            .upsert(bundle.notes.map((n) => toNoteDbRow(n, uid)), { onConflict: 'id' });
-          if (error) return { error };
-        }
-        if (bundle.dreamLogs.length > 0) {
-          const { error } = await client
-            .from('dreams')
-            .upsert(bundle.dreamLogs.map((d) => toDreamDbRow(d, uid)), { onConflict: 'id' });
-          if (error) return { error };
-        }
-        if (bundle.musicTracks.length > 0) {
-          const CHUNK_SIZE = 200;
-          const rows = bundle.musicTracks.map((t) => toMusicDbRow(t, uid));
-          for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
-            const { error } = await client
-              .from('music_tracks')
-              .upsert(rows.slice(i, i + CHUNK_SIZE), { onConflict: 'id' });
-            if (error) return { error };
+          const res = await upsertChunked(
+            'notes',
+            bundle.notes.map((n) => toNoteDbRow(n, uid)),
+            'id'
+          );
+          if (res.error) {
+            const { formatted, code } = formatSupabaseError(res.error);
+            showCloudToast('error', errorTitle, formatted);
+            return { success: false, error: formatted, code };
           }
         }
-        return { error: null };
-      });
+
+        if (bundle.calendarEvents.length > 0) {
+          const res = await upsertChunked(
+            'calendar_events',
+            bundle.calendarEvents.map((e) => toEventDbRow(e, uid)),
+            'id'
+          );
+          if (res.error) {
+            const { formatted, code } = formatSupabaseError(res.error);
+            showCloudToast('error', errorTitle, formatted);
+            return { success: false, error: formatted, code };
+          }
+        }
+
+        if (bundle.mediaItems.length > 0) {
+          const res = await upsertChunked(
+            'media_items',
+            bundle.mediaItems.map((m) => toMediaDbRow(m, uid)),
+            'id'
+          );
+          if (res.error) {
+            const { formatted, code } = formatSupabaseError(res.error);
+            showCloudToast('error', errorTitle, formatted);
+            return { success: false, error: formatted, code };
+          }
+        }
+
+        if (bundle.dreamLogs.length > 0) {
+          const res = await upsertChunked(
+            'dreams',
+            bundle.dreamLogs.map((d) => toDreamDbRow(d, uid)),
+            'id'
+          );
+          if (res.error) {
+            const { formatted, code } = formatSupabaseError(res.error);
+            showCloudToast('error', errorTitle, formatted);
+            return { success: false, error: formatted, code };
+          }
+        }
+
+        if (bundle.musicTracks.length > 0) {
+          const res = await upsertChunked(
+            'music_tracks',
+            bundle.musicTracks.map((t) => toMusicDbRow(t, uid)),
+            'id'
+          );
+          if (res.error) {
+            const { formatted, code } = formatSupabaseError(res.error);
+            showCloudToast('error', errorTitle, formatted);
+            return { success: false, error: formatted, code };
+          }
+        }
+
+        showCloudToast('success', successMessage);
+        return { success: true };
+      } catch (err) {
+        const { formatted, code } = formatSupabaseError(err);
+        console.error('Supabase bulk sync exception:', err);
+        showCloudToast('error', errorTitle, formatted);
+        return { success: false, error: formatted, code };
+      }
     },
-    [canSyncCloud, executeCloudWrite]
+    [resolveCloudSession, showCloudToast]
   );
 
   // --- BACKUP & RESTORE ---
-  const exportAllData = useCallback(() => {
+  const exportAllData = useCallback(async (): Promise<CloudSyncResult> => {
+    const currentPrefs = prefsRef.current;
+    let exportUid: string | null = null;
+    let latestMedia = mediaItemsRef.current;
+    let latestNutritionLogs = nutritionLogsRef.current;
+    let latestPets = petsRef.current;
+    let latestMedicalRecords = medicalRecordsRef.current;
+    let latestMedications = medicationsRef.current;
+    let latestCalendarEvents = calendarEventsRef.current;
+    let latestNotes = notesRef.current;
+    let latestDreamLogs = dreamLogsRef.current;
+    let latestMusicTracks = musicTracksRef.current;
+
+    const ctx = await resolveCloudSession();
+    if (ctx) {
+      const { client, uid } = ctx;
+      exportUid = uid;
+
+      const fetchAllRows = async (
+        table: string,
+        orderCol: string,
+        ascending: boolean
+      ): Promise<{ data: any[]; error: any }> => {
+        const PAGE_SIZE = 1000;
+        const rows: any[] = [];
+        let from = 0;
+
+        while (true) {
+          const { data, error } = await client
+            .from(table)
+            .select('*')
+            .eq('user_id', uid)
+            .order(orderCol, { ascending })
+            .range(from, from + PAGE_SIZE - 1);
+
+          if (error) {
+            return { data: [], error };
+          }
+          const page = data || [];
+          rows.push(...page);
+          if (page.length < PAGE_SIZE) {
+            break;
+          }
+          from += PAGE_SIZE;
+        }
+        return { data: rows, error: null };
+      };
+
+      try {
+        const [
+          notesRes,
+          eventsRes,
+          mediaRes,
+          mealsRes,
+          nutritionRes,
+          petsRes,
+          medicalRes,
+          medsRes,
+          dreamsRes,
+          musicRes,
+        ] = await Promise.all([
+          fetchAllRows('notes', 'updated_at', false),
+          fetchAllRows('calendar_events', 'date', true),
+          fetchAllRows('media_items', 'updated_at', false),
+          fetchAllRows('meal_items', 'created_at', true),
+          fetchAllRows('daily_nutrition_logs', 'date', false),
+          fetchAllRows('pet_profiles', 'created_at', true),
+          fetchAllRows('pet_medical_records', 'date', false),
+          fetchAllRows('pet_medications', 'created_at', false),
+          fetchAllRows('dreams', 'dream_date', false),
+          fetchAllRows('music_tracks', 'updated_at', false),
+        ]);
+
+        const firstErr = [
+          notesRes,
+          eventsRes,
+          mediaRes,
+          mealsRes,
+          nutritionRes,
+          petsRes,
+          medicalRes,
+          medsRes,
+          dreamsRes,
+          musicRes,
+        ].find((r) => r.error)?.error;
+
+        if (firstErr) {
+          const { formatted, code } = formatSupabaseError(firstErr);
+          showCloudToast('error', 'Gagal mengambil data terbaru dari cloud', formatted);
+          return { success: false, error: formatted, code };
+        }
+
+        const remindersMap = loadEventRemindersMap();
+        latestNotes = notesRes.data.map(mapNoteRow);
+        latestCalendarEvents = eventsRes.data.map((row: any) => mapEventRow(row, remindersMap));
+        latestMedia = mediaRes.data.map(mapMediaRow);
+        latestNutritionLogs = mapNutritionLogs(
+          nutritionRes.data,
+          mealsRes.data,
+          currentPrefs.defaultCalorieGoal,
+          currentPrefs.defaultSugarLimit
+        );
+        latestPets = petsRes.data.map(mapPetRow);
+        latestMedicalRecords = medicalRes.data.map(mapMedicalRecordRow);
+        latestMedications = medsRes.data.map(mapMedicationRow);
+        latestDreamLogs = dreamsRes.data.map(mapDreamRow);
+        latestMusicTracks = musicRes.data.map(mapMusicRow);
+
+        // Keep local cache & state aligned with fresh cloud snapshot
+        notesRef.current = latestNotes;
+        setNotesState(latestNotes);
+        saveStored(STORAGE_KEYS.NOTES, latestNotes);
+
+        calendarEventsRef.current = latestCalendarEvents;
+        setCalendarEventsState(latestCalendarEvents);
+        saveStored(STORAGE_KEYS.EVENTS, latestCalendarEvents);
+
+        mediaItemsRef.current = latestMedia;
+        setMediaItemsState(latestMedia);
+        saveStored(STORAGE_KEYS.MEDIA, latestMedia);
+
+        nutritionLogsRef.current = latestNutritionLogs;
+        setNutritionLogsState(latestNutritionLogs);
+        saveStored(STORAGE_KEYS.NUTRITION, latestNutritionLogs);
+
+        petsRef.current = latestPets;
+        setPetsState(latestPets);
+        saveStored(STORAGE_KEYS.PETS, latestPets);
+
+        medicalRecordsRef.current = latestMedicalRecords;
+        setMedicalRecordsState(latestMedicalRecords);
+        saveStored(STORAGE_KEYS.MEDICAL, latestMedicalRecords);
+
+        medicationsRef.current = latestMedications;
+        setMedicationsState(latestMedications);
+        saveStored(STORAGE_KEYS.MEDS, latestMedications);
+
+        dreamLogsRef.current = latestDreamLogs;
+        setDreamLogsState(latestDreamLogs);
+        saveStored(STORAGE_KEYS.DREAMS, latestDreamLogs);
+
+        musicTracksRef.current = latestMusicTracks;
+        setMusicTracksState(latestMusicTracks);
+        saveStored(STORAGE_KEYS.MUSIC, latestMusicTracks);
+      } catch (err) {
+        const { formatted, code } = formatSupabaseError(err);
+        showCloudToast('error', 'Gagal mengunduh cadangan cloud', formatted);
+        return { success: false, error: formatted, code };
+      }
+    }
+
+    const flatMealItems = latestNutritionLogs.flatMap((log) =>
+      (log.meals || []).map((meal) => ({
+        ...meal,
+        date: log.date,
+      }))
+    );
+
     const bundle = {
-      version: '1.2',
+      version: '2.0',
       exportedAt: new Date().toISOString(),
-      preferences,
-      mediaItems,
-      nutritionLogs,
-      pets,
-      medicalRecords,
-      medications,
-      calendarEvents,
-      notes,
-      dreamLogs,
-      musicTracks,
+      backupUserId: exportUid,
+      preferences: currentPrefs,
+      nutritionTargets: {
+        defaultCalorieGoal: currentPrefs.defaultCalorieGoal,
+        defaultSugarLimit: currentPrefs.defaultSugarLimit,
+        weightUnit: currentPrefs.weightUnit,
+      },
+      notes: latestNotes,
+      calendarEvents: latestCalendarEvents,
+      mediaItems: latestMedia,
+      nutritionLogs: latestNutritionLogs,
+      mealItems: flatMealItems,
+      pets: latestPets,
+      medicalRecords: latestMedicalRecords,
+      medications: latestMedications,
+      dreamLogs: latestDreamLogs,
+      musicTracks: latestMusicTracks,
     };
-    const jsonStr = JSON.stringify(bundle, null, 2);
-    const blob = new Blob([jsonStr], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `notome_backup_${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }, [preferences, mediaItems, nutritionLogs, pets, medicalRecords, medications, calendarEvents, notes, dreamLogs, musicTracks]);
+
+    const fileName = `notomee-backup-${todayIsoDate()}.json`;
+    try {
+      const jsonStr = JSON.stringify(bundle, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = fileName;
+      anchor.rel = 'noopener noreferrer';
+      anchor.style.display = 'none';
+      document.body.appendChild(anchor);
+      anchor.click();
+      window.setTimeout(() => {
+        if (anchor.parentNode) {
+          anchor.parentNode.removeChild(anchor);
+        }
+        URL.revokeObjectURL(url);
+      }, 1500);
+
+      showCloudToast('success', 'File cadangan berhasil dibuat', fileName);
+      return { success: true };
+    } catch (err) {
+      const { formatted, code } = formatSupabaseError(err);
+      showCloudToast('error', 'Gagal membuat file cadangan', formatted);
+      return { success: false, error: formatted, code };
+    }
+  }, [resolveCloudSession, showCloudToast]);
 
   const importAllData = useCallback(
-    (jsonStr: string): boolean => {
+    async (jsonStr: string): Promise<CloudSyncResult> => {
+      let data: any;
       try {
-        const data = JSON.parse(jsonStr);
-        let normalizedPrefs: UserPreferences | null = null;
-        if (data.preferences) {
-          normalizedPrefs = normalizePreferences(data.preferences);
-          prefsRef.current = normalizedPrefs;
-          setPreferencesState(normalizedPrefs);
-        }
-        if (Array.isArray(data.mediaItems)) {
-          mediaItemsRef.current = data.mediaItems;
-          setMediaItemsState(data.mediaItems);
-        }
-        if (Array.isArray(data.nutritionLogs)) {
-          nutritionLogsRef.current = data.nutritionLogs;
-          setNutritionLogsState(data.nutritionLogs);
-        }
-        if (Array.isArray(data.pets)) {
-          petsRef.current = data.pets;
-          setPetsState(data.pets);
-        }
-        if (Array.isArray(data.medicalRecords)) {
-          medicalRecordsRef.current = data.medicalRecords;
-          setMedicalRecordsState(data.medicalRecords);
-        }
-        if (Array.isArray(data.medications)) {
-          medicationsRef.current = data.medications;
-          setMedicationsState(data.medications);
-        }
-        if (Array.isArray(data.calendarEvents)) {
-          calendarEventsRef.current = data.calendarEvents;
-          setCalendarEventsState(data.calendarEvents);
-        }
-        const normalizedNotes = Array.isArray(data.notes)
-          ? data.notes.map(normalizeLocalNoteItem)
-          : null;
-        if (normalizedNotes) {
-          notesRef.current = normalizedNotes;
-          setNotesState(normalizedNotes);
-        }
-        const normalizedDreams = Array.isArray(data.dreamLogs)
-          ? data.dreamLogs.map(normalizeLocalDreamLog)
-          : null;
-        if (normalizedDreams) {
-          dreamLogsRef.current = normalizedDreams;
-          setDreamLogsState(normalizedDreams);
-        }
-        if (Array.isArray(data.musicTracks)) {
-          musicTracksRef.current = data.musicTracks;
-          setMusicTracksState(data.musicTracks);
-        }
-
-        if (normalizedPrefs) saveStored(STORAGE_KEYS.PREFS, normalizedPrefs);
-        if (data.mediaItems) saveStored(STORAGE_KEYS.MEDIA, data.mediaItems);
-        if (data.nutritionLogs) saveStored(STORAGE_KEYS.NUTRITION, data.nutritionLogs);
-        if (data.pets) saveStored(STORAGE_KEYS.PETS, data.pets);
-        if (data.medicalRecords) saveStored(STORAGE_KEYS.MEDICAL, data.medicalRecords);
-        if (data.medications) saveStored(STORAGE_KEYS.MEDS, data.medications);
-        if (data.calendarEvents) {
-          saveStored(STORAGE_KEYS.EVENTS, data.calendarEvents);
-          const importedReminders: Record<string, number | null> = {};
-          (data.calendarEvents as CalendarEvent[]).forEach((evt) => {
-            if (evt.id && evt.reminderMinutes !== undefined) {
-              importedReminders[evt.id] = evt.reminderMinutes;
-            }
-          });
-          saveStored(STORAGE_KEYS.EVENT_REMINDERS, importedReminders);
-        }
-        if (normalizedNotes) saveStored(STORAGE_KEYS.NOTES, normalizedNotes);
-        if (normalizedDreams) saveStored(STORAGE_KEYS.DREAMS, normalizedDreams);
-        if (data.musicTracks) saveStored(STORAGE_KEYS.MUSIC, data.musicTracks);
-
-        if (canSyncCloud) {
-          void syncBundleToCloud({
-            mediaItems: Array.isArray(data.mediaItems) ? data.mediaItems : mediaItems,
-            nutritionLogs: Array.isArray(data.nutritionLogs) ? data.nutritionLogs : nutritionLogs,
-            pets: Array.isArray(data.pets) ? data.pets : pets,
-            medicalRecords: Array.isArray(data.medicalRecords) ? data.medicalRecords : medicalRecords,
-            medications: Array.isArray(data.medications) ? data.medications : medications,
-            calendarEvents: Array.isArray(data.calendarEvents) ? data.calendarEvents : calendarEvents,
-            notes: normalizedNotes ?? notes,
-            dreamLogs: normalizedDreams ?? dreamLogs,
-            musicTracks: Array.isArray(data.musicTracks) ? data.musicTracks : musicTracks,
-          });
-        }
-        return true;
-      } catch (e) {
-        console.error('Import failed:', e);
-        return false;
+        data = JSON.parse(jsonStr);
+      } catch {
+        const msg = 'Format file cadangan JSON tidak valid atau rusak.';
+        showCloudToast('error', 'Gagal memulihkan data', msg);
+        return { success: false, error: msg };
       }
+
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        const msg = 'Struktur root file JSON harus berupa objek cadangan Notomee.';
+        showCloudToast('error', 'Gagal memulihkan data', msg);
+        return { success: false, error: msg };
+      }
+
+      const hasKnownCollection = [
+        'preferences',
+        'nutritionTargets',
+        'notes',
+        'calendarEvents',
+        'calendar_events',
+        'mediaItems',
+        'media_items',
+        'nutritionLogs',
+        'daily_nutrition_logs',
+        'mealItems',
+        'meal_items',
+        'pets',
+        'pet_profiles',
+        'medicalRecords',
+        'pet_medical_records',
+        'medications',
+        'pet_medications',
+        'dreamLogs',
+        'dreams',
+        'musicTracks',
+        'music_tracks',
+      ].some((key) => Object.prototype.hasOwnProperty.call(data, key));
+
+      if (!hasKnownCollection) {
+        const msg = 'File JSON tidak mengenali koleksi data Notomee.';
+        showCloudToast('error', 'Gagal memulihkan data', msg);
+        return { success: false, error: msg };
+      }
+
+      const ctx = await resolveCloudSession();
+      const activeUid = ctx?.uid ?? null;
+
+      // Determine source backup user id (check root fields first, then row-level user_id)
+      let backupUserId: string | null =
+        sanitizeNullableText(data.backupUserId) ??
+        sanitizeNullableText(data.userId) ??
+        sanitizeNullableText(data.user_id);
+
+      if (!backupUserId) {
+        const candidateArrays = [
+          data.notes,
+          data.calendarEvents,
+          data.calendar_events,
+          data.mediaItems,
+          data.media_items,
+          data.nutritionLogs,
+          data.daily_nutrition_logs,
+          data.mealItems,
+          data.meal_items,
+          data.pets,
+          data.pet_profiles,
+          data.medicalRecords,
+          data.pet_medical_records,
+          data.medications,
+          data.pet_medications,
+          data.dreamLogs,
+          data.dreams,
+          data.musicTracks,
+          data.music_tracks,
+        ];
+        for (const arr of candidateArrays) {
+          if (Array.isArray(arr)) {
+            const found = arr.find(
+              (row) => row && typeof row === 'object' && (row.user_id || row.userId)
+            );
+            if (found) {
+              backupUserId = sanitizeNullableText(found.user_id ?? found.userId);
+              if (backupUserId) break;
+            }
+          }
+        }
+      }
+
+      // Regenerate UUIDs when restoring into cloud from a different or unknown account
+      const shouldRegenerateIds = Boolean(
+        activeUid && (!backupUserId || String(backupUserId) !== String(activeUid))
+      );
+
+      const petIdMap = new Map<string, string>();
+      const entityIdMap = new Map<string, string>();
+      const seenIdsByCollection = new Map<string, Set<string>>();
+
+      const resolveItemId = (collection: string, rawId: unknown): string => {
+        let seen = seenIdsByCollection.get(collection);
+        if (!seen) {
+          seen = new Set<string>();
+          seenIdsByCollection.set(collection, seen);
+        }
+        const originalId = typeof rawId === 'string' && rawId.trim() ? rawId.trim() : '';
+        if (!originalId || shouldRegenerateIds || seen.has(originalId)) {
+          const freshId = generateUuid();
+          seen.add(freshId);
+          if (originalId && !entityIdMap.has(originalId)) {
+            entityIdMap.set(originalId, freshId);
+          }
+          return freshId;
+        }
+        seen.add(originalId);
+        return originalId;
+      };
+
+      // 1. Preferences & Nutrition Targets
+      const rawPrefsSource =
+        data.preferences || data.nutritionTargets
+          ? {
+              ...(data.preferences && typeof data.preferences === 'object' ? data.preferences : {}),
+              ...(data.nutritionTargets && typeof data.nutritionTargets === 'object'
+                ? data.nutritionTargets
+                : {}),
+            }
+          : null;
+      const nextPrefs = rawPrefsSource
+        ? normalizePreferences({ ...prefsRef.current, ...rawPrefsSource })
+        : prefsRef.current;
+
+      // 2. Pets (MUST be processed first so pet_id references in records/medications stay valid)
+      const rawPetsArr = Array.isArray(data.pets)
+        ? data.pets
+        : Array.isArray(data.pet_profiles)
+        ? data.pet_profiles
+        : null;
+
+      const normalizedPets: PetProfile[] = rawPetsArr
+        ? rawPetsArr
+            .filter((p: any) => p && typeof p === 'object')
+            .map((p: any) => {
+              const oldId = typeof p.id === 'string' && p.id.trim() ? p.id.trim() : '';
+              const nextId = resolveItemId('pets', oldId);
+              if (oldId) {
+                petIdMap.set(oldId, nextId);
+                entityIdMap.set(oldId, nextId);
+              }
+              const validSpecies = (
+                ['dog', 'cat', 'bird', 'rabbit', 'other'] as const
+              ).includes(p.species)
+                ? p.species
+                : 'other';
+              return {
+                id: nextId,
+                name: String(p.name ?? '').trim() || 'Hewan Peliharaan',
+                species: validSpecies,
+                breed: String(p.breed ?? '').trim(),
+                birthDate: sanitizeRequiredDate(p.birthDate ?? p.birth_date),
+                gender: p.gender === 'female' ? 'female' : 'male',
+                weightKg: Number(p.weightKg ?? p.weight_kg ?? 0) || 0,
+                microchipId: sanitizeNullableText(p.microchipId ?? p.microchip_id) ?? undefined,
+                avatarUrl: sanitizeNullableText(p.avatarUrl ?? p.avatar_url) ?? undefined,
+                allergies: Array.isArray(p.allergies)
+                  ? p.allergies.map((a: any) => String(a).trim()).filter(Boolean)
+                  : [],
+                dietaryNotes: sanitizeNullableText(p.dietaryNotes ?? p.dietary_notes) ?? undefined,
+                vetClinicName: sanitizeNullableText(p.vetClinicName ?? p.vet_clinic_name) ?? undefined,
+                emergencyContact:
+                  sanitizeNullableText(p.emergencyContact ?? p.emergency_contact) ?? undefined,
+              };
+            })
+        : petsRef.current;
+
+      const validPetIdSet = new Set(normalizedPets.map((p) => p.id));
+
+      // 3. Pet Medical Records (remapped petId, filtered to valid pets)
+      const rawMedicalArr = Array.isArray(data.medicalRecords)
+        ? data.medicalRecords
+        : Array.isArray(data.pet_medical_records)
+        ? data.pet_medical_records
+        : null;
+
+      const normalizedMedicalRecords: PetMedicalRecord[] = rawMedicalArr
+        ? rawMedicalArr
+            .filter((r: any) => r && typeof r === 'object')
+            .map((r: any) => {
+              const rawPetId = String(r.petId ?? r.pet_id ?? '').trim();
+              const mappedPetId = petIdMap.get(rawPetId) ?? rawPetId;
+              const validType = (
+                [
+                  'vaccine',
+                  'checkup',
+                  'medication',
+                  'surgery',
+                  'deworming',
+                  'grooming',
+                  'lab',
+                ] as const
+              ).includes(r.type)
+                ? r.type
+                : 'checkup';
+              return {
+                id: resolveItemId('medicalRecords', r.id),
+                petId: mappedPetId,
+                type: validType,
+                title: String(r.title ?? '').trim() || 'Catatan Medis',
+                date: sanitizeRequiredDate(r.date),
+                nextDueDate: sanitizeNullableDate(r.nextDueDate ?? r.next_due_date) ?? undefined,
+                clinicName: sanitizeNullableText(r.clinicName ?? r.clinic_name) ?? undefined,
+                veterinarian: sanitizeNullableText(r.veterinarian) ?? undefined,
+                cost:
+                  r.cost != null && Number.isFinite(Number(r.cost))
+                    ? Number(r.cost)
+                    : undefined,
+                notes: sanitizeNullableText(r.notes) ?? undefined,
+                completed: Boolean(r.completed ?? true),
+              };
+            })
+            .filter((r: PetMedicalRecord) => Boolean(r.petId && validPetIdSet.has(r.petId)))
+        : medicalRecordsRef.current;
+
+      // 4. Pet Medications (remapped petId, filtered to valid pets)
+      const rawMedsArr = Array.isArray(data.medications)
+        ? data.medications
+        : Array.isArray(data.pet_medications)
+        ? data.pet_medications
+        : null;
+
+      const normalizedMedications: PetMedication[] = rawMedsArr
+        ? rawMedsArr
+            .filter((m: any) => m && typeof m === 'object')
+            .map((m: any) => {
+              const rawPetId = String(m.petId ?? m.pet_id ?? '').trim();
+              const mappedPetId = petIdMap.get(rawPetId) ?? rawPetId;
+              return {
+                id: resolveItemId('medications', m.id),
+                petId: mappedPetId,
+                name: String(m.name ?? '').trim() || 'Obat',
+                dosage: String(m.dosage ?? '').trim(),
+                frequency: String(m.frequency ?? '').trim(),
+                startDate: sanitizeRequiredDate(m.startDate ?? m.start_date),
+                endDate: sanitizeNullableDate(m.endDate ?? m.end_date) ?? undefined,
+                isActive: Boolean(m.isActive ?? m.is_active ?? true),
+                notes: sanitizeNullableText(m.notes) ?? undefined,
+              };
+            })
+            .filter((m: PetMedication) => Boolean(m.petId && validPetIdSet.has(m.petId)))
+        : medicationsRef.current;
+
+      // 5. Media Items
+      const rawMediaArr = Array.isArray(data.mediaItems)
+        ? data.mediaItems
+        : Array.isArray(data.media_items)
+        ? data.media_items
+        : null;
+
+      const normalizedMedia: MediaItem[] = rawMediaArr
+        ? rawMediaArr
+            .filter((m: any) => m && typeof m === 'object')
+            .map((m: any) => {
+              const rawSeries = m.seriesDetails ?? m.series_details;
+              const rawDuration = m.durationNotes ?? m.duration_notes;
+              const type = m.type === 'series' ? 'series' : 'movie';
+              const status = (['watchlist', 'watching', 'completed', 'dropped'] as const).includes(
+                m.status
+              )
+                ? m.status
+                : 'watchlist';
+              return {
+                id: resolveItemId('mediaItems', m.id),
+                title: String(m.title ?? '').trim() || 'Tanpa Judul',
+                type,
+                status,
+                releaseDate: sanitizeNullableDate(m.releaseDate ?? m.release_date) ?? undefined,
+                rating: Number(m.rating ?? 0) || 0,
+                posterUrl: sanitizeNullableText(m.posterUrl ?? m.poster_url) ?? undefined,
+                genres: Array.isArray(m.genres)
+                  ? m.genres.map((g: any) => String(g).trim()).filter(Boolean)
+                  : [],
+                notes: sanitizeNullableText(m.notes) ?? undefined,
+                seriesDetails:
+                  type === 'series' && rawSeries && typeof rawSeries === 'object'
+                    ? {
+                        totalSeasons: Math.max(1, Number(rawSeries.totalSeasons ?? 1) || 1),
+                        totalEpisodes: Math.max(1, Number(rawSeries.totalEpisodes ?? 1) || 1),
+                        currentSeason: Math.max(1, Number(rawSeries.currentSeason ?? 1) || 1),
+                        currentEpisode: Math.max(0, Number(rawSeries.currentEpisode ?? 0) || 0),
+                      }
+                    : undefined,
+                scheduledWatchDate:
+                  sanitizeNullableDate(m.scheduledWatchDate ?? m.scheduled_watch_date) ?? undefined,
+                durationNotes:
+                  rawDuration && typeof rawDuration === 'object'
+                    ? {
+                        hours: Math.max(0, Number(rawDuration.hours ?? 0) || 0),
+                        minutes: Math.max(0, Number(rawDuration.minutes ?? 0) || 0),
+                        seconds: Math.max(0, Number(rawDuration.seconds ?? 0) || 0),
+                      }
+                    : undefined,
+                updatedAt: sanitizeIsoTimestamp(m.updatedAt ?? m.updated_at ?? m.created_at),
+              };
+            })
+        : mediaItemsRef.current;
+
+      // 6. Nutrition Logs & Meal Items (deduplicated by date and meal signature)
+      const rawLogsArr = Array.isArray(data.nutritionLogs)
+        ? data.nutritionLogs
+        : Array.isArray(data.daily_nutrition_logs)
+        ? data.daily_nutrition_logs
+        : null;
+      const rawMealsArr = Array.isArray(data.mealItems)
+        ? data.mealItems
+        : Array.isArray(data.meal_items)
+        ? data.meal_items
+        : null;
+
+      let normalizedNutrition: DailyNutritionLog[];
+      if (rawLogsArr || rawMealsArr) {
+        const logsByDate = new Map<string, DailyNutritionLog>();
+        const seenMealKeysByDate = new Map<string, Set<string>>();
+
+        const normalizeOneMeal = (rawMeal: any): MealItem => {
+          const mealType = (['breakfast', 'lunch', 'dinner', 'snack'] as const).includes(
+            rawMeal.mealType ?? rawMeal.meal_type
+          )
+            ? (rawMeal.mealType ?? rawMeal.meal_type)
+            : 'snack';
+          return {
+            id: resolveItemId('mealItems', rawMeal.id),
+            mealType,
+            name: String(rawMeal.name ?? '').trim() || 'Makanan',
+            calories: Math.max(0, Math.round(Number(rawMeal.calories ?? 0) || 0)),
+            sugarGrams: Number(rawMeal.sugarGrams ?? rawMeal.sugar_grams ?? 0) || 0,
+            proteinGrams:
+              (rawMeal.proteinGrams ?? rawMeal.protein_grams) != null
+                ? Number(rawMeal.proteinGrams ?? rawMeal.protein_grams)
+                : undefined,
+            carbsGrams:
+              (rawMeal.carbsGrams ?? rawMeal.carbs_grams) != null
+                ? Number(rawMeal.carbsGrams ?? rawMeal.carbs_grams)
+                : undefined,
+            fatGrams:
+              (rawMeal.fatGrams ?? rawMeal.fat_grams) != null
+                ? Number(rawMeal.fatGrams ?? rawMeal.fat_grams)
+                : undefined,
+            time: String(rawMeal.time ?? '12:00').trim() || '12:00',
+          };
+        };
+
+        const appendMealToDate = (dateStr: string, rawMeal: any) => {
+          if (!rawMeal || typeof rawMeal !== 'object') return;
+          const origMealId =
+            typeof rawMeal.id === 'string' && rawMeal.id.trim() ? rawMeal.id.trim() : '';
+          const mealSig = origMealId
+            ? `id:${origMealId}`
+            : `sig:${rawMeal.name}|${rawMeal.time}|${rawMeal.calories}|${rawMeal.mealType ?? rawMeal.meal_type}`;
+
+          let seenSet = seenMealKeysByDate.get(dateStr);
+          if (!seenSet) {
+            seenSet = new Set<string>();
+            seenMealKeysByDate.set(dateStr, seenSet);
+          }
+          if (seenSet.has(mealSig)) return;
+          seenSet.add(mealSig);
+
+          const cleanMeal = normalizeOneMeal(rawMeal);
+          const existingLog = logsByDate.get(dateStr);
+          if (existingLog) {
+            existingLog.meals.push(cleanMeal);
+          } else {
+            logsByDate.set(dateStr, {
+              date: dateStr,
+              caloriesConsumed: cleanMeal.calories,
+              calorieGoal: nextPrefs.defaultCalorieGoal,
+              sugarGrams: cleanMeal.sugarGrams,
+              sugarLimitGrams: nextPrefs.defaultSugarLimit,
+              waterMl: 0,
+              meals: [cleanMeal],
+            });
+          }
+        };
+
+        if (rawLogsArr) {
+          for (const rawLog of rawLogsArr) {
+            if (!rawLog || typeof rawLog !== 'object') continue;
+            const dateStr = sanitizeNullableDate(rawLog.date);
+            if (!dateStr) continue;
+
+            if (!logsByDate.has(dateStr)) {
+              logsByDate.set(dateStr, {
+                date: dateStr,
+                caloriesConsumed: Math.max(
+                  0,
+                  Math.round(Number(rawLog.caloriesConsumed ?? rawLog.calories_consumed ?? 0) || 0)
+                ),
+                calorieGoal: Math.max(
+                  0,
+                  Math.round(
+                    Number(
+                      rawLog.calorieGoal ?? rawLog.calorie_goal ?? nextPrefs.defaultCalorieGoal
+                    ) || nextPrefs.defaultCalorieGoal
+                  )
+                ),
+                sugarGrams: Number(rawLog.sugarGrams ?? rawLog.sugar_grams ?? 0) || 0,
+                sugarLimitGrams:
+                  Number(
+                    rawLog.sugarLimitGrams ?? rawLog.sugar_limit_grams ?? nextPrefs.defaultSugarLimit
+                  ) || nextPrefs.defaultSugarLimit,
+                weightKg:
+                  (rawLog.weightKg ?? rawLog.weight_kg) != null
+                    ? Number(rawLog.weightKg ?? rawLog.weight_kg)
+                    : undefined,
+                waterMl: Math.max(
+                  0,
+                  Math.round(Number(rawLog.waterMl ?? rawLog.water_ml ?? 0) || 0)
+                ),
+                notes: sanitizeNullableText(rawLog.notes) ?? undefined,
+                meals: [],
+              });
+            }
+
+            if (Array.isArray(rawLog.meals)) {
+              for (const m of rawLog.meals) {
+                appendMealToDate(dateStr, m);
+              }
+            }
+          }
+        }
+
+        if (rawMealsArr) {
+          for (const rawMeal of rawMealsArr) {
+            if (!rawMeal || typeof rawMeal !== 'object') continue;
+            const dateStr = sanitizeNullableDate(rawMeal.date ?? rawMeal.log_date);
+            if (!dateStr) continue;
+            appendMealToDate(dateStr, rawMeal);
+          }
+        }
+
+        normalizedNutrition = Array.from(logsByDate.values())
+          .map((log) => {
+            if (log.meals.length > 0) {
+              return {
+                ...log,
+                caloriesConsumed: log.meals.reduce((s, m) => s + Number(m.calories || 0), 0),
+                sugarGrams:
+                  Math.round(log.meals.reduce((s, m) => s + Number(m.sugarGrams || 0), 0) * 10) /
+                  10,
+              };
+            }
+            return log;
+          })
+          .sort((a, b) => b.date.localeCompare(a.date));
+      } else {
+        normalizedNutrition = nutritionLogsRef.current;
+      }
+
+      // 7. Notes
+      const rawNotesArr = Array.isArray(data.notes) ? data.notes : null;
+      const normalizedNotes: NoteItem[] = rawNotesArr
+        ? rawNotesArr
+            .filter((n: any) => n && typeof n === 'object')
+            .map((n: any) =>
+              normalizeLocalNoteItem({
+                ...n,
+                id: resolveItemId('notes', n.id),
+              })
+            )
+        : notesRef.current;
+
+      // 8. Dreams
+      const rawDreamsArr = Array.isArray(data.dreamLogs)
+        ? data.dreamLogs
+        : Array.isArray(data.dreams)
+        ? data.dreams
+        : null;
+      const normalizedDreams: DreamLog[] = rawDreamsArr
+        ? rawDreamsArr
+            .filter((d: any) => d && typeof d === 'object')
+            .map((d: any) =>
+              normalizeLocalDreamLog({
+                ...d,
+                id: resolveItemId('dreams', d.id),
+              })
+            )
+        : dreamLogsRef.current;
+
+      // 9. Music Tracks
+      const rawMusicArr = Array.isArray(data.musicTracks)
+        ? data.musicTracks
+        : Array.isArray(data.music_tracks)
+        ? data.music_tracks
+        : null;
+      const normalizedMusic: MusicTrack[] = rawMusicArr
+        ? rawMusicArr
+            .filter((t: any) => t && typeof t === 'object')
+            .map((t: any) => {
+              const now = new Date().toISOString();
+              const trackUri = sanitizeNullableText(t.trackUri ?? t.track_uri) ?? '';
+              const spotifyUrl = sanitizeNullableText(t.spotifyUrl ?? t.spotify_url) ?? '';
+              return {
+                id: resolveItemId('musicTracks', t.id),
+                trackUri: normalizeSpotifyTrackUri(trackUri || spotifyUrl),
+                title: String(t.title ?? '').trim() || 'Untitled Track',
+                artist: String(t.artist ?? '').trim() || 'Unknown Artist',
+                album: sanitizeNullableText(t.album) ?? '',
+                releaseDate: sanitizeNullableText(t.releaseDate ?? t.release_date) ?? '',
+                durationMs: Math.max(0, Math.round(Number(t.durationMs ?? t.duration_ms ?? 0) || 0)),
+                coverUrl: sanitizeNullableText(t.coverUrl ?? t.cover_url) ?? '',
+                spotifyUrl: normalizeSpotifyTrackUrl(spotifyUrl || trackUri) || spotifyUrl,
+                playlists: Array.isArray(t.playlists)
+                  ? t.playlists.map((p: any) => String(p).trim()).filter(Boolean)
+                  : [],
+                genres: Array.isArray(t.genres)
+                  ? t.genres.map((g: any) => String(g).trim()).filter(Boolean)
+                  : [],
+                moodTags: Array.isArray(t.moodTags ?? t.mood_tags)
+                  ? (t.moodTags ?? t.mood_tags).map((m: any) => String(m).trim()).filter(Boolean)
+                  : [],
+                rating: Number(t.rating ?? 0) || 0,
+                favoriteLyric: sanitizeNullableText(t.favoriteLyric ?? t.favorite_lyric) ?? '',
+                memoryNotes: sanitizeNullableText(t.memoryNotes ?? t.memory_notes) ?? '',
+                isPinned: Boolean(t.isPinned ?? t.is_pinned ?? false),
+                addedAt: sanitizeNullableText(t.addedAt ?? t.added_at) ?? now,
+                createdAt: sanitizeIsoTimestamp(t.createdAt ?? t.created_at),
+                updatedAt: sanitizeIsoTimestamp(t.updatedAt ?? t.updated_at ?? t.created_at),
+              };
+            })
+        : musicTracksRef.current;
+
+      // 10. Calendar Events (processed after other entities so relatedId can be remapped if needed)
+      const rawEventsArr = Array.isArray(data.calendarEvents)
+        ? data.calendarEvents
+        : Array.isArray(data.calendar_events)
+        ? data.calendar_events
+        : null;
+      const normalizedEvents: CalendarEvent[] = rawEventsArr
+        ? rawEventsArr
+            .filter((e: any) => e && typeof e === 'object')
+            .map((e: any) => {
+              const rawRelated = sanitizeNullableText(e.relatedId ?? e.related_id);
+              const mappedRelated = rawRelated ? entityIdMap.get(rawRelated) ?? rawRelated : undefined;
+              const validCategory = (
+                ['media', 'nutrition', 'pet', 'personal'] as const
+              ).includes(e.category)
+                ? e.category
+                : 'personal';
+              return {
+                id: resolveItemId('calendarEvents', e.id),
+                title: String(e.title ?? '').trim() || 'Acara',
+                date: sanitizeRequiredDate(e.date),
+                time: sanitizeNullableText(e.time) ?? undefined,
+                category: validCategory,
+                description: sanitizeNullableText(e.description) ?? undefined,
+                relatedId: mappedRelated,
+                isCompleted:
+                  (e.isCompleted ?? e.is_completed) != null
+                    ? Boolean(e.isCompleted ?? e.is_completed)
+                    : undefined,
+                reminderMinutes:
+                  e.reminderMinutes !== undefined
+                    ? (e.reminderMinutes as number | null)
+                    : e.reminder_minutes !== undefined
+                    ? (e.reminder_minutes as number | null)
+                    : undefined,
+              };
+            })
+        : calendarEventsRef.current;
+
+      // Persist sequentially to Supabase first when authenticated
+      if (canSyncCloud && ctx) {
+        const cloudResult = await syncBundleToCloud(
+          {
+            mediaItems: normalizedMedia,
+            nutritionLogs: normalizedNutrition,
+            pets: normalizedPets,
+            medicalRecords: normalizedMedicalRecords,
+            medications: normalizedMedications,
+            calendarEvents: normalizedEvents,
+            notes: normalizedNotes,
+            dreamLogs: normalizedDreams,
+            musicTracks: normalizedMusic,
+          },
+          {
+            successMessage: 'Data berhasil dipulihkan ke cloud',
+            errorTitle: 'Gagal memulihkan data ke cloud',
+          }
+        );
+
+        if (!cloudResult.success) {
+          return cloudResult;
+        }
+      }
+
+      // Update local state and localStorage after cloud sync succeeds (or immediately in offline mode)
+      prefsRef.current = nextPrefs;
+      setPreferencesState(nextPrefs);
+      saveStored(STORAGE_KEYS.PREFS, nextPrefs);
+
+      mediaItemsRef.current = normalizedMedia;
+      setMediaItemsState(normalizedMedia);
+      saveStored(STORAGE_KEYS.MEDIA, normalizedMedia);
+
+      nutritionLogsRef.current = normalizedNutrition;
+      setNutritionLogsState(normalizedNutrition);
+      saveStored(STORAGE_KEYS.NUTRITION, normalizedNutrition);
+
+      petsRef.current = normalizedPets;
+      setPetsState(normalizedPets);
+      saveStored(STORAGE_KEYS.PETS, normalizedPets);
+
+      medicalRecordsRef.current = normalizedMedicalRecords;
+      setMedicalRecordsState(normalizedMedicalRecords);
+      saveStored(STORAGE_KEYS.MEDICAL, normalizedMedicalRecords);
+
+      medicationsRef.current = normalizedMedications;
+      setMedicationsState(normalizedMedications);
+      saveStored(STORAGE_KEYS.MEDS, normalizedMedications);
+
+      calendarEventsRef.current = normalizedEvents;
+      setCalendarEventsState(normalizedEvents);
+      saveStored(STORAGE_KEYS.EVENTS, normalizedEvents);
+
+      const importedReminders: Record<string, number | null> = {};
+      normalizedEvents.forEach((evt) => {
+        if (evt.id && evt.reminderMinutes !== undefined) {
+          importedReminders[evt.id] = evt.reminderMinutes;
+        }
+      });
+      saveStored(STORAGE_KEYS.EVENT_REMINDERS, importedReminders);
+
+      notesRef.current = normalizedNotes;
+      setNotesState(normalizedNotes);
+      saveStored(STORAGE_KEYS.NOTES, normalizedNotes);
+
+      dreamLogsRef.current = normalizedDreams;
+      setDreamLogsState(normalizedDreams);
+      saveStored(STORAGE_KEYS.DREAMS, normalizedDreams);
+
+      musicTracksRef.current = normalizedMusic;
+      setMusicTracksState(normalizedMusic);
+      saveStored(STORAGE_KEYS.MUSIC, normalizedMusic);
+
+      if (!canSyncCloud || !ctx) {
+        showCloudToast('success', 'Data berhasil dipulihkan ke penyimpanan lokal');
+      }
+
+      return { success: true };
     },
-    [
-      canSyncCloud,
-      syncBundleToCloud,
-      mediaItems,
-      nutritionLogs,
-      pets,
-      medicalRecords,
-      medications,
-      calendarEvents,
-      notes,
-      dreamLogs,
-      musicTracks,
-    ]
+    [canSyncCloud, resolveCloudSession, showCloudToast, syncBundleToCloud]
   );
 
   const clearAllData = useCallback(() => {
