@@ -26,10 +26,14 @@ import {
   UserX,
   UserCheck,
   X,
+  MessageSquare,
+  MailOpen,
+  Clock,
 } from 'lucide-react';
-import { InvitedUser } from '../../types';
+import { AppFeedback, AppFeedbackStatus, AppLogPortal, InvitedUser } from '../../types';
 import { Language } from '../../lib/translations';
 import { checkIsAdmin } from '../../hooks/useAuth';
+import { TO_CENTER_SQL_SCRIPT } from '../../hooks/useToCenter';
 
 export interface AdminDashboardViewProps {
   onBack: () => void;
@@ -44,6 +48,14 @@ export interface AdminDashboardViewProps {
   maintenanceReason?: string;
   onToggleMaintenance?: (enabled: boolean, reason?: string) => void;
   adminEmail?: string;
+  feedbackItems?: AppFeedback[];
+  feedbackLoading?: boolean;
+  onRefreshFeedback?: () => Promise<void>;
+  onUpdateFeedbackStatus?: (
+    id: string,
+    status: AppFeedbackStatus
+  ) => Promise<{ success: boolean; error?: string }>;
+  onDeleteFeedback?: (id: string) => Promise<{ success: boolean; error?: string }>;
 }
 
 export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
@@ -59,10 +71,18 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   maintenanceReason = '',
   onToggleMaintenance,
   adminEmail = 'mike777rafael@gmail.com',
+  feedbackItems = [],
+  feedbackLoading = false,
+  onRefreshFeedback,
+  onUpdateFeedbackStatus,
+  onDeleteFeedback,
 }) => {
-  const [tab, setTab] = useState<'members' | 'add' | 'maintenance' | 'database'>('members');
+  const [tab, setTab] = useState<'members' | 'add' | 'feedback' | 'maintenance' | 'database'>('members');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'revoked'>('all');
+  const [feedbackPortalFilter, setFeedbackPortalFilter] = useState<'all' | AppLogPortal>('all');
+  const [feedbackStatusFilter, setFeedbackStatusFilter] = useState<'all' | AppFeedbackStatus>('all');
+  const [feedbackDeleteCandidate, setFeedbackDeleteCandidate] = useState<AppFeedback | null>(null);
   const [customReason, setCustomReason] = useState(maintenanceReason);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -426,7 +446,10 @@ CREATE POLICY "Active members can read social uploads" ON storage.objects FOR SE
 DROP POLICY IF EXISTS "Active members can upload own social files" ON storage.objects;
 CREATE POLICY "Active members can upload own social files" ON storage.objects FOR INSERT WITH CHECK (bucket_id = 'social-uploads' AND auth.uid()::text = (storage.foldername(name))[1] AND public.is_active_member());
 DROP POLICY IF EXISTS "Owners can delete own social files" ON storage.objects;
-CREATE POLICY "Owners can delete own social files" ON storage.objects FOR DELETE USING (bucket_id = 'social-uploads' AND auth.uid()::text = (storage.foldername(name))[1] AND public.is_active_member());`;
+CREATE POLICY "Owners can delete own social files" ON storage.objects FOR DELETE USING (bucket_id = 'social-uploads' AND auth.uid()::text = (storage.foldername(name))[1] AND public.is_active_member());
+
+-- 5. to Center: Log Pembaruan & Kotak Masuk Feedback
+${TO_CENTER_SQL_SCRIPT}`;
 
   const handleCopySql = () => {
     navigator.clipboard.writeText(sqlMigrationCode);
@@ -447,6 +470,14 @@ CREATE POLICY "Owners can delete own social files" ON storage.objects FOR DELETE
 
     if (statusFilter === 'active') return u.status === 'active';
     if (statusFilter === 'revoked') return u.status === 'revoked';
+    return true;
+  });
+
+  const unreadFeedbackCount = feedbackItems.filter((f) => f.status === 'unread').length;
+
+  const filteredFeedback = feedbackItems.filter((f) => {
+    if (feedbackPortalFilter !== 'all' && f.portal !== feedbackPortalFilter) return false;
+    if (feedbackStatusFilter !== 'all' && f.status !== feedbackStatusFilter) return false;
     return true;
   });
 
@@ -649,6 +680,24 @@ CREATE POLICY "Owners can delete own social files" ON storage.objects FOR DELETE
           <ShieldAlert className="w-4 h-4" />
           <span>{isId ? 'Mode Pemeliharaan (Pause)' : 'Maintenance Mode'}</span>
           {isMaintenance && <span className="w-2 h-2 rounded-none bg-rose-600 animate-pulse" />}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setTab('feedback')}
+          className={`pb-3 px-2 font-semibold text-[13.5px] sm:text-[14.5px] transition-colors border-b-2 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
+            tab === 'feedback'
+              ? 'border-[#9333EA] text-[#9333EA]'
+              : 'border-transparent text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
+          }`}
+        >
+          <MessageSquare className="w-4 h-4" />
+          <span>Inbox Feedback</span>
+          {unreadFeedbackCount > 0 && (
+            <span className="px-1.5 py-0.5 min-w-[20px] text-center rounded-[2px] bg-[#9333EA] text-white text-xs font-mono font-bold tabular-nums">
+              {unreadFeedbackCount}
+            </span>
+          )}
         </button>
 
         <button
@@ -1121,7 +1170,201 @@ CREATE POLICY "Owners can delete own social files" ON storage.objects FOR DELETE
         </div>
       )}
 
-      {/* TAB 4: DATABASE & SUPABASE SECURITY */}
+      {/* TAB 4: INBOX FEEDBACK */}
+      {tab === 'feedback' && (
+        <div className="space-y-4">
+          <div className="p-4 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1 p-1 bg-[#FAF7F2] dark:bg-[#201B17] rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B]">
+                {(['all', 'notomee', 'notomedia'] as const).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setFeedbackPortalFilter(p)}
+                    className={`px-3 py-1.5 rounded-[2px] text-xs font-semibold transition-colors cursor-pointer ${
+                      feedbackPortalFilter === p
+                        ? 'bg-white dark:bg-[#2A231D] text-[#C85A32] shadow-xs'
+                        : 'text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
+                    }`}
+                  >
+                    {p === 'all' ? 'Semua Portal' : p === 'notomee' ? 'Notomee' : 'Notomedia'}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-1 p-1 bg-[#FAF7F2] dark:bg-[#201B17] rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B]">
+                {(
+                  [
+                    { id: 'all', label: 'Semua Status' },
+                    { id: 'unread', label: 'Belum Dibaca' },
+                    { id: 'read', label: 'Sudah Dibaca' },
+                    { id: 'resolved', label: 'Selesai' },
+                  ] as const
+                ).map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setFeedbackStatusFilter(s.id)}
+                    className={`px-3 py-1.5 rounded-[2px] text-xs font-semibold transition-colors cursor-pointer ${
+                      feedbackStatusFilter === s.id
+                        ? 'bg-white dark:bg-[#2A231D] text-[#9333EA] shadow-xs'
+                        : 'text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {onRefreshFeedback && (
+              <button
+                type="button"
+                onClick={() => void onRefreshFeedback()}
+                disabled={feedbackLoading}
+                className="px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] text-[#594E44] dark:text-[#C5B8AA] font-semibold text-xs sm:text-sm transition-colors cursor-pointer flex items-center gap-1.5 self-start lg:self-auto disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-[#9333EA] ${feedbackLoading ? 'animate-spin' : ''}`} />
+                <span>Segarkan Inbox</span>
+              </button>
+            )}
+          </div>
+
+          {filteredFeedback.length === 0 ? (
+            <div className="p-12 text-center border border-dashed border-[#E0D7CB] dark:border-[#38312B] rounded-[2px] bg-[#FFFDF9]/60 dark:bg-[#1C1815]/60 text-sm text-[#8F8275] space-y-2">
+              <MessageSquare className="w-8 h-8 text-[#9333EA]/40 mx-auto" />
+              <p>Belum ada masukan pengguna yang sesuai filter saat ini.</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filteredFeedback.map((fb) => {
+                const statusBadge =
+                  fb.status === 'resolved'
+                    ? {
+                        label: 'Selesai',
+                        cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30',
+                      }
+                    : fb.status === 'read'
+                    ? {
+                        label: 'Sudah Dibaca',
+                        cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30',
+                      }
+                    : {
+                        label: 'Belum Dibaca',
+                        cls: 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30',
+                      };
+
+                return (
+                  <article
+                    key={fb.id}
+                    className={`p-4 sm:p-5 rounded-[2px] border bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs space-y-3 ${
+                      fb.status === 'unread'
+                        ? 'border-[#9333EA]/50'
+                        : 'border-[#E4DCDB] dark:border-[#352F2B]'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          className={`text-xs font-mono font-bold px-2 py-0.5 rounded-[2px] ${
+                            fb.portal === 'notomedia'
+                              ? 'bg-[#C85A32]/15 text-[#C85A32]'
+                              : 'bg-[#6366F1]/15 text-[#6366F1]'
+                          }`}
+                        >
+                          {fb.portal === 'notomedia' ? 'Notomedia' : 'Notomee'}
+                        </span>
+                        <span className="text-xs px-2 py-0.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-[#594E44] dark:text-[#C5B8AA] font-medium">
+                          {fb.category}
+                        </span>
+                        <span
+                          className={`text-xs px-2 py-0.5 rounded-[2px] border font-semibold ${statusBadge.cls}`}
+                        >
+                          {statusBadge.label}
+                        </span>
+                      </div>
+
+                      <div className="text-xs font-mono text-[#7B6F63] dark:text-[#9F9184] flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5" />
+                        <span>
+                          {new Date(fb.createdAt).toLocaleString('id-ID', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <h3 className="text-base sm:text-lg font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+                        {fb.subject}
+                      </h3>
+                      <p className="text-xs font-mono text-[#7B6F63] dark:text-[#9F9184] mt-0.5">
+                        Dari: {fb.senderName ? `${fb.senderName} (${fb.senderEmail})` : fb.senderEmail}
+                      </p>
+                    </div>
+
+                    <p className="text-sm text-[#4E4339] dark:text-[#C5B8AA] whitespace-pre-line leading-relaxed border-l-2 border-[#9333EA]/40 pl-3 py-0.5">
+                      {fb.message}
+                    </p>
+
+                    <div className="pt-2 border-t border-[#EFE8DD] dark:border-[#2E2823] flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {onUpdateFeedbackStatus && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => void onUpdateFeedbackStatus(fb.id, 'unread')}
+                              disabled={fb.status === 'unread'}
+                              className="px-2.5 py-1.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-xs font-semibold hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] cursor-pointer disabled:opacity-45"
+                            >
+                              Belum Dibaca
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void onUpdateFeedbackStatus(fb.id, 'read')}
+                              disabled={fb.status === 'read'}
+                              className="px-2.5 py-1.5 rounded-[2px] border border-amber-300 dark:border-amber-900/50 text-amber-700 dark:text-amber-300 text-xs font-semibold hover:bg-amber-50 dark:hover:bg-amber-950/30 flex items-center gap-1 cursor-pointer disabled:opacity-45"
+                            >
+                              <MailOpen className="w-3.5 h-3.5" />
+                              <span>Sudah Dibaca</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void onUpdateFeedbackStatus(fb.id, 'resolved')}
+                              disabled={fb.status === 'resolved'}
+                              className="px-2.5 py-1.5 rounded-[2px] border border-emerald-300 dark:border-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-semibold hover:bg-emerald-50 dark:hover:bg-emerald-950/30 flex items-center gap-1 cursor-pointer disabled:opacity-45"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>Selesai</span>
+                            </button>
+                          </>
+                        )}
+                      </div>
+
+                      {onDeleteFeedback && (
+                        <button
+                          type="button"
+                          onClick={() => setFeedbackDeleteCandidate(fb)}
+                          className="px-3 py-1.5 rounded-[2px] border border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Hapus</span>
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 5: DATABASE & SUPABASE SECURITY */}
       {tab === 'database' && (
         <div className="space-y-4">
           <div className="p-5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs space-y-2">
@@ -1161,7 +1404,7 @@ CREATE POLICY "Owners can delete own social files" ON storage.objects FOR DELETE
         </div>
       )}
 
-      {/* Deletion Confirmation Modal */}
+      {/* Deletion Confirmation Modal (Member) */}
       {deletionCandidate && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
           <div className="bg-[#FAF7F2] dark:bg-[#1A1613] text-[#2D2823] dark:text-[#EAE3DA] rounded-none sm:rounded-[2px] border border-[#E5DDD2] dark:border-[#38312B] p-5 sm:p-6 sm:max-w-md w-full shadow-2xl space-y-4">
@@ -1198,6 +1441,54 @@ CREATE POLICY "Owners can delete own social files" ON storage.objects FOR DELETE
               >
                 <Trash2 className="w-4 h-4" />
                 <span>Hapus Permanen</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Deletion Confirmation Modal (Feedback) */}
+      {feedbackDeleteCandidate && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-[#FAF7F2] dark:bg-[#1A1613] text-[#2D2823] dark:text-[#EAE3DA] rounded-none sm:rounded-[2px] border border-[#E5DDD2] dark:border-[#38312B] p-5 sm:p-6 sm:max-w-md w-full shadow-2xl space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-[2px] bg-rose-100 dark:bg-rose-950/60 text-rose-600 flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
+                  Hapus Masukan Pengguna?
+                </h3>
+                <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] truncate">
+                  {feedbackDeleteCandidate.subject}
+                </p>
+              </div>
+            </div>
+
+            <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
+              Masukan dari {feedbackDeleteCandidate.senderEmail} akan dihapus permanen dari kotak masuk.
+            </p>
+
+            <div className="flex items-center gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setFeedbackDeleteCandidate(null)}
+                className="flex-1 min-h-[44px] py-2.5 px-4 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-semibold text-[#594E44] dark:text-[#C5B8AA] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] transition-colors cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (onDeleteFeedback) {
+                    await onDeleteFeedback(feedbackDeleteCandidate.id);
+                  }
+                  setFeedbackDeleteCandidate(null);
+                }}
+                className="flex-1 min-h-[44px] py-2.5 px-4 rounded-[2px] bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Hapus Sekarang</span>
               </button>
             </div>
           </div>

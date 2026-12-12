@@ -175,6 +175,44 @@ export interface UpdateLog {
   updatedAt?: string;
 }
 
+// --- TO CENTER (APP LOGS & FEEDBACK) TYPES ---
+export type ToCenterPageId = 'qna' | 'guide' | 'privacy' | 'log' | 'feedback';
+
+export type AppLogPortal = 'notomee' | 'notomedia';
+
+export type AppLogCategory = 'Fitur Baru' | 'Perbaikan' | 'Tampilan' | 'Keamanan';
+
+export interface AppLog {
+  id: string;
+  portal: AppLogPortal;
+  version: string;
+  category: AppLogCategory;
+  releaseDate: string; // YYYY-MM-DD
+  title: string;
+  description: string;
+  createdBy?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export type AppFeedbackCategory = 'Laporan Bug' | 'Saran Fitur' | 'Pertanyaan' | 'Lainnya';
+
+export type AppFeedbackStatus = 'unread' | 'read' | 'resolved';
+
+export interface AppFeedback {
+  id: string;
+  userId: string;
+  senderEmail: string;
+  senderName?: string;
+  portal: AppLogPortal;
+  category: AppFeedbackCategory;
+  subject: string;
+  message: string;
+  status: AppFeedbackStatus;
+  createdAt: string;
+  updatedAt?: string;
+}
+
 // --- NOTE MODULE TYPES ---
 export interface FootnoteItem {
   id: string;

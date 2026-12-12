@@ -19,8 +19,8 @@ import { SettingsView } from './components/Settings/SettingsView';
 import { AuthView } from './components/Auth/AuthView';
 import { AccessDeniedView } from './components/Auth/AccessDeniedView';
 import { AdminDashboardView } from './components/Admin/AdminDashboardView';
-import { UpdateLogsModal } from './components/UpdateLogs/UpdateLogsModal';
-import { useUpdateLogs } from './hooks/useUpdateLogs';
+import { ToCenterView } from './components/ToCenter/ToCenterView';
+import { useToCenter } from './hooks/useToCenter';
 import { EventInboxModal } from './components/Notifications/EventInboxModal';
 import { useCalendarReminders } from './hooks/useCalendarReminders';
 import { translations, Language } from './lib/translations';
@@ -69,7 +69,7 @@ export default function App() {
   const [tabNavSeq, setTabNavSeq] = useState(0);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
-  const [isUpdateLogsOpen, setIsUpdateLogsOpen] = useState(false);
+  const [isToCenterOpen, setIsToCenterOpen] = useState(false);
   const [isEventInboxOpen, setIsEventInboxOpen] = useState(false);
 
   const [activeDimension, setActiveDimension] = useState<AppDimension>('notomee');
@@ -96,7 +96,7 @@ export default function App() {
     auth.user?.provider === 'guest' ? null : auth.user?.id,
     activeDimension === 'notomedia'
   );
-  const updateLogs = useUpdateLogs();
+  const toCenter = useToCenter(auth.user, auth.isPrimaryAdmin, storage.showCloudToast);
   const maintenance = useMaintenance();
   const isUserAuthorized = Boolean(auth.user && (auth.isPrimaryAdmin || auth.isWhitelisted === true));
   const calendarReminders = useCalendarReminders(isUserAuthorized ? storage.calendarEvents : []);
@@ -142,6 +142,7 @@ export default function App() {
     setTabNavSeq((prev) => prev + 1);
     setIsSettingsOpen(false);
     setIsAdminOpen(false);
+    setIsToCenterOpen(false);
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
@@ -349,6 +350,41 @@ export default function App() {
           onReturnToNotomee={() => switchDimension('notomee')}
           onSavePostToNotes={handleSaveNotomediaPostToNotes}
         />
+      ) : isToCenterOpen ? (
+        <ToCenterView
+          user={auth.user}
+          isPrimaryAdmin={auth.isPrimaryAdmin}
+          theme={storage.preferences.theme}
+          onToggleTheme={storage.toggleTheme}
+          onBackToNotomee={() => {
+            setIsToCenterOpen(false);
+            window.scrollTo({ top: 0, behavior: 'instant' });
+          }}
+          onOpenSettings={() => {
+            setIsToCenterOpen(false);
+            setIsAdminOpen(false);
+            setIsSettingsOpen(true);
+            window.scrollTo({ top: 0, behavior: 'instant' });
+          }}
+          onOpenAdminPanel={() => {
+            setIsToCenterOpen(false);
+            setIsSettingsOpen(false);
+            setIsAdminOpen(true);
+            window.scrollTo({ top: 0, behavior: 'instant' });
+          }}
+          onOpenEventInbox={() => setIsEventInboxOpen(true)}
+          unreadEventCount={calendarReminders.unreadCount}
+          onSignOut={auth.signOut}
+          appLogs={toCenter.appLogs}
+          logsLoading={toCenter.logsLoading}
+          onRefreshLogs={toCenter.fetchAppLogs}
+          onAddLog={toCenter.addAppLog}
+          onUpdateLog={toCenter.updateAppLog}
+          onDeleteLog={toCenter.deleteAppLog}
+          feedbackItems={toCenter.feedbackItems}
+          onRefreshFeedback={toCenter.fetchFeedback}
+          onSubmitFeedback={toCenter.submitFeedback}
+        />
       ) : (
         /* Responsive Shell: Left Collapsible Sidebar (Tablet/Desktop) + Mobile Bottom Nav */
         <Navigation
@@ -367,7 +403,12 @@ export default function App() {
             setIsSettingsOpen(false);
             setIsAdminOpen(true);
           }}
-          onOpenUpdateLogs={() => setIsUpdateLogsOpen(true)}
+          onOpenToCenter={() => {
+            setIsAdminOpen(false);
+            setIsSettingsOpen(false);
+            setIsToCenterOpen(true);
+            window.scrollTo({ top: 0, behavior: 'instant' });
+          }}
           onOpenEventInbox={() => setIsEventInboxOpen(true)}
           unreadEventCount={calendarReminders.unreadCount}
           isPrimaryAdmin={auth.isPrimaryAdmin}
@@ -429,6 +470,11 @@ export default function App() {
                 maintenance.setMaintenanceMode(enabled, reason, auth.user?.email)
               }
               adminEmail={auth.user?.email}
+              feedbackItems={toCenter.feedbackItems}
+              feedbackLoading={toCenter.feedbackLoading}
+              onRefreshFeedback={toCenter.fetchFeedback}
+              onUpdateFeedbackStatus={toCenter.updateFeedbackStatus}
+              onDeleteFeedback={toCenter.deleteFeedback}
             />
           ) : isSettingsOpen ? (
             <SettingsView
@@ -618,20 +664,6 @@ export default function App() {
       </Navigation>
       )}
 
-      {/* Public Update Logs & Roadmap Modal with Interactive Likes */}
-      <UpdateLogsModal
-        isOpen={isUpdateLogsOpen}
-        onClose={() => setIsUpdateLogsOpen(false)}
-        logs={updateLogs.logs}
-        isPrimaryAdmin={auth.isPrimaryAdmin}
-        currentUserEmail={auth.user?.email}
-        onAddLog={updateLogs.addLog}
-        onUpdateLog={updateLogs.updateLog}
-        onDeleteLog={updateLogs.deleteLog}
-        onToggleLike={updateLogs.toggleLike}
-        language={currentLanguage}
-      />
-
       {/* Calendar Event Inbox & Browser Notification Modal */}
       <EventInboxModal
         isOpen={isEventInboxOpen}
@@ -645,6 +677,7 @@ export default function App() {
           calendarReminders.markAsRead(item.id);
           setIsEventInboxOpen(false);
           setActiveDimension('notomee');
+          setIsToCenterOpen(false);
           handleTabSelect('calendar');
         }}
         onMarkAllAsRead={calendarReminders.markAllAsRead}

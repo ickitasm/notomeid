@@ -3433,6 +3433,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
 
   return {
     cloudToast,
+    showCloudToast,
     dismissCloudToast,
     preferences,
     updatePreferences,

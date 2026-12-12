@@ -16,12 +16,13 @@ import {
   ShieldCheck,
   BookOpen,
   MoonStar,
-  Sparkles,
   Trees,
   PanelLeftClose,
   PanelLeftOpen,
   Disc3,
   Inbox,
+  Compass,
+  ArrowLeft,
 } from 'lucide-react';
 import { AppUser } from '../hooks/useAuth';
 import { translations, Language } from '../lib/translations';
@@ -42,7 +43,7 @@ interface NavigationProps {
   onSetTheme?: (theme: ThemeMode) => void;
   onOpenSettings: () => void;
   onOpenAdminPanel?: () => void;
-  onOpenUpdateLogs?: () => void;
+  onOpenToCenter?: () => void;
   onOpenEventInbox?: () => void;
   unreadEventCount?: number;
   isPrimaryAdmin?: boolean;
@@ -54,9 +55,6 @@ interface NavigationProps {
   onBrandClick?: (originRect?: DOMRect) => void;
   children?: React.ReactNode;
 }
-
-// Nonaktifkan sementara tombol Log Pembaruan pada dropdown Profil tanpa menghapus UpdateLogsModal.tsx
-const SHOW_UPDATE_LOGS_MENU = false;
 
 const MOBILE_GRID_COLS: Record<number, string> = {
   1: 'grid-cols-1',
@@ -72,10 +70,12 @@ interface ProfileMenuProps {
   user?: AppUser | null;
   isPrimaryAdmin: boolean;
   onOpenAdminPanel?: () => void;
-  onOpenUpdateLogs?: () => void;
   onOpenEventInbox?: () => void;
   unreadEventCount?: number;
   onOpenSettings: () => void;
+  onOpenToCenter?: () => void;
+  isInToCenter?: boolean;
+  onBackToNotomee?: () => void;
   onSignOut?: () => void;
 }
 
@@ -83,10 +83,12 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
   user,
   isPrimaryAdmin,
   onOpenAdminPanel,
-  onOpenUpdateLogs,
   onOpenEventInbox,
   unreadEventCount = 0,
   onOpenSettings,
+  onOpenToCenter,
+  isInToCenter = false,
+  onBackToNotomee,
   onSignOut,
 }) => {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -194,17 +196,17 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
             </button>
           )}
 
-          {SHOW_UPDATE_LOGS_MENU && onOpenUpdateLogs && (
+          {isInToCenter && onBackToNotomee && (
             <button
               type="button"
               onClick={() => {
                 setIsProfileOpen(false);
-                onOpenUpdateLogs();
+                onBackToNotomee();
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[2px] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] transition-colors cursor-pointer font-medium text-sm"
+              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#201B17] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] transition-colors cursor-pointer font-semibold text-sm"
             >
-              <Sparkles className="w-4.5 h-4.5 text-[#C85A32]" />
-              <span>Log Pembaruan</span>
+              <ArrowLeft className="w-4.5 h-4.5 text-[#C85A32] shrink-0" />
+              <span>Kembali ke Notomee</span>
             </button>
           )}
 
@@ -219,6 +221,20 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
             <Sliders className="w-4.5 h-4.5 text-[#8C6D4F]" />
             <span>{t.syncAndData}</span>
           </button>
+
+          {!isInToCenter && onOpenToCenter && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsProfileOpen(false);
+                onOpenToCenter();
+              }}
+              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[2px] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] transition-colors cursor-pointer font-medium text-sm"
+            >
+              <Compass className="w-4.5 h-4.5 text-[#6366F1]" />
+              <span>to Center</span>
+            </button>
+          )}
 
           {user && onSignOut && (
             <button
@@ -249,7 +265,7 @@ export const Navigation: React.FC<NavigationProps> = ({
   onToggleTheme,
   onOpenSettings,
   onOpenAdminPanel,
-  onOpenUpdateLogs,
+  onOpenToCenter,
   onOpenEventInbox,
   unreadEventCount = 0,
   isPrimaryAdmin = false,
@@ -405,21 +421,6 @@ export const Navigation: React.FC<NavigationProps> = ({
             </button>
           )}
 
-          {onOpenUpdateLogs && (
-            <button
-              type="button"
-              onClick={onOpenUpdateLogs}
-              title={t.updates}
-              aria-label={t.updates}
-              className={`w-full flex items-center gap-3 min-h-[42px] rounded-[2px] text-sm font-medium text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD]/70 dark:hover:bg-[#201B17] transition-all whitespace-nowrap cursor-pointer touch-manipulation ${
-                isSidebarCollapsed ? 'justify-center px-2' : 'px-3.5'
-              }`}
-            >
-              <Sparkles className="w-4 h-4 text-[#C85A32] shrink-0" />
-              {!isSidebarCollapsed && <span className="truncate">{t.updates}</span>}
-            </button>
-          )}
-
           <button
             type="button"
             onClick={onOpenSettings}
@@ -498,10 +499,10 @@ export const Navigation: React.FC<NavigationProps> = ({
                 user={user}
                 isPrimaryAdmin={isPrimaryAdmin}
                 onOpenAdminPanel={onOpenAdminPanel}
-                onOpenUpdateLogs={onOpenUpdateLogs}
                 onOpenEventInbox={onOpenEventInbox}
                 unreadEventCount={unreadEventCount}
                 onOpenSettings={onOpenSettings}
+                onOpenToCenter={onOpenToCenter}
                 onSignOut={onSignOut}
               />
             </div>
@@ -535,10 +536,10 @@ export const Navigation: React.FC<NavigationProps> = ({
                 user={user}
                 isPrimaryAdmin={isPrimaryAdmin}
                 onOpenAdminPanel={onOpenAdminPanel}
-                onOpenUpdateLogs={onOpenUpdateLogs}
                 onOpenEventInbox={onOpenEventInbox}
                 unreadEventCount={unreadEventCount}
                 onOpenSettings={onOpenSettings}
+                onOpenToCenter={onOpenToCenter}
                 onSignOut={onSignOut}
               />
             </div>
