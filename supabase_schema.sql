@@ -324,12 +324,10 @@ CREATE TABLE IF NOT EXISTS public.notes (
     id TEXT PRIMARY KEY,
     user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid(),
     title TEXT NOT NULL,
-    content TEXT NOT NULL,
     category TEXT NOT NULL CHECK (category IN ('idea', 'project', 'personal', 'research', 'archive')),
-    tags TEXT[] DEFAULT '{}',
-    is_pinned BOOLEAN DEFAULT FALSE,
-    color TEXT DEFAULT '#D97706',
+    content TEXT NOT NULL,
     footnotes JSONB DEFAULT '[]', -- [ { id, index, label, content } ]
+    is_pinned BOOLEAN DEFAULT FALSE,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -345,30 +343,29 @@ CREATE POLICY "Users access own notes" ON public.notes
 -- =========================================================================
 -- 11. Dream Catcher & Sleep Journal Table
 -- =========================================================================
-CREATE TABLE IF NOT EXISTS public.dream_logs (
+CREATE TABLE IF NOT EXISTS public.dreams (
     id TEXT PRIMARY KEY,
     user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid(),
     title TEXT NOT NULL,
-    description TEXT NOT NULL,
-    date DATE NOT NULL,
-    wake_time TEXT,
-    tags TEXT[] DEFAULT '{}',
-    emotion TEXT NOT NULL CHECK (emotion IN ('happy', 'neutral', 'sad', 'anxious')),
-    clarity_score INT DEFAULT 3 CHECK (clarity_score BETWEEN 1 AND 5),
-    lucidity_score INT DEFAULT 1 CHECK (lucidity_score BETWEEN 1 AND 5),
+    story TEXT NOT NULL,
+    dream_date DATE,
+    rating NUMERIC(3, 1) DEFAULT 0.0,
+    clarity_level INT DEFAULT 3 CHECK (clarity_level BETWEEN 1 AND 5),
+    lucidity_level TEXT NOT NULL DEFAULT 'biasa' CHECK (lucidity_level IN ('biasa', 'semi', 'lucid')),
     is_recurring BOOLEAN DEFAULT FALSE,
     is_nightmare BOOLEAN DEFAULT FALSE,
-    interpretation_notes TEXT,
+    tags TEXT[] DEFAULT '{}',
+    private_notes TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_dreams_user ON public.dream_logs(user_id);
-CREATE INDEX IF NOT EXISTS idx_dreams_user_date ON public.dream_logs(user_id, date);
-ALTER TABLE public.dream_logs ENABLE ROW LEVEL SECURITY;
+CREATE INDEX IF NOT EXISTS idx_dreams_user ON public.dreams(user_id);
+CREATE INDEX IF NOT EXISTS idx_dreams_user_date ON public.dreams(user_id, dream_date);
+ALTER TABLE public.dreams ENABLE ROW LEVEL SECURITY;
 
-DROP POLICY IF EXISTS "Users access own dreams" ON public.dream_logs;
-CREATE POLICY "Users access own dreams" ON public.dream_logs
+DROP POLICY IF EXISTS "Users access own dreams" ON public.dreams;
+CREATE POLICY "Users access own dreams" ON public.dreams
     FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
     WITH CHECK (auth.uid() = user_id AND public.is_active_member());
 

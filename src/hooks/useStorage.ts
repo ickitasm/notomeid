@@ -15,7 +15,10 @@ import {
   ThemeMode,
   MealItem,
   NoteItem,
+  NoteCategory,
+  FootnoteItem,
   DreamLog,
+  DreamLucidityLevel,
   MusicTrack,
   ModuleId,
 } from '../types';
@@ -330,35 +333,119 @@ function mapEventRow(row: any, remindersMap?: Record<string, number | null>): Ca
   };
 }
 
+const VALID_NOTE_CATEGORIES: NoteCategory[] = ['idea', 'project', 'personal', 'research', 'archive'];
+
+function normalizeNoteFootnotes(raw: unknown): FootnoteItem[] {
+  if (Array.isArray(raw)) {
+    return raw.map((fn: any, idx: number) => ({
+      id: String(fn?.id || `fn-${idx + 1}`),
+      index: Number(fn?.index ?? idx + 1) || idx + 1,
+      label: String(fn?.label ?? ''),
+      content: String(fn?.content ?? ''),
+    }));
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? normalizeNoteFootnotes(parsed) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function normalizeNoteCategory(val: unknown): NoteCategory {
+  return VALID_NOTE_CATEGORIES.includes(val as NoteCategory) ? (val as NoteCategory) : 'personal';
+}
+
+function normalizeDreamLucidityLevel(val: unknown, fallbackScore?: unknown): DreamLucidityLevel {
+  if (val === 'biasa' || val === 'semi' || val === 'lucid') {
+    return val;
+  }
+  const numeric = Number(val ?? fallbackScore);
+  if (Number.isFinite(numeric)) {
+    if (numeric >= 4) return 'lucid';
+    if (numeric >= 2) return 'semi';
+  }
+  return 'biasa';
+}
+
+function normalizeLocalNoteItem(raw: any): NoteItem {
+  const now = new Date().toISOString();
+  return {
+    id: String(raw?.id || generateClientId('note')),
+    title: String(raw?.title ?? ''),
+    category: normalizeNoteCategory(raw?.category),
+    content: String(raw?.content ?? ''),
+    footnotes: normalizeNoteFootnotes(raw?.footnotes),
+    isPinned: Boolean(raw?.isPinned ?? raw?.is_pinned ?? false),
+    createdAt: String(raw?.createdAt || raw?.created_at || now),
+    updatedAt: String(raw?.updatedAt || raw?.updated_at || raw?.createdAt || raw?.created_at || now),
+  };
+}
+
+function normalizeLocalDreamLog(raw: any): DreamLog {
+  const now = new Date().toISOString();
+  const rawDate = sanitizeNullableDate(raw?.dreamDate ?? raw?.dream_date ?? raw?.date);
+  const clarity = Math.min(
+    5,
+    Math.max(1, Math.round(Number(raw?.clarityLevel ?? raw?.clarity_level ?? raw?.clarityScore ?? 3) || 3))
+  );
+  const rawRating = Number(raw?.rating ?? 0);
+  const rating = Number.isFinite(rawRating) ? Math.min(10, Math.max(0, rawRating)) : 0;
+
+  return {
+    id: String(raw?.id || generateClientId('dream')),
+    title: String(raw?.title ?? ''),
+    story: String(raw?.story ?? raw?.description ?? ''),
+    dreamDate: rawDate ?? undefined,
+    rating,
+    clarityLevel: clarity,
+    lucidityLevel: normalizeDreamLucidityLevel(raw?.lucidityLevel ?? raw?.lucidity_level, raw?.lucidityScore),
+    isRecurring: Boolean(raw?.isRecurring ?? raw?.is_recurring ?? false),
+    isNightmare: Boolean(raw?.isNightmare ?? raw?.is_nightmare ?? false),
+    tags: Array.isArray(rowOrRawTags(raw?.tags)) ? rowOrRawTags(raw?.tags) : [],
+    privateNotes: sanitizeNullableText(raw?.privateNotes ?? raw?.private_notes ?? raw?.interpretationNotes) ?? undefined,
+    createdAt: String(raw?.createdAt || raw?.created_at || now),
+    updatedAt: String(raw?.updatedAt || raw?.updated_at || raw?.createdAt || raw?.created_at || now),
+  };
+}
+
+function rowOrRawTags(raw: unknown): string[] {
+  return Array.isArray(raw) ? raw.map((t: any) => String(t).trim()).filter(Boolean) : [];
+}
+
 function mapNoteRow(row: any): NoteItem {
   return {
     id: String(row.id),
     title: String(row.title ?? ''),
+    category: normalizeNoteCategory(row.category),
     content: String(row.content ?? ''),
-    category: row.category,
-    tags: Array.isArray(row.tags) ? row.tags : [],
+    footnotes: normalizeNoteFootnotes(row.footnotes),
     isPinned: Boolean(row.is_pinned ?? false),
-    color: row.color ?? '#D97706',
-    footnotes: Array.isArray(row.footnotes) ? row.footnotes : [],
     createdAt: row.created_at || new Date().toISOString(),
     updatedAt: row.updated_at || row.created_at || new Date().toISOString(),
   };
 }
 
 function mapDreamRow(row: any): DreamLog {
+  const clarity = Math.min(5, Math.max(1, Math.round(Number(row.clarity_level ?? 3) || 3)));
+  const rawRating = Number(row.rating ?? 0);
+  const rating = Number.isFinite(rawRating) ? Math.min(10, Math.max(0, rawRating)) : 0;
+
   return {
     id: String(row.id),
     title: String(row.title ?? ''),
-    description: String(row.description ?? ''),
-    date: String(row.date ?? ''),
-    wakeTime: row.wake_time ?? undefined,
-    tags: Array.isArray(row.tags) ? row.tags : [],
-    emotion: row.emotion,
-    clarityScore: Number(row.clarity_score ?? 3),
-    lucidityScore: Number(row.lucidity_score ?? 1),
+    story: String(row.story ?? ''),
+    dreamDate: sanitizeNullableDate(row.dream_date) ?? undefined,
+    rating,
+    clarityLevel: clarity,
+    lucidityLevel: normalizeDreamLucidityLevel(row.lucidity_level),
     isRecurring: Boolean(row.is_recurring ?? false),
     isNightmare: Boolean(row.is_nightmare ?? false),
-    interpretationNotes: row.interpretation_notes ?? undefined,
+    tags: rowOrRawTags(row.tags),
+    privateNotes: sanitizeNullableText(row.private_notes) ?? undefined,
     createdAt: row.created_at || new Date().toISOString(),
     updatedAt: row.updated_at || row.created_at || new Date().toISOString(),
   };
@@ -529,33 +616,34 @@ function toNoteDbRow(note: NoteItem, userId: string) {
   return {
     id: note.id,
     user_id: userId,
-    title: String(note.title ?? ''),
+    title: String(note.title ?? '').trim() || 'Catatan Tanpa Judul',
+    category: normalizeNoteCategory(note.category),
     content: String(note.content ?? ''),
-    category: note.category,
-    tags: Array.isArray(note.tags) ? note.tags : [],
+    footnotes: normalizeNoteFootnotes(note.footnotes),
     is_pinned: Boolean(note.isPinned),
-    color: note.color || '#D97706',
-    footnotes: Array.isArray(note.footnotes) ? note.footnotes : [],
     created_at: note.createdAt || new Date().toISOString(),
     updated_at: note.updatedAt || new Date().toISOString(),
   };
 }
 
 function toDreamDbRow(dream: DreamLog, userId: string) {
+  const clarity = Math.min(5, Math.max(1, Math.round(Number(dream.clarityLevel ?? 3) || 3)));
+  const rawRating = Number(dream.rating ?? 0);
+  const cleanRating = Number.isFinite(rawRating) ? Math.min(10, Math.max(0, rawRating)) : 0;
+
   return {
     id: dream.id,
     user_id: userId,
-    title: String(dream.title ?? '').trim(),
-    description: String(dream.description ?? ''),
-    date: sanitizeNullableDate(dream.date),
-    wake_time: sanitizeNullableText(dream.wakeTime),
-    tags: Array.isArray(dream.tags) ? dream.tags : [],
-    emotion: dream.emotion,
-    clarity_score: Math.round(Number(dream.clarityScore ?? 3) || 3),
-    lucidity_score: Math.round(Number(dream.lucidityScore ?? 1) || 1),
+    title: String(dream.title ?? '').trim() || 'Mimpi Tanpa Judul',
+    story: String(dream.story ?? ''),
+    dream_date: sanitizeNullableDate(dream.dreamDate),
+    rating: cleanRating,
+    clarity_level: clarity,
+    lucidity_level: normalizeDreamLucidityLevel(dream.lucidityLevel),
     is_recurring: Boolean(dream.isRecurring),
     is_nightmare: Boolean(dream.isNightmare),
-    interpretation_notes: sanitizeNullableText(dream.interpretationNotes),
+    tags: Array.isArray(dream.tags) ? dream.tags.map((t) => String(t).trim()).filter(Boolean) : [],
+    private_notes: sanitizeNullableText(dream.privateNotes),
     created_at: dream.createdAt || new Date().toISOString(),
     updated_at: dream.updatedAt || new Date().toISOString(),
   };
@@ -616,11 +704,11 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
   );
 
   const [notes, setNotesState] = useState<NoteItem[]>(() =>
-    loadStored<NoteItem[]>(STORAGE_KEYS.NOTES, [])
+    loadStored<any[]>(STORAGE_KEYS.NOTES, []).map(normalizeLocalNoteItem)
   );
 
   const [dreamLogs, setDreamLogsState] = useState<DreamLog[]>(() =>
-    loadStored<DreamLog[]>(STORAGE_KEYS.DREAMS, [])
+    loadStored<any[]>(STORAGE_KEYS.DREAMS, []).map(normalizeLocalDreamLog)
   );
 
   const [musicTracks, setMusicTracksState] = useState<MusicTrack[]>(() =>
@@ -756,7 +844,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           client.from('pet_medications').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
           client.from('calendar_events').select('*').eq('user_id', userId).order('date', { ascending: true }),
           client.from('notes').select('*').eq('user_id', userId).order('updated_at', { ascending: false }),
-          client.from('dream_logs').select('*').eq('user_id', userId).order('date', { ascending: false }),
+          client.from('dreams').select('*').eq('user_id', userId).order('dream_date', { ascending: false, nullsFirst: false }),
           client.from('music_tracks').select('*').eq('user_id', userId).order('updated_at', { ascending: false }),
         ]);
 
@@ -834,7 +922,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
         }
 
         if (dreamsRes.error) {
-          console.warn('Supabase fetch dream_logs note:', dreamsRes.error.message);
+          console.warn('Supabase fetch dreams note:', dreamsRes.error.message);
         } else if (dreamsRes.data) {
           const mapped = dreamsRes.data.map(mapDreamRow);
           dreamLogsRef.current = mapped;
@@ -1673,59 +1761,54 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
   // --- NOTES OPERATIONS ---
   const addNote = useCallback(
     async (note: Omit<NoteItem, 'id' | 'createdAt' | 'updatedAt'>): Promise<CloudSyncResult<NoteItem>> => {
-      const prev = notesRef.current;
       const now = new Date().toISOString();
-      const newNote: NoteItem = {
+      const newNote: NoteItem = normalizeLocalNoteItem({
         ...note,
         id: generateClientId('note'),
         createdAt: now,
         updatedAt: now,
-      };
-      const next = [newNote, ...prev];
-      notesRef.current = next;
-      setNotesState(next);
-      saveStored(STORAGE_KEYS.NOTES, next);
+      });
 
       const res = await executeCloudWrite('insert notes', ({ client, uid }) =>
         client.from('notes').insert([toNoteDbRow(newNote, uid)])
       );
       if (!res.success) {
-        notesRef.current = prev;
-        setNotesState(prev);
-        saveStored(STORAGE_KEYS.NOTES, prev);
         return { success: false, error: res.error, code: res.code };
       }
 
+      const next = [newNote, ...notesRef.current];
+      notesRef.current = next;
+      setNotesState(next);
+      saveStored(STORAGE_KEYS.NOTES, next);
       return { success: true, data: newNote };
     },
     [executeCloudWrite]
   );
 
   const updateNote = useCallback(
-    async (id: string, updates: Partial<NoteItem>): Promise<CloudSyncResult> => {
-      const prev = notesRef.current;
-      let updatedNote: NoteItem | null = null;
-      const next = prev.map((item) => {
-        if (item.id !== id) return item;
-        updatedNote = { ...item, ...updates, updatedAt: new Date().toISOString() };
-        return updatedNote;
+    async (id: string, updates: Partial<NoteItem>): Promise<CloudSyncResult<NoteItem>> => {
+      const existing = notesRef.current.find((item) => item.id === id);
+      if (!existing) return { success: false, error: 'Catatan tidak ditemukan.' };
+      const target: NoteItem = normalizeLocalNoteItem({
+        ...existing,
+        ...updates,
+        id: existing.id,
+        createdAt: existing.createdAt,
+        updatedAt: new Date().toISOString(),
       });
-      if (!updatedNote) return { success: false, error: 'Catatan tidak ditemukan.' };
-      const target: NoteItem = updatedNote;
-
-      notesRef.current = next;
-      setNotesState(next);
-      saveStored(STORAGE_KEYS.NOTES, next);
 
       const res = await executeCloudWrite('upsert notes', ({ client, uid }) =>
         client.from('notes').upsert([toNoteDbRow(target, uid)], { onConflict: 'id' })
       );
       if (!res.success) {
-        notesRef.current = prev;
-        setNotesState(prev);
-        saveStored(STORAGE_KEYS.NOTES, prev);
+        return { success: false, error: res.error, code: res.code };
       }
-      return res;
+
+      const next = notesRef.current.map((item) => (item.id === id ? target : item));
+      notesRef.current = next;
+      setNotesState(next);
+      saveStored(STORAGE_KEYS.NOTES, next);
+      return { success: true, data: target };
     },
     [executeCloudWrite]
   );
@@ -1752,7 +1835,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
   );
 
   const togglePinNote = useCallback(
-    async (id: string): Promise<CloudSyncResult> => {
+    async (id: string): Promise<CloudSyncResult<NoteItem>> => {
       const prev = notesRef.current;
       let updatedNote: NoteItem | null = null;
       const next = prev.map((item) => {
@@ -1774,8 +1857,9 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
         notesRef.current = prev;
         setNotesState(prev);
         saveStored(STORAGE_KEYS.NOTES, prev);
+        return { success: false, error: res.error, code: res.code };
       }
-      return res;
+      return { success: true, data: target };
     },
     [executeCloudWrite]
   );
@@ -1783,59 +1867,54 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
   // --- DREAM CATCHER OPERATIONS ---
   const addDreamLog = useCallback(
     async (log: Omit<DreamLog, 'id' | 'createdAt' | 'updatedAt'>): Promise<CloudSyncResult<DreamLog>> => {
-      const prev = dreamLogsRef.current;
       const now = new Date().toISOString();
-      const newLog: DreamLog = {
+      const newLog: DreamLog = normalizeLocalDreamLog({
         ...log,
         id: generateClientId('dream'),
         createdAt: now,
         updatedAt: now,
-      };
-      const next = [newLog, ...prev];
-      dreamLogsRef.current = next;
-      setDreamLogsState(next);
-      saveStored(STORAGE_KEYS.DREAMS, next);
+      });
 
-      const res = await executeCloudWrite('insert dream_logs', ({ client, uid }) =>
-        client.from('dream_logs').insert([toDreamDbRow(newLog, uid)])
+      const res = await executeCloudWrite('insert dreams', ({ client, uid }) =>
+        client.from('dreams').insert([toDreamDbRow(newLog, uid)])
       );
       if (!res.success) {
-        dreamLogsRef.current = prev;
-        setDreamLogsState(prev);
-        saveStored(STORAGE_KEYS.DREAMS, prev);
         return { success: false, error: res.error, code: res.code };
       }
 
+      const next = [newLog, ...dreamLogsRef.current];
+      dreamLogsRef.current = next;
+      setDreamLogsState(next);
+      saveStored(STORAGE_KEYS.DREAMS, next);
       return { success: true, data: newLog };
     },
     [executeCloudWrite]
   );
 
   const updateDreamLog = useCallback(
-    async (id: string, updates: Partial<DreamLog>): Promise<CloudSyncResult> => {
-      const prev = dreamLogsRef.current;
-      let updatedDream: DreamLog | null = null;
-      const next = prev.map((item) => {
-        if (item.id !== id) return item;
-        updatedDream = { ...item, ...updates, updatedAt: new Date().toISOString() };
-        return updatedDream;
+    async (id: string, updates: Partial<DreamLog>): Promise<CloudSyncResult<DreamLog>> => {
+      const existing = dreamLogsRef.current.find((item) => item.id === id);
+      if (!existing) return { success: false, error: 'Catatan mimpi tidak ditemukan.' };
+      const target: DreamLog = normalizeLocalDreamLog({
+        ...existing,
+        ...updates,
+        id: existing.id,
+        createdAt: existing.createdAt,
+        updatedAt: new Date().toISOString(),
       });
-      if (!updatedDream) return { success: false, error: 'Catatan mimpi tidak ditemukan.' };
-      const target: DreamLog = updatedDream;
 
+      const res = await executeCloudWrite('upsert dreams', ({ client, uid }) =>
+        client.from('dreams').upsert([toDreamDbRow(target, uid)], { onConflict: 'id' })
+      );
+      if (!res.success) {
+        return { success: false, error: res.error, code: res.code };
+      }
+
+      const next = dreamLogsRef.current.map((item) => (item.id === id ? target : item));
       dreamLogsRef.current = next;
       setDreamLogsState(next);
       saveStored(STORAGE_KEYS.DREAMS, next);
-
-      const res = await executeCloudWrite('upsert dream_logs', ({ client, uid }) =>
-        client.from('dream_logs').upsert([toDreamDbRow(target, uid)], { onConflict: 'id' })
-      );
-      if (!res.success) {
-        dreamLogsRef.current = prev;
-        setDreamLogsState(prev);
-        saveStored(STORAGE_KEYS.DREAMS, prev);
-      }
-      return res;
+      return { success: true, data: target };
     },
     [executeCloudWrite]
   );
@@ -1848,8 +1927,8 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       setDreamLogsState(next);
       saveStored(STORAGE_KEYS.DREAMS, next);
 
-      const res = await executeCloudWrite('delete dream_logs', ({ client, uid }) =>
-        client.from('dream_logs').delete().eq('id', id).eq('user_id', uid)
+      const res = await executeCloudWrite('delete dreams', ({ client, uid }) =>
+        client.from('dreams').delete().eq('id', id).eq('user_id', uid)
       );
       if (!res.success) {
         dreamLogsRef.current = prev;
@@ -2151,7 +2230,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           client.from('media_items').delete().eq('user_id', uid),
           client.from('calendar_events').delete().eq('user_id', uid),
           client.from('notes').delete().eq('user_id', uid),
-          client.from('dream_logs').delete().eq('user_id', uid),
+          client.from('dreams').delete().eq('user_id', uid),
           client.from('music_tracks').delete().eq('user_id', uid),
         ]);
         const firstDelErr = delResults.find((r) => r.error)?.error;
@@ -2210,7 +2289,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
         }
         if (bundle.dreamLogs.length > 0) {
           const { error } = await client
-            .from('dream_logs')
+            .from('dreams')
             .upsert(bundle.dreamLogs.map((d) => toDreamDbRow(d, uid)), { onConflict: 'id' });
           if (error) return { error };
         }
@@ -2290,13 +2369,19 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           calendarEventsRef.current = data.calendarEvents;
           setCalendarEventsState(data.calendarEvents);
         }
-        if (Array.isArray(data.notes)) {
-          notesRef.current = data.notes;
-          setNotesState(data.notes);
+        const normalizedNotes = Array.isArray(data.notes)
+          ? data.notes.map(normalizeLocalNoteItem)
+          : null;
+        if (normalizedNotes) {
+          notesRef.current = normalizedNotes;
+          setNotesState(normalizedNotes);
         }
-        if (Array.isArray(data.dreamLogs)) {
-          dreamLogsRef.current = data.dreamLogs;
-          setDreamLogsState(data.dreamLogs);
+        const normalizedDreams = Array.isArray(data.dreamLogs)
+          ? data.dreamLogs.map(normalizeLocalDreamLog)
+          : null;
+        if (normalizedDreams) {
+          dreamLogsRef.current = normalizedDreams;
+          setDreamLogsState(normalizedDreams);
         }
         if (Array.isArray(data.musicTracks)) {
           musicTracksRef.current = data.musicTracks;
@@ -2319,8 +2404,8 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           });
           saveStored(STORAGE_KEYS.EVENT_REMINDERS, importedReminders);
         }
-        if (data.notes) saveStored(STORAGE_KEYS.NOTES, data.notes);
-        if (data.dreamLogs) saveStored(STORAGE_KEYS.DREAMS, data.dreamLogs);
+        if (normalizedNotes) saveStored(STORAGE_KEYS.NOTES, normalizedNotes);
+        if (normalizedDreams) saveStored(STORAGE_KEYS.DREAMS, normalizedDreams);
         if (data.musicTracks) saveStored(STORAGE_KEYS.MUSIC, data.musicTracks);
 
         if (canSyncCloud) {
@@ -2331,8 +2416,8 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
             medicalRecords: Array.isArray(data.medicalRecords) ? data.medicalRecords : medicalRecords,
             medications: Array.isArray(data.medications) ? data.medications : medications,
             calendarEvents: Array.isArray(data.calendarEvents) ? data.calendarEvents : calendarEvents,
-            notes: Array.isArray(data.notes) ? data.notes : notes,
-            dreamLogs: Array.isArray(data.dreamLogs) ? data.dreamLogs : dreamLogs,
+            notes: normalizedNotes ?? notes,
+            dreamLogs: normalizedDreams ?? dreamLogs,
             musicTracks: Array.isArray(data.musicTracks) ? data.musicTracks : musicTracks,
           });
         }

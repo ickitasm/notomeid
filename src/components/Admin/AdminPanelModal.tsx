@@ -199,8 +199,8 @@ CREATE POLICY "Users access own notes" ON public.notes
     FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
     WITH CHECK (auth.uid() = user_id AND public.is_active_member());
 
-DROP POLICY IF EXISTS "Users access own dreams" ON public.dream_logs;
-CREATE POLICY "Users access own dreams" ON public.dream_logs
+DROP POLICY IF EXISTS "Users access own dreams" ON public.dreams;
+CREATE POLICY "Users access own dreams" ON public.dreams
     FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
     WITH CHECK (auth.uid() = user_id AND public.is_active_member());
 

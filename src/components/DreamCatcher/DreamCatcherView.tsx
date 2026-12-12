@@ -13,12 +13,13 @@ import { ConfirmDeleteModal } from '../Common/ConfirmDeleteModal';
 import { FloatingActionCluster } from '../Common/FloatingActionCluster';
 import { KpiSummaryDialog } from '../Common/KpiSummaryDialog';
 import { translations, Language } from '../../lib/translations';
+import { CloudSyncResult } from '../../hooks/useStorage';
 
 interface DreamCatcherViewProps {
   dreams: DreamLog[];
-  onAddDream: (dream: Omit<DreamLog, 'id' | 'createdAt' | 'updatedAt'>) => void;
-  onUpdateDream: (id: string, updates: Partial<DreamLog>) => void;
-  onDeleteDream: (id: string) => void;
+  onAddDream: (dream: Omit<DreamLog, 'id' | 'createdAt' | 'updatedAt'>) => Promise<CloudSyncResult<DreamLog> | void> | void;
+  onUpdateDream: (id: string, updates: Partial<DreamLog>) => Promise<CloudSyncResult<DreamLog> | void> | void;
+  onDeleteDream: (id: string) => Promise<CloudSyncResult | void> | void;
   language: Language;
 }
 
@@ -42,7 +43,7 @@ export const DreamCatcherView: React.FC<DreamCatcherViewProps> = ({
   const filteredDreams = useMemo(() => {
     return dreams
       .filter((d) => {
-        if (filterMode === 'lucid' && d.lucidityScore < 3) return false;
+        if (filterMode === 'lucid' && d.lucidityLevel === 'biasa') return false;
         if (filterMode === 'nightmare' && !d.isNightmare) return false;
         if (filterMode === 'recurring' && !d.isRecurring) return false;
 
@@ -50,13 +51,19 @@ export const DreamCatcherView: React.FC<DreamCatcherViewProps> = ({
 
         const q = searchQuery.toLowerCase().trim();
         const inTitle = d.title.toLowerCase().includes(q);
-        const inDesc = d.description.toLowerCase().includes(q);
+        const inStory = d.story.toLowerCase().includes(q);
         const inTags = d.tags?.some((tag) => tag.toLowerCase().includes(q));
-        const inNotes = d.interpretationNotes?.toLowerCase().includes(q);
+        const inNotes = d.privateNotes?.toLowerCase().includes(q);
 
-        return inTitle || inDesc || inTags || inNotes;
+        return inTitle || inStory || inTags || inNotes;
       })
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+      .sort((a, b) => {
+        const aKey = a.dreamDate || a.createdAt.slice(0, 10);
+        const bKey = b.dreamDate || b.createdAt.slice(0, 10);
+        const cmp = bKey.localeCompare(aKey);
+        if (cmp !== 0) return cmp;
+        return new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime();
+      });
   }, [dreams, filterMode, searchQuery]);
 
   const handleOpenAdd = () => {
@@ -69,13 +76,14 @@ export const DreamCatcherView: React.FC<DreamCatcherViewProps> = ({
     setIsModalOpen(true);
   };
 
-  const handleSaveModal = (data: Omit<DreamLog, 'id' | 'createdAt' | 'updatedAt'>) => {
-    if (editingDream) {
-      onUpdateDream(editingDream.id, data);
-    } else {
-      onAddDream(data);
+  const handleSaveModal = async (data: Omit<DreamLog, 'id' | 'createdAt' | 'updatedAt'>) => {
+    const res = editingDream
+      ? await onUpdateDream(editingDream.id, data)
+      : await onAddDream(data);
+    if (!res || res.success !== false) {
+      setEditingDream(null);
     }
-    setEditingDream(null);
+    return res;
   };
 
   return (
@@ -212,7 +220,7 @@ export const DreamCatcherView: React.FC<DreamCatcherViewProps> = ({
         onClose={() => setDreamToDelete(null)}
         onConfirm={() => {
           if (dreamToDelete) {
-            onDeleteDream(dreamToDelete.id);
+            void onDeleteDream(dreamToDelete.id);
             setDreamToDelete(null);
           }
         }}

@@ -172,13 +172,16 @@ export default function App() {
     if (post.imageUrl) {
       sections.push(`Lampiran Foto Notomedia: ${post.imageUrl}`);
     }
-    sections.push(`— Disimpan dari Notomedia (@${post.author.username} · ${post.author.displayName})`);
+    sections.push(
+      `— Disimpan dari Notomedia (@${post.author.username} · ${post.author.displayName}${
+        post.noteTag ? ` · #${post.noteTag}` : ''
+      })`
+    );
 
-    storage.addNote({
+    void storage.addNote({
       title: titleBase,
       content: sections.join('\n\n'),
       category: 'personal',
-      tags: ['notomedia', ...(post.noteTag ? [post.noteTag.toLowerCase()] : [])],
       isPinned: false,
       footnotes: [],
     });

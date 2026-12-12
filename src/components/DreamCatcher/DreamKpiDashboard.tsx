@@ -4,8 +4,8 @@
  */
 
 import React, { useMemo } from 'react';
-import { MoonStar, Sparkles, AlertCircle, RefreshCw, BarChart3, HeartHandshake } from 'lucide-react';
-import { DreamLog, DreamEmotion } from '../../types';
+import { MoonStar, Sparkles, AlertCircle, RefreshCw, BarChart3, Star } from 'lucide-react';
+import { DreamLog } from '../../types';
 import { translations, Language } from '../../lib/translations';
 
 interface DreamKpiDashboardProps {
@@ -22,11 +22,20 @@ export const DreamKpiDashboard: React.FC<DreamKpiDashboardProps> = ({
   const total = dreams.length;
 
   // Compute Lucidity Metrics
-  const lucidDreamsCount = useMemo(
-    () => dreams.filter((d) => d.lucidityScore >= 3).length,
+  const lucidOnlyCount = useMemo(
+    () => dreams.filter((d) => d.lucidityLevel === 'lucid').length,
     [dreams]
   );
-  const lucidityRate = total > 0 ? Math.round((lucidDreamsCount / total) * 100) : 0;
+  const semiCount = useMemo(
+    () => dreams.filter((d) => d.lucidityLevel === 'semi').length,
+    [dreams]
+  );
+  const biasaCount = useMemo(
+    () => dreams.filter((d) => d.lucidityLevel === 'biasa').length,
+    [dreams]
+  );
+  const lucidAwareCount = lucidOnlyCount + semiCount;
+  const lucidityRate = total > 0 ? Math.round((lucidAwareCount / total) * 100) : 0;
 
   // Compute Nightmare Metrics
   const nightmareCount = useMemo(
@@ -41,27 +50,20 @@ export const DreamKpiDashboard: React.FC<DreamKpiDashboardProps> = ({
     [dreams]
   );
 
-  // Compute Emotion Distribution
-  const emotionStats = useMemo(() => {
-    const counts: Record<DreamEmotion, number> = {
-      happy: 0,
-      neutral: 0,
-      sad: 0,
-      anxious: 0,
-    };
-    dreams.forEach((d) => {
-      if (counts[d.emotion] !== undefined) {
-        counts[d.emotion] += 1;
-      }
-    });
+  // Compute Lucidity Distribution & Average Rating
+  const lucidityStats = useMemo(() => {
+    const lucidPct = total > 0 ? Math.round((lucidOnlyCount / total) * 100) : 0;
+    const semiPct = total > 0 ? Math.round((semiCount / total) * 100) : 0;
+    const biasaPct = total > 0 ? Math.max(0, 100 - lucidPct - semiPct) : 0;
 
-    const happyPct = total > 0 ? Math.round((counts.happy / total) * 100) : 0;
-    const neutralPct = total > 0 ? Math.round((counts.neutral / total) * 100) : 0;
-    const sadPct = total > 0 ? Math.round((counts.sad / total) * 100) : 0;
-    const anxiousPct = total > 0 ? Math.round((counts.anxious / total) * 100) : 0;
+    const rated = dreams.filter((d) => Number(d.rating) > 0);
+    const avgRating =
+      rated.length > 0
+        ? (rated.reduce((sum, d) => sum + Number(d.rating || 0), 0) / rated.length).toFixed(1)
+        : '—';
 
-    return { counts, happyPct, neutralPct, sadPct, anxiousPct };
-  }, [dreams, total]);
+    return { lucidPct, semiPct, biasaPct, avgRating };
+  }, [dreams, total, lucidOnlyCount, semiCount]);
 
   // Compute 7-Day Trend (from past 6 days + today)
   const weeklyTrend = useMemo(() => {
@@ -76,8 +78,13 @@ export const DreamKpiDashboard: React.FC<DreamKpiDashboardProps> = ({
         weekday: 'narrow',
       });
 
-      const dayDreams = dreams.filter((item) => item.date === dateStr);
-      const hasLucid = dayDreams.some((item) => item.lucidityScore >= 3);
+      const dayDreams = dreams.filter((item) => {
+        const effectiveDate = item.dreamDate || item.createdAt.slice(0, 10);
+        return effectiveDate === dateStr;
+      });
+      const hasLucid = dayDreams.some(
+        (item) => item.lucidityLevel === 'lucid' || item.lucidityLevel === 'semi'
+      );
 
       days.push({
         dateStr,
@@ -89,7 +96,7 @@ export const DreamKpiDashboard: React.FC<DreamKpiDashboardProps> = ({
 
     const maxCount = Math.max(...days.map((d) => d.count), 1);
     return { days, maxCount };
-  }, [dreams, language]);
+  }, [dreams]);
 
   return (
     <div className="space-y-4">
@@ -119,7 +126,7 @@ export const DreamKpiDashboard: React.FC<DreamKpiDashboardProps> = ({
             <span className="text-2xl sm:text-3xl font-bold text-[#6366F1] tabular-nums">
               {lucidityRate}%
             </span>
-            <span className="text-xs text-[#8F8275] tabular-nums">({lucidDreamsCount} lucid)</span>
+            <span className="text-xs text-[#8F8275] tabular-nums">({lucidAwareCount} sadar)</span>
           </div>
         </div>
 
@@ -152,93 +159,77 @@ export const DreamKpiDashboard: React.FC<DreamKpiDashboardProps> = ({
         </div>
       </div>
 
-      {/* Dual Analytics Row: Emotion Proportions & Weekly Trend */}
+      {/* Dual Analytics Row: Lucidity Proportions & Weekly Trend */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Emotion Ratio Bar */}
+        {/* Lucidity Ratio Bar */}
         <div className="lg:col-span-7 p-4 sm:p-5 rounded-[2px] border border-[#E5DDD2] dark:border-[#2D2722] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs sm:text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] flex items-center gap-1.5">
-                <HeartHandshake className="w-4 h-4 text-[#D97706]" />
-                <span>{t.kpiEmotionRatio}</span>
+                <Sparkles className="w-4 h-4 text-[#6366F1]" />
+                <span>{t.kpiLucidityDistribution}</span>
               </span>
-              <span className="text-xs font-mono text-[#8F8275]">
-                {total} Sampel Mimpi
+              <span className="text-xs font-mono text-[#8F8275] flex items-center gap-1.5">
+                <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+                <span>Rata-rata Rating: {lucidityStats.avgRating}</span>
               </span>
             </div>
 
             {/* Proportional Segment Bar */}
             <div className="h-4 w-full rounded-none bg-[#EAE2D8] dark:bg-[#28221D] overflow-hidden flex shadow-inner">
-              {emotionStats.happyPct > 0 && (
+              {lucidityStats.lucidPct > 0 && (
                 <div
-                  style={{ width: `${emotionStats.happyPct}%` }}
-                  className="bg-amber-500 h-full transition-all"
-                  title={`Gembira: ${emotionStats.happyPct}%`}
+                  style={{ width: `${lucidityStats.lucidPct}%` }}
+                  className="bg-[#6366F1] h-full transition-all"
+                  title={`${t.lucidityLucid}: ${lucidityStats.lucidPct}%`}
                 />
               )}
-              {emotionStats.neutralPct > 0 && (
+              {lucidityStats.semiPct > 0 && (
                 <div
-                  style={{ width: `${emotionStats.neutralPct}%` }}
-                  className="bg-blue-500 h-full transition-all"
-                  title={`Datar: ${emotionStats.neutralPct}%`}
+                  style={{ width: `${lucidityStats.semiPct}%` }}
+                  className="bg-sky-500 h-full transition-all"
+                  title={`${t.luciditySemi}: ${lucidityStats.semiPct}%`}
                 />
               )}
-              {emotionStats.sadPct > 0 && (
+              {lucidityStats.biasaPct > 0 && (
                 <div
-                  style={{ width: `${emotionStats.sadPct}%` }}
-                  className="bg-indigo-500 h-full transition-all"
-                  title={`Sedih: ${emotionStats.sadPct}%`}
-                />
-              )}
-              {emotionStats.anxiousPct > 0 && (
-                <div
-                  style={{ width: `${emotionStats.anxiousPct}%` }}
-                  className="bg-rose-500 h-full transition-all"
-                  title={`Gelisah: ${emotionStats.anxiousPct}%`}
+                  style={{ width: `${lucidityStats.biasaPct}%` }}
+                  className="bg-[#A09384] h-full transition-all"
+                  title={`${t.lucidityBiasa}: ${lucidityStats.biasaPct}%`}
                 />
               )}
             </div>
           </div>
 
-          {/* Emotion Legend Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-4 mt-2 border-t border-[#EAE2D8] dark:border-[#2E2823] text-xs">
+          {/* Lucidity Legend Strip */}
+          <div className="grid grid-cols-3 gap-2 pt-4 mt-2 border-t border-[#EAE2D8] dark:border-[#2E2823] text-xs">
             <div className="flex items-center gap-2">
-              <div className="w-2.5 h-2.5 rounded-none bg-amber-500 shrink-0" />
+              <div className="w-2.5 h-2.5 rounded-none bg-[#6366F1] shrink-0" />
               <div>
                 <div className="font-semibold text-[#2B241E] dark:text-[#EFE9E2] tabular-nums">
-                  {emotionStats.happyPct}%
+                  {lucidityStats.lucidPct}% ({lucidOnlyCount})
                 </div>
-                <div className="text-xs text-[#8F8275] truncate">{t.emotionHappy}</div>
+                <div className="text-xs text-[#8F8275] truncate">{t.lucidityLucid}</div>
               </div>
             </div>
 
             <div className="flex items-center gap-2">
-              <div className="w-2.5 h-2.5 rounded-none bg-blue-500 shrink-0" />
+              <div className="w-2.5 h-2.5 rounded-none bg-sky-500 shrink-0" />
               <div>
                 <div className="font-semibold text-[#2B241E] dark:text-[#EFE9E2] tabular-nums">
-                  {emotionStats.neutralPct}%
+                  {lucidityStats.semiPct}% ({semiCount})
                 </div>
-                <div className="text-xs text-[#8F8275] truncate">{t.emotionNeutral}</div>
+                <div className="text-xs text-[#8F8275] truncate">{t.luciditySemi}</div>
               </div>
             </div>
 
             <div className="flex items-center gap-2">
-              <div className="w-2.5 h-2.5 rounded-none bg-indigo-500 shrink-0" />
+              <div className="w-2.5 h-2.5 rounded-none bg-[#A09384] shrink-0" />
               <div>
                 <div className="font-semibold text-[#2B241E] dark:text-[#EFE9E2] tabular-nums">
-                  {emotionStats.sadPct}%
+                  {lucidityStats.biasaPct}% ({biasaCount})
                 </div>
-                <div className="text-xs text-[#8F8275] truncate">{t.emotionSad}</div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <div className="w-2.5 h-2.5 rounded-none bg-rose-500 shrink-0" />
-              <div>
-                <div className="font-semibold text-[#2B241E] dark:text-[#EFE9E2] tabular-nums">
-                  {emotionStats.anxiousPct}%
-                </div>
-                <div className="text-xs text-[#8F8275] truncate">{t.emotionAnxious}</div>
+                <div className="text-xs text-[#8F8275] truncate">{t.lucidityBiasa}</div>
               </div>
             </div>
           </div>
@@ -285,11 +276,11 @@ export const DreamKpiDashboard: React.FC<DreamKpiDashboardProps> = ({
           <div className="text-xs text-[#8F8275] pt-2 border-t border-[#EAE2D8] dark:border-[#2E2823] mt-2 flex items-center justify-between">
             <span className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-none bg-[#6366F1]" />
-              <span>Mimpi Lucid</span>
+              <span>Lucid / Semi</span>
             </span>
             <span className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-none bg-[#818CF8]" />
-              <span>Mimpi Standar</span>
+              <span>Mimpi Biasa</span>
             </span>
           </div>
         </div>

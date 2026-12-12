@@ -4,15 +4,16 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { MoonStar, Star, Sparkles, Smile, Meh, Frown, AlertCircle, RefreshCw, Eye } from 'lucide-react';
-import { DreamLog, DreamEmotion } from '../../types';
+import { MoonStar, Star, Sparkles, AlertCircle, RefreshCw, Eye } from 'lucide-react';
+import { DreamLog, DreamLucidityLevel } from '../../types';
 import { translations, Language } from '../../lib/translations';
+import { CloudSyncResult } from '../../hooks/useStorage';
 import { AdaptiveModalShell } from '../Common/AdaptiveModalShell';
 
 interface DreamModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (dream: Omit<DreamLog, 'id' | 'createdAt' | 'updatedAt'>) => void;
+  onSave: (dream: Omit<DreamLog, 'id' | 'createdAt' | 'updatedAt'>) => Promise<CloudSyncResult<DreamLog> | void> | void;
   initialDream?: DreamLog | null;
   language: Language;
 }
@@ -27,81 +28,100 @@ export const DreamModal: React.FC<DreamModalProps> = ({
   const t = translations[language].dreams;
 
   const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [wakeTime, setWakeTime] = useState('06:30');
-  const [tagsInput, setTagsInput] = useState('');
-  const [emotion, setEmotion] = useState<DreamEmotion>('happy');
-  const [clarityScore, setClarityScore] = useState<number>(4);
-  const [lucidityScore, setLucidityScore] = useState<number>(3);
+  const [story, setStory] = useState('');
+  const [dreamDate, setDreamDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [rating, setRating] = useState<number | string>(0);
+  const [clarityLevel, setClarityLevel] = useState<number>(4);
+  const [lucidityLevel, setLucidityLevel] = useState<DreamLucidityLevel>('biasa');
   const [isRecurring, setIsRecurring] = useState(false);
   const [isNightmare, setIsNightmare] = useState(false);
-  const [interpretationNotes, setInterpretationNotes] = useState('');
+  const [tagsInput, setTagsInput] = useState('');
+  const [privateNotes, setPrivateNotes] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
+    setIsSaving(false);
+    setSaveError(null);
     if (initialDream) {
       setTitle(initialDream.title || '');
-      setDescription(initialDream.description || '');
-      setDate(initialDream.date || new Date().toISOString().slice(0, 10));
-      setWakeTime(initialDream.wakeTime || '06:30');
-      setTagsInput((initialDream.tags || []).join(', '));
-      setEmotion(initialDream.emotion || 'neutral');
-      setClarityScore(initialDream.clarityScore || 3);
-      setLucidityScore(initialDream.lucidityScore || 1);
+      setStory(initialDream.story || '');
+      setDreamDate(initialDream.dreamDate || '');
+      setRating(typeof initialDream.rating === 'number' ? initialDream.rating : 0);
+      setClarityLevel(initialDream.clarityLevel || 3);
+      setLucidityLevel(initialDream.lucidityLevel || 'biasa');
       setIsRecurring(Boolean(initialDream.isRecurring));
       setIsNightmare(Boolean(initialDream.isNightmare));
-      setInterpretationNotes(initialDream.interpretationNotes || '');
+      setTagsInput((initialDream.tags || []).join(', '));
+      setPrivateNotes(initialDream.privateNotes || '');
     } else {
       setTitle('');
-      setDescription('');
-      setDate(new Date().toISOString().slice(0, 10));
-      setWakeTime('06:30');
-      setTagsInput('');
-      setEmotion('happy');
-      setClarityScore(4);
-      setLucidityScore(2);
+      setStory('');
+      setDreamDate(new Date().toISOString().slice(0, 10));
+      setRating(0);
+      setClarityLevel(4);
+      setLucidityLevel('biasa');
       setIsRecurring(false);
       setIsNightmare(false);
-      setInterpretationNotes('');
+      setTagsInput('');
+      setPrivateNotes('');
     }
   }, [initialDream, isOpen]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() && !description.trim()) return;
+    if ((!title.trim() && !story.trim()) || isSaving) return;
 
     const parsedTags = tagsInput
       .split(',')
       .map((item) => item.trim())
       .filter(Boolean);
 
-    onSave({
-      title: title.trim() || 'Mimpi Pagi Ini',
-      description: description.trim(),
-      date,
-      wakeTime,
-      tags: parsedTags,
-      emotion,
-      clarityScore,
-      lucidityScore,
-      isRecurring,
-      isNightmare,
-      interpretationNotes: interpretationNotes.trim() || undefined,
-    });
-    onClose();
+    const parsedRating =
+      rating === '' ? 0 : Math.min(10, Math.max(0, Number(rating)));
+
+    setSaveError(null);
+    setIsSaving(true);
+    try {
+      const result = await onSave({
+        title: title.trim() || 'Mimpi Tanpa Judul',
+        story: story.trim(),
+        dreamDate: dreamDate.trim() || undefined,
+        rating: Number.isFinite(parsedRating) ? parsedRating : 0,
+        clarityLevel: Math.min(5, Math.max(1, clarityLevel)),
+        lucidityLevel,
+        isRecurring,
+        isNightmare,
+        tags: parsedTags,
+        privateNotes: privateNotes.trim() || undefined,
+      });
+
+      if (result && typeof result === 'object' && 'success' in result && result.success === false) {
+        setSaveError(result.error || 'Gagal menyimpan catatan mimpi ke cloud.');
+        return;
+      }
+      onClose();
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const emotions: { id: DreamEmotion; label: string; icon: React.ComponentType<{ className?: string }>; color: string }[] = [
-    { id: 'happy', label: t.emotionHappy, icon: Smile, color: 'text-amber-600 border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30' },
-    { id: 'neutral', label: t.emotionNeutral, icon: Meh, color: 'text-blue-600 border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/30' },
-    { id: 'sad', label: t.emotionSad, icon: Frown, color: 'text-indigo-600 border-indigo-300 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/30' },
-    { id: 'anxious', label: t.emotionAnxious, icon: AlertCircle, color: 'text-rose-600 border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30' },
+  const lucidityOptions: {
+    id: DreamLucidityLevel;
+    label: string;
+    desc: string;
+  }[] = [
+    { id: 'biasa', label: t.lucidityBiasa, desc: 'Alur alami' },
+    { id: 'semi', label: t.luciditySemi, desc: 'Sadar sebagian' },
+    { id: 'lucid', label: t.lucidityLucid, desc: 'Sadar penuh' },
   ];
 
   return (
     <AdaptiveModalShell
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={() => {
+        if (!isSaving) onClose();
+      }}
       onSubmit={handleSubmit}
       maxWidthClass="md:max-w-2xl"
       title={initialDream ? t.modalTitleEdit : t.modalTitleAdd}
@@ -114,105 +134,108 @@ export const DreamModal: React.FC<DreamModalProps> = ({
         <div className="flex items-center justify-end gap-2.5">
           <button
             type="button"
+            disabled={isSaving}
             onClick={onClose}
-            className="min-h-[44px] px-4 py-2 rounded-[2px] text-xs sm:text-sm font-medium text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-[2px] text-xs sm:text-sm font-medium text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] disabled:opacity-50 transition-colors cursor-pointer"
           >
             {t.modalCancel}
           </button>
           <button
             type="submit"
-            className="min-h-[44px] px-5 py-2 rounded-[2px] text-xs sm:text-sm font-semibold bg-[#6366F1] hover:bg-[#4F46E5] text-white shadow-xs active:scale-95 transition-all cursor-pointer"
+            disabled={isSaving}
+            className="min-h-[44px] px-5 py-2 rounded-[2px] text-xs sm:text-sm font-semibold bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-60 text-white shadow-xs active:scale-95 transition-all cursor-pointer"
           >
-            {t.modalSave}
+            {isSaving ? 'Menyimpan...' : t.modalSave}
           </button>
         </div>
       }
     >
       <div className="space-y-4 text-xs sm:text-sm">
+        {saveError && (
+          <div className="p-3 rounded-[2px] border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 flex items-start gap-2.5 text-xs sm:text-sm">
+            <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <div className="font-semibold">Gagal menyimpan ke cloud</div>
+              <div className="mt-0.5 break-words opacity-90">{saveError}</div>
+            </div>
+          </div>
+        )}
+
         {/* Dream Title */}
         <div>
           <label className="block text-xs font-semibold uppercase tracking-wider text-[#7B6F63] dark:text-[#9F9184] mb-1.5">
-            {t.modalDreamTitle}
+            {t.modalDreamTitle} <span className="text-[#6366F1]">*</span>
           </label>
           <input
             type="text"
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30 font-medium"
+            placeholder={t.modalDreamTitlePlaceholder}
+            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30 font-medium"
           />
         </div>
 
-        {/* Date & Wake Time */}
+        {/* Dream Date (nullable) & Rating (0-10) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#7B6F63] dark:text-[#9F9184] mb-1.5">
-              {t.modalDate}
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#7B6F63] dark:text-[#9F9184]">
+                {t.modalDate}
+              </label>
+              {dreamDate && (
+                <button
+                  type="button"
+                  onClick={() => setDreamDate('')}
+                  className="text-xs font-medium text-[#8F8275] hover:text-[#6366F1] cursor-pointer"
+                >
+                  Kosongkan
+                </button>
+              )}
+            </div>
             <input
               type="date"
-              required
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
+              value={dreamDate}
+              onChange={(e) => setDreamDate(e.target.value)}
               className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30"
             />
           </div>
+
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-[#7B6F63] dark:text-[#9F9184] mb-1.5">
-              {t.modalWakeTime}
+              {t.modalRating}
             </label>
-            <input
-              type="time"
-              value={wakeTime}
-              onChange={(e) => setWakeTime(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30"
-            />
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min="0"
+                max="10"
+                step="0.5"
+                value={rating}
+                onChange={(e) => setRating(e.target.value)}
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] font-mono focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30"
+              />
+              <Star className="w-5 h-5 text-amber-500 fill-amber-500 shrink-0" />
+            </div>
           </div>
         </div>
 
-        {/* Emotion Rating Buttons */}
-        <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-[#7B6F63] dark:text-[#9F9184] mb-2">
-            {t.modalEmotion}
-          </label>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {emotions.map((item) => {
-              const Icon = item.icon;
-              const isSelected = emotion === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setEmotion(item.id)}
-                  className={`min-h-[44px] flex items-center gap-2 p-2.5 rounded-[2px] border transition-all text-xs font-semibold cursor-pointer text-left ${
-                    isSelected
-                      ? `${item.color} shadow-xs ring-1 ring-current`
-                      : 'border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#6F645A] dark:text-[#A89C90] hover:bg-[#F4ECE3] dark:hover:bg-[#201B17]'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Dream Story / Description */}
+        {/* Dream Story */}
         <div>
           <label className="block text-xs font-semibold uppercase tracking-wider text-[#7B6F63] dark:text-[#9F9184] mb-1.5">
-            {t.modalStory}
+            {t.modalStory} <span className="text-[#6366F1]">*</span>
           </label>
           <textarea
             rows={4}
             required
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30 leading-relaxed font-sans"
+            value={story}
+            onChange={(e) => setStory(e.target.value)}
+            placeholder={t.modalStoryPlaceholder}
+            className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30 leading-relaxed font-sans"
           />
         </div>
 
-        {/* Clarity & Lucidity Sliders */}
+        {/* Clarity (1-5) & Lucidity Level ('biasa' | 'semi' | 'lucid') */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#332C26] bg-[#FAF7F2]/60 dark:bg-[#14110F]/60">
           {/* Visual Clarity */}
           <div>
@@ -221,19 +244,22 @@ export const DreamModal: React.FC<DreamModalProps> = ({
                 <Eye className="w-3.5 h-3.5 text-[#6366F1]" />
                 <span>{t.modalClarity}</span>
               </span>
-              <span className="text-xs font-mono font-bold text-[#6366F1] tabular-nums">{clarityScore} / 5</span>
+              <span className="text-xs font-mono font-bold text-[#6366F1] tabular-nums">
+                {clarityLevel} / 5
+              </span>
             </div>
             <div className="flex items-center gap-1.5 pt-1">
               {[1, 2, 3, 4, 5].map((star) => (
                 <button
                   key={star}
                   type="button"
-                  onClick={() => setClarityScore(star)}
+                  onClick={() => setClarityLevel(star)}
                   className="p-1 text-amber-500 hover:scale-110 transition-transform cursor-pointer"
+                  aria-label={`${star} bintang kejelasan`}
                 >
                   <Star
                     className={`w-5 h-5 ${
-                      star <= clarityScore
+                      star <= clarityLevel
                         ? 'fill-amber-400 text-amber-500'
                         : 'text-[#D0C4B4] dark:text-[#453D35]'
                     }`}
@@ -243,30 +269,33 @@ export const DreamModal: React.FC<DreamModalProps> = ({
             </div>
           </div>
 
-          {/* Lucidity Score */}
+          {/* Lucidity Level */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
+            <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-semibold text-[#2B241E] dark:text-[#EFE9E2] flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-[#6366F1]" />
                 <span>{t.modalLucidity}</span>
               </span>
-              <span className="text-xs font-mono font-bold text-[#6366F1] tabular-nums">
-                Level {lucidityScore} ({lucidityScore * 20}%)
-              </span>
             </div>
-            <input
-              type="range"
-              min={1}
-              max={5}
-              step={1}
-              value={lucidityScore}
-              onChange={(e) => setLucidityScore(Number(e.target.value))}
-              className="w-full accent-[#6366F1] cursor-pointer mt-2"
-            />
-            <div className="flex justify-between text-xs text-[#8F8275] font-mono mt-1">
-              <span>1 (Biasa)</span>
-              <span>3 (Semi)</span>
-              <span>5 (Lucid)</span>
+            <div className="grid grid-cols-3 gap-1.5">
+              {lucidityOptions.map((opt) => {
+                const isSelected = lucidityLevel === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setLucidityLevel(opt.id)}
+                    className={`min-h-[44px] px-2 py-1.5 rounded-[2px] border text-center transition-all cursor-pointer ${
+                      isSelected
+                        ? 'border-[#6366F1] bg-[#6366F1]/15 text-[#6366F1] font-semibold ring-1 ring-[#6366F1]/40'
+                        : 'border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#6F645A] dark:text-[#A89C90] hover:bg-[#F4ECE3] dark:hover:bg-[#201B17]'
+                    }`}
+                  >
+                    <div className="text-xs font-semibold leading-tight">{opt.label}</div>
+                    <div className="text-[10px] opacity-75 leading-tight mt-0.5">{opt.desc}</div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -314,16 +343,17 @@ export const DreamModal: React.FC<DreamModalProps> = ({
           />
         </div>
 
-        {/* Personal Interpretation Notes */}
+        {/* Private Notes */}
         <div>
           <label className="block text-xs font-semibold uppercase tracking-wider text-[#7B6F63] dark:text-[#9F9184] mb-1.5">
-            {t.modalInterpretation}
+            {t.modalPrivateNotes}
           </label>
           <textarea
             rows={2}
-            value={interpretationNotes}
-            onChange={(e) => setInterpretationNotes(e.target.value)}
-            className="w-full px-3.5 py-2 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30 font-sans"
+            value={privateNotes}
+            onChange={(e) => setPrivateNotes(e.target.value)}
+            placeholder={t.modalPrivateNotesPlaceholder}
+            className="w-full px-3.5 py-2 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30 font-sans"
           />
         </div>
       </div>

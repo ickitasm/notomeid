@@ -12,13 +12,14 @@ import { ConfirmDeleteModal } from '../Common/ConfirmDeleteModal';
 import { FloatingActionCluster } from '../Common/FloatingActionCluster';
 import { KpiSummaryDialog } from '../Common/KpiSummaryDialog';
 import { translations, Language } from '../../lib/translations';
+import { CloudSyncResult } from '../../hooks/useStorage';
 
 interface NotesViewProps {
   notes: NoteItem[];
-  onAddNote: (note: Omit<NoteItem, 'id' | 'createdAt' | 'updatedAt'>) => void;
-  onUpdateNote: (id: string, updates: Partial<NoteItem>) => void;
-  onDeleteNote: (id: string) => void;
-  onTogglePin: (id: string) => void;
+  onAddNote: (note: Omit<NoteItem, 'id' | 'createdAt' | 'updatedAt'>) => Promise<CloudSyncResult<NoteItem> | void> | void;
+  onUpdateNote: (id: string, updates: Partial<NoteItem>) => Promise<CloudSyncResult<NoteItem> | void> | void;
+  onDeleteNote: (id: string) => Promise<CloudSyncResult | void> | void;
+  onTogglePin: (id: string) => Promise<CloudSyncResult<NoteItem> | void> | void;
   language: Language;
 }
 
@@ -67,14 +68,13 @@ export const NotesView: React.FC<NotesViewProps> = ({
       const q = searchQuery.toLowerCase().trim();
       const inTitle = n.title.toLowerCase().includes(q);
       const inContent = n.content.toLowerCase().includes(q);
-      const inTags = n.tags?.some((tag) => tag.toLowerCase().includes(q));
       const inFootnotes = n.footnotes?.some(
         (fn) =>
           fn.label.toLowerCase().includes(q) ||
           fn.content.toLowerCase().includes(q)
       );
 
-      return inTitle || inContent || inTags || inFootnotes;
+      return inTitle || inContent || inFootnotes;
     });
   }, [notes, selectedCategory, searchQuery]);
 
@@ -106,13 +106,14 @@ export const NotesView: React.FC<NotesViewProps> = ({
     setIsModalOpen(true);
   };
 
-  const handleSaveModal = (data: Omit<NoteItem, 'id' | 'createdAt' | 'updatedAt'>) => {
-    if (editingNote) {
-      onUpdateNote(editingNote.id, data);
-    } else {
-      onAddNote(data);
+  const handleSaveModal = async (data: Omit<NoteItem, 'id' | 'createdAt' | 'updatedAt'>) => {
+    const res = editingNote
+      ? await onUpdateNote(editingNote.id, data)
+      : await onAddNote(data);
+    if (!res || res.success !== false) {
+      setEditingNote(null);
     }
-    setEditingNote(null);
+    return res;
   };
 
   const categories: { id: string; label: string }[] = [
@@ -268,7 +269,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
         onClose={() => setNoteToDelete(null)}
         onConfirm={() => {
           if (noteToDelete) {
-            onDeleteNote(noteToDelete.id);
+            void onDeleteNote(noteToDelete.id);
             setNoteToDelete(null);
           }
         }}

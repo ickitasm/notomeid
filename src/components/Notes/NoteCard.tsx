@@ -8,13 +8,14 @@ import { Pin, ChevronDown, ChevronUp, Copy, Check, Edit3, Trash2 } from 'lucide-
 import { NoteItem, NoteCategory } from '../../types';
 import { translations, Language } from '../../lib/translations';
 import { NoteContentRenderer } from './NoteContentRenderer';
+import { CloudSyncResult } from '../../hooks/useStorage';
 
 interface NoteCardProps {
   note: NoteItem;
   onOpen?: (note: NoteItem) => void;
   onEdit: (note: NoteItem) => void;
   onDelete: (note: NoteItem) => void;
-  onTogglePin: (id: string) => void;
+  onTogglePin: (id: string) => Promise<CloudSyncResult<NoteItem> | void> | void;
   language: Language;
 }
 
@@ -184,21 +185,6 @@ export const NoteCard: React.FC<NoteCardProps> = ({
           language={language}
           className="text-sm text-[#594E44] dark:text-[#C5B8AA]"
         />
-
-        {/* Tags Metadata Strip (Clean Unboxed) */}
-        {note.tags && note.tags.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 mt-3.5 pt-3.5 border-t border-[#EAE2D8]/80 dark:border-[#28221D]">
-            {note.tags.map((tag, idx) => (
-              <span
-                key={tag}
-                className="text-xs text-[#7B6F63] dark:text-[#9F9184] font-medium"
-              >
-                #{tag}
-                {idx < note.tags.length - 1 && <span className="text-[#A09384] ml-2">·</span>}
-              </span>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* Footnotes Expandable Section */}

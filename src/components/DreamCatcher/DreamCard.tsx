@@ -4,8 +4,8 @@
  */
 
 import React, { useState } from 'react';
-import { Star, RefreshCw, AlertCircle, Edit3, Trash2, Smile, Meh, Frown, Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
-import { DreamLog, DreamEmotion } from '../../types';
+import { Star, RefreshCw, AlertCircle, Edit3, Trash2, Sparkles, MoonStar, ChevronDown, ChevronUp } from 'lucide-react';
+import { DreamLog, DreamLucidityLevel } from '../../types';
 import { translations, Language } from '../../lib/translations';
 
 interface DreamCardProps {
@@ -15,14 +15,25 @@ interface DreamCardProps {
   language: Language;
 }
 
-const EMOTION_CONFIG: Record<
-  DreamEmotion,
+const LUCIDITY_CONFIG: Record<
+  DreamLucidityLevel,
   { label: string; icon: React.ComponentType<{ className?: string }>; color: string }
 > = {
-  happy: { label: 'Gembira & Tenang', icon: Smile, color: 'text-amber-600 bg-amber-500/10 border-amber-300 dark:border-amber-900/50' },
-  neutral: { label: 'Datar & Netral', icon: Meh, color: 'text-blue-600 bg-blue-500/10 border-blue-300 dark:border-blue-900/50' },
-  sad: { label: 'Sedih & Melankolis', icon: Frown, color: 'text-indigo-600 bg-indigo-500/10 border-indigo-300 dark:border-indigo-900/50' },
-  anxious: { label: 'Gelisah & Cemas', icon: AlertCircle, color: 'text-rose-600 bg-rose-500/10 border-rose-300 dark:border-rose-900/50' },
+  biasa: {
+    label: 'Biasa',
+    icon: MoonStar,
+    color: 'text-[#6F645A] dark:text-[#A89C90] bg-[#EFE8DD]/70 dark:bg-[#28221D] border-[#DED4C7] dark:border-[#3A332C]',
+  },
+  semi: {
+    label: 'Semi-Lucid',
+    icon: Sparkles,
+    color: 'text-sky-600 dark:text-sky-300 bg-sky-500/10 border-sky-300 dark:border-sky-900/50',
+  },
+  lucid: {
+    label: 'Lucid',
+    icon: Sparkles,
+    color: 'text-[#6366F1] dark:text-indigo-300 bg-[#6366F1]/10 border-[#6366F1]/40 dark:border-[#6366F1]/40',
+  },
 };
 
 export const DreamCard: React.FC<DreamCardProps> = ({
@@ -32,24 +43,26 @@ export const DreamCard: React.FC<DreamCardProps> = ({
   language,
 }) => {
   const t = translations[language].dreams;
-  const [showInterpretation, setShowInterpretation] = useState(false);
+  const [showPrivateNotes, setShowPrivateNotes] = useState(false);
 
-  const emotionInfo = EMOTION_CONFIG[dream.emotion] || EMOTION_CONFIG.neutral;
-  const EmotionIcon = emotionInfo.icon;
+  const lucidityInfo = LUCIDITY_CONFIG[dream.lucidityLevel] || LUCIDITY_CONFIG.biasa;
+  const LucidityIcon = lucidityInfo.icon;
 
-  const formattedDate = new Date(dream.date).toLocaleDateString('id-ID', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  const formattedDate = dream.dreamDate
+    ? new Date(`${dream.dreamDate}T00:00:00`).toLocaleDateString('id-ID', {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      })
+    : 'Tanggal belum dicatat';
 
   return (
     <div
       className={`group relative flex flex-col justify-between p-6 sm:p-7 rounded-[2px] border transition-all duration-200 bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs ${
         dream.isNightmare
           ? 'border-rose-300/70 dark:border-rose-900/50'
-          : dream.lucidityScore >= 3
+          : dream.lucidityLevel === 'lucid'
           ? 'border-[#6366F1]/40 dark:border-[#6366F1]/30'
           : 'border-[#E5DDD2] dark:border-[#2D2722] hover:border-[#D0C4B4] dark:hover:border-[#3E3630]'
       }`}
@@ -58,12 +71,12 @@ export const DreamCard: React.FC<DreamCardProps> = ({
         {/* Top Header Strip */}
         <div className="flex items-center justify-between gap-2.5 mb-3">
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            {/* Emotion Badge */}
+            {/* Lucidity Badge */}
             <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-[2px] border text-xs font-semibold ${emotionInfo.color}`}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-[2px] border text-xs font-semibold ${lucidityInfo.color}`}
             >
-              <EmotionIcon className="w-3.5 h-3.5" />
-              <span>{emotionInfo.label}</span>
+              <LucidityIcon className="w-3.5 h-3.5" />
+              <span>{lucidityInfo.label}</span>
             </span>
 
             {/* Recurring Tag */}
@@ -84,7 +97,7 @@ export const DreamCard: React.FC<DreamCardProps> = ({
           </div>
 
           {/* Action buttons */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => onEdit(dream)}
@@ -104,14 +117,14 @@ export const DreamCard: React.FC<DreamCardProps> = ({
           </div>
         </div>
 
-        {/* Date and Wake Time */}
-        <div className="text-xs font-mono text-[#8F8275] mb-2.5 flex items-center gap-2">
+        {/* Date and Rating */}
+        <div className="text-xs font-mono text-[#8F8275] mb-2.5 flex items-center justify-between gap-2">
           <span className="tabular-nums">{formattedDate}</span>
-          {dream.wakeTime && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums">Bangun: {dream.wakeTime}</span>
-            </>
+          {dream.rating > 0 && (
+            <span className="inline-flex items-center gap-1 font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
+              <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+              <span>{dream.rating}/10</span>
+            </span>
           )}
         </div>
 
@@ -122,7 +135,7 @@ export const DreamCard: React.FC<DreamCardProps> = ({
 
         {/* Dream Narrative */}
         <p className="text-xs sm:text-sm text-[#594E44] dark:text-[#C5B8AA] leading-relaxed whitespace-pre-line font-sans line-clamp-5">
-          {dream.description}
+          {dream.story}
         </p>
 
         {/* Tags metadata strip */}
@@ -130,7 +143,7 @@ export const DreamCard: React.FC<DreamCardProps> = ({
           <div className="flex flex-wrap items-center gap-2 mt-3.5 pt-3.5 border-t border-[#EAE2D8]/80 dark:border-[#28221D]">
             {dream.tags.map((tag, idx) => (
               <span
-                key={tag}
+                key={`${tag}-${idx}`}
                 className="text-xs text-[#7B6F63] dark:text-[#9F9184] font-medium"
               >
                 #{tag}
@@ -144,22 +157,22 @@ export const DreamCard: React.FC<DreamCardProps> = ({
       {/* Footer Metrics: Lucidity & Clarity */}
       <div className="mt-4 pt-3 border-t border-[#EAE2D8] dark:border-[#2E2823] space-y-2">
         <div className="flex items-center justify-between text-xs">
-          {/* Lucidity Score */}
+          {/* Lucidity Level */}
           <div className="flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-[#6366F1]" />
-            <span className="text-[#7B6F63] dark:text-[#9F9184] font-medium">Lucid:</span>
-            <span className="font-mono font-bold text-[#6366F1] tabular-nums">
-              {dream.lucidityScore * 20}%
+            <span className="text-[#7B6F63] dark:text-[#9F9184] font-medium">Kesadaran:</span>
+            <span className="font-mono font-bold text-[#6366F1]">
+              {lucidityInfo.label}
             </span>
           </div>
 
           {/* Clarity Stars */}
-          <div className="flex items-center gap-1" title={`${dream.clarityScore}/5 Kejernihan Visual`}>
+          <div className="flex items-center gap-1" title={`${dream.clarityLevel}/5 Kejernihan Visual`}>
             {[1, 2, 3, 4, 5].map((star) => (
               <Star
                 key={star}
                 className={`w-3.5 h-3.5 ${
-                  star <= dream.clarityScore
+                  star <= dream.clarityLevel
                     ? 'fill-amber-400 text-amber-500'
                     : 'text-[#D0C4B4] dark:text-[#453D35]'
                 }`}
@@ -168,20 +181,20 @@ export const DreamCard: React.FC<DreamCardProps> = ({
           </div>
         </div>
 
-        {/* Personal Interpretation Toggle */}
-        {dream.interpretationNotes && (
+        {/* Private Notes Toggle */}
+        {dream.privateNotes && (
           <div className="pt-1">
             <button
               type="button"
-              onClick={() => setShowInterpretation((v) => !v)}
+              onClick={() => setShowPrivateNotes((v) => !v)}
               className="w-full flex items-center justify-between text-xs font-semibold text-[#6366F1] hover:text-[#4F46E5] transition-colors cursor-pointer"
             >
-              <span>Catatan Interpretasi Pribadi</span>
-              {showInterpretation ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+              <span>Catatan Pribadi</span>
+              {showPrivateNotes ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
-            {showInterpretation && (
+            {showPrivateNotes && (
               <p className="mt-1.5 text-xs sm:text-sm text-[#594E44] dark:text-[#C5B8AA] bg-[#FAF7F2] dark:bg-[#14110F] p-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#332C26] leading-relaxed italic">
-                "{dream.interpretationNotes}"
+                "{dream.privateNotes}"
               </p>
             )}
           </div>

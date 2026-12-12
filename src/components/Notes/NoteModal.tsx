@@ -9,7 +9,6 @@ import {
   Pin,
   Plus,
   Trash2,
-  Tag,
   BookOpen,
   Layers,
   Bold,
@@ -29,28 +28,22 @@ import {
   Copy,
   Check,
   AlertTriangle,
+  AlertCircle,
 } from 'lucide-react';
 import { NoteItem, NoteCategory, FootnoteItem } from '../../types';
 import { translations, Language } from '../../lib/translations';
 import { NoteContentRenderer } from './NoteContentRenderer';
+import { CloudSyncResult } from '../../hooks/useStorage';
 
 interface NoteModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (note: Omit<NoteItem, 'id' | 'createdAt' | 'updatedAt'>) => void;
-  onTogglePin?: (id: string) => void;
+  onSave: (note: Omit<NoteItem, 'id' | 'createdAt' | 'updatedAt'>) => Promise<CloudSyncResult<NoteItem> | void> | void;
+  onTogglePin?: (id: string) => Promise<CloudSyncResult<NoteItem> | void> | void;
   initialNote?: NoteItem | null;
   initialMode?: 'read' | 'edit';
   language: Language;
 }
-
-const CATEGORY_COLORS: Record<NoteCategory, string> = {
-  idea: '#2563EB',
-  project: '#C85A32',
-  personal: '#5B7A58',
-  research: '#D97706',
-  archive: '#78716C',
-};
 
 const CATEGORY_NAMES: Record<NoteCategory, string> = {
   idea: 'Ide',
@@ -82,13 +75,6 @@ type FormatAction =
   | 'title'
   | 'clear';
 
-function normalizeTagsList(tags: string[]): string {
-  return tags
-    .map((item) => item.trim())
-    .filter(Boolean)
-    .join(',');
-}
-
 function normalizeFootnotesList(items: FootnoteItem[]): string {
   return items
     .map((fn, idx) => `${idx + 1}|${fn.label.trim()}|${fn.content.trim()}`)
@@ -113,14 +99,14 @@ export const NoteModal: React.FC<NoteModalProps> = ({
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [category, setCategory] = useState<NoteCategory>('idea');
-  const [tagInput, setTagInput] = useState('');
   const [isPinned, setIsPinned] = useState(false);
   const [baselinePinned, setBaselinePinned] = useState(false);
-  const [color, setColor] = useState('#D97706');
   const [footnotes, setFootnotes] = useState<FootnoteItem[]>([]);
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
   const [highlightedFootnote, setHighlightedFootnote] = useState<number | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const footnoteRefs = useRef<Map<number, HTMLDivElement>>(new Map());
@@ -128,24 +114,22 @@ export const NoteModal: React.FC<NoteModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    setIsSaving(false);
+    setSaveError(null);
     if (initialNote) {
       setTitle(initialNote.title || '');
       setContent(initialNote.content || '');
       setCategory(initialNote.category || 'idea');
-      setTagInput((initialNote.tags || []).join(', '));
       const pinned = Boolean(initialNote.isPinned);
       setIsPinned(pinned);
       setBaselinePinned(pinned);
-      setColor(initialNote.color || CATEGORY_COLORS[initialNote.category] || '#D97706');
       setFootnotes(initialNote.footnotes ? initialNote.footnotes.map((fn) => ({ ...fn })) : []);
     } else {
       setTitle('');
       setContent('');
       setCategory('idea');
-      setTagInput('');
       setIsPinned(false);
       setBaselinePinned(false);
-      setColor('#D97706');
       setFootnotes([]);
     }
     setMode(initialMode || (initialNote ? 'read' : 'edit'));
@@ -191,8 +175,6 @@ export const NoteModal: React.FC<NoteModalProps> = ({
   }, []);
 
   const isDirty = useMemo(() => {
-    const currentTags = normalizeTagsList(tagInput.split(','));
-    const initialTags = normalizeTagsList(initialNote?.tags || []);
     const currentFootnotes = normalizeFootnotesList(footnotes);
     const initialFootnotes = normalizeFootnotesList(initialNote?.footnotes || []);
 
@@ -200,19 +182,19 @@ export const NoteModal: React.FC<NoteModalProps> = ({
       title.trim() !== (initialNote?.title || '').trim() ||
       content.trim() !== (initialNote?.content || '').trim() ||
       category !== (initialNote?.category || 'idea') ||
-      currentTags !== initialTags ||
       isPinned !== baselinePinned ||
       currentFootnotes !== initialFootnotes
     );
-  }, [title, content, category, tagInput, isPinned, baselinePinned, footnotes, initialNote]);
+  }, [title, content, category, isPinned, baselinePinned, footnotes, initialNote]);
 
   const handleAttemptClose = useCallback(() => {
+    if (isSaving) return;
     if (isDirty) {
       setShowDiscardConfirm(true);
     } else {
       onClose();
     }
-  }, [isDirty, onClose]);
+  }, [isSaving, isDirty, onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -550,40 +532,49 @@ export const NoteModal: React.FC<NoteModalProps> = ({
     setTimeout(() => setIsCopied(false), 2000);
   };
 
-  const handlePinInReadMode = () => {
+  const handlePinInReadMode = async () => {
     if (initialNote && onTogglePin && !isDirty) {
-      onTogglePin(initialNote.id);
-      const next = !isPinned;
+      const prevPinned = isPinned;
+      const next = !prevPinned;
       setIsPinned(next);
       setBaselinePinned(next);
+      const res = await onTogglePin(initialNote.id);
+      if (res && typeof res === 'object' && 'success' in res && res.success === false) {
+        setIsPinned(prevPinned);
+        setBaselinePinned(prevPinned);
+      }
     } else {
       setIsPinned((prev) => !prev);
     }
   };
 
-  const saveCurrentNote = () => {
-    if (!title.trim() && !content.trim()) return;
+  const saveCurrentNote = async () => {
+    if ((!title.trim() && !content.trim()) || isSaving) return;
 
-    const parsedTags = tagInput
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean);
+    setSaveError(null);
+    setIsSaving(true);
+    try {
+      const result = await onSave({
+        title: title.trim() || 'Catatan Tanpa Judul',
+        content: content.trim(),
+        category,
+        isPinned,
+        footnotes: footnotes.filter((fn) => fn.content.trim() || fn.label.trim()),
+      });
 
-    onSave({
-      title: title.trim() || 'Catatan Tanpa Judul',
-      content: content.trim(),
-      category,
-      tags: parsedTags,
-      isPinned,
-      color,
-      footnotes: footnotes.filter((fn) => fn.content.trim() || fn.label.trim()),
-    });
-    onClose();
+      if (result && typeof result === 'object' && 'success' in result && result.success === false) {
+        setSaveError(result.error || 'Gagal menyimpan catatan ke cloud.');
+        return;
+      }
+      onClose();
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    saveCurrentNote();
+    void saveCurrentNote();
   };
 
   const trimmed = content.trim();
@@ -595,10 +586,6 @@ export const NoteModal: React.FC<NoteModalProps> = ({
         .replace('{chars}', String(charCount))
     : `${wordCount} words · ${charCount} chars`;
 
-  const parsedTags = tagInput
-    .split(',')
-    .map((item) => item.trim())
-    .filter(Boolean);
   const readableFootnotes = footnotes.filter(
     (fn) => fn.content.trim() || fn.label.trim()
   );
@@ -849,18 +836,19 @@ export const NoteModal: React.FC<NoteModalProps> = ({
             {mode === 'edit' && (
               <button
                 type="button"
-                onClick={saveCurrentNote}
-                disabled={!title.trim() && !content.trim()}
+                onClick={() => void saveCurrentNote()}
+                disabled={(!title.trim() && !content.trim()) || isSaving}
                 className="md:hidden px-3 py-1.5 rounded-[2px] text-xs sm:text-sm font-semibold bg-[#D97706] hover:bg-[#B45309] disabled:opacity-45 text-white shadow-xs transition-all whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Simpan
+                {isSaving ? 'Menyimpan...' : 'Simpan'}
               </button>
             )}
 
             <button
               type="button"
+              disabled={isSaving}
               onClick={handleAttemptClose}
-              className="p-2 rounded-[2px] text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer shrink-0"
+              className="p-2 rounded-[2px] text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] disabled:opacity-45 transition-colors cursor-pointer shrink-0"
               aria-label="Tutup"
             >
               <X className="w-5 h-5" />
@@ -893,22 +881,6 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                 <h2 className="text-2xl sm:text-3xl font-bold text-[#2B241E] dark:text-[#EFE9E2] leading-tight tracking-tight">
                   {title.trim() || 'Catatan Tanpa Judul'}
                 </h2>
-
-                {parsedTags.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    {parsedTags.map((tag, idx) => (
-                      <span
-                        key={`${tag}-${idx}`}
-                        className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] font-medium"
-                      >
-                        #{tag}
-                        {idx < parsedTags.length - 1 && (
-                          <span className="text-[#A09384] ml-2">·</span>
-                        )}
-                      </span>
-                    ))}
-                  </div>
-                )}
               </div>
 
               {/* Prose Reader with Interactive Footnotes */}
@@ -984,6 +956,16 @@ export const NoteModal: React.FC<NoteModalProps> = ({
             className="flex-1 flex flex-col min-h-0"
           >
             <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 sm:py-5 space-y-4 text-sm">
+              {saveError && (
+                <div className="p-3 rounded-[2px] border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 flex items-start gap-2.5 text-xs sm:text-sm">
+                  <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <div className="font-semibold">Gagal menyimpan ke cloud</div>
+                    <div className="mt-0.5 break-words opacity-90">{saveError}</div>
+                  </div>
+                </div>
+              )}
+
               {/* Title */}
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-[#7B6F63] dark:text-[#9F9184] mb-1.5">
@@ -1007,11 +989,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                   </label>
                   <select
                     value={category}
-                    onChange={(e) => {
-                      const newCat = e.target.value as NoteCategory;
-                      setCategory(newCat);
-                      setColor(CATEGORY_COLORS[newCat]);
-                    }}
+                    onChange={(e) => setCategory(e.target.value as NoteCategory)}
                     className="w-full px-3.5 py-2 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#D97706]/30"
                   >
                     <option value="idea">{t.categoryIdea}</option>
@@ -1066,21 +1044,6 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                     className="w-full px-3.5 py-3 bg-transparent text-sm text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden leading-relaxed resize-y min-h-[160px]"
                   />
                 </div>
-              </div>
-
-              {/* Tags */}
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#7B6F63] dark:text-[#9F9184] mb-1.5 flex items-center gap-1.5">
-                  <Tag className="w-3.5 h-3.5 text-[#D97706]" />
-                  <span>{t.modalTagsLabel}</span>
-                </label>
-                <input
-                  type="text"
-                  value={tagInput}
-                  onChange={(e) => setTagInput(e.target.value)}
-                  placeholder="Desain, Ide, Riset, Notome"
-                  className="w-full px-3.5 py-2 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-sm text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#D97706]/30"
-                />
               </div>
 
               {/* Footnotes Builder */}
@@ -1170,16 +1133,18 @@ export const NoteModal: React.FC<NoteModalProps> = ({
               <div className="flex items-center gap-2.5">
                 <button
                   type="button"
+                  disabled={isSaving}
                   onClick={handleAttemptClose}
-                  className="px-4 py-2 rounded-[2px] text-xs sm:text-sm font-medium text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-[2px] text-xs sm:text-sm font-medium text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   {t.modalCancel}
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-[2px] text-xs sm:text-sm font-semibold bg-[#D97706] hover:bg-[#B45309] text-white shadow-xs active:scale-95 transition-all cursor-pointer"
+                  disabled={isSaving}
+                  className="px-5 py-2 rounded-[2px] text-xs sm:text-sm font-semibold bg-[#D97706] hover:bg-[#B45309] disabled:opacity-60 text-white shadow-xs active:scale-95 transition-all cursor-pointer"
                 >
-                  {t.modalSave}
+                  {isSaving ? 'Menyimpan...' : t.modalSave}
                 </button>
               </div>
             </div>

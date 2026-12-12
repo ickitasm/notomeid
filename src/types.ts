@@ -190,30 +190,27 @@ export interface NoteItem {
   title: string;
   content: string;
   category: NoteCategory;
-  tags: string[];
   isPinned: boolean;
-  color?: string;
   footnotes: FootnoteItem[];
   createdAt: string;
   updatedAt: string;
 }
 
 // --- DREAM CATCHER MODULE TYPES ---
-export type DreamEmotion = 'happy' | 'neutral' | 'sad' | 'anxious';
+export type DreamLucidityLevel = 'biasa' | 'semi' | 'lucid';
 
 export interface DreamLog {
   id: string;
   title: string;
-  description: string;
-  date: string; // YYYY-MM-DD
-  wakeTime?: string; // HH:mm
-  tags: string[];
-  emotion: DreamEmotion;
-  clarityScore: number; // 1 to 5
-  lucidityScore: number; // 1 to 5 (or 20% to 100%)
+  story: string;
+  dreamDate?: string; // YYYY-MM-DD (nullable)
+  rating: number; // 0 to 10
+  clarityLevel: number; // 1 to 5
+  lucidityLevel: DreamLucidityLevel;
   isRecurring: boolean;
   isNightmare: boolean;
-  interpretationNotes?: string;
+  tags: string[];
+  privateNotes?: string;
   createdAt: string;
   updatedAt: string;
 }
