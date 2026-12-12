@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
-import { ShieldAlert, LogOut, Mail, Copy, Check, Sun, Moon, Trees } from 'lucide-react';
+import React from 'react';
+import { ShieldAlert, LogOut } from 'lucide-react';
 import { AppUser } from '../../hooks/useAuth';
 import { ThemeMode } from '../../types';
 import { BrandLogo } from '../Brand/BrandLogo';
@@ -15,8 +15,8 @@ interface AccessDeniedViewProps {
   reason?: 'revoked' | 'not_invited';
   message?: string;
   onSignOut: () => void;
-  theme: ThemeMode;
-  onToggleTheme: () => void;
+  theme?: ThemeMode;
+  onToggleTheme?: () => void;
 }
 
 export const AccessDeniedView: React.FC<AccessDeniedViewProps> = ({
@@ -25,41 +25,17 @@ export const AccessDeniedView: React.FC<AccessDeniedViewProps> = ({
   reason = 'not_invited',
   message,
   onSignOut,
-  theme,
-  onToggleTheme,
 }) => {
-  const [copied, setCopied] = useState(false);
-  const adminEmail = 'mike777rafael@gmail.com';
   const displayEmail = deniedEmail || user?.email || 'Tidak terdeteksi';
   const isRevoked = reason === 'revoked';
 
-  const handleCopyEmail = () => {
-    navigator.clipboard.writeText(adminEmail);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
-  };
-
   return (
     <div className="min-h-screen flex flex-col justify-between bg-[#FAF7F2] text-[#2D2823] dark:bg-[#161311] dark:text-[#EAE3DA] transition-colors duration-200">
+      {/* Top-Left Brand Header (No Theme Toggle) */}
       <header className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         <div className="flex items-center">
           <BrandLogo size="sm" />
         </div>
-
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          aria-label="Ganti tema"
-          className="p-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#6F645A] dark:text-[#A89C90] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] transition-colors cursor-pointer"
-        >
-          {theme === 'christmas' ? (
-            <Trees className="w-4.5 h-4.5 text-[#10B981]" />
-          ) : theme === 'dark' ? (
-            <Moon className="w-4.5 h-4.5 text-[#D9822B]" />
-          ) : (
-            <Sun className="w-4.5 h-4.5 text-[#C85A32]" />
-          )}
-        </button>
       </header>
 
       <main className="flex-1 max-w-lg w-full mx-auto px-4 py-8 sm:py-16 flex items-center justify-center">
@@ -75,8 +51,8 @@ export const AccessDeniedView: React.FC<AccessDeniedViewProps> = ({
             <p className="text-sm text-[#7B6F63] dark:text-[#9F9184] leading-relaxed max-w-sm mx-auto">
               {message ||
                 (isRevoked
-                  ? 'Akses akun Anda telah dinonaktifkan oleh admin. Silakan hubungi Primary Admin apabila Anda memerlukan pemulihan akses.'
-                  : 'Notomee adalah ruang pribadi. Akun Google Anda telah terautentikasi, namun belum masuk dalam daftar whitelist yang diizinkan oleh Primary Admin.')}
+                  ? 'Akses akun Anda telah dinonaktifkan oleh admin.'
+                  : 'Notomee adalah ruang pribadi. Akun Google Anda telah terautentikasi, namun belum masuk dalam daftar akses yang diizinkan.')}
             </p>
           </div>
 
@@ -89,33 +65,11 @@ export const AccessDeniedView: React.FC<AccessDeniedViewProps> = ({
             </div>
           </div>
 
-          <div className="p-4 rounded-[2px] border border-dashed border-[#D5CBC0] dark:border-[#403832] text-sm space-y-2.5">
-            <div className="text-[#594E44] dark:text-[#C5B8AA] font-medium">
-              {isRevoked
-                ? 'Butuh aktivasi ulang? Hubungi Primary Admin berikut:'
-                : 'Ingin menggunakan Notomee? Hubungi Primary Admin untuk mendaftarkan Gmail Anda:'}
-            </div>
-            <div className="flex items-center justify-between gap-2 p-2 rounded-[2px] bg-white dark:bg-[#161311] border border-[#E0D7CB] dark:border-[#38312B]">
-              <div className="flex items-center gap-2 text-sm font-mono text-[#C85A32] font-semibold truncate">
-                <Mail className="w-4 h-4 shrink-0" />
-                <span className="truncate">{adminEmail}</span>
-              </div>
-              <button
-                type="button"
-                onClick={handleCopyEmail}
-                className="shrink-0 px-3 py-1.5 rounded-[2px] bg-[#FAF7F2] dark:bg-[#25201C] border border-[#E0D7CB] dark:border-[#38312B] hover:bg-[#EFE8DD] text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
-              >
-                {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-[#8F8275]" />}
-                <span>{copied ? 'Disalin!' : 'Salin'}</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-2.5 pt-2">
+          <div className="pt-1">
             <button
               type="button"
               onClick={onSignOut}
-              className="w-full py-3 px-4 rounded-[2px] bg-[#2B241E] dark:bg-[#EFE9E2] text-white dark:text-[#2B241E] font-semibold text-sm hover:opacity-90 active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full min-h-[46px] py-3 px-4 rounded-[2px] bg-[#2B241E] dark:bg-[#EFE9E2] text-white dark:text-[#2B241E] font-semibold text-sm hover:opacity-90 active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
             >
               <LogOut className="w-4 h-4" />
               <span>{isRevoked ? 'Kembali ke Halaman Masuk' : 'Keluar & Gunakan Akun Lain'}</span>
@@ -124,8 +78,8 @@ export const AccessDeniedView: React.FC<AccessDeniedViewProps> = ({
         </div>
       </main>
 
-      <footer className="border-t border-[#E5DDD2] dark:border-[#2D2722] py-4 text-sm text-[#8F8275] text-center">
-        Notome · Ruang Pribadi
+      <footer className="border-t border-[#E5DDD2] dark:border-[#2D2722] py-5 px-4 text-xs sm:text-sm text-[#8F8275] text-center">
+        Notomee 2026
       </footer>
     </div>
   );

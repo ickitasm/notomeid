@@ -6,6 +6,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, AlertTriangle } from 'lucide-react';
 import { ThemeMode } from '../../types';
+import { BrandLogo } from '../Brand/BrandLogo';
 
 interface AuthViewProps {
   onSignInWithGoogle: () => Promise<{ success: boolean; error?: string }>;
@@ -49,7 +50,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center relative isolate bg-[#161311] text-white overflow-hidden">
+    <div className="min-h-screen flex flex-col justify-between relative isolate bg-[#161311] text-white overflow-hidden">
       {/* Dark fallback layer when video is loading or unavailable */}
       <div className="fixed inset-0 bg-[#161311] -z-30" aria-hidden="true" />
 
@@ -74,21 +75,24 @@ export const AuthView: React.FC<AuthViewProps> = ({
         className="fixed inset-0 bg-black/50 backdrop-blur-[2px] -z-10 pointer-events-none"
       />
 
-      {/* Centered Compact Login Card */}
-      <main className="w-full flex-1 flex flex-col items-center justify-center px-4 py-10">
-        <div className="w-full max-w-[360px] rounded-[2px] border border-white/15 bg-[#161311]/75 backdrop-blur-md p-7 sm:p-8 shadow-2xl space-y-5">
-          <h1 className="text-2xl font-bold tracking-tight text-white text-center">
-            Masuk
-          </h1>
+      {/* Transparent Top-Left Brand Header (No Theme Toggle) */}
+      <header className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between bg-transparent">
+        <div className="flex items-center">
+          <BrandLogo size="sm" darkMode={true} />
+        </div>
+      </header>
 
+      {/* Floating Google Login Button Centered Over Video */}
+      <main className="w-full flex-1 flex flex-col items-center justify-center px-4 py-10">
+        <div className="w-full max-w-sm flex flex-col items-center justify-center gap-4">
           {notice && (
             <div
-              className={`p-3 rounded-[2px] border text-xs sm:text-sm flex items-start justify-between gap-2 ${
+              className={`w-full p-3 rounded-[2px] border text-xs sm:text-sm flex items-start justify-between gap-2 backdrop-blur-md ${
                 notice.type === 'success'
-                  ? 'bg-emerald-950/70 border-emerald-500/40 text-emerald-200'
+                  ? 'bg-emerald-950/80 border-emerald-500/40 text-emerald-200'
                   : notice.type === 'error'
-                  ? 'bg-rose-950/70 border-rose-500/40 text-rose-200'
-                  : 'bg-amber-950/70 border-amber-500/40 text-amber-200'
+                  ? 'bg-rose-950/80 border-rose-500/40 text-rose-200'
+                  : 'bg-amber-950/80 border-amber-500/40 text-amber-200'
               }`}
             >
               <div className="flex items-start gap-2 min-w-0">
@@ -111,7 +115,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
           )}
 
           {errorMessage && (
-            <div className="p-3 rounded-[2px] bg-rose-950/70 border border-rose-500/40 text-rose-200 text-xs sm:text-sm flex items-start gap-2">
+            <div className="w-full p-3 rounded-[2px] bg-rose-950/80 border border-rose-500/40 text-rose-200 text-xs sm:text-sm flex items-start gap-2 backdrop-blur-md">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <p className="leading-relaxed break-words">{errorMessage}</p>
             </div>
@@ -121,7 +125,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
             type="button"
             onClick={handleGoogleClick}
             disabled={loading}
-            className="w-full min-h-[48px] px-5 py-3 rounded-[2px] bg-white hover:bg-[#F5EFE6] active:scale-[0.98] transition-all flex items-center justify-center gap-3 font-semibold text-sm sm:text-base text-[#181512] shadow-sm touch-manipulation cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white whitespace-nowrap"
+            className="w-full max-w-[300px] min-h-[50px] px-6 py-3 rounded-[2px] bg-white hover:bg-[#F5EFE6] active:scale-[0.98] transition-all flex items-center justify-center gap-3 font-semibold text-sm sm:text-base text-[#181512] shadow-xl touch-manipulation cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white whitespace-nowrap"
           >
             <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
               <path
