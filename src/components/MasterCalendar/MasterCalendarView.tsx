@@ -281,110 +281,124 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
 
   return (
     <div className="space-y-6 pb-36 md:pb-24">
-      {/* Control Toolbar */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3.5 p-3 sm:p-3.5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs">
-        {/* Category Filters */}
-        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none text-sm pb-1 md:pb-0">
-          {[
-            { id: 'all', label: t.allEvents },
-            { id: 'media', label: t.mediaCategory, color: '#C85A32' },
-            { id: 'nutrition', label: t.nutritionCategory, color: '#5B7A58' },
-            { id: 'pet', label: t.petCategory, color: '#A86438' },
-            { id: 'personal', label: t.personalCategory, color: '#C4933F' },
-          ].map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => setSelectedCategory(cat.id as EventCategory | 'all')}
-              className={`min-h-[44px] h-11 px-4 py-2 rounded-[2px] text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center ${
-                selectedCategory === cat.id
-                  ? 'bg-[#EFE8DD] dark:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] font-semibold shadow-xs'
-                  : 'text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C]'
-              }`}
-            >
-              {cat.color && (
-                <span
-                  className="inline-block w-2.5 h-2.5 rounded-none mr-2 shrink-0"
-                  style={{ backgroundColor: cat.color }}
-                />
-              )}
-              <span>{cat.label}</span>
-            </button>
-          ))}
-        </div>
-
-        {/* View mode toggle */}
-        <div className="flex items-center gap-1.5 p-1 bg-[#F4ECE3] dark:bg-[#25201C] rounded-[2px] self-end md:self-auto shrink-0">
-          <button
-            type="button"
-            onClick={() => setViewMode('month')}
-            className={`min-h-[42px] px-4 py-2 text-sm font-medium rounded-[2px] transition-colors whitespace-nowrap cursor-pointer ${
-              viewMode === 'month'
-                ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs font-semibold'
-                : 'text-[#6F645A] dark:text-[#A89C90]'
-            }`}
-          >
-            {t.monthGrid}
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('agenda')}
-            className={`min-h-[42px] px-4 py-2 text-sm font-medium rounded-[2px] transition-colors whitespace-nowrap cursor-pointer ${
-              viewMode === 'agenda'
-                ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs font-semibold'
-                : 'text-[#6F645A] dark:text-[#A89C90]'
-            }`}
-          >
-            {t.agendaTimeline}
-          </button>
-        </div>
-      </div>
-
-      {/* Main Content Area */}
-      {viewMode === 'month' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7 items-start">
-          {/* Left Panel: Month Calendar Grid */}
-          <div className="lg:col-span-7 xl:col-span-8 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-4 sm:p-6 shadow-xs min-w-0">
-            {/* Month Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 sm:mb-5">
-              <div className="flex items-center gap-2.5">
-                <CalendarIcon className="w-5 h-5 text-[#C4933F] shrink-0" />
-                <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
-                  {monthNames[currentMonth]} {currentYear}
-                </h2>
-              </div>
-
-              <div className="flex items-center gap-2 self-end sm:self-auto">
+      {isModalOpen ? (
+        <EventModal
+          key={editingEvent ? editingEvent.id : `new-evt-${selectedDate}`}
+          isOpen={isModalOpen}
+          onClose={() => {
+            setIsModalOpen(false);
+            setEditingEvent(null);
+          }}
+          onSave={handleSaveEvent}
+          initialDate={selectedDate}
+          initialEvent={editingEvent}
+        />
+      ) : (
+        <>
+          {/* Control Toolbar */}
+          <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3.5 p-3 sm:p-3.5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs">
+            {/* Category Filters */}
+            <div className="flex flex-wrap items-center gap-1.5 text-sm min-w-0">
+              {[
+                { id: 'all', label: t.allEvents },
+                { id: 'media', label: t.mediaCategory, color: '#C85A32' },
+                { id: 'nutrition', label: t.nutritionCategory, color: '#5B7A58' },
+                { id: 'pet', label: t.petCategory, color: '#A86438' },
+                { id: 'personal', label: t.personalCategory, color: '#C4933F' },
+              ].map((cat) => (
                 <button
+                  key={cat.id}
                   type="button"
-                  onClick={() => {
-                    const today = new Date();
-                    setCurrentYear(today.getFullYear());
-                    setCurrentMonth(today.getMonth());
-                    setSelectedDate(today.toISOString().slice(0, 10));
-                  }}
-                  className="min-h-[38px] px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  onClick={() => setSelectedCategory(cat.id as EventCategory | 'all')}
+                  className={`min-h-[44px] h-11 px-3.5 py-2 rounded-[2px] text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center ${
+                    selectedCategory === cat.id
+                      ? 'bg-[#EFE8DD] dark:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] font-semibold shadow-xs'
+                      : 'text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C]'
+                  }`}
                 >
-                  {t.currentMonth}
+                  {cat.color && (
+                    <span
+                      className="inline-block w-2.5 h-2.5 rounded-none mr-2 shrink-0"
+                      style={{ backgroundColor: cat.color }}
+                    />
+                  )}
+                  <span>{cat.label}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={handlePrevMonth}
-                  aria-label="Bulan sebelumnya"
-                  className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-[2px] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] text-[#6F645A] dark:text-[#A89C90] cursor-pointer"
-                >
-                  <ChevronLeft className="w-5 h-5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleNextMonth}
-                  aria-label="Bulan berikutnya"
-                  className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-[2px] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] text-[#6F645A] dark:text-[#A89C90] cursor-pointer"
-                >
-                  <ChevronRight className="w-5 h-5" />
-                </button>
-              </div>
+              ))}
             </div>
+
+            {/* View mode toggle */}
+            <div className="grid grid-cols-2 md:inline-flex items-center gap-1.5 p-1 bg-[#F4ECE3] dark:bg-[#25201C] rounded-[2px] w-full lg:w-auto shrink-0">
+              <button
+                type="button"
+                onClick={() => setViewMode('month')}
+                className={`min-h-[42px] px-4 py-2 text-sm font-medium rounded-[2px] transition-colors whitespace-nowrap text-center cursor-pointer ${
+                  viewMode === 'month'
+                    ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs font-semibold'
+                    : 'text-[#6F645A] dark:text-[#A89C90]'
+                }`}
+              >
+                {t.monthGrid}
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('agenda')}
+                className={`min-h-[42px] px-4 py-2 text-sm font-medium rounded-[2px] transition-colors whitespace-nowrap text-center cursor-pointer ${
+                  viewMode === 'agenda'
+                    ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs font-semibold'
+                    : 'text-[#6F645A] dark:text-[#A89C90]'
+                }`}
+              >
+                {t.agendaTimeline}
+              </button>
+            </div>
+          </div>
+
+          {/* Main Content Area */}
+          {viewMode === 'month' ? (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7 items-start">
+              {/* Left Panel: Month Calendar Grid */}
+              <div className="lg:col-span-7 xl:col-span-8 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-4 sm:p-6 shadow-xs min-w-0">
+                {/* Month Header */}
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-4 sm:mb-5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <CalendarIcon className="w-5 h-5 text-[#C4933F] shrink-0" />
+                    <h2 className="text-xl sm:text-2xl font-bold tracking-tight truncate">
+                      {monthNames[currentMonth]} {currentYear}
+                    </h2>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const today = new Date();
+                        setCurrentYear(today.getFullYear());
+                        setCurrentMonth(today.getMonth());
+                        setSelectedDate(today.toISOString().slice(0, 10));
+                      }}
+                      className="min-h-[40px] px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      {t.currentMonth}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handlePrevMonth}
+                      aria-label="Bulan sebelumnya"
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-[2px] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] text-[#6F645A] dark:text-[#A89C90] cursor-pointer"
+                    >
+                      <ChevronLeft className="w-5 h-5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleNextMonth}
+                      aria-label="Bulan berikutnya"
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-[2px] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] text-[#6F645A] dark:text-[#A89C90] cursor-pointer"
+                    >
+                      <ChevronRight className="w-5 h-5" />
+                    </button>
+                  </div>
+                </div>
 
             {/* Days of Week header */}
             <div className="grid grid-cols-7 text-center mb-2.5 font-mono text-xs text-[#8F8275] font-semibold">
@@ -722,18 +736,17 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
         </div>
       )}
 
-      {/* Add Custom Event Modal */}
-      <EventModal
-        key={editingEvent ? editingEvent.id : `new-evt-${selectedDate}`}
-        isOpen={isModalOpen}
-        onClose={() => {
-          setIsModalOpen(false);
-          setEditingEvent(null);
-        }}
-        onSave={handleSaveEvent}
-        initialDate={selectedDate}
-        initialEvent={editingEvent}
-      />
+          {/* Bottom-Right Dual FAB Stack */}
+          <FloatingActionCluster
+            primaryLabel={t.addEventBtn}
+            primaryIcon={<CalendarPlus className="w-6 h-6" />}
+            onPrimaryClick={handleOpenAddEvent}
+            primaryAccentClass="bg-[#C4933F] hover:bg-[#AE7F30]"
+            kpiLabel={t.kpiBtnLabel}
+            onKpiClick={() => setIsKpiOpen(true)}
+          />
+        </>
+      )}
 
       {/* Delete Calendar Event Confirmation Modal */}
       <ConfirmDeleteModal
@@ -812,16 +825,6 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
           </div>
         </div>
       </KpiSummaryDialog>
-
-      {/* Bottom-Right Dual FAB Stack */}
-      <FloatingActionCluster
-        primaryLabel={t.addEventBtn}
-        primaryIcon={<CalendarPlus className="w-6 h-6" />}
-        onPrimaryClick={handleOpenAddEvent}
-        primaryAccentClass="bg-[#C4933F] hover:bg-[#AE7F30]"
-        kpiLabel={t.kpiBtnLabel}
-        onKpiClick={() => setIsKpiOpen(true)}
-      />
     </div>
   );
 };

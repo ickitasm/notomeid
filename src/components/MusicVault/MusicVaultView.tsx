@@ -335,15 +335,31 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
 
   return (
     <div className="space-y-6 pb-36 md:pb-24 animate-fade-in">
-      {/* Hidden Multi-CSV Input */}
-      <input
-        ref={csvInputRef}
-        type="file"
-        accept=".csv,text/csv"
-        multiple
-        onChange={handleCsvUpload}
-        className="hidden"
-      />
+      {isModalOpen ? (
+        <MusicTrackModal
+          key={editingTrack ? editingTrack.id : 'new-track'}
+          isOpen={isModalOpen}
+          onClose={() => {
+            setIsModalOpen(false);
+            setEditingTrack(null);
+          }}
+          onSave={handleSaveModal}
+          onAutoSaveCover={handleAutoSaveCover}
+          onRequestDelete={(track) => setTrackToDelete(track)}
+          initialTrack={editingTrack}
+          language={language}
+        />
+      ) : (
+        <>
+          {/* Hidden Multi-CSV Input */}
+          <input
+            ref={csvInputRef}
+            type="file"
+            accept=".csv,text/csv"
+            multiple
+            onChange={handleCsvUpload}
+            className="hidden"
+          />
 
       {/* Dismissible Exportify Multi-CSV Import Summary */}
       {importSummary && (
@@ -793,16 +809,17 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
         </>
       )}
 
-      {/* Detail & Edit Modal */}
-      <MusicTrackModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onSave={handleSaveModal}
-        onAutoSaveCover={handleAutoSaveCover}
-        onRequestDelete={(track) => setTrackToDelete(track)}
-        initialTrack={editingTrack}
-        language={language}
-      />
+          {/* Bottom-Right Dual FAB Stack */}
+          <FloatingActionCluster
+            primaryLabel={t.addTrackBtn}
+            primaryIcon={<Disc3 className="w-6 h-6" />}
+            onPrimaryClick={handleOpenAdd}
+            primaryAccentClass="bg-[#C85A32] hover:bg-[#B24E29]"
+            kpiLabel={t.kpiBtnLabel}
+            onKpiClick={() => setIsKpiOpen(true)}
+          />
+        </>
+      )}
 
       {/* Delete Confirmation Modal */}
       <ConfirmDeleteModal
@@ -874,16 +891,6 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
           </div>
         </div>
       </KpiSummaryDialog>
-
-      {/* Bottom-Right Dual FAB Stack */}
-      <FloatingActionCluster
-        primaryLabel={t.addTrackBtn}
-        primaryIcon={<Disc3 className="w-6 h-6" />}
-        onPrimaryClick={handleOpenAdd}
-        primaryAccentClass="bg-[#C85A32] hover:bg-[#B24E29]"
-        kpiLabel={t.kpiBtnLabel}
-        onKpiClick={() => setIsKpiOpen(true)}
-      />
     </div>
   );
 };

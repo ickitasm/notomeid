@@ -7,7 +7,7 @@ import React, { useState, useEffect } from 'react';
 import { Pill, CheckCircle2, AlertCircle } from 'lucide-react';
 import { PetMedication } from '../../types';
 import { Language } from '../../lib/translations';
-import { AdaptiveModalShell } from '../Common/AdaptiveModalShell';
+import { FullPageFormShell } from '../Common/FullPageFormShell';
 
 interface MedicationModalProps {
   isOpen: boolean;
@@ -90,10 +90,10 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
     ? 'Edit Resep & Suplemen'
     : 'Catat Obat / Suplemen Baru';
 
+  if (!isOpen) return null;
+
   return (
-    <AdaptiveModalShell
-      isOpen={isOpen}
-      onClose={onClose}
+    <FullPageFormShell
       title={modalTitle}
       subtitle={`Untuk ${petName}`}
       icon={
@@ -101,11 +101,11 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
           <Pill className="w-4.5 h-4.5" />
         </div>
       }
-      maxWidthClass="md:max-w-2xl"
-      closeLabel="Tutup"
+      maxWidthClass="max-w-3xl"
+      onBack={onClose}
       onSubmit={handleSubmit}
       footer={
-        <div className="flex items-center justify-end gap-2.5">
+        <>
           <button
             type="button"
             onClick={onClose}
@@ -119,7 +119,7 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
           >
             {initialMedication ? 'Simpan Perubahan' : 'Simpan Resep'}
           </button>
-        </div>
+        </>
       }
     >
       <div className="space-y-4">
@@ -273,6 +273,6 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
           />
         </div>
       </div>
-    </AdaptiveModalShell>
+    </FullPageFormShell>
   );
 };

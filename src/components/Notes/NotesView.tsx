@@ -127,141 +127,154 @@ export const NotesView: React.FC<NotesViewProps> = ({
 
   return (
     <div className="space-y-6 pb-36 md:pb-24 animate-fade-in">
-      {/* Toolbar: Search & Category Filter Controls */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3.5">
-        {/* Search Input */}
-        <div className="relative flex-1 max-w-lg">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-[#8F8275]" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t.searchPlaceholder}
-            className="w-full h-12 pl-11 pr-4 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#D97706]/30 transition-all"
-          />
-        </div>
-
-        {/* Category Filter Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
-          {categories.map((cat) => {
-            const isActive = selectedCategory === cat.id;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setSelectedCategory(cat.id)}
-                className={`min-h-[44px] h-11 px-4 py-2 rounded-[2px] text-sm font-medium whitespace-nowrap transition-colors touch-manipulation cursor-pointer shrink-0 flex items-center ${
-                  isActive
-                    ? 'bg-[#EFE8DD] dark:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] font-semibold shadow-xs'
-                    : 'text-[#7B6F63] dark:text-[#9F9184] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#201B17]'
-                }`}
-              >
-                {cat.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Main Grid View */}
-      {filteredNotes.length === 0 ? (
-        <div className="text-center py-14 sm:py-16 px-6 rounded-[2px] border border-dashed border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9]/60 dark:bg-[#1C1815]/60">
-          <BookOpen className="w-14 h-14 sm:w-16 sm:h-16 mx-auto text-[#D97706] mb-4" />
-          <h4 className="text-xl md:text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
-            {searchQuery || selectedCategory !== 'all' ? t.noFilterResults : t.noNotes}
-          </h4>
-          <p className="text-sm md:text-base text-[#7B6F63] dark:text-[#9F9184] mt-2 max-w-md mx-auto leading-relaxed">
-            {searchQuery || selectedCategory !== 'all'
-              ? t.noFilterResultsDesc
-              : t.noNotesDesc}
-          </p>
-          {searchQuery || selectedCategory !== 'all' ? (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery('');
-                setSelectedCategory('all');
-              }}
-              className="mt-6 h-11 px-6 rounded-[2px] text-sm md:text-base font-semibold bg-[#EFE8DD] dark:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] hover:bg-[#E5DDD2] transition-colors inline-flex items-center justify-center cursor-pointer"
-            >
-              {t.resetFilters}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleOpenAdd}
-              className="mt-6 h-11 px-6 rounded-[2px] text-sm md:text-base font-semibold bg-[#D97706] text-white hover:bg-[#B45309] transition-colors inline-flex items-center justify-center cursor-pointer"
-            >
-              {t.addBtn}
-            </button>
-          )}
-        </div>
+      {isModalOpen ? (
+        <NoteModal
+          key={editingNote ? `${editingNote.id}-${modalMode}` : 'new-note'}
+          isOpen={isModalOpen}
+          onClose={() => {
+            setIsModalOpen(false);
+            setEditingNote(null);
+          }}
+          onSave={handleSaveModal}
+          onTogglePin={onTogglePin}
+          initialNote={editingNote}
+          initialMode={modalMode}
+          language={language}
+        />
       ) : (
-        <div className="space-y-6">
-          {/* Pinned Notes Section */}
-          {pinnedNotes.length > 0 && (
-            <div>
-              <div className="flex items-center gap-2 mb-3 text-xs font-mono font-semibold uppercase tracking-wider text-[#D97706]">
-                <Pin className="w-3.5 h-3.5 fill-[#D97706]" />
-                <span>{t.pinnedSection} ({pinnedNotes.length})</span>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {pinnedNotes.map((note) => (
-                  <NoteCard
-                    key={note.id}
-                    note={note}
-                    onOpen={handleOpenRead}
-                    onEdit={handleOpenEdit}
-                    onDelete={setNoteToDelete}
-                    onTogglePin={onTogglePin}
-                    language={language}
-                  />
-                ))}
-              </div>
+        <>
+          {/* Toolbar: Search & Category Filter Controls */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3.5">
+            {/* Search Input */}
+            <div className="relative flex-1 max-w-lg">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-[#8F8275]" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t.searchPlaceholder}
+                className="w-full h-12 pl-11 pr-4 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#D97706]/30 transition-all"
+              />
             </div>
-          )}
 
-          {/* Regular Notes Section */}
-          {regularNotes.length > 0 && (
-            <div>
+            {/* Category Filter Tabs */}
+            <div className="flex items-center flex-wrap gap-1.5">
+              {categories.map((cat) => {
+                const isActive = selectedCategory === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat.id)}
+                    className={`min-h-[44px] h-11 px-4 py-2 rounded-[2px] text-sm font-medium whitespace-nowrap transition-colors touch-manipulation cursor-pointer shrink-0 flex items-center ${
+                      isActive
+                        ? 'bg-[#EFE8DD] dark:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] font-semibold shadow-xs'
+                        : 'text-[#7B6F63] dark:text-[#9F9184] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#201B17]'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Main Grid View */}
+          {filteredNotes.length === 0 ? (
+            <div className="text-center py-14 sm:py-16 px-6 rounded-[2px] border border-dashed border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9]/60 dark:bg-[#1C1815]/60">
+              <BookOpen className="w-14 h-14 sm:w-16 sm:h-16 mx-auto text-[#D97706] mb-4" />
+              <h4 className="text-xl md:text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+                {searchQuery || selectedCategory !== 'all' ? t.noFilterResults : t.noNotes}
+              </h4>
+              <p className="text-sm md:text-base text-[#7B6F63] dark:text-[#9F9184] mt-2 max-w-md mx-auto leading-relaxed">
+                {searchQuery || selectedCategory !== 'all'
+                  ? t.noFilterResultsDesc
+                  : t.noNotesDesc}
+              </p>
+              {searchQuery || selectedCategory !== 'all' ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setSelectedCategory('all');
+                  }}
+                  className="mt-6 h-11 px-6 rounded-[2px] text-sm md:text-base font-semibold bg-[#EFE8DD] dark:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] hover:bg-[#E5DDD2] transition-colors inline-flex items-center justify-center cursor-pointer"
+                >
+                  {t.resetFilters}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleOpenAdd}
+                  className="mt-6 h-11 px-6 rounded-[2px] text-sm md:text-base font-semibold bg-[#D97706] text-white hover:bg-[#B45309] transition-colors inline-flex items-center justify-center cursor-pointer"
+                >
+                  {t.addBtn}
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {/* Pinned Notes Section */}
               {pinnedNotes.length > 0 && (
-                <div className="flex items-center gap-2 mb-3 text-xs font-mono font-semibold uppercase tracking-wider text-[#8F8275]">
-                  <Layers className="w-3.5 h-3.5" />
-                  <span>{t.otherSection} ({regularNotes.length})</span>
+                <div>
+                  <div className="flex items-center gap-2 mb-3 text-xs font-mono font-semibold uppercase tracking-wider text-[#D97706]">
+                    <Pin className="w-3.5 h-3.5 fill-[#D97706]" />
+                    <span>{t.pinnedSection} ({pinnedNotes.length})</span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {pinnedNotes.map((note) => (
+                      <NoteCard
+                        key={note.id}
+                        note={note}
+                        onOpen={handleOpenRead}
+                        onEdit={handleOpenEdit}
+                        onDelete={setNoteToDelete}
+                        onTogglePin={onTogglePin}
+                        language={language}
+                      />
+                    ))}
+                  </div>
                 </div>
               )}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {regularNotes.map((note) => (
-                  <NoteCard
-                    key={note.id}
-                    note={note}
-                    onOpen={handleOpenRead}
-                    onEdit={handleOpenEdit}
-                    onDelete={setNoteToDelete}
-                    onTogglePin={onTogglePin}
-                    language={language}
-                  />
-                ))}
-              </div>
+
+              {/* Regular Notes Section */}
+              {regularNotes.length > 0 && (
+                <div>
+                  {pinnedNotes.length > 0 && (
+                    <div className="flex items-center gap-2 mb-3 text-xs font-mono font-semibold uppercase tracking-wider text-[#8F8275]">
+                      <Layers className="w-3.5 h-3.5" />
+                      <span>{t.otherSection} ({regularNotes.length})</span>
+                    </div>
+                  )}
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {regularNotes.map((note) => (
+                      <NoteCard
+                        key={note.id}
+                        note={note}
+                        onOpen={handleOpenRead}
+                        onEdit={handleOpenEdit}
+                        onDelete={setNoteToDelete}
+                        onTogglePin={onTogglePin}
+                        language={language}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
-        </div>
-      )}
 
-      {/* Note Read / Add / Edit Adaptive Modal */}
-      <NoteModal
-        key={editingNote ? `${editingNote.id}-${modalMode}` : 'new-note'}
-        isOpen={isModalOpen}
-        onClose={() => {
-          setIsModalOpen(false);
-          setEditingNote(null);
-        }}
-        onSave={handleSaveModal}
-        onTogglePin={onTogglePin}
-        initialNote={editingNote}
-        initialMode={modalMode}
-        language={language}
-      />
+          {/* Bottom-Right Dual FAB Stack */}
+          <FloatingActionCluster
+            primaryLabel={t.addBtn}
+            primaryIcon={<PenLine className="w-6 h-6" />}
+            onPrimaryClick={handleOpenAdd}
+            primaryAccentClass="bg-[#D97706] hover:bg-[#B45309]"
+            kpiLabel={t.kpiBtnLabel}
+            onKpiClick={() => setIsKpiOpen(true)}
+          />
+        </>
+      )}
 
       {/* Delete Note Confirmation Modal */}
       <ConfirmDeleteModal
@@ -330,16 +343,6 @@ export const NotesView: React.FC<NotesViewProps> = ({
           </div>
         </div>
       </KpiSummaryDialog>
-
-      {/* Bottom-Right Dual FAB Stack */}
-      <FloatingActionCluster
-        primaryLabel={t.addBtn}
-        primaryIcon={<PenLine className="w-6 h-6" />}
-        onPrimaryClick={handleOpenAdd}
-        primaryAccentClass="bg-[#D97706] hover:bg-[#B45309]"
-        kpiLabel={t.kpiBtnLabel}
-        onKpiClick={() => setIsKpiOpen(true)}
-      />
     </div>
   );
 };

@@ -34,7 +34,7 @@ import {
   parseDurationInputToMs,
   mergeUniqueCaseInsensitive,
 } from '../../lib/musicUtils';
-import { AdaptiveModalShell } from '../Common/AdaptiveModalShell';
+import { FullPageFormShell } from '../Common/FullPageFormShell';
 
 interface MusicTrackModalProps {
   isOpen: boolean;
@@ -296,10 +296,10 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
     onClose();
   };
 
+  if (!isOpen) return null;
+
   return (
-    <AdaptiveModalShell
-      isOpen={isOpen}
-      onClose={onClose}
+    <FullPageFormShell
       title={initialTrack ? t.modalTitleEdit : t.modalTitleAdd}
       subtitle={title ? `${title}${artist ? ` · ${artist}` : ''}` : undefined}
       icon={
@@ -332,11 +332,11 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
           <Pin className="w-4 h-4" />
         </button>
       }
-      maxWidthClass="md:max-w-3xl"
-      closeLabel={t.cancelBtn}
+      maxWidthClass="max-w-4xl"
+      onBack={onClose}
       onSubmit={handleSubmit}
       footer={
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="w-full flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5">
           <div>
             {initialTrack && onRequestDelete && (
               <button
@@ -345,7 +345,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
                   onClose();
                   onRequestDelete(initialTrack);
                 }}
-                className="min-h-[44px] px-3.5 py-2 rounded-[2px] text-xs sm:text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] px-3.5 py-2 rounded-[2px] text-xs sm:text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" />
                 <span>{t.deleteTrackBtn}</span>
@@ -353,7 +353,7 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-2.5 ml-auto">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2.5 sm:ml-auto">
             <button
               type="button"
               onClick={onClose}
@@ -697,6 +697,6 @@ export const MusicTrackModal: React.FC<MusicTrackModalProps> = ({
           </div>
 
       </div>
-    </AdaptiveModalShell>
+    </FullPageFormShell>
   );
 };

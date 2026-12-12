@@ -6,7 +6,7 @@
 import React, { useState, useEffect } from 'react';
 import { Stethoscope } from 'lucide-react';
 import { PetMedicalRecord, MedicalRecordType } from '../../types';
-import { AdaptiveModalShell } from '../Common/AdaptiveModalShell';
+import { FullPageFormShell } from '../Common/FullPageFormShell';
 
 interface MedicalRecordModalProps {
   isOpen: boolean;
@@ -88,10 +88,10 @@ export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
     onClose();
   };
 
+  if (!isOpen) return null;
+
   return (
-    <AdaptiveModalShell
-      isOpen={isOpen}
-      onClose={onClose}
+    <FullPageFormShell
       title={initialRecord ? 'Edit Rekam Medis' : `Catat Kesehatan ${petName}`}
       subtitle="Pantau vaksinasi, pemeriksaan dokter hewan, dan jadwal booster rutin."
       icon={
@@ -99,10 +99,11 @@ export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
           <Stethoscope className="w-4.5 h-4.5" />
         </div>
       }
-      maxWidthClass="md:max-w-2xl"
+      maxWidthClass="max-w-3xl"
+      onBack={onClose}
       onSubmit={handleSubmit}
       footer={
-        <div className="flex items-center justify-end gap-2.5">
+        <>
           <button
             type="button"
             onClick={onClose}
@@ -116,7 +117,7 @@ export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
           >
             Simpan Catatan
           </button>
-        </div>
+        </>
       }
     >
       <div className="space-y-4 text-xs sm:text-sm">
@@ -270,6 +271,6 @@ export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
           />
         </div>
       </div>
-    </AdaptiveModalShell>
+    </FullPageFormShell>
   );
 };

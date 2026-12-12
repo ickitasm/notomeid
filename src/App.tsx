@@ -54,17 +54,18 @@ export const TAB_TO_MODULE: Record<ActiveTab, ModuleId> = {
 };
 
 const TAB_LABELS_ID: Record<ActiveTab, string> = {
-  media: 'Serial & Film',
+  media: 'Film',
   nutrition: 'Nutrisi',
-  pets: 'Peliharaan',
+  pets: 'Hewan',
   calendar: 'Kalender',
   notes: 'Catatan',
-  music: 'Music Vault',
+  music: 'Musik',
   dreams: 'Mimpi',
 };
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('notes');
+  const [tabNavSeq, setTabNavSeq] = useState(0);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isUpdateLogsOpen, setIsUpdateLogsOpen] = useState(false);
@@ -125,6 +126,7 @@ export default function App() {
     } else {
       setActiveTab(targetTab);
     }
+    setTabNavSeq((prev) => prev + 1);
     setIsSettingsOpen(false);
     setIsAdminOpen(false);
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -390,7 +392,7 @@ export default function App() {
               onClearAllData={storage.clearAllData}
             />
           ) : (
-            <>
+            <React.Fragment key={`${activeTab}-${tabNavSeq}`}>
               {activeTab === 'media' && enabledModules.includes('media') && (
                 <MediaView
                   mediaItems={storage.mediaItems}
@@ -482,7 +484,7 @@ export default function App() {
                   language={currentLanguage}
                 />
               )}
-            </>
+            </React.Fragment>
           )}
         </main>
 

@@ -194,8 +194,57 @@ export const PetView: React.FC<PetViewProps> = ({
 
   return (
     <div className="space-y-6 pb-36 md:pb-24 w-full min-w-0">
-      {!currentPet ? (
-        <div className="py-14 sm:py-16 px-6 text-center rounded-[2px] border border-dashed border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
+      {isPetModalOpen ? (
+        <PetModal
+          key={isEditingPet && currentPet ? currentPet.id : 'new-pet'}
+          isOpen={isPetModalOpen}
+          onClose={() => {
+            setIsPetModalOpen(false);
+            setIsEditingPet(false);
+          }}
+          onSave={(data) => {
+            if (isEditingPet && currentPet) {
+              onUpdatePet(currentPet.id, data);
+            } else {
+              const newPet = onAddPet(data);
+              setActivePetId(newPet.id);
+            }
+            setIsEditingPet(false);
+            setIsPetModalOpen(false);
+          }}
+          initialPet={isEditingPet ? currentPet : null}
+        />
+      ) : isRecordModalOpen && currentPet ? (
+        <MedicalRecordModal
+          key={editingRecord ? editingRecord.id : 'new-record'}
+          isOpen={isRecordModalOpen}
+          onClose={() => {
+            setIsRecordModalOpen(false);
+            setEditingRecord(null);
+          }}
+          onSave={handleSaveRecord}
+          petId={currentPet.id}
+          petName={currentPet.name}
+          initialRecord={editingRecord}
+        />
+      ) : isMedicationModalOpen && currentPet ? (
+        <MedicationModal
+          key={editingMedication ? editingMedication.id : 'new-medication'}
+          isOpen={isMedicationModalOpen}
+          onClose={() => {
+            setIsMedicationModalOpen(false);
+            setEditingMedication(null);
+          }}
+          onSave={handleSaveMedication}
+          petId={currentPet.id}
+          petName={currentPet.name}
+          initialMedication={editingMedication}
+          language={language}
+        />
+      ) : (
+        <>
+          {!currentPet ? (
+            <div className="py-14 sm:py-16 px-6 text-center rounded-[2px] border border-dashed border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
           <HeartPulse className="w-14 h-14 sm:w-16 sm:h-16 mx-auto text-[#A86438] mb-4" />
           <h3 className="text-xl md:text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
             Belum Ada Profil Hewan Peliharaan
@@ -702,61 +751,58 @@ export const PetView: React.FC<PetViewProps> = ({
               </div>
             </div>
           </div>
-      </>
-    )}
-
-      {/* Pet Registration / Edit Modal */}
-      <PetModal
-        key={isEditingPet && currentPet ? currentPet.id : 'new-pet'}
-        isOpen={isPetModalOpen}
-        onClose={() => {
-          setIsPetModalOpen(false);
-          setIsEditingPet(false);
-        }}
-        onSave={(data) => {
-          if (isEditingPet && currentPet) {
-            onUpdatePet(currentPet.id, data);
-          } else {
-            const newPet = onAddPet(data);
-            setActivePetId(newPet.id);
-          }
-          setIsEditingPet(false);
-          setIsPetModalOpen(false);
-        }}
-        initialPet={isEditingPet ? currentPet : null}
-      />
-
-      {/* Medical Record Modal */}
-      {currentPet && (
-        <MedicalRecordModal
-          key={editingRecord ? editingRecord.id : 'new-record'}
-          isOpen={isRecordModalOpen}
-          onClose={() => {
-            setIsRecordModalOpen(false);
-            setEditingRecord(null);
-          }}
-          onSave={handleSaveRecord}
-          petId={currentPet.id}
-          petName={currentPet.name}
-          initialRecord={editingRecord}
-        />
-      )}
-
-      {/* Themed Medication / Supplement Modal */}
-      {currentPet && (
-        <MedicationModal
-          key={editingMedication ? editingMedication.id : 'new-medication'}
-          isOpen={isMedicationModalOpen}
-          onClose={() => {
-            setIsMedicationModalOpen(false);
-            setEditingMedication(null);
-          }}
-          onSave={handleSaveMedication}
-          petId={currentPet.id}
-          petName={currentPet.name}
-          initialMedication={editingMedication}
-          language={language}
-        />
+        </>
+          )}
+          {/* Bottom-Right Dual FAB Stack with 3-Option Speed Dial */}
+          <FloatingActionCluster
+            primaryLabel={t.speedDialTitle}
+            primaryIcon={<Plus className="w-6 h-6" />}
+            primaryAccentClass="bg-[#A86438] hover:bg-[#92542B]"
+            kpiLabel={t.kpiBtnLabel}
+            onKpiClick={() => setIsKpiOpen(true)}
+            speedDialOptions={[
+              {
+                id: 'medical-record',
+                label: t.speedDialRecord,
+                icon: <Syringe className="w-4.5 h-4.5" />,
+                accentClass: 'bg-[#A86438] hover:bg-[#92542B]',
+                onClick: () => {
+                  if (!currentPet) {
+                    setIsEditingPet(false);
+                    setIsPetModalOpen(true);
+                    return;
+                  }
+                  setEditingRecord(null);
+                  setIsRecordModalOpen(true);
+                },
+              },
+              {
+                id: 'medication',
+                label: t.speedDialMed,
+                icon: <Pill className="w-4.5 h-4.5" />,
+                accentClass: 'bg-[#5B7A58] hover:bg-[#4D674A]',
+                onClick: () => {
+                  if (!currentPet) {
+                    setIsEditingPet(false);
+                    setIsPetModalOpen(true);
+                    return;
+                  }
+                  handleOpenAddMedication();
+                },
+              },
+              {
+                id: 'new-pet',
+                label: t.speedDialPet,
+                icon: <HeartPulse className="w-4.5 h-4.5" />,
+                accentClass: 'bg-[#C4933F] hover:bg-[#AE7F30]',
+                onClick: () => {
+                  setIsEditingPet(false);
+                  setIsPetModalOpen(true);
+                },
+              },
+            ]}
+          />
+        </>
       )}
 
       {/* Confirmation Modal */}
@@ -900,55 +946,6 @@ export const PetView: React.FC<PetViewProps> = ({
         </div>
       </KpiSummaryDialog>
 
-      {/* Bottom-Right Dual FAB Stack with 3-Option Speed Dial */}
-      <FloatingActionCluster
-        primaryLabel={t.speedDialTitle}
-        primaryIcon={<Plus className="w-6 h-6" />}
-        primaryAccentClass="bg-[#A86438] hover:bg-[#92542B]"
-        kpiLabel={t.kpiBtnLabel}
-        onKpiClick={() => setIsKpiOpen(true)}
-        speedDialOptions={[
-          {
-            id: 'medical-record',
-            label: t.speedDialRecord,
-            icon: <Syringe className="w-4.5 h-4.5" />,
-            accentClass: 'bg-[#A86438] hover:bg-[#92542B]',
-            onClick: () => {
-              if (!currentPet) {
-                setIsEditingPet(false);
-                setIsPetModalOpen(true);
-                return;
-              }
-              setEditingRecord(null);
-              setIsRecordModalOpen(true);
-            },
-          },
-          {
-            id: 'medication',
-            label: t.speedDialMed,
-            icon: <Pill className="w-4.5 h-4.5" />,
-            accentClass: 'bg-[#5B7A58] hover:bg-[#4D674A]',
-            onClick: () => {
-              if (!currentPet) {
-                setIsEditingPet(false);
-                setIsPetModalOpen(true);
-                return;
-              }
-              handleOpenAddMedication();
-            },
-          },
-          {
-            id: 'new-pet',
-            label: t.speedDialPet,
-            icon: <HeartPulse className="w-4.5 h-4.5" />,
-            accentClass: 'bg-[#C4933F] hover:bg-[#AE7F30]',
-            onClick: () => {
-              setIsEditingPet(false);
-              setIsPetModalOpen(true);
-            },
-          },
-        ]}
-      />
     </div>
   );
 };

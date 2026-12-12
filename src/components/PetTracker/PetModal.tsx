@@ -6,7 +6,7 @@
 import React, { useState, useEffect } from 'react';
 import { HeartPulse } from 'lucide-react';
 import { PetProfile, PetSpecies, PetGender } from '../../types';
-import { AdaptiveModalShell } from '../Common/AdaptiveModalShell';
+import { FullPageFormShell } from '../Common/FullPageFormShell';
 
 interface PetModalProps {
   isOpen: boolean;
@@ -91,10 +91,10 @@ export const PetModal: React.FC<PetModalProps> = ({
     onClose();
   };
 
+  if (!isOpen) return null;
+
   return (
-    <AdaptiveModalShell
-      isOpen={isOpen}
-      onClose={onClose}
+    <FullPageFormShell
       title={initialPet ? `Edit Profil ${initialPet.name}` : 'Daftarkan Hewan Baru'}
       subtitle="Simpan detail identitas, ID microchip, dan catatan diet."
       icon={
@@ -102,10 +102,11 @@ export const PetModal: React.FC<PetModalProps> = ({
           <HeartPulse className="w-4.5 h-4.5" />
         </div>
       }
-      maxWidthClass="md:max-w-2xl"
+      maxWidthClass="max-w-3xl"
+      onBack={onClose}
       onSubmit={handleSubmit}
       footer={
-        <div className="flex items-center justify-end gap-2.5">
+        <>
           <button
             type="button"
             onClick={onClose}
@@ -119,7 +120,7 @@ export const PetModal: React.FC<PetModalProps> = ({
           >
             {initialPet ? 'Simpan Perubahan' : 'Daftarkan Hewan'}
           </button>
-        </div>
+        </>
       }
     >
       <div className="space-y-4 text-xs sm:text-sm">
@@ -290,6 +291,6 @@ export const PetModal: React.FC<PetModalProps> = ({
           />
         </div>
       </div>
-    </AdaptiveModalShell>
+    </FullPageFormShell>
   );
 };

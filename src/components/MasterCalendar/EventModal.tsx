@@ -6,7 +6,7 @@
 import React, { useState, useEffect } from 'react';
 import { Calendar as CalendarIcon, Bell } from 'lucide-react';
 import { CalendarEvent, EventCategory } from '../../types';
-import { AdaptiveModalShell } from '../Common/AdaptiveModalShell';
+import { FullPageFormShell } from '../Common/FullPageFormShell';
 
 interface EventModalProps {
   isOpen: boolean;
@@ -43,7 +43,6 @@ export const EventModal: React.FC<EventModalProps> = ({
     return 15;
   });
 
-  // Synchronize state when initialEvent, initialDate, or isOpen changes
   useEffect(() => {
     if (initialEvent) {
       setTitle(initialEvent.title || '');
@@ -62,6 +61,8 @@ export const EventModal: React.FC<EventModalProps> = ({
     }
   }, [initialEvent, initialDate, isOpen]);
 
+  if (!isOpen) return null;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
@@ -78,34 +79,32 @@ export const EventModal: React.FC<EventModalProps> = ({
   };
 
   return (
-    <AdaptiveModalShell
-      isOpen={isOpen}
-      onClose={onClose}
-      onSubmit={handleSubmit}
-      maxWidthClass="md:max-w-2xl"
+    <FullPageFormShell
       title={initialEvent ? 'Edit Acara Kalender' : 'Tambah Acara Kalender'}
       subtitle="Jadwalkan pengingat pribadi, sesi menonton, atau jadwal hewan."
       icon={
-        <div className="w-8 h-8 rounded-[2px] bg-[#C4933F]/15 text-[#C4933F] flex items-center justify-center">
-          <CalendarIcon className="w-4 h-4" />
+        <div className="w-9 h-9 rounded-[2px] bg-[#C4933F]/15 text-[#C4933F] flex items-center justify-center">
+          <CalendarIcon className="w-4.5 h-4.5" />
         </div>
       }
+      onBack={onClose}
+      onSubmit={handleSubmit}
       footer={
-        <div className="flex items-center justify-end gap-2.5">
+        <>
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-4 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-medium hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-sm font-medium hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
           >
             Batal
           </button>
           <button
             type="submit"
-            className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#C4933F] text-white text-xs sm:text-sm font-semibold hover:bg-[#AE7F30] active:scale-95 transition-all cursor-pointer"
+            className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#C4933F] text-white text-sm font-semibold hover:bg-[#AE7F30] active:scale-95 transition-all cursor-pointer"
           >
             {initialEvent ? 'Simpan Perubahan' : 'Tambah Acara'}
           </button>
-        </div>
+        </>
       }
     >
       <div className="space-y-4 text-sm">
@@ -137,7 +136,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                 key={c.id}
                 type="button"
                 onClick={() => setCategory(c.id as EventCategory)}
-                className={`min-h-[44px] py-2 px-3 rounded-[2px] border text-xs sm:text-sm font-medium text-left transition-colors cursor-pointer flex items-center ${
+                className={`min-h-[44px] py-2 px-3 rounded-[2px] border text-sm font-medium text-left transition-colors cursor-pointer flex items-center ${
                   category === c.id
                     ? 'border-[#C4933F] bg-[#C4933F]/10 text-[#C4933F] font-semibold'
                     : 'border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C]'
@@ -221,6 +220,6 @@ export const EventModal: React.FC<EventModalProps> = ({
           />
         </div>
       </div>
-    </AdaptiveModalShell>
+    </FullPageFormShell>
   );
 };

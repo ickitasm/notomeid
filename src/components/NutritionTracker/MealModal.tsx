@@ -6,7 +6,7 @@
 import React, { useState, useEffect } from 'react';
 import { Utensils, Sparkles } from 'lucide-react';
 import { MealItem, MealType } from '../../types';
-import { AdaptiveModalShell } from '../Common/AdaptiveModalShell';
+import { FullPageFormShell } from '../Common/FullPageFormShell';
 
 interface MealModalProps {
   isOpen: boolean;
@@ -55,7 +55,6 @@ export const MealModal: React.FC<MealModalProps> = ({
     return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   });
 
-  // Synchronize state when initialMeal or isOpen changes
   useEffect(() => {
     if (initialMeal) {
       setMealType(initialMeal.mealType || defaultMealType);
@@ -78,6 +77,8 @@ export const MealModal: React.FC<MealModalProps> = ({
       setTime(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
     }
   }, [initialMeal, defaultMealType, isOpen]);
+
+  if (!isOpen) return null;
 
   const applyPreset = (preset: typeof COMMON_PRESETS[0]) => {
     setName(preset.name);
@@ -105,50 +106,48 @@ export const MealModal: React.FC<MealModalProps> = ({
   };
 
   return (
-    <AdaptiveModalShell
-      isOpen={isOpen}
-      onClose={onClose}
-      onSubmit={handleSubmit}
-      maxWidthClass="md:max-w-2xl"
+    <FullPageFormShell
       title={initialMeal ? 'Edit Makanan & Minuman' : 'Catat Makanan & Minuman'}
       subtitle="Pantau kalori dan asupan gula harian Anda dengan akurat."
       icon={
-        <div className="w-8 h-8 rounded-[2px] bg-[#5B7A58]/15 text-[#5B7A58] flex items-center justify-center">
-          <Utensils className="w-4 h-4" />
+        <div className="w-9 h-9 rounded-[2px] bg-[#5B7A58]/15 text-[#5B7A58] flex items-center justify-center">
+          <Utensils className="w-4.5 h-4.5" />
         </div>
       }
+      onBack={onClose}
+      onSubmit={handleSubmit}
       footer={
-        <div className="flex items-center justify-end gap-2.5">
+        <>
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-4 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-medium hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-sm font-medium hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
           >
             Batal
           </button>
           <button
             type="submit"
-            className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#5B7A58] text-white text-xs sm:text-sm font-semibold hover:bg-[#4D674A] active:scale-95 transition-all cursor-pointer"
+            className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#5B7A58] text-white text-sm font-semibold hover:bg-[#4D674A] active:scale-95 transition-all cursor-pointer"
           >
             {initialMeal ? 'Perbarui Catatan' : 'Simpan Makanan'}
           </button>
-        </div>
+        </>
       }
     >
-      <div className="space-y-4 text-xs sm:text-sm">
+      <div className="space-y-4 text-sm">
         {/* Quick Presets Strip */}
         <div>
           <div className="flex items-center gap-1.5 text-xs font-medium text-[#7B6F63] dark:text-[#9F9184] mb-1.5">
             <Sparkles className="w-3.5 h-3.5 text-[#D9822B]" />
             <span>Saran Cepat</span>
           </div>
-          <div className="flex gap-1.5 overflow-x-auto pb-1">
+          <div className="flex flex-wrap gap-1.5">
             {COMMON_PRESETS.slice(0, 5).map((p) => (
               <button
                 key={p.name}
                 type="button"
                 onClick={() => applyPreset(p)}
-                className="min-h-[34px] px-2.5 py-1 rounded-[2px] text-xs border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] hover:border-[#5B7A58] whitespace-nowrap transition-colors text-left cursor-pointer"
+                className="min-h-[38px] px-3 py-1.5 rounded-[2px] text-xs border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] hover:border-[#5B7A58] whitespace-nowrap transition-colors text-left cursor-pointer"
               >
                 {p.name}
               </button>
@@ -167,7 +166,7 @@ export const MealModal: React.FC<MealModalProps> = ({
                 key={m}
                 type="button"
                 onClick={() => setMealType(m)}
-                className={`min-h-[42px] py-2 px-2 rounded-[2px] border text-xs font-medium transition-colors cursor-pointer ${
+                className={`min-h-[44px] py-2 px-2 rounded-[2px] border text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
                   mealType === m
                     ? 'border-[#5B7A58] bg-[#5B7A58]/10 text-[#5B7A58] font-semibold'
                     : 'border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#14110F] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C]'
@@ -206,7 +205,7 @@ export const MealModal: React.FC<MealModalProps> = ({
               required
               value={calories}
               onChange={(e) => setCalories(parseFloat(e.target.value) || 0)}
-              className="w-full min-h-[42px] px-3 py-1.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] font-mono tabular-nums text-sm font-semibold focus:outline-hidden focus:border-[#5B7A58]"
+              className="w-full min-h-[44px] px-3 py-1.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] font-mono tabular-nums text-sm font-semibold focus:outline-hidden focus:border-[#5B7A58]"
             />
           </div>
 
@@ -221,7 +220,7 @@ export const MealModal: React.FC<MealModalProps> = ({
               required
               value={sugarGrams}
               onChange={(e) => setSugarGrams(parseFloat(e.target.value) || 0)}
-              className="w-full min-h-[42px] px-3 py-1.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] font-mono tabular-nums text-sm font-semibold focus:outline-hidden focus:border-[#5B7A58]"
+              className="w-full min-h-[44px] px-3 py-1.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] font-mono tabular-nums text-sm font-semibold focus:outline-hidden focus:border-[#5B7A58]"
             />
           </div>
         </div>
@@ -235,7 +234,7 @@ export const MealModal: React.FC<MealModalProps> = ({
               min="0"
               value={proteinGrams}
               onChange={(e) => setProteinGrams(parseFloat(e.target.value) || 0)}
-              className="w-full min-h-[40px] px-2.5 py-1.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono tabular-nums text-xs sm:text-sm"
+              className="w-full min-h-[44px] px-2.5 py-1.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono tabular-nums text-sm"
             />
           </div>
           <div>
@@ -245,7 +244,7 @@ export const MealModal: React.FC<MealModalProps> = ({
               min="0"
               value={carbsGrams}
               onChange={(e) => setCarbsGrams(parseFloat(e.target.value) || 0)}
-              className="w-full min-h-[40px] px-2.5 py-1.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono tabular-nums text-xs sm:text-sm"
+              className="w-full min-h-[44px] px-2.5 py-1.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono tabular-nums text-sm"
             />
           </div>
           <div>
@@ -255,7 +254,7 @@ export const MealModal: React.FC<MealModalProps> = ({
               min="0"
               value={fatGrams}
               onChange={(e) => setFatGrams(parseFloat(e.target.value) || 0)}
-              className="w-full min-h-[40px] px-2.5 py-1.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono tabular-nums text-xs sm:text-sm"
+              className="w-full min-h-[44px] px-2.5 py-1.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono tabular-nums text-sm"
             />
           </div>
         </div>
@@ -268,10 +267,10 @@ export const MealModal: React.FC<MealModalProps> = ({
             type="time"
             value={time}
             onChange={(e) => setTime(e.target.value)}
-            className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono text-xs sm:text-sm focus:outline-hidden focus:border-[#5B7A58]"
+            className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono text-sm focus:outline-hidden focus:border-[#5B7A58]"
           />
         </div>
       </div>
-    </AdaptiveModalShell>
+    </FullPageFormShell>
   );
 };

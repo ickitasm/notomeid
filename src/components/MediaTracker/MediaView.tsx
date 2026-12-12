@@ -181,93 +181,108 @@ export const MediaView: React.FC<MediaViewProps> = ({
 
   return (
     <div className="space-y-6 pb-36 md:pb-24">
-      {/* Main Content Area: Full-Width Toolbar + Collapsible Calendar Panel + 1-4 Col Grid */}
-      <div className="space-y-6">
-        {/* Filter Bar, Search & Collapsible Calendar Trigger */}
-        <div className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3.5 p-3.5 sm:p-4 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
-          <div className="flex flex-col md:flex-row md:items-center gap-3 min-w-0">
-            {/* Type tabs */}
-            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none p-1 bg-[#F4ECE3] dark:bg-[#25201C] rounded-[2px] shrink-0">
-              {(['all', 'movie', 'series'] as const).map((typeVal) => (
+      {isModalOpen ? (
+        <MediaModal
+          key={editingItem ? editingItem.id : 'new-media'}
+          isOpen={isModalOpen}
+          onClose={() => {
+            setIsModalOpen(false);
+            setEditingItem(null);
+          }}
+          onSave={handleSaveModal}
+          initialItem={editingItem}
+        />
+      ) : (
+        <>
+          {/* Main Content Area: Full-Width Toolbar + Collapsible Calendar Panel + 1-4 Col Grid */}
+          <div className="space-y-6">
+            {/* Filter Bar, Search & Collapsible Calendar Trigger */}
+            <div className="flex flex-col gap-3 p-3.5 sm:p-4 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
+              <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                {/* Type tabs */}
+                <div className="flex flex-wrap items-center gap-1 p-1 bg-[#F4ECE3] dark:bg-[#25201C] rounded-[2px]">
+                  {(['all', 'movie', 'series'] as const).map((typeVal) => (
+                    <button
+                      key={typeVal}
+                      type="button"
+                      onClick={() => setSelectedType(typeVal)}
+                      className={`min-h-[40px] px-3.5 py-1.5 text-sm font-medium rounded-[2px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        selectedType === typeVal
+                          ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs font-semibold'
+                          : 'text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
+                      }`}
+                    >
+                      {typeVal === 'all' ? t.allTypes : typeVal === 'movie' ? t.moviesOnly : t.showsOnly}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Status tabs */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(['all', 'watching', 'watchlist', 'completed', 'dropped'] as const).map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setSelectedStatus(s)}
+                      className={`min-h-[44px] h-11 px-3.5 py-2 text-sm rounded-[2px] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        selectedStatus === s
+                          ? 'border-[#C85A32] bg-[#C85A32]/10 text-[#C85A32] font-semibold'
+                          : 'border-transparent text-[#6F645A] dark:text-[#A89C90] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C]'
+                      }`}
+                    >
+                      {s === 'all'
+                        ? t.allStatus
+                        : s === 'watching'
+                        ? t.watchingStatus
+                        : s === 'watchlist'
+                        ? t.watchlistStatus
+                        : s === 'completed'
+                        ? t.completedStatus
+                        : t.droppedStatus || 'Ditunda'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-between gap-2.5">
+                {/* Search Input */}
+                <div className="relative flex-1 min-w-[200px] sm:max-w-md">
+                  <Search className="w-4.5 h-4.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8F8275]" />
+                  <input
+                    type="text"
+                    placeholder={t.searchPlaceholder}
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full h-11 sm:h-12 pl-10 pr-4 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm sm:text-base focus:outline-hidden focus:border-[#C85A32]"
+                  />
+                </div>
+
+                {/* Collapsible Mini-Calendar Drawer Toggle */}
                 <button
-                  key={typeVal}
                   type="button"
-                  onClick={() => setSelectedType(typeVal)}
-                  className={`min-h-[42px] px-4 py-2 text-sm font-medium rounded-[2px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    selectedType === typeVal
-                      ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs font-semibold'
-                      : 'text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
+                  onClick={() => setIsCalendarOpen((prev) => !prev)}
+                  aria-expanded={isCalendarOpen}
+                  className={`min-h-[44px] h-11 sm:h-12 px-4 py-2 rounded-[2px] border text-sm font-semibold transition-all flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+                    isCalendarOpen
+                      ? 'border-[#C85A32] bg-[#C85A32] text-white shadow-xs'
+                      : 'border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] hover:border-[#C85A32]/60 hover:text-[#C85A32]'
                   }`}
                 >
-                  {typeVal === 'all' ? t.allTypes : typeVal === 'movie' ? t.moviesOnly : t.showsOnly}
+                  <CalendarIcon className="w-4 h-4 shrink-0" />
+                  <span>{isCalendarOpen ? t.toggleCalendarHide : t.toggleCalendarShow}</span>
+                  {dateScheduledItems.length > 0 && (
+                    <span className="font-mono tabular-nums text-xs opacity-85">
+                      ({dateScheduledItems.length})
+                    </span>
+                  )}
+                  <ChevronDown
+                    className={`w-4 h-4 transition-transform duration-200 shrink-0 ${
+                      isCalendarOpen ? 'rotate-180' : ''
+                    }`}
+                  />
                 </button>
-              ))}
+              </div>
             </div>
-
-            {/* Status tabs */}
-            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5 md:pb-0">
-              {(['all', 'watching', 'watchlist', 'completed'] as const).map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => setSelectedStatus(s)}
-                  className={`min-h-[44px] h-11 px-3.5 py-2 text-sm rounded-[2px] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    selectedStatus === s
-                      ? 'border-[#C85A32] bg-[#C85A32]/10 text-[#C85A32] font-semibold'
-                      : 'border-transparent text-[#6F645A] dark:text-[#A89C90] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C]'
-                  }`}
-                >
-                  {s === 'all'
-                    ? t.allStatus
-                    : s === 'watching'
-                    ? t.watchingStatus
-                    : s === 'watchlist'
-                    ? t.watchlistStatus
-                    : t.completedStatus}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
-            {/* Search Input */}
-            <div className="relative flex-1 sm:w-64">
-              <Search className="w-4.5 h-4.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8F8275]" />
-              <input
-                type="text"
-                placeholder={t.searchPlaceholder}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full h-11 sm:h-12 pl-10 pr-4 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm sm:text-base focus:outline-hidden focus:border-[#C85A32]"
-              />
-            </div>
-
-            {/* Collapsible Mini-Calendar Drawer Toggle */}
-            <button
-              type="button"
-              onClick={() => setIsCalendarOpen((prev) => !prev)}
-              aria-expanded={isCalendarOpen}
-              className={`min-h-[44px] h-11 sm:h-12 px-4 py-2 rounded-[2px] border text-sm font-semibold transition-all flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
-                isCalendarOpen
-                  ? 'border-[#C85A32] bg-[#C85A32] text-white shadow-xs'
-                  : 'border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] hover:border-[#C85A32]/60 hover:text-[#C85A32]'
-              }`}
-            >
-              <CalendarIcon className="w-4 h-4 shrink-0" />
-              <span>{isCalendarOpen ? t.toggleCalendarHide : t.toggleCalendarShow}</span>
-              {dateScheduledItems.length > 0 && (
-                <span className="font-mono tabular-nums text-xs opacity-85">
-                  ({dateScheduledItems.length})
-                </span>
-              )}
-              <ChevronDown
-                className={`w-4 h-4 transition-transform duration-200 shrink-0 ${
-                  isCalendarOpen ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
-          </div>
-        </div>
 
         {/* Collapsible Mini-Calendar & Up Next Panel Above Grid */}
         {isCalendarOpen && (
@@ -479,11 +494,11 @@ export const MediaView: React.FC<MediaViewProps> = ({
                       {/* Episodic Progress (if TV Series) */}
                       {isSeries && details && (
                         <div className="mt-3.5 p-3.5 sm:p-4 rounded-[2px] bg-[#FAF7F2] dark:bg-[#25201C] border border-[#E9E1D6] dark:border-[#38302A] space-y-2.5">
-                          <div className="flex items-center justify-between text-xs sm:text-sm">
-                            <span className="font-medium text-[#2B241E] dark:text-[#EFE9E2]">
+                          <div className="flex items-center justify-between gap-2 w-full text-xs sm:text-sm">
+                            <span className="font-medium text-[#2B241E] dark:text-[#EFE9E2] min-w-0">
                               {t.season} {details.currentSeason} · {t.episode} {details.currentEpisode} {t.of} {details.totalEpisodes}
                             </span>
-                            <span className="font-mono tabular-nums text-xs text-[#7B6F63]">
+                            <span className="font-mono tabular-nums text-xs text-[#7B6F63] shrink-0">
                               {progressPercent}%
                             </span>
                           </div>
@@ -496,35 +511,34 @@ export const MediaView: React.FC<MediaViewProps> = ({
                             />
                           </div>
 
+                          <div className="w-full text-xs text-[#7B6F63]">
+                            {item.status === 'completed'
+                              ? t.finished
+                              : `${details.totalEpisodes - details.currentEpisode} ${t.epLeft}`}
+                          </div>
+
                           {/* Quick Step Buttons: [-] and [+1 Episode] */}
-                          <div className="flex items-center justify-between pt-1">
-                            <span className="text-xs text-[#7B6F63]">
-                              {item.status === 'completed'
-                                ? t.finished
-                                : `${details.totalEpisodes - details.currentEpisode} ${t.epLeft}`}
-                            </span>
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => void onDecrementEpisode?.(item.id)}
-                                disabled={details.currentEpisode <= 0}
-                                className="flex items-center justify-center w-7 h-7 rounded-[2px] border border-[#D5CBC0] dark:border-[#403832] bg-white dark:bg-[#1E1916] text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] disabled:opacity-30 disabled:pointer-events-none transition-colors active:scale-95 cursor-pointer"
-                                title="Kurangi 1 Episode (-1)"
-                                aria-label="Kurangi 1 Episode"
-                              >
-                                <span className="text-base font-bold font-mono leading-none">−</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => void onIncrementEpisode(item.id)}
-                                disabled={details.currentEpisode >= details.totalEpisodes}
-                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] bg-[#C85A32] text-white text-xs font-medium hover:bg-[#B34B25] disabled:opacity-40 disabled:pointer-events-none transition-colors active:scale-95 cursor-pointer"
-                                title="Tambah 1 Episode (+1)"
-                              >
-                                <Play className="w-3.5 h-3.5 fill-white" />
-                                <span>+1 Episode</span>
-                              </button>
-                            </div>
+                          <div className="flex items-center justify-end gap-2 pt-0.5 w-full">
+                            <button
+                              type="button"
+                              onClick={() => void onDecrementEpisode?.(item.id)}
+                              disabled={details.currentEpisode <= 0}
+                              className="flex items-center justify-center min-w-[38px] min-h-[38px] rounded-[2px] border border-[#D5CBC0] dark:border-[#403832] bg-white dark:bg-[#1E1916] text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] disabled:opacity-30 disabled:pointer-events-none transition-colors active:scale-95 cursor-pointer"
+                              title="Kurangi 1 Episode (-1)"
+                              aria-label="Kurangi 1 Episode"
+                            >
+                              <span className="text-base font-bold font-mono leading-none">−</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void onIncrementEpisode(item.id)}
+                              disabled={details.currentEpisode >= details.totalEpisodes}
+                              className="flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-[2px] bg-[#C85A32] text-white text-xs font-medium hover:bg-[#B34B25] disabled:opacity-40 disabled:pointer-events-none transition-colors active:scale-95 cursor-pointer whitespace-nowrap"
+                              title="Tambah 1 Episode (+1)"
+                            >
+                              <Play className="w-3.5 h-3.5 fill-white shrink-0" />
+                              <span>+1 Episode</span>
+                            </button>
                           </div>
                         </div>
                       )}
@@ -604,19 +618,22 @@ export const MediaView: React.FC<MediaViewProps> = ({
               })}
           </div>
         )}
-      </div>
+          </div>
 
-      {/* Add / Edit Modal */}
-      <MediaModal
-        key={editingItem ? editingItem.id : 'new-media'}
-        isOpen={isModalOpen}
-        onClose={() => {
-          setIsModalOpen(false);
-          setEditingItem(null);
-        }}
-        onSave={handleSaveModal}
-        initialItem={editingItem}
-      />
+          {/* Bottom-Right Dual FAB Stack */}
+          <FloatingActionCluster
+            primaryLabel={t.addBtn}
+            primaryIcon={<Film className="w-6 h-6 transition-transform group-hover:rotate-12" />}
+            onPrimaryClick={() => {
+              setEditingItem(null);
+              setIsModalOpen(true);
+            }}
+            primaryAccentClass="bg-[#C85A32] hover:bg-[#B34B25]"
+            kpiLabel={t.kpiBtnLabel}
+            onKpiClick={() => setIsKpiOpen(true)}
+          />
+        </>
+      )}
 
       {/* Centered Confirm Delete Modal */}
       <ConfirmDeleteModal
@@ -777,19 +794,6 @@ export const MediaView: React.FC<MediaViewProps> = ({
           </div>
         </div>
       </KpiSummaryDialog>
-
-      {/* Bottom-Right Dual FAB Stack */}
-      <FloatingActionCluster
-        primaryLabel={t.addBtn}
-        primaryIcon={<Film className="w-6 h-6 transition-transform group-hover:rotate-12" />}
-        onPrimaryClick={() => {
-          setEditingItem(null);
-          setIsModalOpen(true);
-        }}
-        primaryAccentClass="bg-[#C85A32] hover:bg-[#B34B25]"
-        kpiLabel={t.kpiBtnLabel}
-        onKpiClick={() => setIsKpiOpen(true)}
-      />
     </div>
   );
 };

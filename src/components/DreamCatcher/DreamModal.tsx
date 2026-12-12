@@ -8,7 +8,7 @@ import { MoonStar, Star, Sparkles, AlertCircle, RefreshCw, Eye } from 'lucide-re
 import { DreamLog, DreamLucidityLevel } from '../../types';
 import { translations, Language } from '../../lib/translations';
 import { CloudSyncResult } from '../../hooks/useStorage';
-import { AdaptiveModalShell } from '../Common/AdaptiveModalShell';
+import { FullPageFormShell } from '../Common/FullPageFormShell';
 
 interface DreamModalProps {
   isOpen: boolean;
@@ -68,6 +68,8 @@ export const DreamModal: React.FC<DreamModalProps> = ({
     }
   }, [initialDream, isOpen]);
 
+  if (!isOpen) return null;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if ((!title.trim() && !story.trim()) || isSaving) return;
@@ -109,48 +111,45 @@ export const DreamModal: React.FC<DreamModalProps> = ({
   const lucidityOptions: {
     id: DreamLucidityLevel;
     label: string;
-    desc: string;
   }[] = [
-    { id: 'biasa', label: t.lucidityBiasa, desc: 'Alur alami' },
-    { id: 'semi', label: t.luciditySemi, desc: 'Sadar sebagian' },
-    { id: 'lucid', label: t.lucidityLucid, desc: 'Sadar penuh' },
+    { id: 'biasa', label: 'Biasa' },
+    { id: 'semi', label: 'Semi' },
+    { id: 'lucid', label: 'Lucid' },
   ];
 
   return (
-    <AdaptiveModalShell
-      isOpen={isOpen}
-      onClose={() => {
+    <FullPageFormShell
+      title={initialDream ? t.modalTitleEdit : t.modalTitleAdd}
+      icon={
+        <div className="w-9 h-9 rounded-[2px] bg-[#6366F1]/15 text-[#6366F1] flex items-center justify-center">
+          <MoonStar className="w-4.5 h-4.5" />
+        </div>
+      }
+      onBack={() => {
         if (!isSaving) onClose();
       }}
       onSubmit={handleSubmit}
-      maxWidthClass="md:max-w-2xl"
-      title={initialDream ? t.modalTitleEdit : t.modalTitleAdd}
-      icon={
-        <div className="w-8 h-8 rounded-[2px] bg-[#6366F1]/15 text-[#6366F1] flex items-center justify-center">
-          <MoonStar className="w-4 h-4" />
-        </div>
-      }
       footer={
-        <div className="flex items-center justify-end gap-2.5">
+        <>
           <button
             type="button"
             disabled={isSaving}
             onClick={onClose}
-            className="min-h-[44px] px-4 py-2 rounded-[2px] text-xs sm:text-sm font-medium text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] disabled:opacity-50 transition-colors cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-[2px] text-sm font-medium text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] disabled:opacity-50 transition-colors cursor-pointer"
           >
             {t.modalCancel}
           </button>
           <button
             type="submit"
             disabled={isSaving}
-            className="min-h-[44px] px-5 py-2 rounded-[2px] text-xs sm:text-sm font-semibold bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-60 text-white shadow-xs active:scale-95 transition-all cursor-pointer"
+            className="min-h-[44px] px-5 py-2 rounded-[2px] text-sm font-semibold bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-60 text-white shadow-xs active:scale-95 transition-all cursor-pointer"
           >
             {isSaving ? 'Menyimpan...' : t.modalSave}
           </button>
-        </div>
+        </>
       }
     >
-      <div className="space-y-4 text-xs sm:text-sm">
+      <div className="space-y-4 text-sm">
         {saveError && (
           <div className="p-3 rounded-[2px] border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 flex items-start gap-2.5 text-xs sm:text-sm">
             <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
@@ -177,7 +176,7 @@ export const DreamModal: React.FC<DreamModalProps> = ({
         </div>
 
         {/* Dream Date (nullable) & Rating (0-10) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="block text-xs font-semibold uppercase tracking-wider text-[#7B6F63] dark:text-[#9F9184]">
@@ -213,7 +212,7 @@ export const DreamModal: React.FC<DreamModalProps> = ({
                 step="0.5"
                 value={rating}
                 onChange={(e) => setRating(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] font-mono focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#2B241E] dark:text-[#EFE9E2] font-mono tabular-nums focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30"
               />
               <Star className="w-5 h-5 text-amber-500 fill-amber-500 shrink-0" />
             </div>
@@ -226,7 +225,7 @@ export const DreamModal: React.FC<DreamModalProps> = ({
             {t.modalStory} <span className="text-[#6366F1]">*</span>
           </label>
           <textarea
-            rows={4}
+            rows={5}
             required
             value={story}
             onChange={(e) => setStory(e.target.value)}
@@ -235,72 +234,61 @@ export const DreamModal: React.FC<DreamModalProps> = ({
           />
         </div>
 
-        {/* Clarity (1-5) & Lucidity Level ('biasa' | 'semi' | 'lucid') */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#332C26] bg-[#FAF7F2]/60 dark:bg-[#14110F]/60">
-          {/* Visual Clarity */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-xs font-semibold text-[#2B241E] dark:text-[#EFE9E2] flex items-center gap-1.5">
-                <Eye className="w-3.5 h-3.5 text-[#6366F1]" />
-                <span>{t.modalClarity}</span>
-              </span>
-              <span className="text-xs font-mono font-bold text-[#6366F1] tabular-nums">
-                {clarityLevel} / 5
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 pt-1">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button
-                  key={star}
-                  type="button"
-                  onClick={() => setClarityLevel(star)}
-                  className="p-1 text-amber-500 hover:scale-110 transition-transform cursor-pointer"
-                  aria-label={`${star} bintang kejelasan`}
-                >
-                  <Star
-                    className={`w-5 h-5 ${
-                      star <= clarityLevel
-                        ? 'fill-amber-400 text-amber-500'
-                        : 'text-[#D0C4B4] dark:text-[#453D35]'
-                    }`}
-                  />
-                </button>
-              ))}
-            </div>
+        {/* Standalone Block 1: Tingkat Kejelasan (stars only, no "1-5 Bintang" or "X / 5") */}
+        <div className="p-4 rounded-[2px] border border-[#E0D7CB] dark:border-[#332C26] bg-[#FAF7F2]/60 dark:bg-[#14110F]/60 space-y-2.5">
+          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#7B6F63] dark:text-[#9F9184]">
+            <Eye className="w-3.5 h-3.5 text-[#6366F1]" />
+            <span>Tingkat Kejelasan</span>
           </div>
-
-          {/* Lucidity Level */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-[#2B241E] dark:text-[#EFE9E2] flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-[#6366F1]" />
-                <span>{t.modalLucidity}</span>
-              </span>
-            </div>
-            <div className="grid grid-cols-3 gap-1.5">
-              {lucidityOptions.map((opt) => {
-                const isSelected = lucidityLevel === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setLucidityLevel(opt.id)}
-                    className={`min-h-[44px] px-2 py-1.5 rounded-[2px] border text-center transition-all cursor-pointer ${
-                      isSelected
-                        ? 'border-[#6366F1] bg-[#6366F1]/15 text-[#6366F1] font-semibold ring-1 ring-[#6366F1]/40'
-                        : 'border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] text-[#6F645A] dark:text-[#A89C90] hover:bg-[#F4ECE3] dark:hover:bg-[#201B17]'
-                    }`}
-                  >
-                    <div className="text-xs font-semibold leading-tight">{opt.label}</div>
-                    <div className="text-[10px] opacity-75 leading-tight mt-0.5">{opt.desc}</div>
-                  </button>
-                );
-              })}
-            </div>
+          <div className="flex items-center gap-2">
+            {[1, 2, 3, 4, 5].map((star) => (
+              <button
+                key={star}
+                type="button"
+                onClick={() => setClarityLevel(star)}
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[2px] text-amber-500 hover:bg-[#EFE8DD]/70 dark:hover:bg-[#25201C] transition-colors cursor-pointer"
+                aria-label={`${star} bintang kejelasan`}
+              >
+                <Star
+                  className={`w-6 h-6 ${
+                    star <= clarityLevel
+                      ? 'fill-amber-400 text-amber-500'
+                      : 'text-[#D0C4B4] dark:text-[#453D35]'
+                  }`}
+                />
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* Checkboxes: Recurring & Nightmare */}
+        {/* Standalone Block 2: Tingkat Kesadaran Lucid (3 clean buttons: Biasa, Semi, Lucid) */}
+        <div className="p-4 rounded-[2px] border border-[#E0D7CB] dark:border-[#332C26] bg-[#FAF7F2]/60 dark:bg-[#14110F]/60 space-y-2.5">
+          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#7B6F63] dark:text-[#9F9184]">
+            <Sparkles className="w-3.5 h-3.5 text-[#6366F1]" />
+            <span>Tingkat Kesadaran Lucid</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {lucidityOptions.map((opt) => {
+              const isSelected = lucidityLevel === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setLucidityLevel(opt.id)}
+                  className={`min-h-[44px] px-3 py-2 rounded-[2px] border text-sm font-semibold text-center whitespace-nowrap transition-all cursor-pointer ${
+                    isSelected
+                      ? 'border-[#6366F1] bg-[#6366F1]/15 text-[#6366F1] ring-1 ring-[#6366F1]/40'
+                      : 'border-[#DED4C7] dark:border-[#3A332C] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#6F645A] dark:text-[#A89C90] hover:bg-[#F4ECE3] dark:hover:bg-[#201B17]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Checkboxes: Recurring Dream & Nightmare */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label className="min-h-[44px] flex items-center gap-2.5 p-2.5 rounded-[2px] border border-[#DED4C7] dark:border-[#3A332C] bg-[#FAF7F2] dark:bg-[#14110F] cursor-pointer hover:border-[#6366F1]/50 transition-colors">
             <input
@@ -310,8 +298,8 @@ export const DreamModal: React.FC<DreamModalProps> = ({
               className="rounded-[2px] text-[#6366F1] focus:ring-[#6366F1] w-4 h-4"
             />
             <RefreshCw className={`w-4 h-4 ${isRecurring ? 'text-[#6366F1]' : 'text-[#7B6F63]'}`} />
-            <span className="text-xs sm:text-sm font-medium text-[#2B241E] dark:text-[#EFE9E2] select-none">
-              {t.modalIsRecurring}
+            <span className="text-sm font-medium text-[#2B241E] dark:text-[#EFE9E2] select-none">
+              Recurring Dream
             </span>
           </label>
 
@@ -323,8 +311,8 @@ export const DreamModal: React.FC<DreamModalProps> = ({
               className="rounded-[2px] text-rose-600 focus:ring-rose-500 w-4 h-4"
             />
             <AlertCircle className={`w-4 h-4 ${isNightmare ? 'text-rose-600' : 'text-[#7B6F63]'}`} />
-            <span className="text-xs sm:text-sm font-medium text-[#2B241E] dark:text-[#EFE9E2] select-none">
-              {t.modalIsNightmare}
+            <span className="text-sm font-medium text-[#2B241E] dark:text-[#EFE9E2] select-none">
+              Nightmare
             </span>
           </label>
         </div>
@@ -349,7 +337,7 @@ export const DreamModal: React.FC<DreamModalProps> = ({
             {t.modalPrivateNotes}
           </label>
           <textarea
-            rows={2}
+            rows={3}
             value={privateNotes}
             onChange={(e) => setPrivateNotes(e.target.value)}
             placeholder={t.modalPrivateNotesPlaceholder}
@@ -357,6 +345,6 @@ export const DreamModal: React.FC<DreamModalProps> = ({
           />
         </div>
       </div>
-    </AdaptiveModalShell>
+    </FullPageFormShell>
   );
 };
