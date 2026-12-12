@@ -10,6 +10,7 @@ import {
   BarChart3,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Plus,
   Clock,
   Bell,
@@ -295,47 +296,17 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
         />
       ) : (
         <>
-          {/* Control Toolbar */}
-          <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3.5 p-3 sm:p-3.5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs">
-            {/* Category Filters */}
-            <div className="flex flex-wrap items-center gap-1.5 text-sm min-w-0">
-              {[
-                { id: 'all', label: t.allEvents },
-                { id: 'media', label: t.mediaCategory, color: '#C85A32' },
-                { id: 'nutrition', label: t.nutritionCategory, color: '#5B7A58' },
-                { id: 'pet', label: t.petCategory, color: '#A86438' },
-                { id: 'personal', label: t.personalCategory, color: '#C4933F' },
-              ].map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat.id as EventCategory | 'all')}
-                  className={`min-h-[44px] h-11 px-3.5 py-2 rounded-[2px] text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center ${
-                    selectedCategory === cat.id
-                      ? 'bg-[#EFE8DD] dark:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] font-semibold shadow-xs'
-                      : 'text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C]'
-                  }`}
-                >
-                  {cat.color && (
-                    <span
-                      className="inline-block w-2.5 h-2.5 rounded-none mr-2 shrink-0"
-                      style={{ backgroundColor: cat.color }}
-                    />
-                  )}
-                  <span>{cat.label}</span>
-                </button>
-              ))}
-            </div>
-
-            {/* View mode toggle */}
-            <div className="grid grid-cols-2 md:inline-flex items-center gap-1.5 p-1 bg-[#F4ECE3] dark:bg-[#25201C] rounded-[2px] w-full lg:w-auto shrink-0">
+          {/* Control Toolbar: Flush Stacked View Switcher + Category Dropdown */}
+          <div className="rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#25201C] overflow-hidden shadow-xs">
+            {/* Top Row: View Mode Switch (Tampilan Bulan | Tampilan Agenda) */}
+            <div className="grid grid-cols-2 border-b border-[#E0D7CB] dark:border-[#38312B] divide-x divide-[#E0D7CB] dark:divide-[#38312B]">
               <button
                 type="button"
                 onClick={() => setViewMode('month')}
-                className={`min-h-[42px] px-4 py-2 text-sm font-medium rounded-[2px] transition-colors whitespace-nowrap text-center cursor-pointer ${
+                className={`h-12 px-4 text-sm font-medium transition-colors whitespace-nowrap text-center cursor-pointer ${
                   viewMode === 'month'
-                    ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs font-semibold'
-                    : 'text-[#6F645A] dark:text-[#A89C90]'
+                    ? 'bg-[#EFE8DD] dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] font-semibold'
+                    : 'bg-transparent text-[#6F645A] dark:text-[#A89C90] hover:bg-[#F4ECE3] dark:hover:bg-[#201B17]'
                 }`}
               >
                 {t.monthGrid}
@@ -343,14 +314,31 @@ export const MasterCalendarView: React.FC<MasterCalendarViewProps> = ({
               <button
                 type="button"
                 onClick={() => setViewMode('agenda')}
-                className={`min-h-[42px] px-4 py-2 text-sm font-medium rounded-[2px] transition-colors whitespace-nowrap text-center cursor-pointer ${
+                className={`h-12 px-4 text-sm font-medium transition-colors whitespace-nowrap text-center cursor-pointer ${
                   viewMode === 'agenda'
-                    ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs font-semibold'
-                    : 'text-[#6F645A] dark:text-[#A89C90]'
+                    ? 'bg-[#EFE8DD] dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] font-semibold'
+                    : 'bg-transparent text-[#6F645A] dark:text-[#A89C90] hover:bg-[#F4ECE3] dark:hover:bg-[#201B17]'
                 }`}
               >
                 {t.agendaTimeline}
               </button>
+            </div>
+
+            {/* Bottom Row: Event Category Filter Dropdown */}
+            <div className="relative">
+              <select
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value as EventCategory | 'all')}
+                aria-label="Filter kategori acara"
+                className="w-full h-12 pl-4 pr-10 py-2.5 border-0 bg-transparent text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2] appearance-none cursor-pointer focus:outline-hidden"
+              >
+                <option value="all">Semua Kategori</option>
+                <option value="media">{t.mediaCategory}</option>
+                <option value="nutrition">{t.nutritionCategory}</option>
+                <option value="pet">{t.petCategory}</option>
+                <option value="personal">{t.personalCategory}</option>
+              </select>
+              <ChevronDown className="w-4 h-4 text-[#8F8275] pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
             </div>
           </div>
 

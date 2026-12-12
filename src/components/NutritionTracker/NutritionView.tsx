@@ -232,19 +232,6 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
             <div className="space-y-8">
               {/* Top Section: Daftar Catatan Makanan */}
               <section className="space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E4DCDB] dark:border-[#352F2B]">
-                  <h3 className="text-xl sm:text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
-                    {t.foodLogTitle} ({selectedDate})
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => handleOpenAddMeal('breakfast')}
-                    className="min-h-[44px] px-4 py-2 rounded-[2px] bg-[#5B7A58] hover:bg-[#4D674A] text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>{t.logMealBtn}</span>
-                  </button>
-                </div>
 
                 {currentLog.meals.length === 0 ? (
                   <div className="py-14 sm:py-16 px-6 text-center rounded-[2px] border border-dashed border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
@@ -430,27 +417,27 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
               </section>
             </div>
           ) : (
-            /* Dedicated Tab: Ringkasan & Tren (Daily Biometrics + Tren Biometrik & Asupan) */
-            <div className="space-y-6 animate-in fade-in duration-150">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            /* Dedicated Tab: Ringkasan & Tren (Full-Width Enlarged Biometrics + Tren Biometrik & Asupan) */
+            <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-150">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
                 {/* 1. Daily Calories */}
-                <div className="rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-4 flex flex-col justify-between shadow-xs">
+                <div className="rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 sm:p-7 flex flex-col justify-between shadow-xs">
                   <div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs sm:text-sm font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-sm sm:text-base font-semibold text-[#7B6F63] dark:text-[#9F9184]">
                         {t.caloriesConsumed}
                       </span>
-                      <Flame className="w-4 h-4 text-[#C85A32]" />
+                      <Flame className="w-5 h-5 text-[#C85A32] shrink-0" />
                     </div>
-                    <div className="mt-2 flex items-baseline gap-2">
-                      <span className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
+                    <div className="mt-3 flex items-baseline gap-2.5">
+                      <span className="text-3xl sm:text-4xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
                         {currentLog.caloriesConsumed}
                       </span>
-                      <span className="text-xs font-mono text-[#7B6F63] dark:text-[#9F9184]">
+                      <span className="text-sm font-mono text-[#7B6F63] dark:text-[#9F9184]">
                         / {currentLog.calorieGoal || calorieGoal} kcal
                       </span>
                     </div>
-                    <div className="w-full h-2 bg-[#EAE2D8] dark:bg-[#2E2823] rounded-none mt-3 overflow-hidden">
+                    <div className="w-full h-2.5 bg-[#EAE2D8] dark:bg-[#2E2823] rounded-none mt-4 overflow-hidden">
                       <div
                         className={`h-full rounded-none transition-all duration-300 ${
                           caloriePercent > 105 ? 'bg-[#D9822B]' : 'bg-[#5B7A58]'
@@ -459,7 +446,7 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
                       />
                     </div>
                   </div>
-                  <div className="mt-3 pt-2.5 border-t border-[#EAE2D8] dark:border-[#2E2823] text-xs text-[#7B6F63] dark:text-[#9F9184]">
+                  <div className="mt-4 pt-3.5 border-t border-[#EAE2D8] dark:border-[#2E2823] text-sm text-[#7B6F63] dark:text-[#9F9184]">
                     {remainingCalories >= 0 ? (
                       <span><strong className="text-[#5B7A58]">{remainingCalories} kcal</strong> {t.budgetRemaining}</span>
                     ) : (
@@ -469,23 +456,23 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
                 </div>
 
                 {/* 2. Sugar Intake */}
-                <div className="rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-4 flex flex-col justify-between shadow-xs">
+                <div className="rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 sm:p-7 flex flex-col justify-between shadow-xs">
                   <div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs sm:text-sm font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-sm sm:text-base font-semibold text-[#7B6F63] dark:text-[#9F9184]">
                         {t.sugarIntake}
                       </span>
-                      <Candy className="w-4 h-4 text-[#D9822B]" />
+                      <Candy className="w-5 h-5 text-[#D9822B] shrink-0" />
                     </div>
-                    <div className="mt-2 flex items-baseline gap-2">
-                      <span className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
+                    <div className="mt-3 flex items-baseline gap-2.5">
+                      <span className="text-3xl sm:text-4xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
                         {currentLog.sugarGrams}
                       </span>
-                      <span className="text-xs font-mono text-[#7B6F63] dark:text-[#9F9184]">
+                      <span className="text-sm font-mono text-[#7B6F63] dark:text-[#9F9184]">
                         / {currentLog.sugarLimitGrams || sugarLimit}g {t.limit}
                       </span>
                     </div>
-                    <div className="w-full h-2 bg-[#EAE2D8] dark:bg-[#2E2823] rounded-none mt-3 overflow-hidden">
+                    <div className="w-full h-2.5 bg-[#EAE2D8] dark:bg-[#2E2823] rounded-none mt-4 overflow-hidden">
                       <div
                         className={`h-full rounded-none transition-all duration-300 ${
                           isSugarSpike ? 'bg-[#C85A32]' : 'bg-[#D9822B]'
@@ -494,38 +481,38 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
                       />
                     </div>
                   </div>
-                  <div className="mt-3 pt-2.5 border-t border-[#EAE2D8] dark:border-[#2E2823] flex items-center justify-between text-xs">
+                  <div className="mt-4 pt-3.5 border-t border-[#EAE2D8] dark:border-[#2E2823] flex items-center justify-between text-sm">
                     {isSugarSpike ? (
                       <span className="text-[#C85A32] font-semibold flex items-center gap-1.5">
-                        <AlertCircle className="w-3.5 h-3.5" /> {t.sugarSpikeAlert}
+                        <AlertCircle className="w-4 h-4" /> {t.sugarSpikeAlert}
                       </span>
                     ) : (
                       <span className="text-[#5B7A58] font-medium flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> {t.sugarWithinGuideline}
+                        <CheckCircle2 className="w-4 h-4" /> {t.sugarWithinGuideline}
                       </span>
                     )}
-                    <span className="font-mono text-xs text-[#7B6F63] font-semibold tabular-nums">{sugarPercent}%</span>
+                    <span className="font-mono text-sm text-[#7B6F63] font-semibold tabular-nums">{sugarPercent}%</span>
                   </div>
                 </div>
 
                 {/* 3. Weight Tracking */}
-                <div className="rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-4 flex flex-col justify-between shadow-xs">
+                <div className="rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 sm:p-7 flex flex-col justify-between shadow-xs">
                   <div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs sm:text-sm font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-sm sm:text-base font-semibold text-[#7B6F63] dark:text-[#9F9184]">
                         {t.dailyWeight}
                       </span>
-                      <Scale className="w-4 h-4 text-[#8C6D4F]" />
+                      <Scale className="w-5 h-5 text-[#8C6D4F] shrink-0" />
                     </div>
-                    <div className="mt-2 flex items-baseline gap-2">
-                      <span className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
+                    <div className="mt-3 flex items-baseline gap-2.5">
+                      <span className="text-3xl sm:text-4xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
                         {currentLog.weightKg ? currentLog.weightKg.toFixed(1) : '—'}
                       </span>
-                      <span className="text-xs font-mono text-[#7B6F63] dark:text-[#9F9184]">kg</span>
+                      <span className="text-sm font-mono text-[#7B6F63] dark:text-[#9F9184]">kg</span>
                     </div>
                   </div>
 
-                  <form onSubmit={handleSaveWeight} className="mt-3 pt-2.5 border-t border-[#EAE2D8] dark:border-[#2E2823] flex items-center gap-2">
+                  <form onSubmit={handleSaveWeight} className="mt-4 pt-3.5 border-t border-[#EAE2D8] dark:border-[#2E2823] flex items-center gap-2.5">
                     <input
                       type="number"
                       step="0.1"
@@ -534,11 +521,12 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
                       aria-label={t.dailyWeight}
                       value={weightInputValue}
                       onChange={(e) => setWeightInputValue(e.target.value)}
-                      className="w-full min-h-[38px] px-3 py-1.5 text-xs sm:text-sm rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono tabular-nums focus:outline-hidden focus:border-[#8C6D4F]"
+                      placeholder={t.logWeightPlaceholder}
+                      className="w-full min-h-[44px] px-3.5 py-2 text-sm rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] font-mono tabular-nums focus:outline-hidden focus:border-[#8C6D4F]"
                     />
                     <button
                       type="submit"
-                      className="min-h-[38px] px-3.5 py-1.5 rounded-[2px] bg-[#8C6D4F] text-white text-xs font-semibold hover:bg-[#785C42] shrink-0 whitespace-nowrap transition-colors cursor-pointer active:scale-95"
+                      className="min-h-[44px] px-4 py-2 rounded-[2px] bg-[#8C6D4F] text-white text-sm font-semibold hover:bg-[#785C42] shrink-0 whitespace-nowrap transition-colors cursor-pointer active:scale-95"
                     >
                       {t.saveWeight}
                     </button>
@@ -546,37 +534,37 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
                 </div>
 
                 {/* 4. Water Hydration */}
-                <div className="rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-4 flex flex-col justify-between shadow-xs">
+                <div className="rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 sm:p-7 flex flex-col justify-between shadow-xs">
                   <div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs sm:text-sm font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-sm sm:text-base font-semibold text-[#7B6F63] dark:text-[#9F9184]">
                         {t.waterIntake}
                       </span>
-                      <Droplets className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
+                      <Droplets className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0" />
                     </div>
-                    <div className="mt-2 flex items-baseline gap-2">
-                      <span className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
+                    <div className="mt-3 flex items-baseline gap-2.5">
+                      <span className="text-3xl sm:text-4xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
                         {currentLog.waterMl}
                       </span>
-                      <span className="text-xs font-mono text-[#7B6F63] dark:text-[#9F9184]">
+                      <span className="text-sm font-mono text-[#7B6F63] dark:text-[#9F9184]">
                         / {t.waterTarget}
                       </span>
                     </div>
-                    <div className="w-full h-2 bg-[#EAE2D8] dark:bg-[#2E2823] rounded-none mt-3 overflow-hidden">
+                    <div className="w-full h-2.5 bg-[#EAE2D8] dark:bg-[#2E2823] rounded-none mt-4 overflow-hidden">
                       <div
                         className="h-full bg-cyan-600 dark:bg-cyan-500 rounded-none transition-all duration-300"
                         style={{ width: `${Math.min(Math.round((currentLog.waterMl / 2500) * 100), 100)}%` }}
                       />
                     </div>
                   </div>
-                  <div className="mt-3 pt-2.5 border-t border-[#EAE2D8] dark:border-[#2E2823] flex items-center justify-between">
-                    <span className="text-xs text-[#7B6F63] font-mono tabular-nums">
+                  <div className="mt-4 pt-3.5 border-t border-[#EAE2D8] dark:border-[#2E2823] flex items-center justify-between gap-2">
+                    <span className="text-sm text-[#7B6F63] font-mono tabular-nums">
                       ~{(currentLog.waterMl / 250).toFixed(1)} {t.glasses}
                     </span>
                     <button
                       type="button"
                       onClick={() => onUpdateWater(selectedDate, 250)}
-                      className="min-h-[36px] px-3 py-1 rounded-[2px] bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800 text-xs font-semibold hover:bg-cyan-100 transition-colors whitespace-nowrap cursor-pointer active:scale-95"
+                      className="min-h-[42px] px-4 py-2 rounded-[2px] bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800 text-sm font-semibold hover:bg-cyan-100 transition-colors whitespace-nowrap cursor-pointer active:scale-95"
                     >
                       {t.addWater}
                     </button>
@@ -588,6 +576,7 @@ export const NutritionView: React.FC<NutritionViewProps> = ({
                 logs={logs}
                 calorieGoal={calorieGoal}
                 sugarLimit={sugarLimit}
+                endDate={selectedDate}
               />
             </div>
           )}

@@ -11,6 +11,7 @@ interface NutritionChartsProps {
   logs: DailyNutritionLog[];
   calorieGoal: number;
   sugarLimit: number;
+  endDate?: string;
 }
 
 type MetricType = 'calories' | 'sugar' | 'weight';
@@ -20,20 +21,24 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
   logs,
   calorieGoal,
   sugarLimit,
+  endDate,
 }) => {
   const [metric, setMetric] = useState<MetricType>('calories');
   const [timeframe, setTimeframe] = useState<TimeframeType>(7);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
-  // Generate sequence of dates for the chosen timeframe up to current date (2026-11-03)
+  // Generate sequence of dates for the chosen timeframe ending at endDate or today
   const chartData = useMemo(() => {
-    const today = new Date('2026-11-03');
+    const today = endDate ? new Date(`${endDate}T00:00:00`) : new Date();
     const result = [];
 
     for (let i = timeframe - 1; i >= 0; i--) {
       const d = new Date(today);
       d.setDate(today.getDate() - i);
-      const dateStr = d.toISOString().slice(0, 10);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      const dateStr = `${y}-${m}-${day}`;
       const log = logs.find((l) => l.date === dateStr);
 
       result.push({
@@ -49,7 +54,7 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
     }
 
     return result;
-  }, [logs, timeframe, calorieGoal, sugarLimit]);
+  }, [logs, timeframe, calorieGoal, sugarLimit, endDate]);
 
   // Derived stats
   const stats = useMemo(() => {
@@ -67,10 +72,10 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
     return { avgCal, avgSugar, latestWeight, weightDelta };
   }, [chartData]);
 
-  // SVG Chart Geometry
-  const svgWidth = 600;
-  const svgHeight = 180;
-  const padding = { top: 20, right: 20, bottom: 30, left: 40 };
+  // SVG Chart Geometry (generous full-width scale)
+  const svgWidth = 840;
+  const svgHeight = 300;
+  const padding = { top: 28, right: 24, bottom: 38, left: 54 };
   const innerWidth = svgWidth - padding.left - padding.right;
   const innerHeight = svgHeight - padding.top - padding.bottom;
 
@@ -89,19 +94,19 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
   };
 
   return (
-    <div className="rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-4 sm:p-5 shadow-xs min-w-0">
+    <div className="w-full rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 sm:p-7 lg:p-8 shadow-xs min-w-0">
       {/* Chart Top Header & Controls */}
-      <div className="flex flex-col gap-3 pb-3.5 border-b border-[#E4DCDB] dark:border-[#352F2B]">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-[#E4DCDB] dark:border-[#352F2B]">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="text-base sm:text-lg font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+            <span className="text-xl sm:text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
               Tren Biometrik & Asupan
             </span>
-            <span className="text-xs text-[#7B6F63] dark:text-[#9F9184]">
-              · kurva {timeframe}h
+            <span className="text-sm text-[#7B6F63] dark:text-[#9F9184]">
+              · kurva {timeframe} hari
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs mt-1 font-mono tabular-nums text-[#7B6F63] dark:text-[#9F9184]">
+          <div className="flex flex-wrap items-center gap-2 text-sm sm:text-base mt-1.5 font-mono tabular-nums text-[#7B6F63] dark:text-[#9F9184]">
             {metric === 'calories' && (
               <span>
                 Rata-rata:{' '}
@@ -129,7 +134,7 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
         </div>
 
         {/* Segmented metric & timeframe switches */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between md:justify-end gap-2.5 shrink-0">
           {/* Metric Selector */}
           <div className="flex items-center gap-1 p-1 bg-[#F4ECE3] dark:bg-[#25201C] rounded-[2px]">
             {(['calories', 'sugar', 'weight'] as const).map((m) => (
@@ -137,7 +142,7 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
                 key={m}
                 type="button"
                 onClick={() => setMetric(m)}
-                className={`px-2.5 py-1 text-xs font-medium rounded-[2px] transition-colors whitespace-nowrap cursor-pointer ${
+                className={`min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-medium rounded-[2px] transition-colors whitespace-nowrap cursor-pointer ${
                   metric === m
                     ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs font-semibold'
                     : 'text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
@@ -155,7 +160,7 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
                 key={days}
                 type="button"
                 onClick={() => setTimeframe(days)}
-                className={`px-2 py-1 text-xs font-mono font-medium rounded-[2px] transition-colors whitespace-nowrap cursor-pointer ${
+                className={`min-h-[40px] px-3 py-2 text-xs sm:text-sm font-mono font-medium rounded-[2px] transition-colors whitespace-nowrap cursor-pointer ${
                   timeframe === days
                     ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs font-semibold'
                     : 'text-[#6F645A] dark:text-[#A89C90]'
@@ -169,10 +174,10 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
       </div>
 
       {/* SVG Chart Area */}
-      <div className="relative mt-4 w-full overflow-hidden">
+      <div className="relative mt-6 w-full overflow-hidden">
         <svg
           viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-          className="w-full h-44 sm:h-52 overflow-visible select-none"
+          className="w-full h-64 sm:h-80 lg:h-96 overflow-visible select-none"
         >
           {/* Background grid horizontal lines */}
           {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
@@ -195,10 +200,10 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
                   strokeWidth="1"
                 />
                 <text
-                  x={padding.left - 6}
-                  y={y + 3}
+                  x={padding.left - 8}
+                  y={y + 4}
                   textAnchor="end"
-                  className="text-[9px] font-mono tabular-nums fill-[#8F8275] dark:fill-[#7A7067]"
+                  className="text-[11px] sm:text-xs font-mono tabular-nums fill-[#8F8275] dark:fill-[#7A7067]"
                 >
                   {label}
                 </text>
@@ -224,9 +229,9 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
                     />
                     <text
                       x={svgWidth - padding.right}
-                      y={targetY - 5}
+                      y={targetY - 6}
                       textAnchor="end"
-                      className="text-[9px] font-mono fill-[#5B7A58] font-semibold"
+                      className="text-[11px] sm:text-xs font-mono fill-[#5B7A58] font-semibold"
                     >
                       Target: {calorieGoal} kcal
                     </text>
@@ -253,9 +258,9 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
                     />
                     <text
                       x={svgWidth - padding.right}
-                      y={targetY - 5}
+                      y={targetY - 6}
                       textAnchor="end"
-                      className="text-[9px] font-mono fill-[#D9822B] font-semibold"
+                      className="text-[11px] sm:text-xs font-mono fill-[#D9822B] font-semibold"
                     >
                       Batas Harian: {sugarLimit}g
                     </text>
@@ -300,7 +305,7 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
                         x={x + barWidth / 2}
                         y={svgHeight - 10}
                         textAnchor="middle"
-                        className="text-[9px] font-mono tabular-nums fill-[#8F8275]"
+                        className="text-[11px] font-mono tabular-nums fill-[#8F8275]"
                       >
                         {d.label}
                       </text>
@@ -316,7 +321,7 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
             <g>
               {chartData.map((d, idx) => {
                 const slotWidth = innerWidth / chartData.length;
-                const barWidth = Math.max(6, slotWidth * 0.55);
+                const barWidth = Math.max(8, slotWidth * 0.55);
                 const x = padding.left + idx * slotWidth + (slotWidth - barWidth) / 2;
                 const barHeight = (d.sugar / maxSugar) * innerHeight;
                 const y = padding.top + innerHeight - barHeight;
@@ -345,7 +350,7 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
                         x={x + barWidth / 2}
                         y={svgHeight - 10}
                         textAnchor="middle"
-                        className="text-[9px] font-mono tabular-nums fill-[#8F8275]"
+                        className="text-[11px] font-mono tabular-nums fill-[#8F8275]"
                       >
                         {d.label}
                       </text>
@@ -380,7 +385,7 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
                       x={svgWidth / 2}
                       y={svgHeight / 2}
                       textAnchor="middle"
-                      className="text-xs fill-[#8F8275]"
+                      className="text-sm fill-[#8F8275]"
                     >
                       Belum ada catatan berat badan pada rentang waktu ini.
                     </text>
@@ -397,7 +402,7 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
                       d={pathString}
                       fill="none"
                       stroke="#8C6D4F"
-                      strokeWidth="2.5"
+                      strokeWidth="3"
                       strokeLinecap="square"
                       strokeLinejoin="miter"
                     />
@@ -406,14 +411,14 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
                         <circle
                           cx={pt.x}
                           cy={pt.y}
-                          r="4"
+                          r="5"
                           className="fill-[#FFFDF9] dark:fill-[#1C1815] stroke-[#8C6D4F] stroke-2"
                         />
                         <text
                           x={pt.x}
-                          y={pt.y - 8}
+                          y={pt.y - 10}
                           textAnchor="middle"
-                          className="text-[9px] font-mono tabular-nums font-semibold fill-[#2B241E] dark:fill-[#EFE9E2]"
+                          className="text-[11px] font-mono tabular-nums font-semibold fill-[#2B241E] dark:fill-[#EFE9E2]"
                         >
                           {pt.val.toFixed(1)}
                         </text>
@@ -421,7 +426,7 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
                           x={pt.x}
                           y={svgHeight - 10}
                           textAnchor="middle"
-                          className="text-[9px] font-mono tabular-nums fill-[#8F8275]"
+                          className="text-[11px] font-mono tabular-nums fill-[#8F8275]"
                         >
                           {pt.label}
                         </text>
@@ -436,7 +441,7 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
 
         {/* Hover info badge */}
         {hoveredIndex !== null && chartData[hoveredIndex] && (
-          <div className="absolute top-1.5 right-2 px-2.5 py-1.5 rounded-[2px] bg-[#2B241E] text-[#FFFDF9] text-xs font-mono tabular-nums shadow-md pointer-events-none">
+          <div className="absolute top-2 right-2 px-3 py-2 rounded-[2px] bg-[#2B241E] text-[#FFFDF9] text-xs sm:text-sm font-mono tabular-nums shadow-md pointer-events-none">
             <span className="font-semibold">{chartData[hoveredIndex].dateStr}:</span>{' '}
             {metric === 'calories' && `${chartData[hoveredIndex].calories} kcal`}
             {metric === 'sugar' && `${chartData[hoveredIndex].sugar}g gula`}
@@ -445,43 +450,43 @@ export const NutritionCharts: React.FC<NutritionChartsProps> = ({
         )}
       </div>
 
-      {/* Compact Wrapping Chart Legend (fits cleanly inside 5-col desktop left pane) */}
-      <div className="mt-3 pt-3 border-t border-[#EAE2D8] dark:border-[#2E2823] flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs text-[#6F645A] dark:text-[#A89C90]">
+      {/* Full-Width Chart Legend */}
+      <div className="mt-5 pt-4 border-t border-[#EAE2D8] dark:border-[#2E2823] flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm text-[#6F645A] dark:text-[#A89C90]">
         {metric === 'calories' && (
           <>
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <span className="w-2.5 h-2.5 rounded-none bg-[#5B7A58] shrink-0" />
+            <span className="inline-flex items-center gap-2 whitespace-nowrap">
+              <span className="w-3 h-3 rounded-none bg-[#5B7A58] shrink-0" />
               <span>Sesuai Target</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <span className="w-2.5 h-2.5 rounded-none bg-[#D9822B] shrink-0" />
+            <span className="inline-flex items-center gap-2 whitespace-nowrap">
+              <span className="w-3 h-3 rounded-none bg-[#D9822B] shrink-0" />
               <span>Melebihi Target</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-mono tabular-nums">
-              <span className="w-3.5 border-t-2 border-dashed border-[#5B7A58] shrink-0" />
+            <span className="inline-flex items-center gap-2 whitespace-nowrap font-mono tabular-nums">
+              <span className="w-4 border-t-2 border-dashed border-[#5B7A58] shrink-0" />
               <span>Target ({calorieGoal} kcal)</span>
             </span>
           </>
         )}
         {metric === 'sugar' && (
           <>
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <span className="w-2.5 h-2.5 rounded-none bg-[#D9822B] shrink-0" />
+            <span className="inline-flex items-center gap-2 whitespace-nowrap">
+              <span className="w-3 h-3 rounded-none bg-[#D9822B] shrink-0" />
               <span>Dalam Batas</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <span className="w-2.5 h-2.5 rounded-none bg-[#C85A32] shrink-0" />
+            <span className="inline-flex items-center gap-2 whitespace-nowrap">
+              <span className="w-3 h-3 rounded-none bg-[#C85A32] shrink-0" />
               <span>Lonjakan Gula</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-mono tabular-nums">
-              <span className="w-3.5 border-t-2 border-dashed border-[#D9822B] shrink-0" />
+            <span className="inline-flex items-center gap-2 whitespace-nowrap font-mono tabular-nums">
+              <span className="w-4 border-t-2 border-dashed border-[#D9822B] shrink-0" />
               <span>Batas ({sugarLimit}g)</span>
             </span>
           </>
         )}
         {metric === 'weight' && (
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-            <span className="w-3 h-0.5 rounded-none bg-[#8C6D4F] shrink-0" />
+          <span className="inline-flex items-center gap-2 whitespace-nowrap">
+            <span className="w-3.5 h-0.5 rounded-none bg-[#8C6D4F] shrink-0" />
             <span>Tren Berat Badan (kg)</span>
           </span>
         )}

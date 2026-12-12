@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Stethoscope } from 'lucide-react';
-import { PetMedicalRecord, MedicalRecordType } from '../../types';
+import { PetMedicalRecord, PetProfile, MedicalRecordType } from '../../types';
 import { FullPageFormShell } from '../Common/FullPageFormShell';
 
 interface MedicalRecordModalProps {
@@ -14,6 +14,7 @@ interface MedicalRecordModalProps {
   onSave: (record: Omit<PetMedicalRecord, 'id'>) => void;
   petId: string;
   petName: string;
+  pets?: PetProfile[];
   initialRecord?: PetMedicalRecord | null;
 }
 
@@ -32,8 +33,12 @@ export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
   onSave,
   petId,
   petName,
+  pets = [],
   initialRecord,
 }) => {
+  const [selectedPetId, setSelectedPetId] = useState(
+    initialRecord?.petId || petId || pets[0]?.id || ''
+  );
   const [type, setType] = useState<MedicalRecordType>(initialRecord?.type || 'vaccine');
   const [title, setTitle] = useState(initialRecord?.title || '');
   const [date, setDate] = useState(initialRecord?.date || new Date().toISOString().slice(0, 10));
@@ -47,6 +52,7 @@ export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
   // Synchronize state when initialRecord or isOpen changes
   useEffect(() => {
     if (initialRecord) {
+      setSelectedPetId(initialRecord.petId || petId || pets[0]?.id || '');
       setType(initialRecord.type || 'vaccine');
       setTitle(initialRecord.title || '');
       setDate(initialRecord.date || new Date().toISOString().slice(0, 10));
@@ -57,6 +63,7 @@ export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
       setCompleted(typeof initialRecord.completed === 'boolean' ? initialRecord.completed : true);
       setNotes(initialRecord.notes || '');
     } else {
+      setSelectedPetId(petId || pets[0]?.id || '');
       setType('vaccine');
       setTitle('');
       setDate(new Date().toISOString().slice(0, 10));
@@ -67,14 +74,14 @@ export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
       setCompleted(true);
       setNotes('');
     }
-  }, [initialRecord, isOpen]);
+  }, [initialRecord, isOpen, petId, pets]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!selectedPetId || !title.trim()) return;
 
     onSave({
-      petId,
+      petId: selectedPetId,
       type,
       title: title.trim(),
       date,
@@ -88,11 +95,14 @@ export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
     onClose();
   };
 
+  const selectedPet = pets.find((p) => p.id === selectedPetId);
+  const displayPetName = selectedPet?.name || petName || 'Hewan Peliharaan';
+
   if (!isOpen) return null;
 
   return (
     <FullPageFormShell
-      title={initialRecord ? 'Edit Rekam Medis' : `Catat Kesehatan ${petName}`}
+      title={initialRecord ? 'Edit Rekam Medis' : `Catat Kesehatan ${displayPetName}`}
       subtitle="Pantau vaksinasi, pemeriksaan dokter hewan, dan jadwal booster rutin."
       icon={
         <div className="w-9 h-9 rounded-[2px] bg-[#A86438]/15 text-[#A86438] flex items-center justify-center">
@@ -121,6 +131,32 @@ export const MedicalRecordModal: React.FC<MedicalRecordModalProps> = ({
       }
     >
       <div className="space-y-4 text-xs sm:text-sm">
+        {/* Target Pet Selector */}
+        <div>
+          <label className="block text-xs font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
+            Hewan Tujuan <span className="text-[#C85A32]">*</span>
+          </label>
+          {pets.length > 0 ? (
+            <select
+              value={selectedPetId}
+              onChange={(e) => setSelectedPetId(e.target.value)}
+              required
+              aria-label="Pilih hewan peliharaan"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#A86438] cursor-pointer"
+            >
+              {pets.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({p.breed || p.species})
+                </option>
+              ))}
+            </select>
+          ) : (
+            <div className="p-3 rounded-[2px] border border-[#D9822B]/40 bg-[#FAF4ED] dark:bg-[#251F19] text-xs text-[#D9822B]">
+              Belum ada profil hewan terdaftar. Daftarkan profil hewan terlebih dahulu sebelum mencatat rekam medis.
+            </div>
+          )}
+        </div>
+
         {/* Record Category */}
         <div>
           <label className="block text-xs font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">

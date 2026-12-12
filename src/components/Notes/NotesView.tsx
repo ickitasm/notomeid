@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useMemo } from 'react';
-import { Search, Pin, BookOpen, Layers, PenLine, BarChart3, FileText } from 'lucide-react';
+import { Search, Pin, BookOpen, Layers, PenLine, BarChart3, FileText, ChevronDown } from 'lucide-react';
 import { NoteItem } from '../../types';
 import { NoteCard } from './NoteCard';
 import { NoteModal } from './NoteModal';
@@ -143,39 +143,35 @@ export const NotesView: React.FC<NotesViewProps> = ({
         />
       ) : (
         <>
-          {/* Toolbar: Search & Category Filter Controls */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3.5">
-            {/* Search Input */}
-            <div className="relative flex-1 max-w-lg">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-[#8F8275]" />
+          {/* Toolbar: Flush Stacked Search & Category Dropdown */}
+          <div className="rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#25201C] overflow-hidden shadow-xs">
+            {/* Top Row: Search Input */}
+            <div className="relative border-b border-[#E0D7CB] dark:border-[#38312B]">
+              <Search className="w-4.5 h-4.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8F8275] pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t.searchPlaceholder}
-                className="w-full h-12 pl-11 pr-4 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#D97706]/30 transition-all"
+                className="w-full h-12 pl-11 pr-4 py-2.5 border-0 bg-transparent text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden"
               />
             </div>
 
-            {/* Category Filter Tabs */}
-            <div className="flex items-center flex-wrap gap-1.5">
-              {categories.map((cat) => {
-                const isActive = selectedCategory === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setSelectedCategory(cat.id)}
-                    className={`min-h-[44px] h-11 px-4 py-2 rounded-[2px] text-sm font-medium whitespace-nowrap transition-colors touch-manipulation cursor-pointer shrink-0 flex items-center ${
-                      isActive
-                        ? 'bg-[#EFE8DD] dark:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] font-semibold shadow-xs'
-                        : 'text-[#7B6F63] dark:text-[#9F9184] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#201B17]'
-                    }`}
-                  >
+            {/* Bottom Row: Category Select Dropdown (flush below search bar) */}
+            <div className="relative">
+              <select
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value)}
+                aria-label="Filter kategori catatan"
+                className="w-full h-12 pl-4 pr-10 py-2.5 border-0 bg-transparent text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2] appearance-none cursor-pointer focus:outline-hidden"
+              >
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
                     {cat.label}
-                  </button>
-                );
-              })}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-4 h-4 text-[#8F8275] pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
             </div>
           </div>
 

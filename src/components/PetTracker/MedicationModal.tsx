@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Pill, CheckCircle2, AlertCircle } from 'lucide-react';
-import { PetMedication } from '../../types';
+import { PetMedication, PetProfile } from '../../types';
 import { Language } from '../../lib/translations';
 import { FullPageFormShell } from '../Common/FullPageFormShell';
 
@@ -15,6 +15,7 @@ interface MedicationModalProps {
   onSave: (data: Omit<PetMedication, 'id'>) => void;
   petId: string;
   petName: string;
+  pets?: PetProfile[];
   initialMedication?: PetMedication | null;
   language?: Language;
 }
@@ -25,8 +26,12 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
   onSave,
   petId,
   petName,
+  pets = [],
   initialMedication,
 }) => {
+  const [selectedPetId, setSelectedPetId] = useState(
+    initialMedication?.petId || petId || pets[0]?.id || ''
+  );
   const [name, setName] = useState('');
   const [dosage, setDosage] = useState('');
   const [frequency, setFrequency] = useState('');
@@ -38,6 +43,7 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
 
   useEffect(() => {
     if (initialMedication) {
+      setSelectedPetId(initialMedication.petId || petId || pets[0]?.id || '');
       setName(initialMedication.name || '');
       setDosage(initialMedication.dosage || '');
       setFrequency(initialMedication.frequency || '');
@@ -46,6 +52,7 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
       setIsActive(initialMedication.isActive ?? true);
       setNotes(initialMedication.notes || '');
     } else {
+      setSelectedPetId(petId || pets[0]?.id || '');
       setName('');
       setDosage('1 tablet');
       setFrequency('1x sehari');
@@ -55,17 +62,21 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
       setNotes('');
     }
     setError(null);
-  }, [initialMedication, isOpen]);
+  }, [initialMedication, isOpen, petId, pets]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!selectedPetId) {
+      setError('Daftarkan atau pilih hewan peliharaan tujuan terlebih dahulu.');
+      return;
+    }
     if (!name.trim()) {
       setError('Nama obat atau suplemen wajib diisi.');
       return;
     }
 
     onSave({
-      petId,
+      petId: selectedPetId,
       name: name.trim(),
       dosage: dosage.trim() || '1 tablet',
       frequency: frequency.trim() || '1x sehari',
@@ -86,6 +97,9 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
 
   const dosagePresets = ['1 tablet', '1 tetes', '2 ml sirup', '1 kunyah'];
 
+  const selectedPet = pets.find((p) => p.id === selectedPetId);
+  const displayPetName = selectedPet?.name || petName || 'Hewan Peliharaan';
+
   const modalTitle = initialMedication
     ? 'Edit Resep & Suplemen'
     : 'Catat Obat / Suplemen Baru';
@@ -95,7 +109,7 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
   return (
     <FullPageFormShell
       title={modalTitle}
-      subtitle={`Untuk ${petName}`}
+      subtitle={`Untuk ${displayPetName}`}
       icon={
         <div className="w-9 h-9 rounded-[2px] bg-[#A86438]/15 text-[#A86438] flex items-center justify-center">
           <Pill className="w-4.5 h-4.5" />
@@ -129,6 +143,35 @@ export const MedicationModal: React.FC<MedicationModalProps> = ({
             <span>{error}</span>
           </div>
         )}
+
+        {/* Target Pet Selector */}
+        <div>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-[#6F645A] dark:text-[#A89C90] mb-1.5">
+            Hewan Tujuan *
+          </label>
+          {pets.length > 0 ? (
+            <select
+              value={selectedPetId}
+              onChange={(e) => {
+                setSelectedPetId(e.target.value);
+                if (error) setError(null);
+              }}
+              required
+              aria-label="Pilih hewan peliharaan"
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#A86438] cursor-pointer"
+            >
+              {pets.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({p.breed || p.species})
+                </option>
+              ))}
+            </select>
+          ) : (
+            <div className="p-3 rounded-[2px] border border-[#D9822B]/40 bg-[#FAF4ED] dark:bg-[#251F19] text-xs text-[#D9822B]">
+              Belum ada profil hewan terdaftar. Daftarkan profil hewan terlebih dahulu sebelum mencatat obat.
+            </div>
+          )}
+        </div>
 
         {/* Medication Name */}
         <div>

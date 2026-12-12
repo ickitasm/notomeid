@@ -66,19 +66,26 @@ export const PetView: React.FC<PetViewProps> = ({
   const [selectedCalendarDate, setSelectedCalendarDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [mobileTab, setMobileTab] = useState<'records' | 'schedule'>('records');
 
-  // Modals
-  const [isPetModalOpen, setIsPetModalOpen] = useState(false);
-  const [isEditingPet, setIsEditingPet] = useState(false);
-  const [isRecordModalOpen, setIsRecordModalOpen] = useState(false);
-  const [editingRecord, setEditingRecord] = useState<PetMedicalRecord | null>(null);
-  const [isMedicationModalOpen, setIsMedicationModalOpen] = useState(false);
-  const [editingMedication, setEditingMedication] = useState<PetMedication | null>(null);
+  // Unified full-page form state (guarantees mutually exclusive routing)
+  const [activeForm, setActiveForm] = useState<
+    | { kind: 'pet'; editing: boolean }
+    | { kind: 'record'; record: PetMedicalRecord | null }
+    | { kind: 'medication'; medication: PetMedication | null }
+    | null
+  >(null);
   const [deleteTarget, setDeleteTarget] = useState<{
     type: 'pet' | 'record' | 'medication';
     id: string;
     name: string;
   } | null>(null);
   const [isKpiOpen, setIsKpiOpen] = useState(false);
+
+  const formatPetWeight = (weightKg: number) => {
+    if (weightKg > 0 && weightKg < 1) {
+      return `${Math.round(weightKg * 1000)} g`;
+    }
+    return `${Number(weightKg.toFixed(2))} kg`;
+  };
 
   // Fallback to first pet if active was deleted
   const currentPet = useMemo(() => {
@@ -155,36 +162,41 @@ export const PetView: React.FC<PetViewProps> = ({
   }, [currentRecords, selectedRecordType]);
 
   const handleEditRecord = (record: PetMedicalRecord) => {
-    setEditingRecord(record);
-    setIsRecordModalOpen(true);
+    setActiveForm({ kind: 'record', record });
   };
 
   const handleSaveRecord = (data: Omit<PetMedicalRecord, 'id'>) => {
+    const editingRecord = activeForm?.kind === 'record' ? activeForm.record : null;
     if (editingRecord) {
       onUpdateMedicalRecord(editingRecord.id, data);
     } else {
       onAddMedicalRecord(data);
     }
-    setEditingRecord(null);
+    if (data.petId && data.petId !== activePetId) {
+      setActivePetId(data.petId);
+    }
+    setActiveForm(null);
   };
 
   const handleOpenAddMedication = () => {
-    setEditingMedication(null);
-    setIsMedicationModalOpen(true);
+    setActiveForm({ kind: 'medication', medication: null });
   };
 
   const handleEditMedication = (med: PetMedication) => {
-    setEditingMedication(med);
-    setIsMedicationModalOpen(true);
+    setActiveForm({ kind: 'medication', medication: med });
   };
 
   const handleSaveMedication = (data: Omit<PetMedication, 'id'>) => {
+    const editingMedication = activeForm?.kind === 'medication' ? activeForm.medication : null;
     if (editingMedication) {
       onUpdateMedication(editingMedication.id, data);
     } else {
       onAddMedication(data);
     }
-    setEditingMedication(null);
+    if (data.petId && data.petId !== activePetId) {
+      setActivePetId(data.petId);
+    }
+    setActiveForm(null);
   };
 
   const activeMedsCount = useMemo(
@@ -194,51 +206,43 @@ export const PetView: React.FC<PetViewProps> = ({
 
   return (
     <div className="space-y-6 pb-36 md:pb-24 w-full min-w-0">
-      {isPetModalOpen ? (
+      {activeForm?.kind === 'pet' ? (
         <PetModal
-          key={isEditingPet && currentPet ? currentPet.id : 'new-pet'}
-          isOpen={isPetModalOpen}
-          onClose={() => {
-            setIsPetModalOpen(false);
-            setIsEditingPet(false);
-          }}
+          key={activeForm.editing && currentPet ? currentPet.id : 'new-pet'}
+          isOpen={true}
+          onClose={() => setActiveForm(null)}
           onSave={(data) => {
-            if (isEditingPet && currentPet) {
+            if (activeForm.editing && currentPet) {
               onUpdatePet(currentPet.id, data);
             } else {
               const newPet = onAddPet(data);
               setActivePetId(newPet.id);
             }
-            setIsEditingPet(false);
-            setIsPetModalOpen(false);
+            setActiveForm(null);
           }}
-          initialPet={isEditingPet ? currentPet : null}
+          initialPet={activeForm.editing ? currentPet : null}
         />
-      ) : isRecordModalOpen && currentPet ? (
+      ) : activeForm?.kind === 'record' ? (
         <MedicalRecordModal
-          key={editingRecord ? editingRecord.id : 'new-record'}
-          isOpen={isRecordModalOpen}
-          onClose={() => {
-            setIsRecordModalOpen(false);
-            setEditingRecord(null);
-          }}
+          key={activeForm.record ? activeForm.record.id : 'new-record'}
+          isOpen={true}
+          onClose={() => setActiveForm(null)}
           onSave={handleSaveRecord}
-          petId={currentPet.id}
-          petName={currentPet.name}
-          initialRecord={editingRecord}
+          petId={currentPet?.id || ''}
+          petName={currentPet?.name || 'Hewan Peliharaan'}
+          pets={pets}
+          initialRecord={activeForm.record}
         />
-      ) : isMedicationModalOpen && currentPet ? (
+      ) : activeForm?.kind === 'medication' ? (
         <MedicationModal
-          key={editingMedication ? editingMedication.id : 'new-medication'}
-          isOpen={isMedicationModalOpen}
-          onClose={() => {
-            setIsMedicationModalOpen(false);
-            setEditingMedication(null);
-          }}
+          key={activeForm.medication ? activeForm.medication.id : 'new-medication'}
+          isOpen={true}
+          onClose={() => setActiveForm(null)}
           onSave={handleSaveMedication}
-          petId={currentPet.id}
-          petName={currentPet.name}
-          initialMedication={editingMedication}
+          petId={currentPet?.id || ''}
+          petName={currentPet?.name || 'Hewan Peliharaan'}
+          pets={pets}
+          initialMedication={activeForm.medication}
           language={language}
         />
       ) : (
@@ -254,10 +258,7 @@ export const PetView: React.FC<PetViewProps> = ({
           </p>
           <button
             type="button"
-            onClick={() => {
-              setIsEditingPet(false);
-              setIsPetModalOpen(true);
-            }}
+            onClick={() => setActiveForm({ kind: 'pet', editing: false })}
             className="mt-6 h-11 px-6 rounded-[2px] bg-[#A86438] hover:bg-[#92542B] text-white text-sm md:text-base font-semibold transition-all shadow-xs inline-flex items-center justify-center gap-2 cursor-pointer active:scale-95"
           >
             <Plus className="w-4.5 h-4.5" />
@@ -332,7 +333,7 @@ export const PetView: React.FC<PetViewProps> = ({
                         <span>{calculateAge(currentPet.birthDate)}</span>
                         <span>·</span>
                         <span className="text-[#2B241E] dark:text-[#EFE9E2] font-semibold">
-                          {currentPet.weightKg.toFixed(1)} kg
+                          {formatPetWeight(currentPet.weightKg)}
                         </span>
                       </div>
                       {currentPet.microchipId && (
@@ -347,10 +348,7 @@ export const PetView: React.FC<PetViewProps> = ({
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
-                      onClick={() => {
-                        setIsEditingPet(true);
-                        setIsPetModalOpen(true);
-                      }}
+                      onClick={() => setActiveForm({ kind: 'pet', editing: true })}
                       className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] text-[#7B6F63] hover:text-[#2B241E] transition-colors cursor-pointer"
                       title="Edit profil hewan"
                     >
@@ -575,10 +573,7 @@ export const PetView: React.FC<PetViewProps> = ({
                     </p>
                     <button
                       type="button"
-                      onClick={() => {
-                        setEditingRecord(null);
-                        setIsRecordModalOpen(true);
-                      }}
+                      onClick={() => setActiveForm({ kind: 'record', record: null })}
                       className="mt-5 h-11 px-6 rounded-[2px] bg-[#A86438] hover:bg-[#92542B] text-white text-sm md:text-base font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
                     >
                       <Plus className="w-4 h-4" />
@@ -766,39 +761,21 @@ export const PetView: React.FC<PetViewProps> = ({
                 label: t.speedDialRecord,
                 icon: <Syringe className="w-4.5 h-4.5" />,
                 accentClass: 'bg-[#A86438] hover:bg-[#92542B]',
-                onClick: () => {
-                  if (!currentPet) {
-                    setIsEditingPet(false);
-                    setIsPetModalOpen(true);
-                    return;
-                  }
-                  setEditingRecord(null);
-                  setIsRecordModalOpen(true);
-                },
+                onClick: () => setActiveForm({ kind: 'record', record: null }),
               },
               {
                 id: 'medication',
                 label: t.speedDialMed,
                 icon: <Pill className="w-4.5 h-4.5" />,
                 accentClass: 'bg-[#5B7A58] hover:bg-[#4D674A]',
-                onClick: () => {
-                  if (!currentPet) {
-                    setIsEditingPet(false);
-                    setIsPetModalOpen(true);
-                    return;
-                  }
-                  handleOpenAddMedication();
-                },
+                onClick: () => setActiveForm({ kind: 'medication', medication: null }),
               },
               {
                 id: 'new-pet',
                 label: t.speedDialPet,
                 icon: <HeartPulse className="w-4.5 h-4.5" />,
                 accentClass: 'bg-[#C4933F] hover:bg-[#AE7F30]',
-                onClick: () => {
-                  setIsEditingPet(false);
-                  setIsPetModalOpen(true);
-                },
+                onClick: () => setActiveForm({ kind: 'pet', editing: false }),
               },
             ]}
           />
@@ -846,7 +823,7 @@ export const PetView: React.FC<PetViewProps> = ({
         title={t.kpiTitle}
         subtitle={
           currentPet
-            ? `${currentPet.name} · ${currentPet.weightKg.toFixed(1)} kg`
+            ? `${currentPet.name} · ${formatPetWeight(currentPet.weightKg)}`
             : undefined
         }
         icon={<BarChart3 className="w-4.5 h-4.5 text-[#A86438]" />}

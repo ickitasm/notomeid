@@ -26,7 +26,16 @@ export const PetModal: React.FC<PetModalProps> = ({
   const [breed, setBreed] = useState(initialPet?.breed || '');
   const [birthDate, setBirthDate] = useState(initialPet?.birthDate || '2023-01-01');
   const [gender, setGender] = useState<PetGender>(initialPet?.gender || 'male');
-  const [weightKg, setWeightKg] = useState<number>(initialPet?.weightKg ?? 12);
+  const [weightUnit, setWeightUnit] = useState<'kg' | 'g'>(() =>
+    initialPet && initialPet.weightKg > 0 && initialPet.weightKg < 1 ? 'g' : 'kg'
+  );
+  const [weightInput, setWeightInput] = useState<string>(() => {
+    if (!initialPet) return '12';
+    if (initialPet.weightKg > 0 && initialPet.weightKg < 1) {
+      return String(Math.round(initialPet.weightKg * 1000));
+    }
+    return String(initialPet.weightKg ?? 12);
+  });
   const [microchipId, setMicrochipId] = useState(initialPet?.microchipId || '');
   const [avatarUrl, setAvatarUrl] = useState(initialPet?.avatarUrl || '');
   const [allergiesInput, setAllergiesInput] = useState(initialPet?.allergies?.join(', ') || '');
@@ -42,7 +51,13 @@ export const PetModal: React.FC<PetModalProps> = ({
       setBreed(initialPet.breed || '');
       setBirthDate(initialPet.birthDate || '2023-01-01');
       setGender(initialPet.gender || 'male');
-      setWeightKg(typeof initialPet.weightKg === 'number' ? initialPet.weightKg : 12);
+      if (typeof initialPet.weightKg === 'number' && initialPet.weightKg > 0 && initialPet.weightKg < 1) {
+        setWeightUnit('g');
+        setWeightInput(String(Math.round(initialPet.weightKg * 1000)));
+      } else {
+        setWeightUnit('kg');
+        setWeightInput(String(typeof initialPet.weightKg === 'number' ? initialPet.weightKg : 12));
+      }
       setMicrochipId(initialPet.microchipId || '');
       setAvatarUrl(initialPet.avatarUrl || '');
       setAllergiesInput(initialPet.allergies ? initialPet.allergies.join(', ') : '');
@@ -55,7 +70,8 @@ export const PetModal: React.FC<PetModalProps> = ({
       setBreed('');
       setBirthDate('2023-01-01');
       setGender('male');
-      setWeightKg(12);
+      setWeightUnit('kg');
+      setWeightInput('12');
       setMicrochipId('');
       setAvatarUrl('');
       setAllergiesInput('');
@@ -64,6 +80,19 @@ export const PetModal: React.FC<PetModalProps> = ({
       setEmergencyContact('');
     }
   }, [initialPet, isOpen]);
+
+  const handleWeightUnitChange = (nextUnit: 'kg' | 'g') => {
+    if (nextUnit === weightUnit) return;
+    const currentNum = parseFloat(weightInput);
+    if (Number.isFinite(currentNum) && currentNum > 0) {
+      if (nextUnit === 'g') {
+        setWeightInput(String(Math.round(currentNum * 1000)));
+      } else {
+        setWeightInput(String(Number((currentNum / 1000).toFixed(4))));
+      }
+    }
+    setWeightUnit(nextUnit);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,13 +103,19 @@ export const PetModal: React.FC<PetModalProps> = ({
       .map((a) => a.trim())
       .filter(Boolean);
 
+    const parsedWeight = parseFloat(weightInput) || 0;
+    const finalWeightKg =
+      weightUnit === 'g'
+        ? Number((parsedWeight / 1000).toFixed(4))
+        : Number(parsedWeight.toFixed(4));
+
     onSave({
       name: name.trim(),
       species,
       breed: breed.trim() || 'Mixed',
       birthDate,
       gender,
-      weightKg: Number(weightKg) || 0,
+      weightKg: finalWeightKg,
       microchipId: microchipId.trim() || undefined,
       avatarUrl: avatarUrl.trim() || undefined,
       allergies,
@@ -211,17 +246,33 @@ export const PetModal: React.FC<PetModalProps> = ({
           </div>
           <div>
             <label className="block text-xs font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-              Berat Saat Ini (kg)
+              Berat Saat Ini ({weightUnit === 'g' ? 'gram' : 'kg'})
             </label>
-            <input
-              type="number"
-              step="0.1"
-              min="0.1"
-              required
-              value={weightKg}
-              onChange={(e) => setWeightKg(parseFloat(e.target.value) || 0)}
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
-            />
+            <div className="flex items-stretch gap-2">
+              <input
+                type="number"
+                step={weightUnit === 'g' ? '1' : '0.01'}
+                min={weightUnit === 'g' ? '1' : '0.01'}
+                required
+                value={weightInput}
+                onChange={(e) => setWeightInput(e.target.value)}
+                className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] font-mono tabular-nums text-xs sm:text-sm focus:outline-hidden focus:border-[#A86438]"
+              />
+              <select
+                value={weightUnit}
+                onChange={(e) => handleWeightUnitChange(e.target.value as 'kg' | 'g')}
+                aria-label="Satuan berat hewan"
+                className="w-28 shrink-0 min-h-[44px] px-3 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-xs sm:text-sm font-medium focus:outline-hidden focus:border-[#A86438] cursor-pointer"
+              >
+                <option value="kg">kg</option>
+                <option value="g">gram (g)</option>
+              </select>
+            </div>
+            {weightUnit === 'g' && (parseFloat(weightInput) || 0) > 0 && (
+              <p className="mt-1 text-xs font-mono text-[#7B6F63] dark:text-[#9F9184]">
+                = {((parseFloat(weightInput) || 0) / 1000).toFixed(3)} kg
+              </p>
+            )}
           </div>
         </div>
 

@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useMemo } from 'react';
-import { Search, MoonStar, Sparkles, AlertCircle, RefreshCw, BarChart3 } from 'lucide-react';
+import { Search, MoonStar, ChevronDown, BarChart3 } from 'lucide-react';
 import { DreamLog } from '../../types';
 import { DreamCard } from './DreamCard';
 import { DreamModal } from './DreamModal';
@@ -102,69 +102,38 @@ export const DreamCatcherView: React.FC<DreamCatcherViewProps> = ({
         />
       ) : (
         <>
-          {/* Toolbar: Search & Segmented Filter Modes */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3.5">
-            {/* Search */}
-            <div className="relative flex-1 max-w-lg">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-[#8F8275]" />
+          {/* Toolbar: Flush Stacked Search & Dream Type Dropdown */}
+          <div className="rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#25201C] overflow-hidden shadow-xs">
+            {/* Top Row: Search */}
+            <div className="relative border-b border-[#E0D7CB] dark:border-[#38312B]">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-[#8F8275] pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t.searchPlaceholder}
-                className="w-full h-12 pl-11 pr-4 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden focus:ring-2 focus:ring-[#6366F1]/30 transition-all"
+                className="w-full h-12 pl-11 pr-4 py-2.5 border-0 bg-transparent text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden"
               />
             </div>
 
-            {/* Segmented Filter Buttons */}
-            <div className="flex items-center flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => setFilterMode('all')}
-                className={`min-h-[44px] h-11 px-4 py-2 rounded-[2px] text-sm font-medium whitespace-nowrap transition-colors touch-manipulation cursor-pointer shrink-0 flex items-center ${
-                  filterMode === 'all'
-                    ? 'bg-[#EFE8DD] dark:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] font-semibold shadow-xs'
-                    : 'text-[#7B6F63] dark:text-[#9F9184] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#201B17]'
-                }`}
+            {/* Bottom Row: 4-Option Dream Type Filter Dropdown */}
+            <div className="relative">
+              <select
+                value={filterMode}
+                onChange={(e) =>
+                  setFilterMode(
+                    e.target.value as 'all' | 'lucid' | 'nightmare' | 'recurring'
+                  )
+                }
+                aria-label="Filter jenis mimpi"
+                className="w-full h-12 pl-4 pr-10 py-2.5 border-0 bg-transparent text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2] appearance-none cursor-pointer focus:outline-hidden"
               >
-                {t.allFilter}
-              </button>
-              <button
-                type="button"
-                onClick={() => setFilterMode('lucid')}
-                className={`min-h-[44px] h-11 flex items-center gap-2 px-4 py-2 rounded-[2px] text-sm font-medium whitespace-nowrap transition-colors touch-manipulation cursor-pointer shrink-0 ${
-                  filterMode === 'lucid'
-                    ? 'bg-[#6366F1]/15 text-[#6366F1] font-semibold shadow-xs'
-                    : 'text-[#7B6F63] dark:text-[#9F9184] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#201B17]'
-                }`}
-              >
-                <Sparkles className="w-4 h-4 text-[#6366F1]" />
-                <span>{t.lucidOnly}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setFilterMode('nightmare')}
-                className={`min-h-[44px] h-11 flex items-center gap-2 px-4 py-2 rounded-[2px] text-sm font-medium whitespace-nowrap transition-colors touch-manipulation cursor-pointer shrink-0 ${
-                  filterMode === 'nightmare'
-                    ? 'bg-rose-500/15 text-rose-600 font-semibold shadow-xs'
-                    : 'text-[#7B6F63] dark:text-[#9F9184] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#201B17]'
-                }`}
-              >
-                <AlertCircle className="w-4 h-4 text-rose-500" />
-                <span>{t.nightmareOnly}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setFilterMode('recurring')}
-                className={`min-h-[44px] h-11 flex items-center gap-2 px-4 py-2 rounded-[2px] text-sm font-medium whitespace-nowrap transition-colors touch-manipulation cursor-pointer shrink-0 ${
-                  filterMode === 'recurring'
-                    ? 'bg-sky-500/15 text-sky-600 font-semibold shadow-xs'
-                    : 'text-[#7B6F63] dark:text-[#9F9184] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#201B17]'
-                }`}
-              >
-                <RefreshCw className="w-4 h-4 text-sky-500" />
-                <span>{t.recurringOnly}</span>
-              </button>
+                <option value="all">Semua mimpi</option>
+                <option value="lucid">Lucid</option>
+                <option value="nightmare">Nightmare</option>
+                <option value="recurring">Recurring</option>
+              </select>
+              <ChevronDown className="w-4 h-4 text-[#8F8275] pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
             </div>
           </div>
 

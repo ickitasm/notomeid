@@ -403,102 +403,32 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
         </div>
       )}
 
-      {/* Filter, Instant Search & Consolidated Import/Backup Menu */}
-      <div className="p-4 sm:p-4.5 rounded-[2px] bg-[#FFFDF9] dark:bg-[#1C1815] border border-[#E4DCDB] dark:border-[#352F2B] space-y-3.5">
-        {/* Top Row: Search + Consolidated Import/Backup Dropdown (right-0 aligned) */}
-        <div className="flex items-center gap-2.5">
-          <div className="relative flex-1 min-w-0">
-            <Search className="w-4.5 h-4.5 text-[#8F8275] absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t.searchPlaceholder}
-              className="w-full h-12 min-h-[48px] pl-11 pr-10 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label="Hapus pencarian"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-[#8F8275] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-
-          {/* Consolidated Import / Backup Dropdown */}
-          <div ref={backupMenuRef} className="relative shrink-0">
+      {/* Filter, Instant Search & Consolidated Import/Backup Menu (3 Full-Width Rows) */}
+      <div className="p-4 sm:p-4.5 rounded-[2px] bg-[#FFFDF9] dark:bg-[#1C1815] border border-[#E4DCDB] dark:border-[#352F2B] space-y-3">
+        {/* Row 1: Full-Width Search Bar */}
+        <div className="relative w-full">
+          <Search className="w-4.5 h-4.5 text-[#8F8275] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t.searchPlaceholder}
+            className="w-full h-12 min-h-[48px] pl-11 pr-10 rounded-[2px] bg-[#FAF7F2] dark:bg-[#14110F] border border-[#E0D7CB] dark:border-[#38312B] text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:ring-2 focus:ring-[#C85A32]/40"
+          />
+          {searchQuery && (
             <button
               type="button"
-              onClick={() => setIsBackupMenuOpen((v) => !v)}
-              aria-expanded={isBackupMenuOpen}
-              aria-haspopup="menu"
-              className="h-12 min-h-[48px] px-3.5 sm:px-4 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+              onClick={() => setSearchQuery('')}
+              aria-label="Hapus pencarian"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-[#8F8275] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] cursor-pointer"
             >
-              <FolderSync className="w-4 h-4 text-[#C85A32] shrink-0" />
-              <span>{t.importBackupMenuBtn}</span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 text-[#7B6F63] transition-transform duration-150 ${
-                  isBackupMenuOpen ? 'rotate-180' : ''
-                }`}
-              />
+              <X className="w-4 h-4" />
             </button>
-
-            {isBackupMenuOpen && (
-              <div
-                role="menu"
-                className="absolute right-0 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-[2px] border border-[#E4DCDB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] p-1.5 shadow-2xl z-40 space-y-1 animate-in fade-in duration-150"
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setIsBackupMenuOpen(false);
-                    csvInputRef.current?.click();
-                  }}
-                  disabled={isImporting}
-                  className="w-full min-h-[42px] px-3 py-2 rounded-[2px] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] text-xs sm:text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] flex items-center gap-2.5 text-left transition-colors cursor-pointer"
-                >
-                  <Upload className="w-4 h-4 text-[#C85A32] shrink-0" />
-                  <span>{t.importCsvBtn}</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setIsBackupMenuOpen(false);
-                    handleDownloadBackup('json');
-                  }}
-                  disabled={tracks.length === 0}
-                  className="w-full min-h-[42px] px-3 py-2 rounded-[2px] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] disabled:opacity-45 text-xs sm:text-sm font-medium text-[#594E44] dark:text-[#C5B8AA] flex items-center gap-2.5 text-left transition-colors cursor-pointer"
-                >
-                  <FileJson className="w-4 h-4 text-[#8C6D4F] shrink-0" />
-                  <span>{t.exportJsonBtn}</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setIsBackupMenuOpen(false);
-                    handleDownloadBackup('csv');
-                  }}
-                  disabled={tracks.length === 0}
-                  className="w-full min-h-[42px] px-3 py-2 rounded-[2px] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] disabled:opacity-45 text-xs sm:text-sm font-medium text-[#594E44] dark:text-[#C5B8AA] flex items-center gap-2.5 text-left transition-colors cursor-pointer"
-                >
-                  <FileSpreadsheet className="w-4 h-4 text-[#5B7A58] shrink-0" />
-                  <span>{t.exportCsvBtn}</span>
-                </button>
-              </div>
-            )}
-          </div>
+          )}
         </div>
 
-        {/* Second Row: Playlist, Mood & Sort Selectors */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        {/* Row 2: Playlist, Mood & Sort Selectors (Full-Width 3-Col Grid) */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 w-full">
           {/* Playlist Filter */}
           <div>
             <select
@@ -552,22 +482,94 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
+        {/* Row 3: Full-Width Impor / Cadangan (flex-1, wider) + Terpin Saja */}
+        <div className="flex items-center gap-2.5 w-full">
+          <div ref={backupMenuRef} className="relative flex-1 min-w-0">
             <button
               type="button"
-              onClick={() => setPinnedOnly((v) => !v)}
-              className={`min-h-[44px] px-3.5 py-2 rounded-[2px] text-sm font-semibold border inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                pinnedOnly
-                  ? 'bg-[#C85A32] border-[#C85A32] text-white'
-                  : 'bg-[#FAF7F2] dark:bg-[#14110F] border-[#E0D7CB] dark:border-[#38312B] text-[#594E44] dark:text-[#C5B8AA] hover:border-[#C85A32]/40'
-              }`}
+              onClick={() => setIsBackupMenuOpen((v) => !v)}
+              aria-expanded={isBackupMenuOpen}
+              aria-haspopup="menu"
+              className="w-full h-11 min-h-[44px] px-4 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] inline-flex items-center justify-between gap-2 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Pin className="w-3.5 h-3.5" />
-              <span>{t.pinnedOnly}</span>
+              <span className="inline-flex items-center gap-2 min-w-0">
+                <FolderSync className="w-4 h-4 text-[#C85A32] shrink-0" />
+                <span className="truncate">{t.importBackupMenuBtn}</span>
+              </span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 text-[#7B6F63] shrink-0 transition-transform duration-150 ${
+                  isBackupMenuOpen ? 'rotate-180' : ''
+                }`}
+              />
             </button>
 
-            {hasActiveFilters && (
+            {isBackupMenuOpen && (
+              <div
+                role="menu"
+                className="absolute left-0 mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-[2px] border border-[#E4DCDB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] p-1.5 shadow-2xl z-40 space-y-1 animate-in fade-in duration-150"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsBackupMenuOpen(false);
+                    csvInputRef.current?.click();
+                  }}
+                  disabled={isImporting}
+                  className="w-full min-h-[42px] px-3 py-2 rounded-[2px] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] text-xs sm:text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] flex items-center gap-2.5 text-left transition-colors cursor-pointer"
+                >
+                  <Upload className="w-4 h-4 text-[#C85A32] shrink-0" />
+                  <span>{t.importCsvBtn}</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsBackupMenuOpen(false);
+                    handleDownloadBackup('json');
+                  }}
+                  disabled={tracks.length === 0}
+                  className="w-full min-h-[42px] px-3 py-2 rounded-[2px] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] disabled:opacity-45 text-xs sm:text-sm font-medium text-[#594E44] dark:text-[#C5B8AA] flex items-center gap-2.5 text-left transition-colors cursor-pointer"
+                >
+                  <FileJson className="w-4 h-4 text-[#8C6D4F] shrink-0" />
+                  <span>{t.exportJsonBtn}</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsBackupMenuOpen(false);
+                    handleDownloadBackup('csv');
+                  }}
+                  disabled={tracks.length === 0}
+                  className="w-full min-h-[42px] px-3 py-2 rounded-[2px] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] disabled:opacity-45 text-xs sm:text-sm font-medium text-[#594E44] dark:text-[#C5B8AA] flex items-center gap-2.5 text-left transition-colors cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-4 h-4 text-[#5B7A58] shrink-0" />
+                  <span>{t.exportCsvBtn}</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setPinnedOnly((v) => !v)}
+            className={`shrink-0 h-11 min-h-[44px] px-4 py-2 rounded-[2px] text-sm font-semibold border inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+              pinnedOnly
+                ? 'bg-[#C85A32] border-[#C85A32] text-white'
+                : 'bg-[#FAF7F2] dark:bg-[#14110F] border-[#E0D7CB] dark:border-[#38312B] text-[#594E44] dark:text-[#C5B8AA] hover:border-[#C85A32]/40'
+            }`}
+          >
+            <Pin className="w-3.5 h-3.5" />
+            <span>{t.pinnedOnly}</span>
+          </button>
+        </div>
+
+        {(hasActiveFilters || filteredTracks.length > 0) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+            {hasActiveFilters ? (
               <button
                 type="button"
                 onClick={handleResetFilters}
@@ -575,17 +577,19 @@ export const MusicVaultView: React.FC<MusicVaultViewProps> = ({
               >
                 {t.resetFilters}
               </button>
+            ) : (
+              <span />
+            )}
+
+            {filteredTracks.length > 0 && (
+              <div className="text-xs font-mono text-[#7B6F63] dark:text-[#9F9184] tabular-nums">
+                {t.showingCount
+                  .replace('{shown}', String(displayedTracks.length))
+                  .replace('{total}', String(filteredTracks.length))}
+              </div>
             )}
           </div>
-
-          {filteredTracks.length > 0 && (
-            <div className="text-xs font-mono text-[#7B6F63] dark:text-[#9F9184] tabular-nums">
-              {t.showingCount
-                .replace('{shown}', String(displayedTracks.length))
-                .replace('{total}', String(filteredTracks.length))}
-            </div>
-          )}
-        </div>
+        )}
       </div>
 
       {/* Empty States or Responsive Track Grid */}

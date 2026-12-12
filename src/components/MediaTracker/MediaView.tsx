@@ -196,92 +196,81 @@ export const MediaView: React.FC<MediaViewProps> = ({
         <>
           {/* Main Content Area: Full-Width Toolbar + Collapsible Calendar Panel + 1-4 Col Grid */}
           <div className="space-y-6">
-            {/* Filter Bar, Search & Collapsible Calendar Trigger */}
-            <div className="flex flex-col gap-3 p-3.5 sm:p-4 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
-              <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-                {/* Type tabs */}
-                <div className="flex flex-wrap items-center gap-1 p-1 bg-[#F4ECE3] dark:bg-[#25201C] rounded-[2px]">
-                  {(['all', 'movie', 'series'] as const).map((typeVal) => (
-                    <button
-                      key={typeVal}
-                      type="button"
-                      onClick={() => setSelectedType(typeVal)}
-                      className={`min-h-[40px] px-3.5 py-1.5 text-sm font-medium rounded-[2px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        selectedType === typeVal
-                          ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs font-semibold'
-                          : 'text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
-                      }`}
-                    >
-                      {typeVal === 'all' ? t.allTypes : typeVal === 'movie' ? t.moviesOnly : t.showsOnly}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Status tabs */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {(['all', 'watching', 'watchlist', 'completed', 'dropped'] as const).map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => setSelectedStatus(s)}
-                      className={`min-h-[44px] h-11 px-3.5 py-2 text-sm rounded-[2px] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        selectedStatus === s
-                          ? 'border-[#C85A32] bg-[#C85A32]/10 text-[#C85A32] font-semibold'
-                          : 'border-transparent text-[#6F645A] dark:text-[#A89C90] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C]'
-                      }`}
-                    >
-                      {s === 'all'
-                        ? t.allStatus
-                        : s === 'watching'
-                        ? t.watchingStatus
-                        : s === 'watchlist'
-                        ? t.watchlistStatus
-                        : s === 'completed'
-                        ? t.completedStatus
-                        : t.droppedStatus || 'Ditunda'}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-between gap-2.5">
-                {/* Search Input */}
-                <div className="relative flex-1 min-w-[200px] sm:max-w-md">
-                  <Search className="w-4.5 h-4.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8F8275]" />
+            {/* Flush Stacked Search & Dual Filter Bar + Separate Calendar Toggle */}
+            <div>
+              <div className="rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#25201C] overflow-hidden shadow-xs">
+                {/* Top Row: Full-width Search Input */}
+                <div className="relative border-b border-[#E0D7CB] dark:border-[#38312B]">
+                  <Search className="w-4.5 h-4.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8F8275] pointer-events-none" />
                   <input
                     type="text"
                     placeholder={t.searchPlaceholder}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full h-11 sm:h-12 pl-10 pr-4 py-2.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#25201C] text-sm sm:text-base focus:outline-hidden focus:border-[#C85A32]"
+                    className="w-full h-12 pl-11 pr-4 py-2.5 border-0 bg-transparent text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2] placeholder-[#A09384] focus:outline-hidden"
                   />
                 </div>
 
-                {/* Collapsible Mini-Calendar Drawer Toggle */}
-                <button
-                  type="button"
-                  onClick={() => setIsCalendarOpen((prev) => !prev)}
-                  aria-expanded={isCalendarOpen}
-                  className={`min-h-[44px] h-11 sm:h-12 px-4 py-2 rounded-[2px] border text-sm font-semibold transition-all flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
-                    isCalendarOpen
-                      ? 'border-[#C85A32] bg-[#C85A32] text-white shadow-xs'
-                      : 'border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] hover:border-[#C85A32]/60 hover:text-[#C85A32]'
-                  }`}
-                >
-                  <CalendarIcon className="w-4 h-4 shrink-0" />
-                  <span>{isCalendarOpen ? t.toggleCalendarHide : t.toggleCalendarShow}</span>
-                  {dateScheduledItems.length > 0 && (
-                    <span className="font-mono tabular-nums text-xs opacity-85">
-                      ({dateScheduledItems.length})
-                    </span>
-                  )}
-                  <ChevronDown
-                    className={`w-4 h-4 transition-transform duration-200 shrink-0 ${
-                      isCalendarOpen ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
+                {/* Bottom Row: 2 Flush Side-by-Side Dropdown Columns */}
+                <div className="grid grid-cols-2 divide-x divide-[#E0D7CB] dark:divide-[#38312B]">
+                  {/* Left: Media Type Dropdown */}
+                  <div className="relative min-w-0">
+                    <select
+                      value={selectedType}
+                      onChange={(e) => setSelectedType(e.target.value as MediaType | 'all')}
+                      aria-label="Filter tipe media"
+                      className="w-full h-12 pl-3.5 sm:pl-4 pr-9 py-2.5 border-0 bg-transparent text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2] appearance-none cursor-pointer focus:outline-hidden truncate"
+                    >
+                      <option value="all">{t.allTypes}</option>
+                      <option value="movie">{t.moviesOnly}</option>
+                      <option value="series">{t.showsOnly}</option>
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-[#8F8275] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                  </div>
+
+                  {/* Right: Media Status Dropdown */}
+                  <div className="relative min-w-0">
+                    <select
+                      value={selectedStatus}
+                      onChange={(e) => setSelectedStatus(e.target.value as MediaStatus | 'all')}
+                      aria-label="Filter status tontonan"
+                      className="w-full h-12 pl-3.5 sm:pl-4 pr-9 py-2.5 border-0 bg-transparent text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2] appearance-none cursor-pointer focus:outline-hidden truncate"
+                    >
+                      <option value="all">{t.allStatus}</option>
+                      <option value="watching">{t.watchingStatus}</option>
+                      <option value="watchlist">{t.watchlistStatus}</option>
+                      <option value="completed">{t.completedStatus}</option>
+                      <option value="dropped">{t.droppedStatus || 'Ditunda'}</option>
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-[#8F8275] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+                  </div>
+                </div>
               </div>
+
+              {/* Separate Calendar Toggle Button Directly Underneath */}
+              <button
+                type="button"
+                onClick={() => setIsCalendarOpen((prev) => !prev)}
+                aria-expanded={isCalendarOpen}
+                className={`mt-2.5 w-full sm:w-auto min-h-[44px] h-11 px-4 py-2 rounded-[2px] border text-sm font-semibold transition-all flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer ${
+                  isCalendarOpen
+                    ? 'border-[#C85A32] bg-[#C85A32] text-white shadow-xs'
+                    : 'border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] hover:border-[#C85A32]/60 hover:text-[#C85A32]'
+                }`}
+              >
+                <CalendarIcon className="w-4 h-4 shrink-0" />
+                <span>{isCalendarOpen ? t.toggleCalendarHide : t.toggleCalendarShow}</span>
+                {dateScheduledItems.length > 0 && (
+                  <span className="font-mono tabular-nums text-xs opacity-85">
+                    ({dateScheduledItems.length})
+                  </span>
+                )}
+                <ChevronDown
+                  className={`w-4 h-4 transition-transform duration-200 shrink-0 ${
+                    isCalendarOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
             </div>
 
         {/* Collapsible Mini-Calendar & Up Next Panel Above Grid */}
