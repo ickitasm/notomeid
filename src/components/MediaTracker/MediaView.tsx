@@ -25,14 +25,15 @@ import { FloatingActionCluster } from '../Common/FloatingActionCluster';
 import { KpiSummaryDialog } from '../Common/KpiSummaryDialog';
 import { AdaptiveModalShell } from '../Common/AdaptiveModalShell';
 import { translations, Language } from '../../lib/translations';
+import { CloudSyncResult } from '../../hooks/useStorage';
 
 interface MediaViewProps {
   mediaItems: MediaItem[];
-  onAddItem: (item: Omit<MediaItem, 'id' | 'updatedAt'>) => void;
-  onUpdateItem: (id: string, updates: Partial<MediaItem>) => void;
-  onDeleteItem: (id: string) => void;
-  onIncrementEpisode: (id: string) => void;
-  onDecrementEpisode?: (id: string) => void;
+  onAddItem: (item: Omit<MediaItem, 'id' | 'updatedAt'>) => Promise<CloudSyncResult<MediaItem> | void> | void;
+  onUpdateItem: (id: string, updates: Partial<MediaItem>) => Promise<CloudSyncResult<MediaItem> | void> | void;
+  onDeleteItem: (id: string) => Promise<CloudSyncResult | void> | void;
+  onIncrementEpisode: (id: string) => Promise<CloudSyncResult | void> | void;
+  onDecrementEpisode?: (id: string) => Promise<CloudSyncResult | void> | void;
   language?: Language;
 }
 
@@ -61,6 +62,7 @@ export const MediaView: React.FC<MediaViewProps> = ({
   const [durHours, setDurHours] = useState<number | string>('');
   const [durMinutes, setDurMinutes] = useState<number | string>('');
   const [durSeconds, setDurSeconds] = useState<number | string>('');
+  const [isSavingDuration, setIsSavingDuration] = useState(false);
 
   const handleOpenDuration = (item: MediaItem) => {
     setDurationItem(item);
@@ -69,21 +71,35 @@ export const MediaView: React.FC<MediaViewProps> = ({
     setDurSeconds(item.durationNotes?.seconds !== undefined ? item.durationNotes.seconds : '');
   };
 
-  const handleSaveDuration = () => {
-    if (!durationItem) return;
-    const h = Math.max(0, parseInt(String(durHours), 10) || 0);
-    const m = Math.min(59, Math.max(0, parseInt(String(durMinutes), 10) || 0));
-    const s = Math.min(59, Math.max(0, parseInt(String(durSeconds), 10) || 0));
-    onUpdateItem(durationItem.id, {
-      durationNotes: (h > 0 || m > 0 || s > 0) ? { hours: h, minutes: m, seconds: s } : undefined,
-    });
-    setDurationItem(null);
+  const handleSaveDuration = async () => {
+    if (!durationItem || isSavingDuration) return;
+    setIsSavingDuration(true);
+    try {
+      const h = Math.max(0, parseInt(String(durHours), 10) || 0);
+      const m = Math.min(59, Math.max(0, parseInt(String(durMinutes), 10) || 0));
+      const s = Math.min(59, Math.max(0, parseInt(String(durSeconds), 10) || 0));
+      const res = await onUpdateItem(durationItem.id, {
+        durationNotes: (h > 0 || m > 0 || s > 0) ? { hours: h, minutes: m, seconds: s } : undefined,
+      });
+      if (!res || typeof res !== 'object' || !('success' in res) || res.success !== false) {
+        setDurationItem(null);
+      }
+    } finally {
+      setIsSavingDuration(false);
+    }
   };
 
-  const handleClearDuration = () => {
-    if (!durationItem) return;
-    onUpdateItem(durationItem.id, { durationNotes: undefined });
-    setDurationItem(null);
+  const handleClearDuration = async () => {
+    if (!durationItem || isSavingDuration) return;
+    setIsSavingDuration(true);
+    try {
+      const res = await onUpdateItem(durationItem.id, { durationNotes: undefined });
+      if (!res || typeof res !== 'object' || !('success' in res) || res.success !== false) {
+        setDurationItem(null);
+      }
+    } finally {
+      setIsSavingDuration(false);
+    }
   };
 
   const formatDuration = (d?: { hours: number; minutes: number; seconds: number }) => {
@@ -153,13 +169,14 @@ export const MediaView: React.FC<MediaViewProps> = ({
     setIsModalOpen(true);
   };
 
-  const handleSaveModal = (itemData: Omit<MediaItem, 'id' | 'updatedAt'>) => {
-    if (editingItem) {
-      onUpdateItem(editingItem.id, itemData);
-    } else {
-      onAddItem(itemData);
+  const handleSaveModal = async (itemData: Omit<MediaItem, 'id' | 'updatedAt'>) => {
+    const res = editingItem
+      ? await onUpdateItem(editingItem.id, itemData)
+      : await onAddItem(itemData);
+    if (!res || typeof res !== 'object' || !('success' in res) || res.success !== false) {
+      setEditingItem(null);
     }
-    setEditingItem(null);
+    return res;
   };
 
   return (
@@ -305,7 +322,7 @@ export const MediaView: React.FC<MediaViewProps> = ({
                           {m.status === 'watching' && (
                             <button
                               type="button"
-                              onClick={() => onIncrementEpisode(m.id)}
+                              onClick={() => void onIncrementEpisode(m.id)}
                               className="text-[#C85A32] font-semibold hover:underline cursor-pointer"
                             >
                               +1 Ep
@@ -344,7 +361,7 @@ export const MediaView: React.FC<MediaViewProps> = ({
                         </div>
                         <button
                           type="button"
-                          onClick={() => onIncrementEpisode(m.id)}
+                          onClick={() => void onIncrementEpisode(m.id)}
                           className="min-h-[34px] px-3 py-1 rounded-[2px] bg-[#EFE8DD] dark:bg-[#28221D] hover:bg-[#C85A32] hover:text-white text-xs font-semibold transition-colors shrink-0 whitespace-nowrap cursor-pointer"
                         >
                           {t.watchBtn}
@@ -489,7 +506,7 @@ export const MediaView: React.FC<MediaViewProps> = ({
                             <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => onDecrementEpisode?.(item.id)}
+                                onClick={() => void onDecrementEpisode?.(item.id)}
                                 disabled={details.currentEpisode <= 0}
                                 className="flex items-center justify-center w-7 h-7 rounded-[2px] border border-[#D5CBC0] dark:border-[#403832] bg-white dark:bg-[#1E1916] text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] disabled:opacity-30 disabled:pointer-events-none transition-colors active:scale-95 cursor-pointer"
                                 title="Kurangi 1 Episode (-1)"
@@ -499,7 +516,7 @@ export const MediaView: React.FC<MediaViewProps> = ({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => onIncrementEpisode(item.id)}
+                                onClick={() => void onIncrementEpisode(item.id)}
                                 disabled={details.currentEpisode >= details.totalEpisodes}
                                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] bg-[#C85A32] text-white text-xs font-medium hover:bg-[#B34B25] disabled:opacity-40 disabled:pointer-events-none transition-colors active:scale-95 cursor-pointer"
                                 title="Tambah 1 Episode (+1)"
@@ -607,7 +624,7 @@ export const MediaView: React.FC<MediaViewProps> = ({
         onClose={() => setItemToDelete(null)}
         onConfirm={() => {
           if (itemToDelete) {
-            onDeleteItem(itemToDelete.id);
+            void onDeleteItem(itemToDelete.id);
           }
         }}
         title="Hapus Film / Serial?"
@@ -619,7 +636,9 @@ export const MediaView: React.FC<MediaViewProps> = ({
       {/* Quick Duration Entry Modal (Standardized AdaptiveModalShell) */}
       <AdaptiveModalShell
         isOpen={Boolean(durationItem)}
-        onClose={() => setDurationItem(null)}
+        onClose={() => {
+          if (!isSavingDuration) setDurationItem(null);
+        }}
         title="Catatan Durasi Sekilas"
         subtitle={durationItem?.title}
         icon={
@@ -631,31 +650,34 @@ export const MediaView: React.FC<MediaViewProps> = ({
         closeLabel="Tutup"
         onSubmit={(e) => {
           e.preventDefault();
-          handleSaveDuration();
+          void handleSaveDuration();
         }}
         footer={
           <div className="flex items-center justify-end gap-2.5">
             {durationItem?.durationNotes && (
               <button
                 type="button"
-                onClick={handleClearDuration}
-                className="min-h-[44px] px-3 py-1.5 rounded-[2px] text-xs sm:text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer mr-auto"
+                disabled={isSavingDuration}
+                onClick={() => void handleClearDuration()}
+                className="min-h-[44px] px-3 py-1.5 rounded-[2px] text-xs sm:text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 disabled:opacity-50 transition-colors cursor-pointer mr-auto"
               >
                 Hapus
               </button>
             )}
             <button
               type="button"
+              disabled={isSavingDuration}
               onClick={() => setDurationItem(null)}
-              className="min-h-[44px] px-4 py-1.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-medium hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] transition-colors cursor-pointer"
+              className="min-h-[44px] px-4 py-1.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-medium hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] disabled:opacity-50 transition-colors cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
-              className="min-h-[44px] px-5 py-1.5 rounded-[2px] bg-[#C85A32] text-white text-xs sm:text-sm font-semibold hover:bg-[#B34B25] transition-colors cursor-pointer active:scale-95"
+              disabled={isSavingDuration}
+              className="min-h-[44px] px-5 py-1.5 rounded-[2px] bg-[#C85A32] text-white text-xs sm:text-sm font-semibold hover:bg-[#B34B25] disabled:opacity-60 transition-colors cursor-pointer active:scale-95"
             >
-              Simpan
+              {isSavingDuration ? 'Menyimpan...' : 'Simpan'}
             </button>
           </div>
         }

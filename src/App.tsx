@@ -596,6 +596,40 @@ export default function App() {
         onMarkAllAsRead={calendarReminders.markAllAsRead}
         onClearAll={calendarReminders.clearAll}
       />
+
+      {/* Global Cloud Save / Error Status Toast */}
+      {storage.cloudToast && (
+        <div
+          role={storage.cloudToast.type === 'error' ? 'alert' : 'status'}
+          className={`fixed top-4 right-4 sm:top-6 sm:right-6 z-[120] max-w-[calc(100vw-2rem)] sm:max-w-md px-4 py-3 rounded-[2px] border shadow-lg flex items-start gap-2.5 text-sm font-medium animate-in fade-in duration-150 ${
+            storage.cloudToast.type === 'error'
+              ? 'bg-rose-50 dark:bg-rose-950 border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-100'
+              : 'bg-[#FFFDF9] dark:bg-[#1C1815] border-[#5B7A58] text-[#2D2823] dark:text-[#EAE3DA]'
+          }`}
+        >
+          {storage.cloudToast.type === 'success' ? (
+            <CheckCircle2 className="w-4.5 h-4.5 text-[#5B7A58] shrink-0 mt-0.5" />
+          ) : (
+            <AlertCircle className="w-4.5 h-4.5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold leading-snug">{storage.cloudToast.message}</p>
+            {storage.cloudToast.detail && (
+              <p className="mt-1 text-xs font-mono break-words text-rose-700 dark:text-rose-300 leading-relaxed">
+                {storage.cloudToast.detail}
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={storage.dismissCloudToast}
+            aria-label="Tutup notifikasi status cloud"
+            className="p-1 -mr-1 rounded-[2px] opacity-70 hover:opacity-100 transition-opacity cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

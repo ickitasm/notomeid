@@ -4,14 +4,15 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { Film, Tv, Star } from 'lucide-react';
+import { Film, Tv, Star, AlertCircle } from 'lucide-react';
 import { MediaItem, MediaType, MediaStatus } from '../../types';
+import { CloudSyncResult } from '../../hooks/useStorage';
 import { AdaptiveModalShell } from '../Common/AdaptiveModalShell';
 
 interface MediaModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (item: Omit<MediaItem, 'id' | 'updatedAt'>) => void;
+  onSave: (item: Omit<MediaItem, 'id' | 'updatedAt'>) => Promise<CloudSyncResult<MediaItem> | void> | void;
   initialItem?: MediaItem | null;
 }
 
@@ -41,9 +42,13 @@ export const MediaModal: React.FC<MediaModalProps> = ({
   const [totalEpisodes, setTotalEpisodes] = useState<number | string>(initialItem?.seriesDetails?.totalEpisodes ?? 10);
   const [currentSeason, setCurrentSeason] = useState<number | string>(initialItem?.seriesDetails?.currentSeason ?? 1);
   const [currentEpisode, setCurrentEpisode] = useState<number | string>(initialItem?.seriesDetails?.currentEpisode ?? 1);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Synchronize state when initialItem or isOpen changes
   useEffect(() => {
+    setIsSaving(false);
+    setSaveError(null);
     if (initialItem) {
       setTitle(initialItem.title || '');
       setType(initialItem.type || 'series');
@@ -81,9 +86,9 @@ export const MediaModal: React.FC<MediaModalProps> = ({
     );
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || isSaving) return;
 
     const parsedRating = rating === '' ? 8.5 : Math.min(10, Math.max(0, Number(rating)));
     const parsedTotalSeasons = totalSeasons === '' ? 1 : Math.max(1, Number(totalSeasons));
@@ -91,33 +96,46 @@ export const MediaModal: React.FC<MediaModalProps> = ({
     const parsedCurrentSeason = currentSeason === '' ? 1 : Math.max(1, Number(currentSeason));
     const parsedCurrentEpisode = currentEpisode === '' ? 0 : Math.max(0, Number(currentEpisode));
 
-    onSave({
-      title: title.trim(),
-      type,
-      status,
-      rating: isNaN(parsedRating) ? 8.5 : parsedRating,
-      releaseDate: releaseDate || undefined,
-      scheduledWatchDate: scheduledWatchDate || undefined,
-      posterUrl: posterUrl.trim() || undefined,
-      genres: selectedGenres,
-      notes: notes.trim() || undefined,
-      seriesDetails:
-        type === 'series'
-          ? {
-              totalSeasons: isNaN(parsedTotalSeasons) ? 1 : parsedTotalSeasons,
-              totalEpisodes: isNaN(parsedTotalEpisodes) ? 1 : parsedTotalEpisodes,
-              currentSeason: isNaN(parsedCurrentSeason) ? 1 : parsedCurrentSeason,
-              currentEpisode: isNaN(parsedCurrentEpisode) ? 0 : parsedCurrentEpisode,
-            }
-          : undefined,
-    });
-    onClose();
+    setSaveError(null);
+    setIsSaving(true);
+    try {
+      const result = await onSave({
+        title: title.trim(),
+        type,
+        status,
+        rating: isNaN(parsedRating) ? 8.5 : parsedRating,
+        releaseDate: releaseDate.trim() || undefined,
+        scheduledWatchDate: scheduledWatchDate.trim() || undefined,
+        posterUrl: posterUrl.trim() || undefined,
+        genres: selectedGenres,
+        notes: notes.trim() || undefined,
+        seriesDetails:
+          type === 'series'
+            ? {
+                totalSeasons: isNaN(parsedTotalSeasons) ? 1 : parsedTotalSeasons,
+                totalEpisodes: isNaN(parsedTotalEpisodes) ? 1 : parsedTotalEpisodes,
+                currentSeason: isNaN(parsedCurrentSeason) ? 1 : parsedCurrentSeason,
+                currentEpisode: isNaN(parsedCurrentEpisode) ? 0 : parsedCurrentEpisode,
+              }
+            : undefined,
+      });
+
+      if (result && typeof result === 'object' && 'success' in result && result.success === false) {
+        setSaveError(result.error || 'Gagal menyimpan data ke cloud.');
+        return;
+      }
+      onClose();
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
     <AdaptiveModalShell
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={() => {
+        if (!isSaving) onClose();
+      }}
       onSubmit={handleSubmit}
       maxWidthClass="md:max-w-2xl"
       title={initialItem ? 'Edit Entri Media' : 'Tambah Film atau Serial TV'}
@@ -131,21 +149,32 @@ export const MediaModal: React.FC<MediaModalProps> = ({
         <div className="flex items-center justify-end gap-2.5">
           <button
             type="button"
+            disabled={isSaving}
             onClick={onClose}
-            className="min-h-[44px] px-4 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-medium hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-medium hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] disabled:opacity-50 transition-colors cursor-pointer"
           >
             Batal
           </button>
           <button
             type="submit"
-            className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#C85A32] text-white text-xs sm:text-sm font-semibold hover:bg-[#B34B25] active:scale-95 transition-all cursor-pointer"
+            disabled={isSaving}
+            className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#C85A32] text-white text-xs sm:text-sm font-semibold hover:bg-[#B34B25] disabled:opacity-60 active:scale-95 transition-all cursor-pointer"
           >
-            {initialItem ? 'Perbarui Entri' : 'Simpan ke Koleksi'}
+            {isSaving ? 'Menyimpan...' : initialItem ? 'Perbarui Entri' : 'Simpan ke Koleksi'}
           </button>
         </div>
       }
     >
       <div className="space-y-4 text-sm">
+        {saveError && (
+          <div className="p-3 rounded-[2px] border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 flex items-start gap-2.5 text-xs sm:text-sm">
+            <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <div className="font-semibold">Gagal menyimpan ke cloud</div>
+              <div className="mt-0.5 break-words opacity-90">{saveError}</div>
+            </div>
+          </div>
+        )}
         {/* Type Selector */}
         <div>
           <label className="block font-medium mb-1.5 text-[#594E44] dark:text-[#C5B8AA]">

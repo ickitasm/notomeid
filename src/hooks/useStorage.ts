@@ -99,11 +99,52 @@ function saveStored<T>(key: string, value: T) {
   }
 }
 
+export interface CloudToastNotice {
+  id: number;
+  type: 'success' | 'error';
+  message: string;
+  detail?: string;
+}
+
+export interface CloudSyncResult<T = void> {
+  success: boolean;
+  data?: T;
+  error?: string;
+  code?: string;
+}
+
 function generateClientId(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return `${prefix}-${crypto.randomUUID()}`;
   }
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function sanitizeNullableDate(val: unknown): string | null {
+  if (typeof val !== 'string') return null;
+  const trimmed = val.trim();
+  return trimmed ? trimmed : null;
+}
+
+function sanitizeNullableText(val: unknown): string | null {
+  if (typeof val !== 'string') return null;
+  const trimmed = val.trim();
+  return trimmed ? trimmed : null;
+}
+
+function formatSupabaseError(err: unknown): { formatted: string; code?: string; message: string } {
+  if (!err || typeof err !== 'object') {
+    const msg = String(err || 'Terjadi kesalahan tidak dikenal saat menyimpan ke Supabase.');
+    return { formatted: msg, message: msg };
+  }
+  const e = err as { message?: string; code?: string; details?: string; hint?: string };
+  const code = e.code ? String(e.code).trim() : undefined;
+  const message = e.message ? String(e.message).trim() : 'Gagal menyimpan data ke Supabase.';
+  const details = e.details ? String(e.details).trim() : '';
+  const hint = e.hint ? String(e.hint).trim() : '';
+  const extra = details && details !== message ? ` (${details})` : hint ? ` (${hint})` : '';
+  const formatted = code ? `[${code}] ${message}${extra}` : `${message}${extra}`;
+  return { formatted, code, message };
 }
 
 // --- Supabase Row Mappers (with explicit Number(...) conversion for NUMERIC columns) ---
@@ -347,24 +388,42 @@ function mapMusicRow(row: any): MusicTrack {
   };
 }
 
-// --- Supabase Payload Builders (Client TS -> PostgreSQL columns) ---
+// --- Supabase Payload Builders (Client TS -> PostgreSQL columns strictly matching supabase_schema.sql) ---
 
 function toMediaDbRow(item: MediaItem, userId: string) {
+  const cleanSeriesDetails =
+    item.type === 'series' && item.seriesDetails
+      ? {
+          totalSeasons: Math.max(1, Number(item.seriesDetails.totalSeasons ?? 1) || 1),
+          totalEpisodes: Math.max(1, Number(item.seriesDetails.totalEpisodes ?? 1) || 1),
+          currentSeason: Math.max(1, Number(item.seriesDetails.currentSeason ?? 1) || 1),
+          currentEpisode: Math.max(0, Number(item.seriesDetails.currentEpisode ?? 0) || 0),
+        }
+      : null;
+
+  const cleanDurationNotes = item.durationNotes
+    ? {
+        hours: Math.max(0, Number(item.durationNotes.hours ?? 0) || 0),
+        minutes: Math.max(0, Number(item.durationNotes.minutes ?? 0) || 0),
+        seconds: Math.max(0, Number(item.durationNotes.seconds ?? 0) || 0),
+      }
+    : null;
+
   return {
     id: item.id,
     user_id: userId,
-    title: item.title,
+    title: String(item.title ?? '').trim(),
     type: item.type,
     status: item.status,
-    release_date: item.releaseDate || null,
-    rating: Number(item.rating ?? 0),
-    poster_url: item.posterUrl || null,
-    genres: item.genres || [],
-    notes: item.notes || null,
-    series_details: item.seriesDetails ?? null,
-    scheduled_watch_date: item.scheduledWatchDate || null,
-    duration_notes: item.durationNotes ?? null,
-    updated_at: item.updatedAt,
+    release_date: sanitizeNullableDate(item.releaseDate),
+    rating: Number.isFinite(Number(item.rating)) ? Number(item.rating) : 0,
+    poster_url: sanitizeNullableText(item.posterUrl),
+    genres: Array.isArray(item.genres) ? item.genres : [],
+    notes: sanitizeNullableText(item.notes),
+    series_details: cleanSeriesDetails,
+    scheduled_watch_date: sanitizeNullableDate(item.scheduledWatchDate),
+    duration_notes: cleanDurationNotes,
+    updated_at: item.updatedAt || new Date().toISOString(),
   };
 }
 
@@ -372,14 +431,14 @@ function toNutritionLogDbRow(log: DailyNutritionLog, userId: string) {
   return {
     id: `${userId}_${log.date}`,
     user_id: userId,
-    date: log.date,
-    calories_consumed: Number(log.caloriesConsumed ?? 0),
-    calorie_goal: Number(log.calorieGoal ?? 2100),
-    sugar_grams: Number(log.sugarGrams ?? 0),
-    sugar_limit_grams: Number(log.sugarLimitGrams ?? 36),
-    weight_kg: log.weightKg != null ? Number(log.weightKg) : null,
-    water_ml: Number(log.waterMl ?? 0),
-    notes: log.notes || null,
+    date: sanitizeNullableDate(log.date),
+    calories_consumed: Math.round(Number(log.caloriesConsumed ?? 0) || 0),
+    calorie_goal: Math.round(Number(log.calorieGoal ?? 2100) || 2100),
+    sugar_grams: Number(log.sugarGrams ?? 0) || 0,
+    sugar_limit_grams: Number(log.sugarLimitGrams ?? 36) || 36,
+    weight_kg: log.weightKg != null && !Number.isNaN(Number(log.weightKg)) ? Number(log.weightKg) : null,
+    water_ml: Math.round(Number(log.waterMl ?? 0) || 0),
+    notes: sanitizeNullableText(log.notes),
     updated_at: new Date().toISOString(),
   };
 }
@@ -388,15 +447,15 @@ function toMealDbRow(meal: MealItem, dateStr: string, userId: string) {
   return {
     id: meal.id,
     user_id: userId,
-    date: dateStr,
+    date: sanitizeNullableDate(dateStr),
     meal_type: meal.mealType,
-    name: meal.name,
-    calories: Number(meal.calories ?? 0),
-    sugar_grams: Number(meal.sugarGrams ?? 0),
-    protein_grams: meal.proteinGrams != null ? Number(meal.proteinGrams) : null,
-    carbs_grams: meal.carbsGrams != null ? Number(meal.carbsGrams) : null,
-    fat_grams: meal.fatGrams != null ? Number(meal.fatGrams) : null,
-    time: meal.time,
+    name: String(meal.name ?? '').trim(),
+    calories: Math.round(Number(meal.calories ?? 0) || 0),
+    sugar_grams: Number(meal.sugarGrams ?? 0) || 0,
+    protein_grams: meal.proteinGrams != null && !Number.isNaN(Number(meal.proteinGrams)) ? Number(meal.proteinGrams) : null,
+    carbs_grams: meal.carbsGrams != null && !Number.isNaN(Number(meal.carbsGrams)) ? Number(meal.carbsGrams) : null,
+    fat_grams: meal.fatGrams != null && !Number.isNaN(Number(meal.fatGrams)) ? Number(meal.fatGrams) : null,
+    time: String(meal.time ?? '12:00').trim() || '12:00',
   };
 }
 
@@ -404,18 +463,18 @@ function toPetDbRow(pet: PetProfile, userId: string) {
   return {
     id: pet.id,
     user_id: userId,
-    name: pet.name,
+    name: String(pet.name ?? '').trim(),
     species: pet.species,
-    breed: pet.breed,
-    birth_date: pet.birthDate,
+    breed: String(pet.breed ?? '').trim(),
+    birth_date: sanitizeNullableDate(pet.birthDate),
     gender: pet.gender,
-    weight_kg: Number(pet.weightKg ?? 0),
-    microchip_id: pet.microchipId || null,
-    avatar_url: pet.avatarUrl || null,
-    allergies: pet.allergies || [],
-    dietary_notes: pet.dietaryNotes || null,
-    vet_clinic_name: pet.vetClinicName || null,
-    emergency_contact: pet.emergencyContact || null,
+    weight_kg: Number(pet.weightKg ?? 0) || 0,
+    microchip_id: sanitizeNullableText(pet.microchipId),
+    avatar_url: sanitizeNullableText(pet.avatarUrl),
+    allergies: Array.isArray(pet.allergies) ? pet.allergies : [],
+    dietary_notes: sanitizeNullableText(pet.dietaryNotes),
+    vet_clinic_name: sanitizeNullableText(pet.vetClinicName),
+    emergency_contact: sanitizeNullableText(pet.emergencyContact),
     updated_at: new Date().toISOString(),
   };
 }
@@ -426,13 +485,13 @@ function toMedicalRecordDbRow(record: PetMedicalRecord, userId: string) {
     user_id: userId,
     pet_id: record.petId,
     type: record.type,
-    title: record.title,
-    date: record.date,
-    next_due_date: record.nextDueDate || null,
-    clinic_name: record.clinicName || null,
-    veterinarian: record.veterinarian || null,
-    cost: record.cost != null ? Number(record.cost) : null,
-    notes: record.notes || null,
+    title: String(record.title ?? '').trim(),
+    date: sanitizeNullableDate(record.date),
+    next_due_date: sanitizeNullableDate(record.nextDueDate),
+    clinic_name: sanitizeNullableText(record.clinicName),
+    veterinarian: sanitizeNullableText(record.veterinarian),
+    cost: record.cost != null && !Number.isNaN(Number(record.cost)) ? Number(record.cost) : null,
+    notes: sanitizeNullableText(record.notes),
     completed: Boolean(record.completed),
   };
 }
@@ -442,13 +501,13 @@ function toMedicationDbRow(med: PetMedication, userId: string) {
     id: med.id,
     user_id: userId,
     pet_id: med.petId,
-    name: med.name,
-    dosage: med.dosage,
-    frequency: med.frequency,
-    start_date: med.startDate,
-    end_date: med.endDate || null,
+    name: String(med.name ?? '').trim(),
+    dosage: String(med.dosage ?? '').trim(),
+    frequency: String(med.frequency ?? '').trim(),
+    start_date: sanitizeNullableDate(med.startDate),
+    end_date: sanitizeNullableDate(med.endDate),
     is_active: Boolean(med.isActive),
-    notes: med.notes || null,
+    notes: sanitizeNullableText(med.notes),
   };
 }
 
@@ -456,12 +515,12 @@ function toEventDbRow(evt: CalendarEvent, userId: string) {
   return {
     id: evt.id,
     user_id: userId,
-    title: evt.title,
-    date: evt.date,
-    time: evt.time || null,
+    title: String(evt.title ?? '').trim(),
+    date: sanitizeNullableDate(evt.date),
+    time: sanitizeNullableText(evt.time),
     category: evt.category,
-    description: evt.description || null,
-    related_id: evt.relatedId || null,
+    description: sanitizeNullableText(evt.description),
+    related_id: sanitizeNullableText(evt.relatedId),
     is_completed: Boolean(evt.isCompleted ?? false),
   };
 }
@@ -470,15 +529,15 @@ function toNoteDbRow(note: NoteItem, userId: string) {
   return {
     id: note.id,
     user_id: userId,
-    title: note.title,
-    content: note.content,
+    title: String(note.title ?? ''),
+    content: String(note.content ?? ''),
     category: note.category,
-    tags: note.tags || [],
+    tags: Array.isArray(note.tags) ? note.tags : [],
     is_pinned: Boolean(note.isPinned),
     color: note.color || '#D97706',
-    footnotes: note.footnotes || [],
-    created_at: note.createdAt,
-    updated_at: note.updatedAt,
+    footnotes: Array.isArray(note.footnotes) ? note.footnotes : [],
+    created_at: note.createdAt || new Date().toISOString(),
+    updated_at: note.updatedAt || new Date().toISOString(),
   };
 }
 
@@ -486,19 +545,19 @@ function toDreamDbRow(dream: DreamLog, userId: string) {
   return {
     id: dream.id,
     user_id: userId,
-    title: dream.title,
-    description: dream.description,
-    date: dream.date,
-    wake_time: dream.wakeTime || null,
-    tags: dream.tags || [],
+    title: String(dream.title ?? '').trim(),
+    description: String(dream.description ?? ''),
+    date: sanitizeNullableDate(dream.date),
+    wake_time: sanitizeNullableText(dream.wakeTime),
+    tags: Array.isArray(dream.tags) ? dream.tags : [],
     emotion: dream.emotion,
-    clarity_score: Number(dream.clarityScore ?? 3),
-    lucidity_score: Number(dream.lucidityScore ?? 1),
+    clarity_score: Math.round(Number(dream.clarityScore ?? 3) || 3),
+    lucidity_score: Math.round(Number(dream.lucidityScore ?? 1) || 1),
     is_recurring: Boolean(dream.isRecurring),
     is_nightmare: Boolean(dream.isNightmare),
-    interpretation_notes: dream.interpretationNotes || null,
-    created_at: dream.createdAt,
-    updated_at: dream.updatedAt,
+    interpretation_notes: sanitizeNullableText(dream.interpretationNotes),
+    created_at: dream.createdAt || new Date().toISOString(),
+    updated_at: dream.updatedAt || new Date().toISOString(),
   };
 }
 
@@ -506,24 +565,24 @@ function toMusicDbRow(track: MusicTrack, userId: string) {
   return {
     id: track.id,
     user_id: userId,
-    track_uri: track.trackUri || null,
-    title: track.title,
-    artist: track.artist,
-    album: track.album || null,
-    release_date: track.releaseDate || null,
-    duration_ms: Number(track.durationMs ?? 0),
-    cover_url: track.coverUrl || null,
-    spotify_url: track.spotifyUrl || null,
-    playlists: track.playlists || [],
-    genres: track.genres || [],
-    mood_tags: track.moodTags || [],
-    rating: Number(track.rating ?? 0),
-    favorite_lyric: track.favoriteLyric || null,
-    memory_notes: track.memoryNotes || null,
+    track_uri: sanitizeNullableText(track.trackUri),
+    title: String(track.title ?? '').trim(),
+    artist: String(track.artist ?? '').trim(),
+    album: sanitizeNullableText(track.album),
+    release_date: sanitizeNullableText(track.releaseDate),
+    duration_ms: Math.round(Number(track.durationMs ?? 0) || 0),
+    cover_url: sanitizeNullableText(track.coverUrl),
+    spotify_url: sanitizeNullableText(track.spotifyUrl),
+    playlists: Array.isArray(track.playlists) ? track.playlists : [],
+    genres: Array.isArray(track.genres) ? track.genres : [],
+    mood_tags: Array.isArray(track.moodTags) ? track.moodTags : [],
+    rating: Number(track.rating ?? 0) || 0,
+    favorite_lyric: sanitizeNullableText(track.favoriteLyric),
+    memory_notes: sanitizeNullableText(track.memoryNotes),
     is_pinned: Boolean(track.isPinned),
-    added_at: track.addedAt || null,
-    created_at: track.createdAt,
-    updated_at: track.updatedAt,
+    added_at: sanitizeNullableText(track.addedAt),
+    created_at: track.createdAt || new Date().toISOString(),
+    updated_at: track.updatedAt || new Date().toISOString(),
   };
 }
 
@@ -590,6 +649,83 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
   musicTracksRef.current = musicTracks;
 
   const canSyncCloud = Boolean(isSupabaseConfigured && supabase && userId);
+
+  const [cloudToast, setCloudToast] = useState<CloudToastNotice | null>(null);
+  const cloudToastTimerRef = useRef<number | null>(null);
+
+  const dismissCloudToast = useCallback(() => {
+    if (cloudToastTimerRef.current !== null) {
+      window.clearTimeout(cloudToastTimerRef.current);
+      cloudToastTimerRef.current = null;
+    }
+    setCloudToast(null);
+  }, []);
+
+  const showCloudToast = useCallback(
+    (type: 'success' | 'error', message: string, detail?: string) => {
+      if (cloudToastTimerRef.current !== null) {
+        window.clearTimeout(cloudToastTimerRef.current);
+      }
+      const nextId = Date.now() + Math.floor(Math.random() * 1000);
+      setCloudToast({ id: nextId, type, message, detail });
+      const durationMs = type === 'error' ? 7500 : 2800;
+      cloudToastTimerRef.current = window.setTimeout(() => {
+        setCloudToast((prev) => (prev?.id === nextId ? null : prev));
+        cloudToastTimerRef.current = null;
+      }, durationMs);
+    },
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      if (cloudToastTimerRef.current !== null) {
+        window.clearTimeout(cloudToastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const resolveCloudSession = useCallback(async () => {
+    if (!isSupabaseConfigured || !supabase || !userId) return null;
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      if (!error && data?.session?.user?.id) {
+        return { client: supabase, uid: data.session.user.id };
+      }
+    } catch {
+      // Fallback to active userId
+    }
+    return { client: supabase, uid: userId };
+  }, [userId]);
+
+  const executeCloudWrite = useCallback(
+    async (
+      label: string,
+      op: (ctx: { client: NonNullable<typeof supabase>; uid: string }) => PromiseLike<{ error: any }>
+    ): Promise<CloudSyncResult> => {
+      const ctx = await resolveCloudSession();
+      if (!ctx) {
+        return { success: true };
+      }
+      try {
+        const { error } = await op(ctx);
+        if (error) {
+          const { formatted, code } = formatSupabaseError(error);
+          console.warn(`Supabase ${label} failed:`, formatted, error);
+          showCloudToast('error', 'Gagal menyimpan ke cloud', formatted);
+          return { success: false, error: formatted, code };
+        }
+        showCloudToast('success', 'Tersimpan ke cloud');
+        return { success: true };
+      } catch (err) {
+        const { formatted, code } = formatSupabaseError(err);
+        console.error(`Supabase ${label} exception:`, err);
+        showCloudToast('error', 'Gagal menyimpan ke cloud', formatted);
+        return { success: false, error: formatted, code };
+      }
+    },
+    [resolveCloudSession, showCloudToast]
+  );
 
   // Hydrate all user tables from Supabase when authenticated
   useEffect(() => {
@@ -766,81 +902,83 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
 
   // --- MEDIA OPERATIONS ---
   const addMediaItem = useCallback(
-    (item: Omit<MediaItem, 'id' | 'updatedAt'>) => {
+    async (item: Omit<MediaItem, 'id' | 'updatedAt'>): Promise<CloudSyncResult<MediaItem>> => {
       const newItem: MediaItem = {
         ...item,
         id: generateClientId('media'),
         updatedAt: new Date().toISOString(),
       };
+
+      const res = await executeCloudWrite('insert media_items', ({ client, uid }) =>
+        client.from('media_items').insert([toMediaDbRow(newItem, uid)])
+      );
+      if (!res.success) {
+        return { success: false, error: res.error, code: res.code };
+      }
+
       const next = [newItem, ...mediaItemsRef.current];
       mediaItemsRef.current = next;
       setMediaItemsState(next);
       saveStored(STORAGE_KEYS.MEDIA, next);
-
-      if (canSyncCloud && supabase && userId) {
-        void supabase
-          .from('media_items')
-          .insert([toMediaDbRow(newItem, userId)])
-          .then(({ error }) => {
-            if (error) console.warn('Supabase insert media_items note:', error.message);
-          });
-      }
-
-      return newItem;
+      return { success: true, data: newItem };
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   const updateMediaItem = useCallback(
-    (id: string, updates: Partial<MediaItem>) => {
-      let updatedItem: MediaItem | null = null;
-      const next = mediaItemsRef.current.map((item) => {
-        if (item.id !== id) return item;
-        updatedItem = { ...item, ...updates, updatedAt: new Date().toISOString() };
-        return updatedItem;
-      });
+    async (id: string, updates: Partial<MediaItem>): Promise<CloudSyncResult<MediaItem>> => {
+      const existing = mediaItemsRef.current.find((item) => item.id === id);
+      if (!existing) {
+        return { success: false, error: 'Entri media tidak ditemukan.' };
+      }
+      const updatedItem: MediaItem = {
+        ...existing,
+        ...updates,
+        updatedAt: new Date().toISOString(),
+      };
+
+      const res = await executeCloudWrite('upsert media_items', ({ client, uid }) =>
+        client.from('media_items').upsert([toMediaDbRow(updatedItem, uid)], { onConflict: 'id' })
+      );
+      if (!res.success) {
+        return { success: false, error: res.error, code: res.code };
+      }
+
+      const next = mediaItemsRef.current.map((item) => (item.id === id ? updatedItem : item));
       mediaItemsRef.current = next;
       setMediaItemsState(next);
       saveStored(STORAGE_KEYS.MEDIA, next);
-
-      if (canSyncCloud && supabase && userId && updatedItem) {
-        const payload = toMediaDbRow(updatedItem, userId);
-        void supabase
-          .from('media_items')
-          .upsert([payload], { onConflict: 'id' })
-          .then(({ error }) => {
-            if (error) console.warn('Supabase update media_items note:', error.message);
-          });
-      }
+      return { success: true, data: updatedItem };
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   const deleteMediaItem = useCallback(
-    (id: string) => {
-      const next = mediaItemsRef.current.filter((item) => item.id !== id);
+    async (id: string): Promise<CloudSyncResult> => {
+      const prev = mediaItemsRef.current;
+      const next = prev.filter((item) => item.id !== id);
       mediaItemsRef.current = next;
       setMediaItemsState(next);
       saveStored(STORAGE_KEYS.MEDIA, next);
 
-      if (canSyncCloud && supabase && userId) {
-        void supabase
-          .from('media_items')
-          .delete()
-          .eq('id', id)
-          .eq('user_id', userId)
-          .then(({ error }) => {
-            if (error) console.warn('Supabase delete media_items note:', error.message);
-          });
+      const res = await executeCloudWrite('delete media_items', ({ client, uid }) =>
+        client.from('media_items').delete().eq('id', id).eq('user_id', uid)
+      );
+      if (!res.success) {
+        mediaItemsRef.current = prev;
+        setMediaItemsState(prev);
+        saveStored(STORAGE_KEYS.MEDIA, prev);
       }
+      return res;
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   const incrementEpisode = useCallback(
-    (id: string) => {
+    async (id: string): Promise<CloudSyncResult> => {
+      const prev = mediaItemsRef.current;
       let updatedItem: MediaItem | null = null;
-      const next = mediaItemsRef.current.map((item) => {
+      const next = prev.map((item) => {
         if (item.id !== id || item.type !== 'series' || !item.seriesDetails) return item;
         const details = item.seriesDetails;
         const nextEp = details.currentEpisode + 1;
@@ -856,33 +994,33 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
         };
         return updatedItem;
       });
+      if (!updatedItem) {
+        return { success: false, error: 'Serial tidak ditemukan.' };
+      }
+      const target: MediaItem = updatedItem;
+
       mediaItemsRef.current = next;
       setMediaItemsState(next);
       saveStored(STORAGE_KEYS.MEDIA, next);
 
-      if (canSyncCloud && supabase && userId && updatedItem) {
-        const target: MediaItem = updatedItem;
-        void supabase
-          .from('media_items')
-          .update({
-            status: target.status,
-            series_details: target.seriesDetails ?? null,
-            updated_at: target.updatedAt,
-          })
-          .eq('id', id)
-          .eq('user_id', userId)
-          .then(({ error }) => {
-            if (error) console.warn('Supabase incrementEpisode note:', error.message);
-          });
+      const res = await executeCloudWrite('upsert media_items incrementEpisode', ({ client, uid }) =>
+        client.from('media_items').upsert([toMediaDbRow(target, uid)], { onConflict: 'id' })
+      );
+      if (!res.success) {
+        mediaItemsRef.current = prev;
+        setMediaItemsState(prev);
+        saveStored(STORAGE_KEYS.MEDIA, prev);
       }
+      return res;
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   const decrementEpisode = useCallback(
-    (id: string) => {
+    async (id: string): Promise<CloudSyncResult> => {
+      const prev = mediaItemsRef.current;
       let updatedItem: MediaItem | null = null;
-      const next = mediaItemsRef.current.map((item) => {
+      const next = prev.map((item) => {
         if (item.id !== id || item.type !== 'series' || !item.seriesDetails) return item;
         const details = item.seriesDetails;
         const prevEp = Math.max(0, details.currentEpisode - 1);
@@ -900,27 +1038,26 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
         };
         return updatedItem;
       });
+      if (!updatedItem) {
+        return { success: false, error: 'Serial tidak ditemukan.' };
+      }
+      const target: MediaItem = updatedItem;
+
       mediaItemsRef.current = next;
       setMediaItemsState(next);
       saveStored(STORAGE_KEYS.MEDIA, next);
 
-      if (canSyncCloud && supabase && userId && updatedItem) {
-        const target: MediaItem = updatedItem;
-        void supabase
-          .from('media_items')
-          .update({
-            status: target.status,
-            series_details: target.seriesDetails ?? null,
-            updated_at: target.updatedAt,
-          })
-          .eq('id', id)
-          .eq('user_id', userId)
-          .then(({ error }) => {
-            if (error) console.warn('Supabase decrementEpisode note:', error.message);
-          });
+      const res = await executeCloudWrite('upsert media_items decrementEpisode', ({ client, uid }) =>
+        client.from('media_items').upsert([toMediaDbRow(target, uid)], { onConflict: 'id' })
+      );
+      if (!res.success) {
+        mediaItemsRef.current = prev;
+        setMediaItemsState(prev);
+        saveStored(STORAGE_KEYS.MEDIA, prev);
       }
+      return res;
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   // --- NUTRITION OPERATIONS ---
@@ -942,7 +1079,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
   );
 
   const addMealToDate = useCallback(
-    (dateStr: string, meal: Omit<MealItem, 'id'>) => {
+    async (dateStr: string, meal: Omit<MealItem, 'id'>): Promise<CloudSyncResult> => {
       const newMeal: MealItem = {
         ...meal,
         id: generateClientId('meal'),
@@ -981,33 +1118,32 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       setNutritionLogsState(nextLogs);
       saveStored(STORAGE_KEYS.NUTRITION, nextLogs);
 
-      if (canSyncCloud && supabase && userId) {
-        const client = supabase;
-        const logPayload = toNutritionLogDbRow(targetLog, userId);
-        const mealPayload = toMealDbRow(newMeal, dateStr, userId);
-
-        void client
+      const res = await executeCloudWrite('addMealToDate', async ({ client, uid }) => {
+        const logRes = await client
           .from('daily_nutrition_logs')
-          .upsert([logPayload], { onConflict: 'user_id,date' })
-          .then(({ error }) => {
-            if (error) console.warn('Supabase upsert daily_nutrition_logs note:', error.message);
-          });
-
-        void client
+          .upsert([toNutritionLogDbRow(targetLog, uid)], { onConflict: 'user_id,date' });
+        if (logRes.error) return { error: logRes.error };
+        const mealRes = await client
           .from('meal_items')
-          .insert([mealPayload])
-          .then(({ error }) => {
-            if (error) console.warn('Supabase insert meal_items note:', error.message);
-          });
+          .insert([toMealDbRow(newMeal, dateStr, uid)]);
+        return { error: mealRes.error };
+      });
+
+      if (!res.success) {
+        nutritionLogsRef.current = prev;
+        setNutritionLogsState(prev);
+        saveStored(STORAGE_KEYS.NUTRITION, prev);
       }
+      return res;
     },
-    [canSyncCloud, preferences.defaultCalorieGoal, preferences.defaultSugarLimit, userId]
+    [executeCloudWrite, preferences.defaultCalorieGoal, preferences.defaultSugarLimit]
   );
 
   const deleteMealFromDate = useCallback(
-    (dateStr: string, mealId: string) => {
+    async (dateStr: string, mealId: string): Promise<CloudSyncResult> => {
+      const prev = nutritionLogsRef.current;
       let targetLog: DailyNutritionLog | null = null;
-      const nextLogs = nutritionLogsRef.current.map((log) => {
+      const nextLogs = prev.map((log) => {
         if (log.date !== dateStr) return log;
         const nextMeals = log.meals.filter((m) => m.id !== mealId);
         const nextCalories = nextMeals.reduce((sum, m) => sum + Number(m.calories || 0), 0);
@@ -1024,35 +1160,38 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       setNutritionLogsState(nextLogs);
       saveStored(STORAGE_KEYS.NUTRITION, nextLogs);
 
-      if (canSyncCloud && supabase && userId) {
-        const client = supabase;
-        void client
+      const res = await executeCloudWrite('deleteMealFromDate', async ({ client, uid }) => {
+        const delRes = await client
           .from('meal_items')
           .delete()
           .eq('id', mealId)
-          .eq('user_id', userId)
-          .then(({ error }) => {
-            if (error) console.warn('Supabase delete meal_items note:', error.message);
-          });
-
+          .eq('user_id', uid);
+        if (delRes.error) return { error: delRes.error };
         if (targetLog) {
-          void client
+          const logRes = await client
             .from('daily_nutrition_logs')
-            .upsert([toNutritionLogDbRow(targetLog, userId)], { onConflict: 'user_id,date' })
-            .then(({ error }) => {
-              if (error) console.warn('Supabase update daily_nutrition_logs note:', error.message);
-            });
+            .upsert([toNutritionLogDbRow(targetLog, uid)], { onConflict: 'user_id,date' });
+          if (logRes.error) return { error: logRes.error };
         }
+        return { error: null };
+      });
+
+      if (!res.success) {
+        nutritionLogsRef.current = prev;
+        setNutritionLogsState(prev);
+        saveStored(STORAGE_KEYS.NUTRITION, prev);
       }
+      return res;
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   const updateMealInDate = useCallback(
-    (dateStr: string, mealId: string, updates: Partial<MealItem>) => {
+    async (dateStr: string, mealId: string, updates: Partial<MealItem>): Promise<CloudSyncResult> => {
+      const prev = nutritionLogsRef.current;
       let targetLog: DailyNutritionLog | null = null;
       let targetMeal: MealItem | null = null;
-      const nextLogs = nutritionLogsRef.current.map((log) => {
+      const nextLogs = prev.map((log) => {
         if (log.date !== dateStr) return log;
         const nextMeals = log.meals.map((m) => {
           if (m.id !== mealId) return m;
@@ -1073,31 +1212,34 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       setNutritionLogsState(nextLogs);
       saveStored(STORAGE_KEYS.NUTRITION, nextLogs);
 
-      if (canSyncCloud && supabase && userId) {
-        const client = supabase;
+      const res = await executeCloudWrite('updateMealInDate', async ({ client, uid }) => {
         if (targetMeal) {
-          void client
+          const mealRes = await client
             .from('meal_items')
-            .upsert([toMealDbRow(targetMeal, dateStr, userId)], { onConflict: 'id' })
-            .then(({ error }) => {
-              if (error) console.warn('Supabase update meal_items note:', error.message);
-            });
+            .upsert([toMealDbRow(targetMeal, dateStr, uid)], { onConflict: 'id' });
+          if (mealRes.error) return { error: mealRes.error };
         }
         if (targetLog) {
-          void client
+          const logRes = await client
             .from('daily_nutrition_logs')
-            .upsert([toNutritionLogDbRow(targetLog, userId)], { onConflict: 'user_id,date' })
-            .then(({ error }) => {
-              if (error) console.warn('Supabase update daily_nutrition_logs note:', error.message);
-            });
+            .upsert([toNutritionLogDbRow(targetLog, uid)], { onConflict: 'user_id,date' });
+          if (logRes.error) return { error: logRes.error };
         }
+        return { error: null };
+      });
+
+      if (!res.success) {
+        nutritionLogsRef.current = prev;
+        setNutritionLogsState(prev);
+        saveStored(STORAGE_KEYS.NUTRITION, prev);
       }
+      return res;
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   const updateWeightForDate = useCallback(
-    (dateStr: string, weightKg: number) => {
+    async (dateStr: string, weightKg: number): Promise<CloudSyncResult> => {
       const prev = nutritionLogsRef.current;
       const existing = prev.find((l) => l.date === dateStr);
       let targetLog: DailyNutritionLog;
@@ -1122,20 +1264,23 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       setNutritionLogsState(nextLogs);
       saveStored(STORAGE_KEYS.NUTRITION, nextLogs);
 
-      if (canSyncCloud && supabase && userId) {
-        void supabase
+      const res = await executeCloudWrite('updateWeightForDate', ({ client, uid }) =>
+        client
           .from('daily_nutrition_logs')
-          .upsert([toNutritionLogDbRow(targetLog, userId)], { onConflict: 'user_id,date' })
-          .then(({ error }) => {
-            if (error) console.warn('Supabase updateWeight note:', error.message);
-          });
+          .upsert([toNutritionLogDbRow(targetLog, uid)], { onConflict: 'user_id,date' })
+      );
+      if (!res.success) {
+        nutritionLogsRef.current = prev;
+        setNutritionLogsState(prev);
+        saveStored(STORAGE_KEYS.NUTRITION, prev);
       }
+      return res;
     },
-    [canSyncCloud, preferences.defaultCalorieGoal, preferences.defaultSugarLimit, userId]
+    [executeCloudWrite, preferences.defaultCalorieGoal, preferences.defaultSugarLimit]
   );
 
   const updateWaterForDate = useCallback(
-    (dateStr: string, amountDeltaMl: number) => {
+    async (dateStr: string, amountDeltaMl: number): Promise<CloudSyncResult> => {
       const prev = nutritionLogsRef.current;
       const existing = prev.find((l) => l.date === dateStr);
       let targetLog: DailyNutritionLog;
@@ -1159,320 +1304,376 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       setNutritionLogsState(nextLogs);
       saveStored(STORAGE_KEYS.NUTRITION, nextLogs);
 
-      if (canSyncCloud && supabase && userId) {
-        void supabase
+      const res = await executeCloudWrite('updateWaterForDate', ({ client, uid }) =>
+        client
           .from('daily_nutrition_logs')
-          .upsert([toNutritionLogDbRow(targetLog, userId)], { onConflict: 'user_id,date' })
-          .then(({ error }) => {
-            if (error) console.warn('Supabase updateWater note:', error.message);
-          });
+          .upsert([toNutritionLogDbRow(targetLog, uid)], { onConflict: 'user_id,date' })
+      );
+      if (!res.success) {
+        nutritionLogsRef.current = prev;
+        setNutritionLogsState(prev);
+        saveStored(STORAGE_KEYS.NUTRITION, prev);
       }
+      return res;
     },
-    [canSyncCloud, preferences.defaultCalorieGoal, preferences.defaultSugarLimit, userId]
+    [executeCloudWrite, preferences.defaultCalorieGoal, preferences.defaultSugarLimit]
   );
 
   // --- PET OPERATIONS ---
   const addPet = useCallback(
-    (pet: Omit<PetProfile, 'id'>) => {
+    (pet: Omit<PetProfile, 'id'>): PetProfile => {
+      const prev = petsRef.current;
       const newPet: PetProfile = {
         ...pet,
         id: generateClientId('pet'),
       };
-      const next = [...petsRef.current, newPet];
+      const next = [...prev, newPet];
       petsRef.current = next;
       setPetsState(next);
       saveStored(STORAGE_KEYS.PETS, next);
 
-      if (canSyncCloud && supabase && userId) {
-        void supabase
-          .from('pet_profiles')
-          .insert([toPetDbRow(newPet, userId)])
-          .then(({ error }) => {
-            if (error) console.warn('Supabase insert pet_profiles note:', error.message);
-          });
-      }
+      void (async () => {
+        const res = await executeCloudWrite('insert pet_profiles', ({ client, uid }) =>
+          client.from('pet_profiles').insert([toPetDbRow(newPet, uid)])
+        );
+        if (!res.success) {
+          petsRef.current = prev;
+          setPetsState(prev);
+          saveStored(STORAGE_KEYS.PETS, prev);
+        }
+      })();
 
       return newPet;
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   const updatePet = useCallback(
-    (id: string, updates: Partial<PetProfile>) => {
+    async (id: string, updates: Partial<PetProfile>): Promise<CloudSyncResult> => {
+      const prev = petsRef.current;
       let updatedPet: PetProfile | null = null;
-      const next = petsRef.current.map((p) => {
+      const next = prev.map((p) => {
         if (p.id !== id) return p;
         updatedPet = { ...p, ...updates };
         return updatedPet;
       });
+      if (!updatedPet) return { success: false, error: 'Profil peliharaan tidak ditemukan.' };
+      const target: PetProfile = updatedPet;
+
       petsRef.current = next;
       setPetsState(next);
       saveStored(STORAGE_KEYS.PETS, next);
 
-      if (canSyncCloud && supabase && userId && updatedPet) {
-        void supabase
-          .from('pet_profiles')
-          .upsert([toPetDbRow(updatedPet, userId)], { onConflict: 'id' })
-          .then(({ error }) => {
-            if (error) console.warn('Supabase update pet_profiles note:', error.message);
-          });
+      const res = await executeCloudWrite('upsert pet_profiles', ({ client, uid }) =>
+        client.from('pet_profiles').upsert([toPetDbRow(target, uid)], { onConflict: 'id' })
+      );
+      if (!res.success) {
+        petsRef.current = prev;
+        setPetsState(prev);
+        saveStored(STORAGE_KEYS.PETS, prev);
       }
+      return res;
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   const deletePet = useCallback(
-    (id: string) => {
-      const nextPets = petsRef.current.filter((p) => p.id !== id);
+    async (id: string): Promise<CloudSyncResult> => {
+      const prevPets = petsRef.current;
+      const prevRecords = medicalRecordsRef.current;
+      const prevMeds = medicationsRef.current;
+
+      const nextPets = prevPets.filter((p) => p.id !== id);
       petsRef.current = nextPets;
       setPetsState(nextPets);
       saveStored(STORAGE_KEYS.PETS, nextPets);
 
-      const nextRecords = medicalRecordsRef.current.filter((r) => r.petId !== id);
+      const nextRecords = prevRecords.filter((r) => r.petId !== id);
       medicalRecordsRef.current = nextRecords;
       setMedicalRecordsState(nextRecords);
       saveStored(STORAGE_KEYS.MEDICAL, nextRecords);
 
-      const nextMeds = medicationsRef.current.filter((m) => m.petId !== id);
+      const nextMeds = prevMeds.filter((m) => m.petId !== id);
       medicationsRef.current = nextMeds;
       setMedicationsState(nextMeds);
       saveStored(STORAGE_KEYS.MEDS, nextMeds);
 
-      if (canSyncCloud && supabase && userId) {
-        void supabase
-          .from('pet_profiles')
-          .delete()
-          .eq('id', id)
-          .eq('user_id', userId)
-          .then(({ error }) => {
-            if (error) console.warn('Supabase delete pet_profiles note:', error.message);
-          });
+      const res = await executeCloudWrite('delete pet_profiles', ({ client, uid }) =>
+        client.from('pet_profiles').delete().eq('id', id).eq('user_id', uid)
+      );
+      if (!res.success) {
+        petsRef.current = prevPets;
+        setPetsState(prevPets);
+        saveStored(STORAGE_KEYS.PETS, prevPets);
+        medicalRecordsRef.current = prevRecords;
+        setMedicalRecordsState(prevRecords);
+        saveStored(STORAGE_KEYS.MEDICAL, prevRecords);
+        medicationsRef.current = prevMeds;
+        setMedicationsState(prevMeds);
+        saveStored(STORAGE_KEYS.MEDS, prevMeds);
       }
+      return res;
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   // --- MEDICAL RECORDS ---
   const addMedicalRecord = useCallback(
-    (record: Omit<PetMedicalRecord, 'id'>) => {
+    (record: Omit<PetMedicalRecord, 'id'>): PetMedicalRecord => {
+      const prev = medicalRecordsRef.current;
       const newRecord: PetMedicalRecord = {
         ...record,
         id: generateClientId('med'),
       };
-      const next = [newRecord, ...medicalRecordsRef.current];
+      const next = [newRecord, ...prev];
       medicalRecordsRef.current = next;
       setMedicalRecordsState(next);
       saveStored(STORAGE_KEYS.MEDICAL, next);
 
-      if (canSyncCloud && supabase && userId) {
-        void supabase
-          .from('pet_medical_records')
-          .insert([toMedicalRecordDbRow(newRecord, userId)])
-          .then(({ error }) => {
-            if (error) console.warn('Supabase insert pet_medical_records note:', error.message);
-          });
-      }
+      void (async () => {
+        const res = await executeCloudWrite('insert pet_medical_records', ({ client, uid }) =>
+          client.from('pet_medical_records').insert([toMedicalRecordDbRow(newRecord, uid)])
+        );
+        if (!res.success) {
+          medicalRecordsRef.current = prev;
+          setMedicalRecordsState(prev);
+          saveStored(STORAGE_KEYS.MEDICAL, prev);
+        }
+      })();
 
       return newRecord;
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   const updateMedicalRecord = useCallback(
-    (id: string, updates: Partial<PetMedicalRecord>) => {
+    async (id: string, updates: Partial<PetMedicalRecord>): Promise<CloudSyncResult> => {
+      const prev = medicalRecordsRef.current;
       let updatedRecord: PetMedicalRecord | null = null;
-      const next = medicalRecordsRef.current.map((r) => {
+      const next = prev.map((r) => {
         if (r.id !== id) return r;
         updatedRecord = { ...r, ...updates };
         return updatedRecord;
       });
+      if (!updatedRecord) return { success: false, error: 'Catatan medis tidak ditemukan.' };
+      const target: PetMedicalRecord = updatedRecord;
+
       medicalRecordsRef.current = next;
       setMedicalRecordsState(next);
       saveStored(STORAGE_KEYS.MEDICAL, next);
 
-      if (canSyncCloud && supabase && userId && updatedRecord) {
-        void supabase
+      const res = await executeCloudWrite('upsert pet_medical_records', ({ client, uid }) =>
+        client
           .from('pet_medical_records')
-          .upsert([toMedicalRecordDbRow(updatedRecord, userId)], { onConflict: 'id' })
-          .then(({ error }) => {
-            if (error) console.warn('Supabase update pet_medical_records note:', error.message);
-          });
+          .upsert([toMedicalRecordDbRow(target, uid)], { onConflict: 'id' })
+      );
+      if (!res.success) {
+        medicalRecordsRef.current = prev;
+        setMedicalRecordsState(prev);
+        saveStored(STORAGE_KEYS.MEDICAL, prev);
       }
+      return res;
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   const deleteMedicalRecord = useCallback(
-    (id: string) => {
-      const next = medicalRecordsRef.current.filter((r) => r.id !== id);
+    async (id: string): Promise<CloudSyncResult> => {
+      const prev = medicalRecordsRef.current;
+      const next = prev.filter((r) => r.id !== id);
       medicalRecordsRef.current = next;
       setMedicalRecordsState(next);
       saveStored(STORAGE_KEYS.MEDICAL, next);
 
-      if (canSyncCloud && supabase && userId) {
-        void supabase
-          .from('pet_medical_records')
-          .delete()
-          .eq('id', id)
-          .eq('user_id', userId)
-          .then(({ error }) => {
-            if (error) console.warn('Supabase delete pet_medical_records note:', error.message);
-          });
+      const res = await executeCloudWrite('delete pet_medical_records', ({ client, uid }) =>
+        client.from('pet_medical_records').delete().eq('id', id).eq('user_id', uid)
+      );
+      if (!res.success) {
+        medicalRecordsRef.current = prev;
+        setMedicalRecordsState(prev);
+        saveStored(STORAGE_KEYS.MEDICAL, prev);
       }
+      return res;
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   // --- MEDICATIONS ---
   const addMedication = useCallback(
-    (med: Omit<PetMedication, 'id'>) => {
+    (med: Omit<PetMedication, 'id'>): PetMedication => {
+      const prev = medicationsRef.current;
       const newMed: PetMedication = {
         ...med,
         id: generateClientId('rx'),
       };
-      const next = [newMed, ...medicationsRef.current];
+      const next = [newMed, ...prev];
       medicationsRef.current = next;
       setMedicationsState(next);
       saveStored(STORAGE_KEYS.MEDS, next);
 
-      if (canSyncCloud && supabase && userId) {
-        void supabase
-          .from('pet_medications')
-          .insert([toMedicationDbRow(newMed, userId)])
-          .then(({ error }) => {
-            if (error) console.warn('Supabase insert pet_medications note:', error.message);
-          });
-      }
+      void (async () => {
+        const res = await executeCloudWrite('insert pet_medications', ({ client, uid }) =>
+          client.from('pet_medications').insert([toMedicationDbRow(newMed, uid)])
+        );
+        if (!res.success) {
+          medicationsRef.current = prev;
+          setMedicationsState(prev);
+          saveStored(STORAGE_KEYS.MEDS, prev);
+        }
+      })();
 
       return newMed;
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   const updateMedication = useCallback(
-    (id: string, updates: Partial<PetMedication>) => {
+    async (id: string, updates: Partial<PetMedication>): Promise<CloudSyncResult> => {
+      const prev = medicationsRef.current;
       let updatedMed: PetMedication | null = null;
-      const next = medicationsRef.current.map((m) => {
+      const next = prev.map((m) => {
         if (m.id !== id) return m;
         updatedMed = { ...m, ...updates };
         return updatedMed;
       });
+      if (!updatedMed) return { success: false, error: 'Data obat tidak ditemukan.' };
+      const target: PetMedication = updatedMed;
+
       medicationsRef.current = next;
       setMedicationsState(next);
       saveStored(STORAGE_KEYS.MEDS, next);
 
-      if (canSyncCloud && supabase && userId && updatedMed) {
-        void supabase
-          .from('pet_medications')
-          .upsert([toMedicationDbRow(updatedMed, userId)], { onConflict: 'id' })
-          .then(({ error }) => {
-            if (error) console.warn('Supabase update pet_medications note:', error.message);
-          });
+      const res = await executeCloudWrite('upsert pet_medications', ({ client, uid }) =>
+        client.from('pet_medications').upsert([toMedicationDbRow(target, uid)], { onConflict: 'id' })
+      );
+      if (!res.success) {
+        medicationsRef.current = prev;
+        setMedicationsState(prev);
+        saveStored(STORAGE_KEYS.MEDS, prev);
       }
+      return res;
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   const deleteMedication = useCallback(
-    (id: string) => {
-      const next = medicationsRef.current.filter((m) => m.id !== id);
+    async (id: string): Promise<CloudSyncResult> => {
+      const prev = medicationsRef.current;
+      const next = prev.filter((m) => m.id !== id);
       medicationsRef.current = next;
       setMedicationsState(next);
       saveStored(STORAGE_KEYS.MEDS, next);
 
-      if (canSyncCloud && supabase && userId) {
-        void supabase
-          .from('pet_medications')
-          .delete()
-          .eq('id', id)
-          .eq('user_id', userId)
-          .then(({ error }) => {
-            if (error) console.warn('Supabase delete pet_medications note:', error.message);
-          });
+      const res = await executeCloudWrite('delete pet_medications', ({ client, uid }) =>
+        client.from('pet_medications').delete().eq('id', id).eq('user_id', uid)
+      );
+      if (!res.success) {
+        medicationsRef.current = prev;
+        setMedicationsState(prev);
+        saveStored(STORAGE_KEYS.MEDS, prev);
       }
+      return res;
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   // --- CALENDAR EVENTS ---
   const addCalendarEvent = useCallback(
-    (event: Omit<CalendarEvent, 'id'>) => {
+    async (event: Omit<CalendarEvent, 'id'>): Promise<CloudSyncResult<CalendarEvent>> => {
+      const prev = calendarEventsRef.current;
       const newEvent: CalendarEvent = {
         ...event,
         id: generateClientId('evt'),
       };
-      const next = [newEvent, ...calendarEventsRef.current];
+      const next = [newEvent, ...prev];
       calendarEventsRef.current = next;
       setCalendarEventsState(next);
       saveStored(STORAGE_KEYS.EVENTS, next);
       saveEventReminder(newEvent.id, newEvent.reminderMinutes);
 
-      if (canSyncCloud && supabase && userId) {
-        void supabase
-          .from('calendar_events')
-          .insert([toEventDbRow(newEvent, userId)])
-          .then(({ error }) => {
-            if (error) console.warn('Supabase insert calendar_events note:', error.message);
-          });
+      const res = await executeCloudWrite('insert calendar_events', ({ client, uid }) =>
+        client.from('calendar_events').insert([toEventDbRow(newEvent, uid)])
+      );
+      if (!res.success) {
+        calendarEventsRef.current = prev;
+        setCalendarEventsState(prev);
+        saveStored(STORAGE_KEYS.EVENTS, prev);
+        saveEventReminder(newEvent.id, undefined);
+        return { success: false, error: res.error, code: res.code };
       }
 
-      return newEvent;
+      return { success: true, data: newEvent };
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   const updateCalendarEvent = useCallback(
-    (id: string, updates: Partial<CalendarEvent>) => {
+    async (id: string, updates: Partial<CalendarEvent>): Promise<CloudSyncResult> => {
+      const prev = calendarEventsRef.current;
+      let prevReminder: number | null | undefined = undefined;
       let updatedEvent: CalendarEvent | null = null;
-      const next = calendarEventsRef.current.map((e) => {
+      const next = prev.map((e) => {
         if (e.id !== id) return e;
+        prevReminder = e.reminderMinutes;
         updatedEvent = { ...e, ...updates };
         return updatedEvent;
       });
+      if (!updatedEvent) return { success: false, error: 'Agenda tidak ditemukan.' };
+      const target: CalendarEvent = updatedEvent;
+
       calendarEventsRef.current = next;
       setCalendarEventsState(next);
       saveStored(STORAGE_KEYS.EVENTS, next);
-      if (updatedEvent && Object.prototype.hasOwnProperty.call(updates, 'reminderMinutes')) {
-        saveEventReminder(id, (updatedEvent as CalendarEvent).reminderMinutes);
+      if (Object.prototype.hasOwnProperty.call(updates, 'reminderMinutes')) {
+        saveEventReminder(id, target.reminderMinutes);
       }
 
-      if (canSyncCloud && supabase && userId && updatedEvent) {
-        void supabase
-          .from('calendar_events')
-          .upsert([toEventDbRow(updatedEvent, userId)], { onConflict: 'id' })
-          .then(({ error }) => {
-            if (error) console.warn('Supabase update calendar_events note:', error.message);
-          });
+      const res = await executeCloudWrite('upsert calendar_events', ({ client, uid }) =>
+        client.from('calendar_events').upsert([toEventDbRow(target, uid)], { onConflict: 'id' })
+      );
+      if (!res.success) {
+        calendarEventsRef.current = prev;
+        setCalendarEventsState(prev);
+        saveStored(STORAGE_KEYS.EVENTS, prev);
+        if (Object.prototype.hasOwnProperty.call(updates, 'reminderMinutes')) {
+          saveEventReminder(id, prevReminder);
+        }
       }
+      return res;
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   const deleteCalendarEvent = useCallback(
-    (id: string) => {
-      const next = calendarEventsRef.current.filter((e) => e.id !== id);
+    async (id: string): Promise<CloudSyncResult> => {
+      const prev = calendarEventsRef.current;
+      const deletedTarget = prev.find((e) => e.id === id);
+      const next = prev.filter((e) => e.id !== id);
       calendarEventsRef.current = next;
       setCalendarEventsState(next);
       saveStored(STORAGE_KEYS.EVENTS, next);
       saveEventReminder(id, undefined);
 
-      if (canSyncCloud && supabase && userId) {
-        void supabase
-          .from('calendar_events')
-          .delete()
-          .eq('id', id)
-          .eq('user_id', userId)
-          .then(({ error }) => {
-            if (error) console.warn('Supabase delete calendar_events note:', error.message);
-          });
+      const res = await executeCloudWrite('delete calendar_events', ({ client, uid }) =>
+        client.from('calendar_events').delete().eq('id', id).eq('user_id', uid)
+      );
+      if (!res.success) {
+        calendarEventsRef.current = prev;
+        setCalendarEventsState(prev);
+        saveStored(STORAGE_KEYS.EVENTS, prev);
+        if (deletedTarget) {
+          saveEventReminder(id, deletedTarget.reminderMinutes);
+        }
       }
+      return res;
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   // --- NOTES OPERATIONS ---
   const addNote = useCallback(
-    (note: Omit<NoteItem, 'id' | 'createdAt' | 'updatedAt'>) => {
+    async (note: Omit<NoteItem, 'id' | 'createdAt' | 'updatedAt'>): Promise<CloudSyncResult<NoteItem>> => {
+      const prev = notesRef.current;
       const now = new Date().toISOString();
       const newNote: NoteItem = {
         ...note,
@@ -1480,100 +1681,109 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
         createdAt: now,
         updatedAt: now,
       };
-      const next = [newNote, ...notesRef.current];
+      const next = [newNote, ...prev];
       notesRef.current = next;
       setNotesState(next);
       saveStored(STORAGE_KEYS.NOTES, next);
 
-      if (canSyncCloud && supabase && userId) {
-        void supabase
-          .from('notes')
-          .insert([toNoteDbRow(newNote, userId)])
-          .then(({ error }) => {
-            if (error) console.warn('Supabase insert notes note:', error.message);
-          });
+      const res = await executeCloudWrite('insert notes', ({ client, uid }) =>
+        client.from('notes').insert([toNoteDbRow(newNote, uid)])
+      );
+      if (!res.success) {
+        notesRef.current = prev;
+        setNotesState(prev);
+        saveStored(STORAGE_KEYS.NOTES, prev);
+        return { success: false, error: res.error, code: res.code };
       }
 
-      return newNote;
+      return { success: true, data: newNote };
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   const updateNote = useCallback(
-    (id: string, updates: Partial<NoteItem>) => {
+    async (id: string, updates: Partial<NoteItem>): Promise<CloudSyncResult> => {
+      const prev = notesRef.current;
       let updatedNote: NoteItem | null = null;
-      const next = notesRef.current.map((item) => {
+      const next = prev.map((item) => {
         if (item.id !== id) return item;
         updatedNote = { ...item, ...updates, updatedAt: new Date().toISOString() };
         return updatedNote;
       });
+      if (!updatedNote) return { success: false, error: 'Catatan tidak ditemukan.' };
+      const target: NoteItem = updatedNote;
+
       notesRef.current = next;
       setNotesState(next);
       saveStored(STORAGE_KEYS.NOTES, next);
 
-      if (canSyncCloud && supabase && userId && updatedNote) {
-        void supabase
-          .from('notes')
-          .upsert([toNoteDbRow(updatedNote, userId)], { onConflict: 'id' })
-          .then(({ error }) => {
-            if (error) console.warn('Supabase update notes note:', error.message);
-          });
+      const res = await executeCloudWrite('upsert notes', ({ client, uid }) =>
+        client.from('notes').upsert([toNoteDbRow(target, uid)], { onConflict: 'id' })
+      );
+      if (!res.success) {
+        notesRef.current = prev;
+        setNotesState(prev);
+        saveStored(STORAGE_KEYS.NOTES, prev);
       }
+      return res;
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   const deleteNote = useCallback(
-    (id: string) => {
-      const next = notesRef.current.filter((item) => item.id !== id);
+    async (id: string): Promise<CloudSyncResult> => {
+      const prev = notesRef.current;
+      const next = prev.filter((item) => item.id !== id);
       notesRef.current = next;
       setNotesState(next);
       saveStored(STORAGE_KEYS.NOTES, next);
 
-      if (canSyncCloud && supabase && userId) {
-        void supabase
-          .from('notes')
-          .delete()
-          .eq('id', id)
-          .eq('user_id', userId)
-          .then(({ error }) => {
-            if (error) console.warn('Supabase delete notes note:', error.message);
-          });
+      const res = await executeCloudWrite('delete notes', ({ client, uid }) =>
+        client.from('notes').delete().eq('id', id).eq('user_id', uid)
+      );
+      if (!res.success) {
+        notesRef.current = prev;
+        setNotesState(prev);
+        saveStored(STORAGE_KEYS.NOTES, prev);
       }
+      return res;
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   const togglePinNote = useCallback(
-    (id: string) => {
+    async (id: string): Promise<CloudSyncResult> => {
+      const prev = notesRef.current;
       let updatedNote: NoteItem | null = null;
-      const next = notesRef.current.map((item) => {
+      const next = prev.map((item) => {
         if (item.id !== id) return item;
         updatedNote = { ...item, isPinned: !item.isPinned, updatedAt: new Date().toISOString() };
         return updatedNote;
       });
+      if (!updatedNote) return { success: false, error: 'Catatan tidak ditemukan.' };
+      const target: NoteItem = updatedNote;
+
       notesRef.current = next;
       setNotesState(next);
       saveStored(STORAGE_KEYS.NOTES, next);
 
-      if (canSyncCloud && supabase && userId && updatedNote) {
-        const target: NoteItem = updatedNote;
-        void supabase
-          .from('notes')
-          .update({ is_pinned: target.isPinned, updated_at: target.updatedAt })
-          .eq('id', id)
-          .eq('user_id', userId)
-          .then(({ error }) => {
-            if (error) console.warn('Supabase togglePinNote note:', error.message);
-          });
+      const res = await executeCloudWrite('togglePinNote', ({ client, uid }) =>
+        client.from('notes').upsert([toNoteDbRow(target, uid)], { onConflict: 'id' })
+      );
+      if (!res.success) {
+        notesRef.current = prev;
+        setNotesState(prev);
+        saveStored(STORAGE_KEYS.NOTES, prev);
       }
+      return res;
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   // --- DREAM CATCHER OPERATIONS ---
   const addDreamLog = useCallback(
-    (log: Omit<DreamLog, 'id' | 'createdAt' | 'updatedAt'>) => {
+    async (log: Omit<DreamLog, 'id' | 'createdAt' | 'updatedAt'>): Promise<CloudSyncResult<DreamLog>> => {
+      const prev = dreamLogsRef.current;
       const now = new Date().toISOString();
       const newLog: DreamLog = {
         ...log,
@@ -1581,73 +1791,80 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
         createdAt: now,
         updatedAt: now,
       };
-      const next = [newLog, ...dreamLogsRef.current];
+      const next = [newLog, ...prev];
       dreamLogsRef.current = next;
       setDreamLogsState(next);
       saveStored(STORAGE_KEYS.DREAMS, next);
 
-      if (canSyncCloud && supabase && userId) {
-        void supabase
-          .from('dream_logs')
-          .insert([toDreamDbRow(newLog, userId)])
-          .then(({ error }) => {
-            if (error) console.warn('Supabase insert dream_logs note:', error.message);
-          });
+      const res = await executeCloudWrite('insert dream_logs', ({ client, uid }) =>
+        client.from('dream_logs').insert([toDreamDbRow(newLog, uid)])
+      );
+      if (!res.success) {
+        dreamLogsRef.current = prev;
+        setDreamLogsState(prev);
+        saveStored(STORAGE_KEYS.DREAMS, prev);
+        return { success: false, error: res.error, code: res.code };
       }
 
-      return newLog;
+      return { success: true, data: newLog };
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   const updateDreamLog = useCallback(
-    (id: string, updates: Partial<DreamLog>) => {
+    async (id: string, updates: Partial<DreamLog>): Promise<CloudSyncResult> => {
+      const prev = dreamLogsRef.current;
       let updatedDream: DreamLog | null = null;
-      const next = dreamLogsRef.current.map((item) => {
+      const next = prev.map((item) => {
         if (item.id !== id) return item;
         updatedDream = { ...item, ...updates, updatedAt: new Date().toISOString() };
         return updatedDream;
       });
+      if (!updatedDream) return { success: false, error: 'Catatan mimpi tidak ditemukan.' };
+      const target: DreamLog = updatedDream;
+
       dreamLogsRef.current = next;
       setDreamLogsState(next);
       saveStored(STORAGE_KEYS.DREAMS, next);
 
-      if (canSyncCloud && supabase && userId && updatedDream) {
-        void supabase
-          .from('dream_logs')
-          .upsert([toDreamDbRow(updatedDream, userId)], { onConflict: 'id' })
-          .then(({ error }) => {
-            if (error) console.warn('Supabase update dream_logs note:', error.message);
-          });
+      const res = await executeCloudWrite('upsert dream_logs', ({ client, uid }) =>
+        client.from('dream_logs').upsert([toDreamDbRow(target, uid)], { onConflict: 'id' })
+      );
+      if (!res.success) {
+        dreamLogsRef.current = prev;
+        setDreamLogsState(prev);
+        saveStored(STORAGE_KEYS.DREAMS, prev);
       }
+      return res;
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   const deleteDreamLog = useCallback(
-    (id: string) => {
-      const next = dreamLogsRef.current.filter((item) => item.id !== id);
+    async (id: string): Promise<CloudSyncResult> => {
+      const prev = dreamLogsRef.current;
+      const next = prev.filter((item) => item.id !== id);
       dreamLogsRef.current = next;
       setDreamLogsState(next);
       saveStored(STORAGE_KEYS.DREAMS, next);
 
-      if (canSyncCloud && supabase && userId) {
-        void supabase
-          .from('dream_logs')
-          .delete()
-          .eq('id', id)
-          .eq('user_id', userId)
-          .then(({ error }) => {
-            if (error) console.warn('Supabase delete dream_logs note:', error.message);
-          });
+      const res = await executeCloudWrite('delete dream_logs', ({ client, uid }) =>
+        client.from('dream_logs').delete().eq('id', id).eq('user_id', uid)
+      );
+      if (!res.success) {
+        dreamLogsRef.current = prev;
+        setDreamLogsState(prev);
+        saveStored(STORAGE_KEYS.DREAMS, prev);
       }
+      return res;
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   // --- MUSIC VAULT OPERATIONS ---
   const addMusicTrack = useCallback(
-    (track: Omit<MusicTrack, 'id' | 'createdAt' | 'updatedAt'>) => {
+    async (track: Omit<MusicTrack, 'id' | 'createdAt' | 'updatedAt'>): Promise<CloudSyncResult<MusicTrack>> => {
+      const prev = musicTracksRef.current;
       const now = new Date().toISOString();
       const normalizedUri = normalizeSpotifyTrackUri(track.trackUri || track.spotifyUrl);
       const normalizedUrl = normalizeSpotifyTrackUrl(track.spotifyUrl || track.trackUri);
@@ -1660,29 +1877,31 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
         createdAt: now,
         updatedAt: now,
       };
-      const next = [newTrack, ...musicTracksRef.current];
+      const next = [newTrack, ...prev];
       musicTracksRef.current = next;
       setMusicTracksState(next);
       saveStored(STORAGE_KEYS.MUSIC, next);
 
-      if (canSyncCloud && supabase && userId) {
-        void supabase
-          .from('music_tracks')
-          .insert([toMusicDbRow(newTrack, userId)])
-          .then(({ error }) => {
-            if (error) console.warn('Supabase insert music_tracks note:', error.message);
-          });
+      const res = await executeCloudWrite('insert music_tracks', ({ client, uid }) =>
+        client.from('music_tracks').insert([toMusicDbRow(newTrack, uid)])
+      );
+      if (!res.success) {
+        musicTracksRef.current = prev;
+        setMusicTracksState(prev);
+        saveStored(STORAGE_KEYS.MUSIC, prev);
+        return { success: false, error: res.error, code: res.code };
       }
 
-      return newTrack;
+      return { success: true, data: newTrack };
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   const updateMusicTrack = useCallback(
-    (id: string, updates: Partial<MusicTrack>) => {
+    async (id: string, updates: Partial<MusicTrack>): Promise<CloudSyncResult> => {
+      const prev = musicTracksRef.current;
       let updatedTrack: MusicTrack | null = null;
-      const next = musicTracksRef.current.map((item) => {
+      const next = prev.map((item) => {
         if (item.id !== id) return item;
         const mergedUrl = updates.spotifyUrl ?? item.spotifyUrl;
         const mergedUri = updates.trackUri ?? item.trackUri;
@@ -1695,74 +1914,81 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
         };
         return updatedTrack;
       });
+      if (!updatedTrack) return { success: false, error: 'Lagu tidak ditemukan.' };
+      const target: MusicTrack = updatedTrack;
+
       musicTracksRef.current = next;
       setMusicTracksState(next);
       saveStored(STORAGE_KEYS.MUSIC, next);
 
-      if (canSyncCloud && supabase && userId && updatedTrack) {
-        void supabase
-          .from('music_tracks')
-          .upsert([toMusicDbRow(updatedTrack, userId)], { onConflict: 'id' })
-          .then(({ error }) => {
-            if (error) console.warn('Supabase update music_tracks note:', error.message);
-          });
+      const res = await executeCloudWrite('upsert music_tracks', ({ client, uid }) =>
+        client.from('music_tracks').upsert([toMusicDbRow(target, uid)], { onConflict: 'id' })
+      );
+      if (!res.success) {
+        musicTracksRef.current = prev;
+        setMusicTracksState(prev);
+        saveStored(STORAGE_KEYS.MUSIC, prev);
       }
+      return res;
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   const deleteMusicTrack = useCallback(
-    (id: string) => {
-      const next = musicTracksRef.current.filter((item) => item.id !== id);
+    async (id: string): Promise<CloudSyncResult> => {
+      const prev = musicTracksRef.current;
+      const next = prev.filter((item) => item.id !== id);
       musicTracksRef.current = next;
       setMusicTracksState(next);
       saveStored(STORAGE_KEYS.MUSIC, next);
 
-      if (canSyncCloud && supabase && userId) {
-        void supabase
-          .from('music_tracks')
-          .delete()
-          .eq('id', id)
-          .eq('user_id', userId)
-          .then(({ error }) => {
-            if (error) console.warn('Supabase delete music_tracks note:', error.message);
-          });
+      const res = await executeCloudWrite('delete music_tracks', ({ client, uid }) =>
+        client.from('music_tracks').delete().eq('id', id).eq('user_id', uid)
+      );
+      if (!res.success) {
+        musicTracksRef.current = prev;
+        setMusicTracksState(prev);
+        saveStored(STORAGE_KEYS.MUSIC, prev);
       }
+      return res;
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   const togglePinMusicTrack = useCallback(
-    (id: string) => {
+    async (id: string): Promise<CloudSyncResult> => {
+      const prev = musicTracksRef.current;
       let updatedTrack: MusicTrack | null = null;
-      const next = musicTracksRef.current.map((item) => {
+      const next = prev.map((item) => {
         if (item.id !== id) return item;
         updatedTrack = { ...item, isPinned: !item.isPinned, updatedAt: new Date().toISOString() };
         return updatedTrack;
       });
+      if (!updatedTrack) return { success: false, error: 'Lagu tidak ditemukan.' };
+      const target: MusicTrack = updatedTrack;
+
       musicTracksRef.current = next;
       setMusicTracksState(next);
       saveStored(STORAGE_KEYS.MUSIC, next);
 
-      if (canSyncCloud && supabase && userId && updatedTrack) {
-        const target: MusicTrack = updatedTrack;
-        void supabase
-          .from('music_tracks')
-          .update({ is_pinned: target.isPinned, updated_at: target.updatedAt })
-          .eq('id', id)
-          .eq('user_id', userId)
-          .then(({ error }) => {
-            if (error) console.warn('Supabase togglePinMusicTrack note:', error.message);
-          });
+      const res = await executeCloudWrite('togglePinMusicTrack', ({ client, uid }) =>
+        client.from('music_tracks').upsert([toMusicDbRow(target, uid)], { onConflict: 'id' })
+      );
+      if (!res.success) {
+        musicTracksRef.current = prev;
+        setMusicTracksState(prev);
+        saveStored(STORAGE_KEYS.MUSIC, prev);
       }
+      return res;
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   const importMusicTracksBatch = useCallback(
     (parsedFiles: ParsedExportifyFileResult[]): MusicBatchImportSummary => {
       const now = new Date().toISOString();
-      const existingList = [...musicTracksRef.current];
+      const prevAll = [...musicTracksRef.current];
+      const existingList = [...prevAll];
       const newItems: MusicTrack[] = [];
       const uriIndexMap = new Map<string, { isNew: boolean; idx: number }>();
 
@@ -1867,22 +2093,25 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       setMusicTracksState(nextAll);
       saveStored(STORAGE_KEYS.MUSIC, nextAll);
 
-      if (canSyncCloud && supabase && userId && changedIds.size > 0) {
-        const client = supabase;
-        const rowsToSync = nextAll
-          .filter((t) => changedIds.has(t.id))
-          .map((t) => toMusicDbRow(t, userId));
-
+      if (changedIds.size > 0) {
+        const changedTracks = nextAll.filter((t) => changedIds.has(t.id));
         void (async () => {
-          const CHUNK_SIZE = 200;
-          for (let i = 0; i < rowsToSync.length; i += CHUNK_SIZE) {
-            const chunk = rowsToSync.slice(i, i + CHUNK_SIZE);
-            const { error } = await client
-              .from('music_tracks')
-              .upsert(chunk, { onConflict: 'id' });
-            if (error) {
-              console.warn('Supabase batch upsert music_tracks note:', error.message);
+          const res = await executeCloudWrite('batch upsert music_tracks', async ({ client, uid }) => {
+            const rowsToSync = changedTracks.map((t) => toMusicDbRow(t, uid));
+            const CHUNK_SIZE = 200;
+            for (let i = 0; i < rowsToSync.length; i += CHUNK_SIZE) {
+              const chunk = rowsToSync.slice(i, i + CHUNK_SIZE);
+              const { error } = await client
+                .from('music_tracks')
+                .upsert(chunk, { onConflict: 'id' });
+              if (error) return { error };
             }
+            return { error: null };
+          });
+          if (!res.success) {
+            musicTracksRef.current = prevAll;
+            setMusicTracksState(prevAll);
+            saveStored(STORAGE_KEYS.MUSIC, prevAll);
           }
         })();
       }
@@ -1894,7 +2123,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
         skippedFiles,
       };
     },
-    [canSyncCloud, userId]
+    [executeCloudWrite]
   );
 
   // --- CLOUD BULK SYNC HELPERS (for import / reset / wipe) ---
@@ -1910,73 +2139,95 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       dreamLogs: DreamLog[];
       musicTracks: MusicTrack[];
     }) => {
-      if (!canSyncCloud || !supabase || !userId) return;
-      const client = supabase;
+      if (!canSyncCloud) return;
 
-      try {
-        await Promise.all([
-          client.from('meal_items').delete().eq('user_id', userId),
-          client.from('daily_nutrition_logs').delete().eq('user_id', userId),
-          client.from('pet_medical_records').delete().eq('user_id', userId),
-          client.from('pet_medications').delete().eq('user_id', userId),
-          client.from('pet_profiles').delete().eq('user_id', userId),
-          client.from('media_items').delete().eq('user_id', userId),
-          client.from('calendar_events').delete().eq('user_id', userId),
-          client.from('notes').delete().eq('user_id', userId),
-          client.from('dream_logs').delete().eq('user_id', userId),
-          client.from('music_tracks').delete().eq('user_id', userId),
+      await executeCloudWrite('bulk sync', async ({ client, uid }) => {
+        const delResults = await Promise.all([
+          client.from('meal_items').delete().eq('user_id', uid),
+          client.from('daily_nutrition_logs').delete().eq('user_id', uid),
+          client.from('pet_medical_records').delete().eq('user_id', uid),
+          client.from('pet_medications').delete().eq('user_id', uid),
+          client.from('pet_profiles').delete().eq('user_id', uid),
+          client.from('media_items').delete().eq('user_id', uid),
+          client.from('calendar_events').delete().eq('user_id', uid),
+          client.from('notes').delete().eq('user_id', uid),
+          client.from('dream_logs').delete().eq('user_id', uid),
+          client.from('music_tracks').delete().eq('user_id', uid),
         ]);
+        const firstDelErr = delResults.find((r) => r.error)?.error;
+        if (firstDelErr) return { error: firstDelErr };
 
         if (bundle.mediaItems.length > 0) {
-          await client.from('media_items').upsert(bundle.mediaItems.map((m) => toMediaDbRow(m, userId)));
+          const { error } = await client
+            .from('media_items')
+            .upsert(bundle.mediaItems.map((m) => toMediaDbRow(m, uid)), { onConflict: 'id' });
+          if (error) return { error };
         }
         if (bundle.nutritionLogs.length > 0) {
-          await client
+          const { error: logErr } = await client
             .from('daily_nutrition_logs')
-            .upsert(bundle.nutritionLogs.map((l) => toNutritionLogDbRow(l, userId)), {
+            .upsert(bundle.nutritionLogs.map((l) => toNutritionLogDbRow(l, uid)), {
               onConflict: 'user_id,date',
             });
+          if (logErr) return { error: logErr };
           const allMeals = bundle.nutritionLogs.flatMap((l) =>
-            (l.meals || []).map((meal) => toMealDbRow(meal, l.date, userId))
+            (l.meals || []).map((meal) => toMealDbRow(meal, l.date, uid))
           );
           if (allMeals.length > 0) {
-            await client.from('meal_items').upsert(allMeals);
+            const { error: mealErr } = await client.from('meal_items').upsert(allMeals, { onConflict: 'id' });
+            if (mealErr) return { error: mealErr };
           }
         }
         if (bundle.pets.length > 0) {
-          await client.from('pet_profiles').upsert(bundle.pets.map((p) => toPetDbRow(p, userId)));
+          const { error } = await client
+            .from('pet_profiles')
+            .upsert(bundle.pets.map((p) => toPetDbRow(p, uid)), { onConflict: 'id' });
+          if (error) return { error };
         }
         if (bundle.medicalRecords.length > 0) {
-          await client
+          const { error } = await client
             .from('pet_medical_records')
-            .upsert(bundle.medicalRecords.map((r) => toMedicalRecordDbRow(r, userId)));
+            .upsert(bundle.medicalRecords.map((r) => toMedicalRecordDbRow(r, uid)), { onConflict: 'id' });
+          if (error) return { error };
         }
         if (bundle.medications.length > 0) {
-          await client.from('pet_medications').upsert(bundle.medications.map((m) => toMedicationDbRow(m, userId)));
+          const { error } = await client
+            .from('pet_medications')
+            .upsert(bundle.medications.map((m) => toMedicationDbRow(m, uid)), { onConflict: 'id' });
+          if (error) return { error };
         }
         if (bundle.calendarEvents.length > 0) {
-          await client
+          const { error } = await client
             .from('calendar_events')
-            .upsert(bundle.calendarEvents.map((e) => toEventDbRow(e, userId)));
+            .upsert(bundle.calendarEvents.map((e) => toEventDbRow(e, uid)), { onConflict: 'id' });
+          if (error) return { error };
         }
         if (bundle.notes.length > 0) {
-          await client.from('notes').upsert(bundle.notes.map((n) => toNoteDbRow(n, userId)));
+          const { error } = await client
+            .from('notes')
+            .upsert(bundle.notes.map((n) => toNoteDbRow(n, uid)), { onConflict: 'id' });
+          if (error) return { error };
         }
         if (bundle.dreamLogs.length > 0) {
-          await client.from('dream_logs').upsert(bundle.dreamLogs.map((d) => toDreamDbRow(d, userId)));
+          const { error } = await client
+            .from('dream_logs')
+            .upsert(bundle.dreamLogs.map((d) => toDreamDbRow(d, uid)), { onConflict: 'id' });
+          if (error) return { error };
         }
         if (bundle.musicTracks.length > 0) {
           const CHUNK_SIZE = 200;
-          const rows = bundle.musicTracks.map((t) => toMusicDbRow(t, userId));
+          const rows = bundle.musicTracks.map((t) => toMusicDbRow(t, uid));
           for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
-            await client.from('music_tracks').upsert(rows.slice(i, i + CHUNK_SIZE));
+            const { error } = await client
+              .from('music_tracks')
+              .upsert(rows.slice(i, i + CHUNK_SIZE), { onConflict: 'id' });
+            if (error) return { error };
           }
         }
-      } catch (err) {
-        console.warn('Supabase bulk sync note:', err);
-      }
+        return { error: null };
+      });
     },
-    [canSyncCloud, userId]
+    [canSyncCloud, executeCloudWrite]
   );
 
   // --- BACKUP & RESTORE ---
@@ -2159,6 +2410,8 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
   }, [clearAllData]);
 
   return {
+    cloudToast,
+    dismissCloudToast,
     preferences,
     updatePreferences,
     toggleTheme,
