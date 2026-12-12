@@ -74,16 +74,21 @@ export default function App() {
 
   const [activeDimension, setActiveDimension] = useState<AppDimension>('notomee');
   const [isTransitioningDimension, setIsTransitioningDimension] = useState(false);
+  const [isClosingToCenter, setIsClosingToCenter] = useState(false);
   const [isEnteringNotomedia, setIsEnteringNotomedia] = useState(false);
   const [portalOriginRect, setPortalOriginRect] = useState<DOMRect | null>(null);
   const [notomediaMountKey, setNotomediaMountKey] = useState(0);
   const returnFadeTimerRef = useRef<number | null>(null);
   const returnFadeRafRef = useRef<number | null>(null);
+  const toCenterFadeTimerRef = useRef<number | null>(null);
+  const toCenterFadeRafRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
       if (returnFadeTimerRef.current) window.clearTimeout(returnFadeTimerRef.current);
       if (returnFadeRafRef.current) window.cancelAnimationFrame(returnFadeRafRef.current);
+      if (toCenterFadeTimerRef.current) window.clearTimeout(toCenterFadeTimerRef.current);
+      if (toCenterFadeRafRef.current) window.cancelAnimationFrame(toCenterFadeRafRef.current);
     };
   }, []);
 
@@ -192,6 +197,21 @@ export default function App() {
     setIsEnteringNotomedia(false);
     setPortalOriginRect(null);
   }, []);
+
+  const closeToCenterWithFade = useCallback(() => {
+    if (isClosingToCenter) return;
+    if (toCenterFadeTimerRef.current) window.clearTimeout(toCenterFadeTimerRef.current);
+    if (toCenterFadeRafRef.current) window.cancelAnimationFrame(toCenterFadeRafRef.current);
+
+    setIsClosingToCenter(true);
+    toCenterFadeTimerRef.current = window.setTimeout(() => {
+      setIsToCenterOpen(false);
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      toCenterFadeRafRef.current = window.requestAnimationFrame(() => {
+        setIsClosingToCenter(false);
+      });
+    }, 200);
+  }, [isClosingToCenter]);
 
   const handleSaveNotomediaPostToNotes = (post: SocialPost) => {
     const parsed = parseNotomediaContent(post.content, post.postType);
@@ -317,7 +337,7 @@ export default function App() {
   return (
     <div
       className={`min-h-screen flex flex-col bg-[#FAF7F2] text-[#2D2823] dark:bg-[#161311] dark:text-[#EAE3DA] transition-opacity duration-200 motion-reduce:transition-none ${
-        isTransitioningDimension ? 'opacity-0' : 'opacity-100'
+        isTransitioningDimension || isClosingToCenter ? 'opacity-0' : 'opacity-100'
       }`}
     >
       {activeDimension === 'notomee' && storage.preferences.theme === 'christmas' && (
@@ -356,10 +376,7 @@ export default function App() {
           isPrimaryAdmin={auth.isPrimaryAdmin}
           theme={storage.preferences.theme}
           onToggleTheme={storage.toggleTheme}
-          onBackToNotomee={() => {
-            setIsToCenterOpen(false);
-            window.scrollTo({ top: 0, behavior: 'instant' });
-          }}
+          onBackToNotomee={closeToCenterWithFade}
           onOpenSettings={() => {
             setIsToCenterOpen(false);
             setIsAdminOpen(false);

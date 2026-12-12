@@ -68,6 +68,7 @@ const MOBILE_GRID_COLS: Record<number, string> = {
 
 interface ProfileMenuProps {
   user?: AppUser | null;
+  theme?: ThemeMode;
   isPrimaryAdmin: boolean;
   onOpenAdminPanel?: () => void;
   onOpenEventInbox?: () => void;
@@ -81,6 +82,7 @@ interface ProfileMenuProps {
 
 export const ProfileMenu: React.FC<ProfileMenuProps> = ({
   user,
+  theme = 'light',
   isPrimaryAdmin,
   onOpenAdminPanel,
   onOpenEventInbox,
@@ -94,6 +96,8 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
   const t = translations.id.nav;
+  const menuIconClass =
+    theme === 'christmas' || theme === 'dark-coffee' ? 'text-[#F97316]' : 'text-[#1C1917]';
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -165,7 +169,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
               }}
               className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[2px] border border-[#C85A32]/30 bg-[#C85A32]/10 hover:bg-[#C85A32]/20 text-[#C85A32] font-semibold transition-colors cursor-pointer text-left"
             >
-              <ShieldCheck className="w-4.5 h-4.5 text-[#C85A32] shrink-0" />
+              <ShieldCheck className={`w-4.5 h-4.5 ${menuIconClass} shrink-0`} />
               <div>
                 <div className="leading-tight text-sm font-semibold">Buka Panel Admin</div>
                 <div className="text-xs text-[#C85A32]/85 font-normal">
@@ -185,7 +189,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
               className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[2px] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] transition-colors cursor-pointer font-medium text-sm"
             >
               <span className="flex items-center gap-2.5 min-w-0">
-                <Inbox className="w-4.5 h-4.5 text-[#C85A32] shrink-0" />
+                <Inbox className={`w-4.5 h-4.5 ${menuIconClass} shrink-0`} />
                 <span className="truncate">Kotak Masuk</span>
               </span>
               {unreadEventCount > 0 && (
@@ -205,7 +209,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
               }}
               className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#201B17] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] transition-colors cursor-pointer font-semibold text-sm"
             >
-              <ArrowLeft className="w-4.5 h-4.5 text-[#C85A32] shrink-0" />
+              <ArrowLeft className={`w-4.5 h-4.5 ${menuIconClass} shrink-0`} />
               <span>Kembali ke Notomee</span>
             </button>
           )}
@@ -218,7 +222,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
             }}
             className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[2px] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] transition-colors cursor-pointer font-medium text-sm"
           >
-            <Sliders className="w-4.5 h-4.5 text-[#8C6D4F]" />
+            <Sliders className={`w-4.5 h-4.5 ${menuIconClass} shrink-0`} />
             <span>{t.syncAndData}</span>
           </button>
 
@@ -231,7 +235,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
               }}
               className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[2px] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] transition-colors cursor-pointer font-medium text-sm"
             >
-              <Compass className="w-4.5 h-4.5 text-[#6366F1]" />
+              <Compass className={`w-4.5 h-4.5 ${menuIconClass} shrink-0`} />
               <span>to Center</span>
             </button>
           )}
@@ -497,6 +501,7 @@ export const Navigation: React.FC<NavigationProps> = ({
 
               <ProfileMenu
                 user={user}
+                theme={theme}
                 isPrimaryAdmin={isPrimaryAdmin}
                 onOpenAdminPanel={onOpenAdminPanel}
                 onOpenEventInbox={onOpenEventInbox}
@@ -534,6 +539,7 @@ export const Navigation: React.FC<NavigationProps> = ({
 
               <ProfileMenu
                 user={user}
+                theme={theme}
                 isPrimaryAdmin={isPrimaryAdmin}
                 onOpenAdminPanel={onOpenAdminPanel}
                 onOpenEventInbox={onOpenEventInbox}

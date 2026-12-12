@@ -142,6 +142,17 @@ function generateUuid(): string {
   });
 }
 
+const STANDARD_UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function normalizeEntityUuid(rawId: unknown): string {
+  const raw = typeof rawId === 'string' ? rawId.trim() : '';
+  if (!raw) return generateUuid();
+  if (STANDARD_UUID_REGEX.test(raw)) return raw;
+  const stripped = raw.replace(/^(note|dream)-/i, '');
+  if (STANDARD_UUID_REGEX.test(stripped)) return stripped;
+  return generateUuid();
+}
+
 function todayIsoDate(): string {
   return new Date().toISOString().slice(0, 10);
 }
@@ -418,7 +429,7 @@ function normalizeDreamLucidityLevel(val: unknown, fallbackScore?: unknown): Dre
 function normalizeLocalNoteItem(raw: any): NoteItem {
   const now = new Date().toISOString();
   return {
-    id: String(raw?.id || generateClientId('note')),
+    id: normalizeEntityUuid(raw?.id),
     title: String(raw?.title ?? ''),
     category: normalizeNoteCategory(raw?.category),
     content: String(raw?.content ?? ''),
@@ -440,7 +451,7 @@ function normalizeLocalDreamLog(raw: any): DreamLog {
   const rating = Number.isFinite(rawRating) ? Math.min(10, Math.max(0, rawRating)) : 0;
 
   return {
-    id: String(raw?.id || generateClientId('dream')),
+    id: normalizeEntityUuid(raw?.id),
     title: String(raw?.title ?? ''),
     story: String(raw?.story ?? raw?.description ?? ''),
     dreamDate: rawDate ?? undefined,
@@ -704,7 +715,7 @@ function toEventDbRow(evt: CalendarEvent, userId: string) {
 
 function toNoteDbRow(note: NoteItem, userId: string) {
   return {
-    id: String(note.id),
+    id: normalizeEntityUuid(note.id),
     user_id: userId,
     title: String(note.title ?? '').trim() || 'Catatan Tanpa Judul',
     category: normalizeNoteCategory(note.category),
@@ -724,7 +735,7 @@ function toDreamDbRow(dream: DreamLog, userId: string) {
     : 0;
 
   return {
-    id: String(dream.id),
+    id: normalizeEntityUuid(dream.id),
     user_id: userId,
     title: String(dream.title ?? '').trim() || 'Mimpi Tanpa Judul',
     story: String(dream.story ?? ''),
@@ -1864,7 +1875,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       const now = new Date().toISOString();
       const newNote: NoteItem = normalizeLocalNoteItem({
         ...note,
-        id: generateClientId('note'),
+        id: generateUuid(),
         createdAt: now,
         updatedAt: now,
       });
@@ -1889,10 +1900,11 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
     async (id: string, updates: Partial<NoteItem>): Promise<CloudSyncResult<NoteItem>> => {
       const existing = notesRef.current.find((item) => item.id === id);
       if (!existing) return { success: false, error: 'Catatan tidak ditemukan.' };
+      const cleanId = normalizeEntityUuid(existing.id);
       const target: NoteItem = normalizeLocalNoteItem({
         ...existing,
         ...updates,
-        id: existing.id,
+        id: cleanId,
         createdAt: existing.createdAt,
         updatedAt: new Date().toISOString(),
       });
@@ -1921,8 +1933,9 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       setNotesState(next);
       saveStored(STORAGE_KEYS.NOTES, next);
 
+      const cleanId = normalizeEntityUuid(id);
       const res = await executeCloudWrite('delete notes', ({ client, uid }) =>
-        client.from('notes').delete().eq('id', id).eq('user_id', uid)
+        client.from('notes').delete().eq('id', cleanId).eq('user_id', uid)
       );
       if (!res.success) {
         notesRef.current = prev;
@@ -1940,7 +1953,12 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       let updatedNote: NoteItem | null = null;
       const next = prev.map((item) => {
         if (item.id !== id) return item;
-        updatedNote = { ...item, isPinned: !item.isPinned, updatedAt: new Date().toISOString() };
+        updatedNote = normalizeLocalNoteItem({
+          ...item,
+          id: normalizeEntityUuid(item.id),
+          isPinned: !item.isPinned,
+          updatedAt: new Date().toISOString(),
+        });
         return updatedNote;
       });
       if (!updatedNote) return { success: false, error: 'Catatan tidak ditemukan.' };
@@ -1970,7 +1988,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       const now = new Date().toISOString();
       const newLog: DreamLog = normalizeLocalDreamLog({
         ...log,
-        id: generateClientId('dream'),
+        id: generateUuid(),
         createdAt: now,
         updatedAt: now,
       });
@@ -1995,10 +2013,11 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
     async (id: string, updates: Partial<DreamLog>): Promise<CloudSyncResult<DreamLog>> => {
       const existing = dreamLogsRef.current.find((item) => item.id === id);
       if (!existing) return { success: false, error: 'Catatan mimpi tidak ditemukan.' };
+      const cleanId = normalizeEntityUuid(existing.id);
       const target: DreamLog = normalizeLocalDreamLog({
         ...existing,
         ...updates,
-        id: existing.id,
+        id: cleanId,
         createdAt: existing.createdAt,
         updatedAt: new Date().toISOString(),
       });
@@ -2027,8 +2046,9 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       setDreamLogsState(next);
       saveStored(STORAGE_KEYS.DREAMS, next);
 
+      const cleanId = normalizeEntityUuid(id);
       const res = await executeCloudWrite('delete dreams', ({ client, uid }) =>
-        client.from('dreams').delete().eq('id', id).eq('user_id', uid)
+        client.from('dreams').delete().eq('id', cleanId).eq('user_id', uid)
       );
       if (!res.success) {
         dreamLogsRef.current = prev;
@@ -2831,17 +2851,25 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           seen = new Set<string>();
           seenIdsByCollection.set(collection, seen);
         }
-        const originalId = typeof rawId === 'string' && rawId.trim() ? rawId.trim() : '';
-        if (!originalId || shouldRegenerateIds || seen.has(originalId)) {
+        const rawTrimmed = typeof rawId === 'string' && rawId.trim() ? rawId.trim() : '';
+        const requiresStandardUuid = collection === 'notes' || collection === 'dreams';
+        const candidateId = requiresStandardUuid
+          ? rawTrimmed.replace(/^(note|dream)-/i, '')
+          : rawTrimmed;
+        const isValidCandidate = requiresStandardUuid
+          ? STANDARD_UUID_REGEX.test(candidateId)
+          : Boolean(candidateId);
+
+        if (!isValidCandidate || shouldRegenerateIds || seen.has(candidateId)) {
           const freshId = generateUuid();
           seen.add(freshId);
-          if (originalId && !entityIdMap.has(originalId)) {
-            entityIdMap.set(originalId, freshId);
+          if (rawTrimmed && !entityIdMap.has(rawTrimmed)) {
+            entityIdMap.set(rawTrimmed, freshId);
           }
           return freshId;
         }
-        seen.add(originalId);
-        return originalId;
+        seen.add(candidateId);
+        return candidateId;
       };
 
       // 1. Preferences & Nutrition Targets

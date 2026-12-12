@@ -112,8 +112,10 @@ CREATE POLICY "Primary Admin can manage app_logs" ON public.app_logs
 CREATE TABLE IF NOT EXISTS public.app_feedback (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid(),
-    sender_email TEXT NOT NULL,
+    sender_email TEXT,
+    user_email TEXT,
     sender_name TEXT,
+    user_name TEXT,
     portal TEXT NOT NULL DEFAULT 'notomee' CHECK (portal IN ('notomee', 'notomedia')),
     category TEXT NOT NULL DEFAULT 'Saran Fitur' CHECK (category IN ('Laporan Bug', 'Saran Fitur', 'Pertanyaan', 'Lainnya')),
     subject TEXT NOT NULL,
@@ -122,6 +124,11 @@ CREATE TABLE IF NOT EXISTS public.app_feedback (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.app_feedback ADD COLUMN IF NOT EXISTS sender_email TEXT;
+ALTER TABLE public.app_feedback ADD COLUMN IF NOT EXISTS user_email TEXT;
+ALTER TABLE public.app_feedback ADD COLUMN IF NOT EXISTS sender_name TEXT;
+ALTER TABLE public.app_feedback ADD COLUMN IF NOT EXISTS user_name TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_app_feedback_created_at ON public.app_feedback(created_at DESC);
 ALTER TABLE public.app_feedback ENABLE ROW LEVEL SECURITY;
@@ -184,11 +191,13 @@ function mapAppLogRow(row: any): AppLog {
 }
 
 function mapAppFeedbackRow(row: any): AppFeedback {
+  const resolvedEmail = row.sender_email ?? row.user_email ?? '';
+  const resolvedName = row.sender_name ?? row.user_name;
   return {
     id: String(row.id),
     userId: String(row.user_id || ''),
-    senderEmail: String(row.sender_email || ''),
-    senderName: row.sender_name ? String(row.sender_name) : undefined,
+    senderEmail: String(resolvedEmail || ''),
+    senderName: resolvedName ? String(resolvedName) : undefined,
     portal: normalizePortal(row.portal),
     category: normalizeFeedbackCategory(row.category),
     subject: String(row.subject || ''),
@@ -197,6 +206,15 @@ function mapAppFeedbackRow(row: any): AppFeedback {
     createdAt: String(row.created_at || new Date().toISOString()),
     updatedAt: row.updated_at ? String(row.updated_at) : undefined,
   };
+}
+
+function extractMissingSchemaColumn(err: { code?: string; message?: string } | null | undefined): string | null {
+  if (!err) return null;
+  const msg = String(err.message || '');
+  const isPgrst204 = err.code === 'PGRST204' || /schema cache/i.test(msg);
+  if (!isPgrst204) return null;
+  const match = msg.match(/Could not find the ['"]([^'"]+)['"] column/i);
+  return match?.[1] || null;
 }
 
 function loadLocalAppLogs(): AppLog[] {
@@ -539,33 +557,54 @@ export function useToCenter(
 
       if (canUseCloud && supabase && uid) {
         try {
-          const { data, error } = await supabase
-            .from('app_feedback')
-            .insert([
-              {
-                user_id: uid,
-                sender_email: senderEmail,
-                sender_name: senderName,
-                portal: entry.portal,
-                category: entry.category,
-                subject: entry.subject.trim(),
-                message: entry.message.trim(),
-                status: 'unread',
-              },
-            ])
-            .select('*')
-            .single();
+          const payload: Record<string, any> = {
+            user_id: uid,
+            sender_email: senderEmail,
+            user_email: senderEmail,
+            sender_name: senderName,
+            user_name: senderName,
+            portal: entry.portal,
+            category: entry.category,
+            subject: entry.subject.trim(),
+            message: entry.message.trim(),
+            status: 'unread',
+          };
 
-          if (error) {
+          let savedRow: any = null;
+          let lastError: any = null;
+
+          for (let attempt = 0; attempt < 8; attempt += 1) {
+            const { data, error } = await supabase
+              .from('app_feedback')
+              .insert([payload])
+              .select('*')
+              .single();
+
+            if (!error) {
+              savedRow = data;
+              lastError = null;
+              break;
+            }
+
+            lastError = error;
+            const missingCol = extractMissingSchemaColumn(error);
+            if (missingCol && Object.prototype.hasOwnProperty.call(payload, missingCol)) {
+              delete payload[missingCol];
+              continue;
+            }
+            break;
+          }
+
+          if (lastError) {
             onToast?.(
               'error',
               'Gagal mengirim masukan ke Inbox Admin.',
-              `[${error.code || 'ERR'}] ${error.message}`
+              `[${lastError.code || 'ERR'}] ${lastError.message}`
             );
-            return { success: false, error: error.message };
+            return { success: false, error: lastError.message };
           }
 
-          const saved = mapAppFeedbackRow(data);
+          const saved = mapAppFeedbackRow(savedRow);
           setFeedbackItems((prev) => {
             const next = [saved, ...prev];
             saveLocalFeedback(next);
@@ -617,10 +656,22 @@ export function useToCenter(
 
       if (canUseCloud && supabase) {
         try {
-          const { error } = await supabase
+          const updatePayload: Record<string, any> = { status, updated_at: nowIso };
+          let { error } = await supabase
             .from('app_feedback')
-            .update({ status, updated_at: nowIso })
+            .update(updatePayload)
             .eq('id', id);
+
+          if (error) {
+            const missingCol = extractMissingSchemaColumn(error);
+            if (missingCol === 'updated_at') {
+              const retryRes = await supabase
+                .from('app_feedback')
+                .update({ status })
+                .eq('id', id);
+              error = retryRes.error;
+            }
+          }
 
           if (error) {
             onToast?.(

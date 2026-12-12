@@ -34,7 +34,6 @@ import {
   ArrowRight,
   RefreshCw,
   Clock,
-  Inbox,
   X,
 } from 'lucide-react';
 import {
@@ -50,6 +49,7 @@ import {
 import { AppUser } from '../../hooks/useAuth';
 import { TO_CENTER_SQL_SCRIPT } from '../../hooks/useToCenter';
 import { BrandLogo } from '../Brand/BrandLogo';
+import { InfoHint } from '../Common/InfoHint';
 import { ProfileMenu } from '../Navigation';
 import {
   PRIVACY_POLICY_DATA,
@@ -138,11 +138,16 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
   const [animSeq, setAnimSeq] = useState(0);
   const [portalSwitch, setPortalSwitch] = useState<AppLogPortal>('notomee');
 
-  // QnA Accordion state
+  // QnA & User Guide Accordion state
   const [openQnaIds, setOpenQnaIds] = useState<Record<string, boolean>>({
     'qna-notomee-1': true,
     'qna-notomedia-1': true,
   });
+  const [openGuideIds, setOpenGuideIds] = useState<Record<string, boolean>>({
+    'guide-notes': true,
+    'guide-nm-profile': true,
+  });
+  const [privacySectionFilter, setPrivacySectionFilter] = useState<string>('all');
 
   // Log state
   const [logCategoryFilter, setLogCategoryFilter] = useState<'all' | AppLogCategory>('all');
@@ -214,6 +219,15 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
 
   const toggleQna = (id: string) => {
     setOpenQnaIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const toggleGuide = (id: string) => {
+    setOpenGuideIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const handleSelectPortal = (nextPortal: AppLogPortal) => {
+    setPortalSwitch(nextPortal);
+    setPrivacySectionFilter('all');
   };
 
   // Log Helpers
@@ -394,13 +408,19 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
   const qnaList = QNA_DATA[portalSwitch];
   const guideSections = USER_GUIDE_DATA[portalSwitch];
   const privacyDoc = PRIVACY_POLICY_DATA[portalSwitch];
+  const visiblePrivacySections =
+    privacySectionFilter === 'all'
+      ? privacyDoc.sections
+      : privacyDoc.sections.filter((sec) => sec.id === privacySectionFilter);
+  const qnaNumberClass =
+    theme === 'dark-coffee' || theme === 'christmas' ? 'text-[#F97316]' : 'text-[#1C1917]';
 
   return (
     <div className="min-h-screen flex flex-col tocenter-dot-grid text-[#2B241E] dark:text-[#EDE3D8]">
       {/* Standard Application Header */}
       <header className="notomee-nav-surface sticky top-0 z-30 h-16 border-b border-[#D9CEBF] dark:border-[#352E28] bg-[#FAF7F2]/95 dark:bg-[#161311]/95 backdrop-blur-md shrink-0 transition-colors">
         <div className="w-full px-4 sm:px-6 h-full flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={onBackToNotomee}
@@ -410,10 +430,10 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
             >
               <BrandLogo size="sm" />
             </button>
-            <span className="hidden sm:inline-block text-[#C9BEB0] dark:text-[#4A4038] select-none">
+            <span className="text-xs sm:text-sm text-[#C9BEB0] dark:text-[#4A4038] select-none shrink-0">
               /
             </span>
-            <span className="hidden sm:inline-block text-sm font-bold tracking-tight text-[#594E44] dark:text-[#C5B8AA] truncate">
+            <span className="text-xs sm:text-sm font-bold tracking-tight text-[#594E44] dark:text-[#C5B8AA] truncate">
               to Center
             </span>
           </div>
@@ -431,6 +451,7 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
 
             <ProfileMenu
               user={user}
+              theme={theme}
               isPrimaryAdmin={isPrimaryAdmin}
               onOpenAdminPanel={onOpenAdminPanel}
               onOpenEventInbox={onOpenEventInbox}
@@ -446,9 +467,9 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
 
       {/* Main Content Workspace */}
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-5 sm:pt-7 pb-20 space-y-5">
-        {/* Colored Active Page Bar with Circular / Teleport Left & Right Arrows */}
+        {/* Flush Colored Active Page Bar with Attached Left & Right Arrows */}
         <section aria-label="Navigasi Halaman to Center" className="space-y-3">
-          <div className="flex items-stretch gap-2 sm:gap-3">
+          <div className="flex items-stretch gap-0">
             {/* Left Arrow Button (Double « on QnA teleports to Feedback) */}
             <button
               type="button"
@@ -463,7 +484,7 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
                   ? 'Lompat ke Feedback («)'
                   : `Ke ${TO_CENTER_PAGES[currentIndex - 1].label}`
               }
-              className="w-11 sm:w-12 shrink-0 rounded-[2px] border border-[#D8CEC1] dark:border-[#38261C] bg-[#FFFDF9] dark:bg-[#1C130E] hover:bg-[#EFE8DD] dark:hover:bg-[#261A13] text-[#2B241E] dark:text-[#EDE3D8] flex items-center justify-center transition-colors active:scale-95 cursor-pointer touch-manipulation"
+              className="w-11 sm:w-12 min-h-[48px] shrink-0 rounded-l-[2px] rounded-r-none border border-r-0 border-[#D8CEC1] dark:border-[#38261C] bg-[#FFFDF9] dark:bg-[#1C130E] hover:bg-[#EFE8DD] dark:hover:bg-[#261A13] text-[#2B241E] dark:text-[#EDE3D8] flex items-center justify-center transition-colors active:scale-95 cursor-pointer touch-manipulation"
             >
               {isFirstPage ? (
                 <ChevronsLeft className="w-5 h-5" style={{ color: currentPageMeta.accent }} />
@@ -472,78 +493,30 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
               )}
             </button>
 
-            {/* Colored Active Page Label Bar */}
+            {/* Colored Active Page Label Bar (Clean Page Title Only) */}
             <div
-              className="flex-1 min-w-0 rounded-[2px] border px-4 py-3 sm:px-5 sm:py-3.5 flex items-center justify-between gap-3 transition-colors duration-200"
+              className="flex-1 min-w-0 rounded-none border px-4 py-3 sm:px-5 sm:py-3.5 flex items-center justify-center gap-2.5 transition-colors duration-200"
               style={{
                 backgroundColor: currentPageMeta.accent,
                 borderColor: currentPageMeta.border,
                 color: '#FFFFFF',
               }}
             >
-              <div className="flex items-center gap-3 min-w-0">
-                <div
-                  className="w-9 h-9 rounded-[2px] flex items-center justify-center shrink-0"
-                  style={{
-                    backgroundColor: 'rgba(255, 255, 255, 0.18)',
-                    color: '#FFFFFF',
-                  }}
-                >
-                  <CurrentPageIcon className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h1
-                      className="text-lg sm:text-xl font-bold tracking-tight leading-tight truncate"
-                      style={{ color: '#FFFFFF' }}
-                    >
-                      {currentPageMeta.label}
-                    </h1>
-                    <span
-                      className="text-xs font-mono font-semibold px-1.5 py-0.5 rounded-[2px]"
-                      style={{
-                        backgroundColor: 'rgba(0, 0, 0, 0.18)',
-                        color: '#FFFFFF',
-                      }}
-                    >
-                      {currentPageMeta.stepNumber}/{TO_CENTER_PAGES.length}
-                    </span>
-                  </div>
-                  <p
-                    className="text-xs sm:text-sm truncate mt-0.5"
-                    style={{ color: 'rgba(255, 255, 255, 0.9)' }}
-                  >
-                    {currentPageMeta.subtitle}
-                  </p>
-                </div>
+              <div
+                className="w-8 h-8 rounded-[2px] flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: 'rgba(255, 255, 255, 0.18)',
+                  color: '#FFFFFF',
+                }}
+              >
+                <CurrentPageIcon className="w-4.5 h-4.5" />
               </div>
-
-              {/* Compact Quick-Jump Indicators on Desktop */}
-              <div className="hidden md:flex items-center gap-1.5 shrink-0">
-                {TO_CENTER_PAGES.map((p, idx) => {
-                  const isCurrent = p.id === activePage;
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() =>
-                        navigateToPage(p.id, idx >= currentIndex ? 'right' : 'left')
-                      }
-                      title={p.label}
-                      aria-label={`Buka halaman ${p.label}`}
-                      className="px-2 py-1 rounded-[2px] text-xs font-semibold transition-opacity cursor-pointer"
-                      style={{
-                        backgroundColor: isCurrent
-                          ? '#FFFFFF'
-                          : 'rgba(255, 255, 255, 0.16)',
-                        color: isCurrent ? currentPageMeta.accent : '#FFFFFF',
-                      }}
-                    >
-                      {p.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <h1
+                className="text-lg sm:text-xl font-bold tracking-tight leading-tight truncate"
+                style={{ color: '#FFFFFF' }}
+              >
+                {currentPageMeta.label}
+              </h1>
             </div>
 
             {/* Right Arrow Button (Double » on Feedback teleports to QnA) */}
@@ -560,7 +533,7 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
                   ? 'Kembali ke QnA (»)'
                   : `Ke ${TO_CENTER_PAGES[currentIndex + 1].label}`
               }
-              className="w-11 sm:w-12 shrink-0 rounded-[2px] border border-[#D8CEC1] dark:border-[#38261C] bg-[#FFFDF9] dark:bg-[#1C130E] hover:bg-[#EFE8DD] dark:hover:bg-[#261A13] text-[#2B241E] dark:text-[#EDE3D8] flex items-center justify-center transition-colors active:scale-95 cursor-pointer touch-manipulation"
+              className="w-11 sm:w-12 min-h-[48px] shrink-0 rounded-r-[2px] rounded-l-none border border-l-0 border-[#D8CEC1] dark:border-[#38261C] bg-[#FFFDF9] dark:bg-[#1C130E] hover:bg-[#EFE8DD] dark:hover:bg-[#261A13] text-[#2B241E] dark:text-[#EDE3D8] flex items-center justify-center transition-colors active:scale-95 cursor-pointer touch-manipulation"
             >
               {isLastPage ? (
                 <ChevronsRight className="w-5 h-5" style={{ color: currentPageMeta.accent }} />
@@ -570,42 +543,11 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
             </button>
           </div>
 
-          {/* Mobile Compact Quick Page Dots */}
-          <div className="flex md:hidden items-center justify-center gap-1.5">
-            {TO_CENTER_PAGES.map((p, idx) => {
-              const isCurrent = p.id === activePage;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() =>
-                    navigateToPage(p.id, idx >= currentIndex ? 'right' : 'left')
-                  }
-                  className="px-2.5 py-1 rounded-[2px] text-xs font-semibold border transition-colors cursor-pointer"
-                  style={
-                    isCurrent
-                      ? {
-                          backgroundColor: p.accent,
-                          borderColor: p.border,
-                          color: '#FFFFFF',
-                        }
-                      : {
-                          backgroundColor: 'transparent',
-                          borderColor: 'rgba(143, 130, 117, 0.3)',
-                        }
-                  }
-                >
-                  {p.label}
-                </button>
-              );
-            })}
-          </div>
-
           {/* Segmented Portal Switch: Notomee | Notomedia (Available on ALL 5 pages) */}
           <div className="p-1 rounded-[2px] border border-[#D8CEC1] dark:border-[#38261C] bg-[#FFFDF9] dark:bg-[#1C130E] grid grid-cols-2 gap-1">
             <button
               type="button"
-              onClick={() => setPortalSwitch('notomee')}
+              onClick={() => handleSelectPortal('notomee')}
               className="py-2.5 px-3 rounded-[2px] text-sm font-bold transition-colors cursor-pointer flex items-center justify-center gap-2"
               style={
                 portalSwitch === 'notomee'
@@ -629,7 +571,7 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
 
             <button
               type="button"
-              onClick={() => setPortalSwitch('notomedia')}
+              onClick={() => handleSelectPortal('notomedia')}
               className="py-2.5 px-3 rounded-[2px] text-sm font-bold transition-colors cursor-pointer flex items-center justify-center gap-2"
               style={
                 portalSwitch === 'notomedia'
@@ -660,7 +602,7 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
             slideDir === 'right' ? 'tocenter-enter-right space-y-4' : 'tocenter-enter-left space-y-4'
           }
         >
-          {/* PAGE 1: QnA (Accordion Cards) */}
+          {/* PAGE 1: QnA (Accordion Cards with Unboxed Larger Tabular Numbers) */}
           {activePage === 'qna' && (
             <div className="space-y-3">
               {qnaList.map((item, idx) => {
@@ -678,11 +620,7 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
                     >
                       <div className="flex items-start gap-3 min-w-0">
                         <span
-                          className="w-6 h-6 rounded-[2px] text-xs font-mono font-bold flex items-center justify-center shrink-0 mt-0.5"
-                          style={{
-                            backgroundColor: 'rgba(99, 102, 241, 0.14)',
-                            color: '#6366F1',
-                          }}
+                          className={`text-lg md:text-xl font-bold tabular-nums leading-snug shrink-0 min-w-[1.5rem] ${qnaNumberClass}`}
                         >
                           {idx + 1}
                         </span>
@@ -712,54 +650,67 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
             </div>
           )}
 
-          {/* PAGE 2: USER GUIDE (Step-by-Step Grouped Sections) */}
+          {/* PAGE 2: USER GUIDE (Collapsible Accordion Cards like QnA) */}
           {activePage === 'guide' && (
-            <div className="space-y-4">
-              {guideSections.map((section) => (
-                <section
-                  key={section.id}
-                  className="p-4 sm:p-5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38261C] bg-[#FFFDF9] dark:bg-[#1C130E] space-y-3.5"
-                >
-                  <div className="space-y-1 border-b border-[#EFE8DD] dark:border-[#38261C] pb-3">
-                    <span
-                      className="inline-block text-xs font-mono font-bold px-2 py-0.5 rounded-[2px]"
-                      style={{
-                        backgroundColor: 'rgba(91, 122, 88, 0.16)',
-                        color: '#5B7A58',
-                      }}
+            <div className="space-y-3">
+              {guideSections.map((section) => {
+                const isExpanded = Boolean(openGuideIds[section.id]);
+                return (
+                  <section
+                    key={section.id}
+                    className="rounded-[2px] border border-[#D8CEC1] dark:border-[#38261C] bg-[#FFFDF9] dark:bg-[#1C130E] overflow-hidden transition-colors"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleGuide(section.id)}
+                      aria-expanded={isExpanded}
+                      className="w-full px-4 sm:px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-[#F4ECE3]/60 dark:hover:bg-[#261A13] transition-colors cursor-pointer"
                     >
-                      {section.badge}
-                    </span>
-                    <h2 className="text-base sm:text-lg font-bold text-[#2B241E] dark:text-[#EDE3D8]">
-                      {section.title}
-                    </h2>
-                    <p className="text-xs sm:text-sm text-[#6F645A] dark:text-[#A89582]">
-                      {section.summary}
-                    </p>
-                  </div>
-
-                  <ol className="space-y-2.5">
-                    {section.steps.map((stepText, stepIdx) => (
-                      <li key={stepIdx} className="flex items-start gap-3 text-sm leading-relaxed">
-                        <span
-                          className="w-6 h-6 rounded-[2px] text-xs font-mono font-bold flex items-center justify-center shrink-0 mt-0.5"
-                          style={{
-                            backgroundColor: '#5B7A58',
-                            color: '#FFFFFF',
-                          }}
-                        >
-                          {stepIdx + 1}
+                      <div className="min-w-0 space-y-1">
+                        <span className="block text-sm sm:text-base font-bold tracking-tight text-[#426140] dark:text-[#88B884] leading-snug">
+                          {section.badge}
                         </span>
-                        <span className="text-[#3D342C] dark:text-[#D2BFA9]">{stepText}</span>
-                      </li>
-                    ))}
-                  </ol>
-                </section>
-              ))}
+                        <h2 className="text-base sm:text-lg font-bold text-[#2B241E] dark:text-[#EDE3D8] leading-snug">
+                          {section.title}
+                        </h2>
+                        <p className="text-xs sm:text-sm text-[#6F645A] dark:text-[#A89582] leading-relaxed">
+                          {section.summary}
+                        </p>
+                      </div>
+                      <ChevronDown
+                        className={`w-5 h-5 text-[#7B6F63] dark:text-[#A89582] shrink-0 transition-transform duration-200 ${
+                          isExpanded ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+
+                    {isExpanded && (
+                      <div className="px-4 sm:px-5 pb-4 pt-3.5 border-t border-[#EFE8DD] dark:border-[#38261C]">
+                        <ol className="space-y-2.5">
+                          {section.steps.map((stepText, stepIdx) => (
+                            <li key={stepIdx} className="flex items-start gap-3 text-sm leading-relaxed">
+                              <span
+                                className="w-6 h-6 rounded-[2px] text-xs font-mono font-bold tabular-nums flex items-center justify-center shrink-0 mt-0.5"
+                                style={{
+                                  backgroundColor: '#5B7A58',
+                                  color: '#FFFFFF',
+                                }}
+                              >
+                                {stepIdx + 1}
+                              </span>
+                              <span className="text-[#3D342C] dark:text-[#D2BFA9]">{stepText}</span>
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    )}
+                  </section>
+                );
+              })}
             </div>
           )}
 
-          {/* PAGE 3: PRIVACY POLICY */}
+          {/* PAGE 3: PRIVACY POLICY (Single-line Horizontal Scroll Filters, Zero Refresh Button) */}
           {activePage === 'privacy' && (
             <div className="space-y-4">
               <div className="p-4 sm:p-5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38261C] bg-[#FFFDF9] dark:bg-[#1C130E] space-y-2.5">
@@ -784,7 +735,57 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
                 </p>
               </div>
 
-              {privacyDoc.sections.map((sec) => (
+              {/* Single-line Horizontal Scroll Section Filter */}
+              <div
+                role="tablist"
+                aria-label="Filter bagian Kebijakan Privasi"
+                className="flex items-center gap-1.5 overflow-x-auto flex-nowrap whitespace-nowrap scrollbar-none pb-0.5"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={privacySectionFilter === 'all'}
+                  onClick={() => setPrivacySectionFilter('all')}
+                  className={`min-h-[38px] px-3 py-1.5 rounded-[2px] border text-xs sm:text-sm font-semibold shrink-0 whitespace-nowrap transition-colors cursor-pointer ${
+                    privacySectionFilter === 'all'
+                      ? 'border-[#B45309]'
+                      : 'border-[#D8CEC1] dark:border-[#38261C] bg-[#FFFDF9] dark:bg-[#1C130E] text-[#594E44] dark:text-[#A89582] hover:bg-[#EFE8DD] dark:hover:bg-[#261A13]'
+                  }`}
+                  style={
+                    privacySectionFilter === 'all'
+                      ? { backgroundColor: '#D97706', color: '#FFFFFF' }
+                      : undefined
+                  }
+                >
+                  Semua
+                </button>
+                {privacyDoc.sections.map((sec) => {
+                  const isActive = privacySectionFilter === sec.id;
+                  return (
+                    <button
+                      key={sec.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => setPrivacySectionFilter(sec.id)}
+                      className={`min-h-[38px] px-3 py-1.5 rounded-[2px] border text-xs sm:text-sm font-semibold shrink-0 whitespace-nowrap transition-colors cursor-pointer ${
+                        isActive
+                          ? 'border-[#B45309]'
+                          : 'border-[#D8CEC1] dark:border-[#38261C] bg-[#FFFDF9] dark:bg-[#1C130E] text-[#594E44] dark:text-[#A89582] hover:bg-[#EFE8DD] dark:hover:bg-[#261A13]'
+                      }`}
+                      style={
+                        isActive
+                          ? { backgroundColor: '#D97706', color: '#FFFFFF' }
+                          : undefined
+                      }
+                    >
+                      {sec.title}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {visiblePrivacySections.map((sec) => (
                 <section
                   key={sec.id}
                   className="p-4 sm:p-5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38261C] bg-[#FFFDF9] dark:bg-[#1C130E] space-y-2.5"
@@ -1130,17 +1131,6 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
           {/* PAGE 5: FEEDBACK (app_feedback Form & Sender Status History) */}
           {activePage === 'feedback' && (
             <div className="space-y-5">
-              {/* Privacy Assurance Note */}
-              <div className="p-4 rounded-[2px] border border-[#D8CEC1] dark:border-[#38261C] bg-[#FFFDF9] dark:bg-[#1C130E] flex items-start gap-3">
-                <Inbox className="w-5 h-5 shrink-0 mt-0.5" style={{ color: '#9333EA' }} />
-                <div className="text-sm text-[#4E4339] dark:text-[#D2BFA9] leading-relaxed">
-                  <span className="font-bold text-[#2B241E] dark:text-[#EDE3D8]">
-                    Dikirim Privat ke Inbox Admin Notomee:
-                  </span>{' '}
-                  Masukan Anda tidak dipublikasikan ke linimasa Notomedia dan hanya dibaca oleh Primary Admin untuk perbaikan aplikasi.
-                </div>
-              </div>
-
               {fbSuccessBanner && (
                 <div className="p-4 rounded-[2px] border border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 text-sm flex items-start justify-between gap-3">
                   <div className="flex items-start gap-2.5">
@@ -1164,9 +1154,17 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
                 className="p-4 sm:p-6 rounded-[2px] border border-[#D8CEC1] dark:border-[#38261C] bg-[#FFFDF9] dark:bg-[#1C130E] space-y-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#EFE8DD] dark:border-[#38261C]">
-                  <h2 className="text-base sm:text-lg font-bold text-[#2B241E] dark:text-[#EDE3D8]">
-                    Formulir Masukan Pengguna
-                  </h2>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <h2 className="text-base sm:text-lg font-bold text-[#2B241E] dark:text-[#EDE3D8]">
+                      Formulir Masukan Pengguna
+                    </h2>
+                    <InfoHint
+                      title="Masukan Privat ke Inbox Admin"
+                      text="Masukan dikirim secara privat ke Inbox Admin Notomee dan tidak tampil di linimasa Notomedia."
+                      ariaLabel="Informasi privasi formulir masukan"
+                      accentColor="#9333EA"
+                    />
+                  </div>
                   <span
                     className="text-xs font-mono font-bold px-2.5 py-1 rounded-[2px]"
                     style={{
