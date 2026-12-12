@@ -41,6 +41,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
 
   return (
     <div
+      data-brand-logo="true"
       draggable="false"
       onContextMenu={(e) => e.preventDefault()}
       className={`inline-flex items-center gap-2.5 sm:gap-3 select-none pointer-events-auto cursor-pointer ${

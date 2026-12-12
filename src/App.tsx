@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { CheckCircle2, AlertCircle, X } from 'lucide-react';
 import { useStorage, ALL_MODULE_IDS } from './hooks/useStorage';
 import { useAuth } from './hooks/useAuth';
@@ -28,6 +28,7 @@ import { ChristmasSnowEffect } from './components/ChristmasSnowEffect';
 import { useMaintenance } from './hooks/useMaintenance';
 import { MaintenanceView } from './components/Maintenance/MaintenanceView';
 import { BrandLogo } from './components/Brand/BrandLogo';
+import { PortalTransitionOverlay } from './components/Brand/PortalTransitionOverlay';
 import { useDeviceDetection } from './hooks/useDeviceDetection';
 import { ModuleId, AppDimension, SocialPost } from './types';
 import { NotomediaPortalView } from './components/Notomedia/NotomediaPortalView';
@@ -73,6 +74,18 @@ export default function App() {
 
   const [activeDimension, setActiveDimension] = useState<AppDimension>('notomee');
   const [isTransitioningDimension, setIsTransitioningDimension] = useState(false);
+  const [isEnteringNotomedia, setIsEnteringNotomedia] = useState(false);
+  const [portalOriginRect, setPortalOriginRect] = useState<DOMRect | null>(null);
+  const [notomediaMountKey, setNotomediaMountKey] = useState(0);
+  const returnFadeTimerRef = useRef<number | null>(null);
+  const returnFadeRafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (returnFadeTimerRef.current) window.clearTimeout(returnFadeTimerRef.current);
+      if (returnFadeRafRef.current) window.cancelAnimationFrame(returnFadeRafRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     document.title = 'Notomee';
@@ -132,17 +145,49 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
-  const switchDimension = (target: AppDimension) => {
-    if (target === activeDimension) return;
+  const switchDimension = (target: AppDimension, originRect?: DOMRect) => {
+    if (target === activeDimension || isEnteringNotomedia || isTransitioningDimension) return;
+
+    if (target === 'notomedia') {
+      let resolvedRect: DOMRect | null =
+        originRect && originRect.width > 0 && originRect.height > 0 ? originRect : null;
+
+      if (!resolvedRect && typeof document !== 'undefined') {
+        const candidates = document.querySelectorAll('[data-brand-logo="true"]');
+        for (const el of Array.from(candidates)) {
+          const rect = el.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) {
+            resolvedRect = rect;
+            break;
+          }
+        }
+      }
+
+      setPortalOriginRect(resolvedRect);
+      setIsEnteringNotomedia(true);
+      return;
+    }
+
+    if (returnFadeTimerRef.current) window.clearTimeout(returnFadeTimerRef.current);
+    if (returnFadeRafRef.current) window.cancelAnimationFrame(returnFadeRafRef.current);
+
     setIsTransitioningDimension(true);
-    window.setTimeout(() => {
-      setActiveDimension(target);
+    returnFadeTimerRef.current = window.setTimeout(() => {
+      setActiveDimension('notomee');
       window.scrollTo({ top: 0, behavior: 'instant' });
-      window.setTimeout(() => {
+      returnFadeRafRef.current = window.requestAnimationFrame(() => {
         setIsTransitioningDimension(false);
-      }, 30);
-    }, 170);
+      });
+    }, 200);
   };
+
+  const handlePortalEnterComplete = useCallback(() => {
+    setNotomediaMountKey((prev) => prev + 1);
+    setActiveDimension('notomedia');
+    setIsEnteringNotomedia(false);
+    setPortalOriginRect(null);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, []);
 
   const handleSaveNotomediaPostToNotes = (post: SocialPost) => {
     const parsed = parseNotomediaContent(post.content, post.postType);
@@ -267,7 +312,7 @@ export default function App() {
 
   return (
     <div
-      className={`min-h-screen flex flex-col bg-[#FAF7F2] text-[#2D2823] dark:bg-[#161311] dark:text-[#EAE3DA] transition-all duration-200 motion-reduce:transition-none ${
+      className={`min-h-screen flex flex-col bg-[#FAF7F2] text-[#2D2823] dark:bg-[#161311] dark:text-[#EAE3DA] transition-opacity duration-200 motion-reduce:transition-none ${
         isTransitioningDimension ? 'opacity-0' : 'opacity-100'
       }`}
     >
@@ -296,6 +341,7 @@ export default function App() {
 
       {activeDimension === 'notomedia' ? (
         <NotomediaPortalView
+          key={notomediaMountKey}
           user={auth.user}
           onReturnToNotomee={() => switchDimension('notomee')}
           onSavePostToNotes={handleSaveNotomediaPostToNotes}
@@ -327,7 +373,7 @@ export default function App() {
           onSignOut={auth.signOut}
           isSidebarCollapsed={isSidebarCollapsed}
           onToggleSidebar={() => setManualSidebarCollapsed(!isSidebarCollapsed)}
-          onBrandClick={() => switchDimension('notomedia')}
+          onBrandClick={(rect) => switchDimension('notomedia', rect)}
           homeTab={firstActiveTab}
         >
         {/* Main Content Area - Centered max-w-7xl container */}
@@ -635,6 +681,11 @@ export default function App() {
           </button>
         </div>
       )}
+      <PortalTransitionOverlay
+        isOpen={isEnteringNotomedia}
+        originRect={portalOriginRect}
+        onComplete={handlePortalEnterComplete}
+      />
     </div>
   );
 }

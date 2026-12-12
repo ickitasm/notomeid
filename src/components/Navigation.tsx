@@ -51,7 +51,7 @@ interface NavigationProps {
   onSignOut?: () => void;
   isSidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
-  onBrandClick?: () => void;
+  onBrandClick?: (originRect?: DOMRect) => void;
   children?: React.ReactNode;
 }
 
@@ -328,7 +328,15 @@ export const Navigation: React.FC<NavigationProps> = ({
         >
           <button
             type="button"
-            onClick={() => (onBrandClick ? onBrandClick() : onTabChange(safeHomeTab))}
+            onClick={(e) => {
+              if (onBrandClick) {
+                const logoEl = e.currentTarget.querySelector('[data-brand-logo="true"]');
+                const rect = (logoEl ?? e.currentTarget).getBoundingClientRect();
+                onBrandClick(rect);
+              } else {
+                onTabChange(safeHomeTab);
+              }
+            }}
             title={onBrandClick ? 'Buka portal sosial Notomedia' : 'Beranda Notomee'}
             aria-label={onBrandClick ? 'Buka portal Notomedia' : 'Beranda Notomee'}
             className="flex items-center text-left group focus-visible:outline-hidden touch-manipulation cursor-pointer active:scale-95 transition-transform"
@@ -459,7 +467,15 @@ export const Navigation: React.FC<NavigationProps> = ({
           <div className="px-4 h-16 flex items-center justify-between gap-2">
             <button
               type="button"
-              onClick={() => (onBrandClick ? onBrandClick() : onTabChange(safeHomeTab))}
+              onClick={(e) => {
+                if (onBrandClick) {
+                  const logoEl = e.currentTarget.querySelector('[data-brand-logo="true"]');
+                  const rect = (logoEl ?? e.currentTarget).getBoundingClientRect();
+                  onBrandClick(rect);
+                } else {
+                  onTabChange(safeHomeTab);
+                }
+              }}
               title={onBrandClick ? 'Buka portal sosial Notomedia' : 'Beranda Notomee'}
               aria-label={onBrandClick ? 'Buka portal Notomedia' : 'Beranda Notomee'}
               className="flex items-center text-left group focus-visible:outline-hidden touch-manipulation cursor-pointer active:scale-95 transition-transform shrink-0"
