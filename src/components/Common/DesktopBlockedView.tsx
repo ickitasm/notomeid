@@ -78,7 +78,7 @@ export const DesktopBlockedView: React.FC<DesktopBlockedViewProps> = ({
           {theme === 'christmas' ? (
             <Trees className="w-4.5 h-4.5 text-[#10B981]" />
           ) : theme === 'dark-coffee' ? (
-            <Coffee className="w-4.5 h-4.5 text-[#C99666]" />
+            <Coffee className="w-4.5 h-4.5 text-[#B88352]" />
           ) : (
             <Sun className="w-4.5 h-4.5 text-[#C85A32]" />
           )}

@@ -215,7 +215,7 @@ CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
         return {
           label: cat,
           icon: Tag,
-          badgeClass: 'bg-stone-500/15 text-stone-700 dark:text-stone-300 border-stone-500/25',
+          badgeClass: 'bg-[#8F8275]/15 text-[#6F645A] dark:text-[#D2BFA9] border-[#8F8275]/30',
         };
     }
   };

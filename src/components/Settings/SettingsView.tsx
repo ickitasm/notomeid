@@ -270,8 +270,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       id: 'dark-coffee',
       name: 'Dark Coffee',
       sub: 'Cokelat Kopi Hangat',
-      bg: '#2C1E16',
-      accent: '#C99666',
+      bg: '#120C09',
+      accent: '#B88352',
     },
     {
       id: 'christmas',
@@ -466,7 +466,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         }`}
                       >
                         <span
-                          className={`w-5 h-5 rounded-[2px] bg-white border border-black/15 flex items-center justify-center transition-transform duration-150 ${
+                          className={`w-5 h-5 rounded-[2px] bg-[#FFFDF9] dark:bg-[#EDE3D8] border border-black/15 flex items-center justify-center transition-transform duration-150 ${
                             isEnabled ? 'translate-x-6' : 'translate-x-0'
                           }`}
                         >

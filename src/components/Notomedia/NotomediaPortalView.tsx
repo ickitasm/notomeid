@@ -875,7 +875,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                     className={`px-3 py-1.5 rounded-[2px] border text-xs font-semibold cursor-pointer shrink-0 ${
                       isDark
                         ? 'border-rose-900 bg-[#121212] text-rose-200 hover:bg-rose-950'
-                        : 'border-rose-300 bg-white text-rose-800 hover:bg-rose-100'
+                        : 'border-rose-300 dark:border-rose-900 bg-[#FFFDF9] dark:bg-[#1C130E] text-rose-800 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-950'
                     }`}
                   >
                     Coba Lagi

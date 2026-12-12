@@ -298,7 +298,7 @@ export const Navigation: React.FC<NavigationProps> = ({
 
   const renderThemeIcon = () => {
     if (theme === 'christmas') return <Trees className="w-5 h-5 text-[#6EE7B7]" />;
-    if (theme === 'dark-coffee') return <Coffee className="w-5 h-5 text-[#C99666]" />;
+    if (theme === 'dark-coffee') return <Coffee className="w-5 h-5 text-[#B88352]" />;
     return <Sun className="w-5 h-5 text-[#C85A32]" />;
   };
 

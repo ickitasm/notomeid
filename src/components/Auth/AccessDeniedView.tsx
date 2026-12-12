@@ -69,7 +69,7 @@ export const AccessDeniedView: React.FC<AccessDeniedViewProps> = ({
             <button
               type="button"
               onClick={onSignOut}
-              className="w-full min-h-[46px] py-3 px-4 rounded-[2px] bg-[#2B241E] dark:bg-[#EFE9E2] text-white dark:text-[#2B241E] font-semibold text-sm hover:opacity-90 active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+              className="w-full min-h-[46px] py-3 px-4 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#EFE8DD] dark:bg-[#25201C] hover:bg-[#E5DDD2] dark:hover:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] font-semibold text-sm active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
             >
               <LogOut className="w-4 h-4" />
               <span>{isRevoked ? 'Kembali ke Halaman Masuk' : 'Keluar & Gunakan Akun Lain'}</span>

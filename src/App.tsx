@@ -277,9 +277,9 @@ export default function App() {
 
       {/* Primary Admin Active Maintenance Indicator Banner */}
       {maintenance.isMaintenance && auth.isPrimaryAdmin && (
-        <div className="bg-rose-600 text-white px-4 py-2 text-sm font-semibold flex items-center justify-between gap-3 border-b border-rose-700 sticky top-0 z-40">
+        <div className="bg-rose-600 dark:bg-rose-950 text-white px-4 py-2 text-sm font-semibold flex items-center justify-between gap-3 border-b border-rose-700 dark:border-rose-800 sticky top-0 z-40">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="w-2.5 h-2.5 rounded-[2px] bg-white animate-pulse shrink-0" />
+            <span className="w-2.5 h-2.5 rounded-[2px] bg-[#FFFDF9] dark:bg-[#EDE3D8] animate-pulse shrink-0" />
             <span className="truncate">
               Mode Pemeliharaan Aktif — Pengguna umum tertahan di layar maintenance. Anda memiliki akses penuh sebagai Primary Admin.
             </span>
@@ -287,7 +287,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => maintenance.setMaintenanceMode(false, '', auth.user?.email)}
-            className="px-3 py-1 rounded-[2px] bg-white text-rose-700 text-sm font-bold hover:bg-rose-50 transition-colors shrink-0 cursor-pointer border border-rose-200"
+            className="px-3 py-1 rounded-[2px] bg-[#FFFDF9] dark:bg-[#261A13] text-rose-700 dark:text-[#EDE3D8] text-sm font-bold hover:bg-rose-50 dark:hover:bg-rose-900/50 transition-colors shrink-0 cursor-pointer border border-rose-200 dark:border-rose-800"
           >
             Buka Akses Normal
           </button>
