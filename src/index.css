@@ -421,6 +421,324 @@ html[data-theme="christmas"] ::-webkit-scrollbar-thumb:hover {
 }
 
 /* ==========================================================================
+   THEME: DARK COFFEE (Flat Warm Espresso & Caramel Latte — Zero Effects)
+   ========================================================================== */
+html[data-theme="dark-coffee"],
+html[data-theme="dark-coffee"] body {
+  background-color: #2C1E16 !important;
+  color: #F6EDE4 !important;
+}
+
+/* Main canvas / background (#2C1E16) */
+html[data-theme="dark-coffee"] [class~="bg-[#FAF7F2]"],
+html[data-theme="dark-coffee"] [class~="dark:bg-[#161311]"],
+html[data-theme="dark-coffee"] [class~="bg-[#161311]"],
+html[data-theme="dark-coffee"] [class~="dark:bg-[#14110F]"],
+html[data-theme="dark-coffee"] [class~="bg-[#F8F5F0]"],
+html[data-theme="dark-coffee"] [class~="bg-[#F7F2EB]"],
+html[data-theme="dark-coffee"] [class~="bg-[#000000]"],
+html[data-theme="dark-coffee"] [class*="bg-[#FAF7F2]/"],
+html[data-theme="dark-coffee"] [class*="dark:bg-[#161311]/"],
+html[data-theme="dark-coffee"] [class*="dark:bg-[#14110F]/"],
+html[data-theme="dark-coffee"] [class*="bg-[#F7F2EB]/"] {
+  background-color: #2C1E16 !important;
+}
+
+/* Cards, sidebar, navigation bars & primary surfaces (#453023) */
+html[data-theme="dark-coffee"] .notomee-nav-surface,
+html[data-theme="dark-coffee"] [class~="bg-[#FFFDF9]"],
+html[data-theme="dark-coffee"] [class~="dark:bg-[#1C1815]"],
+html[data-theme="dark-coffee"] [class~="bg-[#1C1815]"],
+html[data-theme="dark-coffee"] [class~="dark:bg-[#181412]"],
+html[data-theme="dark-coffee"] [class~="dark:bg-[#1A1613]"],
+html[data-theme="dark-coffee"] [class~="dark:bg-[#1E1915]"],
+html[data-theme="dark-coffee"] [class~="dark:bg-[#1E1916]"],
+html[data-theme="dark-coffee"] [class~="bg-[#1E1B18]"],
+html[data-theme="dark-coffee"] [class~="bg-[#121212]"],
+html[data-theme="dark-coffee"] [class*="bg-[#FFFDF9]/"],
+html[data-theme="dark-coffee"] [class*="dark:bg-[#1C1815]/"],
+html[data-theme="dark-coffee"] [class*="dark:bg-[#1E1916]/"],
+html[data-theme="dark-coffee"] [class*="dark:bg-[#151210]/"] {
+  background-color: #453023 !important;
+  backdrop-filter: none !important;
+}
+
+/* Secondary surfaces, inputs & inactive tabs (#573C2C) */
+html[data-theme="dark-coffee"] [class~="bg-[#F4ECE3]"],
+html[data-theme="dark-coffee"] [class~="bg-[#F3ECE4]"],
+html[data-theme="dark-coffee"] [class~="bg-[#EFE8DD]"],
+html[data-theme="dark-coffee"] [class~="bg-[#EFE8DF]"],
+html[data-theme="dark-coffee"] [class~="bg-[#F0EAE1]"],
+html[data-theme="dark-coffee"] [class~="bg-[#EAE2D7]"],
+html[data-theme="dark-coffee"] [class~="bg-[#EAE2D8]"],
+html[data-theme="dark-coffee"] [class~="bg-[#ECE4D8]"],
+html[data-theme="dark-coffee"] [class~="bg-[#E4DCDB]"],
+html[data-theme="dark-coffee"] [class~="bg-[#E0D7CB]"],
+html[data-theme="dark-coffee"] [class~="bg-[#D5CBC0]"],
+html[data-theme="dark-coffee"] [class~="bg-[#FAF3E8]"],
+html[data-theme="dark-coffee"] [class~="bg-[#FAF4ED]"],
+html[data-theme="dark-coffee"] [class~="bg-[#1A1A1A]"],
+html[data-theme="dark-coffee"] [class~="bg-[#1E1E1E]"],
+html[data-theme="dark-coffee"] [class~="dark:bg-[#201A16]"],
+html[data-theme="dark-coffee"] [class~="dark:bg-[#201B17]"],
+html[data-theme="dark-coffee"] [class~="dark:bg-[#221C18]"],
+html[data-theme="dark-coffee"] [class~="dark:bg-[#221D19]"],
+html[data-theme="dark-coffee"] [class~="dark:bg-[#241E1A]"],
+html[data-theme="dark-coffee"] [class~="dark:bg-[#251F19]"],
+html[data-theme="dark-coffee"] [class~="dark:bg-[#25201C]"],
+html[data-theme="dark-coffee"] [class~="bg-[#25201C]"],
+html[data-theme="dark-coffee"] [class~="dark:bg-[#28221D]"],
+html[data-theme="dark-coffee"] [class~="bg-[#28221D]"],
+html[data-theme="dark-coffee"] [class~="dark:bg-[#2A2318]"],
+html[data-theme="dark-coffee"] [class~="dark:bg-[#2A231D]"],
+html[data-theme="dark-coffee"] [class~="bg-[#2A231D]"],
+html[data-theme="dark-coffee"] [class~="dark:bg-[#2A231E]"],
+html[data-theme="dark-coffee"] [class~="bg-[#231E1A]"],
+html[data-theme="dark-coffee"] [class~="dark:bg-[#2E2822]"],
+html[data-theme="dark-coffee"] [class~="dark:bg-[#2E2823]"],
+html[data-theme="dark-coffee"] [class~="dark:bg-[#352D26]"],
+html[data-theme="dark-coffee"] [class~="dark:bg-[#38312B]"],
+html[data-theme="dark-coffee"] [class~="dark:bg-[#3D352E]"],
+html[data-theme="dark-coffee"] [class~="dark:bg-[#3D352F]"],
+html[data-theme="dark-coffee"] [class*="bg-[#F4ECE3]/"],
+html[data-theme="dark-coffee"] [class*="bg-[#EFE8DD]/"],
+html[data-theme="dark-coffee"] [class*="dark:bg-[#201B17]/"],
+html[data-theme="dark-coffee"] [class*="dark:bg-[#221C18]/"] {
+  background-color: #573C2C !important;
+}
+
+html[data-theme="dark-coffee"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html[data-theme="dark-coffee"] textarea,
+html[data-theme="dark-coffee"] select {
+  background-color: #573C2C !important;
+  border-color: #694A37 !important;
+  color: #F6EDE4 !important;
+}
+
+html[data-theme="dark-coffee"] input::placeholder,
+html[data-theme="dark-coffee"] textarea::placeholder {
+  color: #D2BFA9 !important;
+}
+
+html[data-theme="dark-coffee"] [class*="hover:bg-[#EFE8DD]"]:hover,
+html[data-theme="dark-coffee"] [class*="hover:bg-[#F3ECE4]"]:hover,
+html[data-theme="dark-coffee"] [class*="hover:bg-[#F4ECE3]"]:hover,
+html[data-theme="dark-coffee"] [class*="hover:bg-[#F4ECE4]"]:hover,
+html[data-theme="dark-coffee"] [class*="hover:bg-[#F9F5EF]"]:hover,
+html[data-theme="dark-coffee"] [class*="hover:bg-[#EAE2D8]"]:hover,
+html[data-theme="dark-coffee"] [class*="hover:bg-[#EAE0D4]"]:hover,
+html[data-theme="dark-coffee"] [class*="hover:bg-[#E5DDD2]"]:hover,
+html[data-theme="dark-coffee"] [class*="hover:bg-[#FAF7F2]"]:hover,
+html[data-theme="dark-coffee"] [class*="hover:bg-[#121212]"]:hover,
+html[data-theme="dark-coffee"] [class*="hover:bg-[#1A1A1A]"]:hover,
+html[data-theme="dark-coffee"] [class*="hover:bg-[#1E1E1E]"]:hover,
+html[data-theme="dark-coffee"] [class*="hover:bg-[#201B17]"]:hover,
+html[data-theme="dark-coffee"] [class*="hover:bg-[#25201C]"]:hover,
+html[data-theme="dark-coffee"] [class*="hover:bg-[#28221D]"]:hover,
+html[data-theme="dark-coffee"] [class*="hover:bg-[#2A231D]"]:hover,
+html[data-theme="dark-coffee"] [class*="hover:bg-[#2A2420]"]:hover,
+html[data-theme="dark-coffee"] [class*="hover:bg-[#2D2621]"]:hover,
+html[data-theme="dark-coffee"] [class*="hover:bg-[#2E2822]"]:hover,
+html[data-theme="dark-coffee"] [class*="hover:bg-[#2E2823]"]:hover,
+html[data-theme="dark-coffee"] [class*="hover:bg-[#403832]"]:hover {
+  background-color: #634533 !important;
+}
+
+/* Thin structural borders (#694A37) */
+html[data-theme="dark-coffee"] [class~="border-[#E4DCDB]"],
+html[data-theme="dark-coffee"] [class~="border-[#E5DDD2]"],
+html[data-theme="dark-coffee"] [class*="border-[#E5DDD2]/"],
+html[data-theme="dark-coffee"] [class~="border-[#D8CEC1]"],
+html[data-theme="dark-coffee"] [class~="border-[#D9CEBF]"],
+html[data-theme="dark-coffee"] [class~="border-[#DED4C7]"],
+html[data-theme="dark-coffee"] [class~="border-[#E0D7CB]"],
+html[data-theme="dark-coffee"] [class~="border-[#E2D8CC]"],
+html[data-theme="dark-coffee"] [class~="border-[#E8DFD3]"],
+html[data-theme="dark-coffee"] [class~="border-[#E9E1D6]"],
+html[data-theme="dark-coffee"] [class~="border-[#EAE2D7]"],
+html[data-theme="dark-coffee"] [class*="border-[#EAE2D7]/"],
+html[data-theme="dark-coffee"] [class~="border-[#EAE2D8]"],
+html[data-theme="dark-coffee"] [class*="border-[#EAE2D8]/"],
+html[data-theme="dark-coffee"] [class~="border-[#EFE8DD]"],
+html[data-theme="dark-coffee"] [class~="border-[#C9BEB0]"],
+html[data-theme="dark-coffee"] [class~="border-[#D5CBC0]"],
+html[data-theme="dark-coffee"] [class~="border-[#262626]"],
+html[data-theme="dark-coffee"] [class~="border-[#333333]"],
+html[data-theme="dark-coffee"] [class~="border-[#352F2B]"],
+html[data-theme="dark-coffee"] [class~="border-[#2D2722]"],
+html[data-theme="dark-coffee"] [class~="border-[#38312B]"],
+html[data-theme="dark-coffee"] [class~="border-[#3D352E]"],
+html[data-theme="dark-coffee"] [class~="dark:border-[#28221D]"],
+html[data-theme="dark-coffee"] [class~="dark:border-[#2A231D]"],
+html[data-theme="dark-coffee"] [class~="dark:border-[#2C241F]"],
+html[data-theme="dark-coffee"] [class~="dark:border-[#2D2621]"],
+html[data-theme="dark-coffee"] [class~="dark:border-[#2D2722]"],
+html[data-theme="dark-coffee"] [class*="dark:border-[#2D2722]/"],
+html[data-theme="dark-coffee"] [class~="dark:border-[#2E2823]"],
+html[data-theme="dark-coffee"] [class~="dark:border-[#2F2722]"],
+html[data-theme="dark-coffee"] [class~="dark:border-[#332B25]"],
+html[data-theme="dark-coffee"] [class~="dark:border-[#332C26]"],
+html[data-theme="dark-coffee"] [class~="dark:border-[#352D27]"],
+html[data-theme="dark-coffee"] [class~="dark:border-[#352E28]"],
+html[data-theme="dark-coffee"] [class~="dark:border-[#352F2B]"],
+html[data-theme="dark-coffee"] [class~="dark:border-[#36302A]"],
+html[data-theme="dark-coffee"] [class~="dark:border-[#382E26]"],
+html[data-theme="dark-coffee"] [class~="dark:border-[#38302A]"],
+html[data-theme="dark-coffee"] [class~="dark:border-[#38312B]"],
+html[data-theme="dark-coffee"] [class~="dark:border-[#3A332C]"],
+html[data-theme="dark-coffee"] [class~="dark:border-[#3D352E]"],
+html[data-theme="dark-coffee"] [class~="dark:border-[#403832]"],
+html[data-theme="dark-coffee"] [class~="dark:border-[#443B33]"],
+html[data-theme="dark-coffee"] [class~="dark:border-[#4A4038]"] {
+  border-color: #694A37 !important;
+}
+
+html[data-theme="dark-coffee"] [class*="border-[#C85A32]/"],
+html[data-theme="dark-coffee"] [class*="border-[#D9822B]/"],
+html[data-theme="dark-coffee"] [class*="border-[#C4933F]/"],
+html[data-theme="dark-coffee"] [class*="border-[#D97706]/"] {
+  border-color: rgba(201, 150, 102, 0.55) !important;
+}
+
+/* Primary text (#F6EDE4) */
+html[data-theme="dark-coffee"] [class~="text-[#1F1914]"],
+html[data-theme="dark-coffee"] [class~="text-[#2D2823]"],
+html[data-theme="dark-coffee"] [class~="text-[#2B241E]"],
+html[data-theme="dark-coffee"] [class~="text-[#EAE3DA]"],
+html[data-theme="dark-coffee"] [class~="text-[#EFE9E2]"],
+html[data-theme="dark-coffee"] [class~="text-[#F3EFEA]"],
+html[data-theme="dark-coffee"] [class~="text-[#F5F5F5]"],
+html[data-theme="dark-coffee"] [class~="text-white"],
+html[data-theme="dark-coffee"] [class~="dark:text-[#EAE3DA]"],
+html[data-theme="dark-coffee"] [class~="dark:text-[#EFE9E2]"],
+html[data-theme="dark-coffee"] [class~="dark:text-[#F2EDE8]"],
+html[data-theme="dark-coffee"] [class~="dark:text-[#F3ECE4]"],
+html[data-theme="dark-coffee"] [class~="text-[#3D342C]"],
+html[data-theme="dark-coffee"] [class~="text-[#3E352D]"],
+html[data-theme="dark-coffee"] [class~="text-[#433A31]"],
+html[data-theme="dark-coffee"] [class~="text-[#4B4138]"],
+html[data-theme="dark-coffee"] [class~="text-[#4E4339]"],
+html[data-theme="dark-coffee"] [class~="dark:text-[#DDD1C3]"],
+html[data-theme="dark-coffee"] [class~="dark:text-[#E2D8CC]"] {
+  color: #F6EDE4 !important;
+}
+
+/* Secondary & muted text (#D2BFA9) */
+html[data-theme="dark-coffee"] [class~="text-[#594E44]"],
+html[data-theme="dark-coffee"] [class~="text-[#D0C4B4]"],
+html[data-theme="dark-coffee"] [class~="text-[#A8A8A8]"],
+html[data-theme="dark-coffee"] [class~="dark:text-[#C5B8AA]"],
+html[data-theme="dark-coffee"] [class~="dark:text-[#D5C9BC]"],
+html[data-theme="dark-coffee"] [class~="text-[#6F645A]"],
+html[data-theme="dark-coffee"] [class~="text-[#7B6F63]"],
+html[data-theme="dark-coffee"] [class~="text-[#8F8275]"],
+html[data-theme="dark-coffee"] [class~="text-[#9F9184]"],
+html[data-theme="dark-coffee"] [class~="text-[#A09384]"],
+html[data-theme="dark-coffee"] [class~="text-[#A89C90]"],
+html[data-theme="dark-coffee"] [class~="text-[#B5A99B]"],
+html[data-theme="dark-coffee"] [class~="text-[#B5A99D]"],
+html[data-theme="dark-coffee"] [class~="text-[#BBB0A3]"],
+html[data-theme="dark-coffee"] [class~="dark:text-[#7A7067]"],
+html[data-theme="dark-coffee"] [class~="dark:text-[#7E7367]"],
+html[data-theme="dark-coffee"] [class~="dark:text-[#8E8074]"],
+html[data-theme="dark-coffee"] [class~="dark:text-[#9F9184]"],
+html[data-theme="dark-coffee"] [class~="dark:text-[#A89C90]"],
+html[data-theme="dark-coffee"] [class~="dark:text-[#B3A698]"],
+html[data-theme="dark-coffee"] [class~="dark:text-[#B59C82]"],
+html[data-theme="dark-coffee"] [class~="dark:text-[#6B6259]"],
+html[data-theme="dark-coffee"] [class~="dark:text-[#5A5149]"],
+html[data-theme="dark-coffee"] [class~="dark:text-[#453D35]"] {
+  color: #D2BFA9 !important;
+}
+
+/* Primary accent text & icons (#C99666) */
+html[data-theme="dark-coffee"] [class~="text-[#C85A32]"],
+html[data-theme="dark-coffee"] [class~="text-[#C85A32]/85"],
+html[data-theme="dark-coffee"] [class~="text-[#A86438]"],
+html[data-theme="dark-coffee"] [class~="text-[#8C6D4F]"],
+html[data-theme="dark-coffee"] [class~="text-[#C4933F]"],
+html[data-theme="dark-coffee"] [class~="text-[#D97706]"],
+html[data-theme="dark-coffee"] [class~="text-[#D9822B]"],
+html[data-theme="dark-coffee"] [class~="dark:text-[#E07A52]"],
+html[data-theme="dark-coffee"] [class~="hover:text-[#C85A32]"]:hover,
+html[data-theme="dark-coffee"] [class~="hover:text-[#A86438]"]:hover,
+html[data-theme="dark-coffee"] [class~="hover:text-[#C4933F]"]:hover {
+  color: #C99666 !important;
+}
+
+/* Translucent accent tints */
+html[data-theme="dark-coffee"] [class*="bg-[#C85A32]/"],
+html[data-theme="dark-coffee"] [class*="bg-[#A86438]/"],
+html[data-theme="dark-coffee"] [class*="bg-[#C4933F]/"],
+html[data-theme="dark-coffee"] [class*="bg-[#D97706]/"],
+html[data-theme="dark-coffee"] [class*="bg-[#D9822B]/"] {
+  background-color: rgba(201, 150, 102, 0.18) !important;
+}
+
+html[data-theme="dark-coffee"] [class*="hover:bg-[#C85A32]/"]:hover,
+html[data-theme="dark-coffee"] [class*="hover:bg-[#A86438]/"]:hover,
+html[data-theme="dark-coffee"] [class*="hover:bg-[#C4933F]/"]:hover,
+html[data-theme="dark-coffee"] [class*="hover:bg-[#D97706]/"]:hover {
+  background-color: rgba(201, 150, 102, 0.28) !important;
+}
+
+/* Primary accent CTA buttons & active tabs (#C99666 bg, #231710 high-contrast text/icons) */
+html[data-theme="dark-coffee"] [class~="bg-[#C85A32]"],
+html[data-theme="dark-coffee"] [class~="bg-[#A86438]"],
+html[data-theme="dark-coffee"] [class~="bg-[#8C6D4F]"],
+html[data-theme="dark-coffee"] [class~="bg-[#D97706]"],
+html[data-theme="dark-coffee"] [class~="bg-[#C4933F]"],
+html[data-theme="dark-coffee"] .notomee-nav-tab-active,
+html[data-theme="dark-coffee"] .notomee-mobile-tab-active,
+html[data-theme="dark-coffee"] button[class~="dark:bg-[#161311]"] {
+  background-color: #C99666 !important;
+  border-color: #C99666 !important;
+  color: #231710 !important;
+}
+
+html[data-theme="dark-coffee"] .notomee-mobile-tab-active {
+  border-radius: 6px;
+}
+
+html[data-theme="dark-coffee"] .notomee-mobile-tab-active > div {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  padding: 0.125rem !important;
+}
+
+html[data-theme="dark-coffee"] .notomee-mobile-tab-active > span:last-child {
+  background-color: #231710 !important;
+}
+
+html[data-theme="dark-coffee"] [class~="bg-[#C85A32]"] *,
+html[data-theme="dark-coffee"] [class~="bg-[#A86438]"] *,
+html[data-theme="dark-coffee"] [class~="bg-[#8C6D4F]"] *,
+html[data-theme="dark-coffee"] [class~="bg-[#D97706]"] *,
+html[data-theme="dark-coffee"] [class~="bg-[#C4933F]"] *,
+html[data-theme="dark-coffee"] .notomee-nav-tab-active *,
+html[data-theme="dark-coffee"] .notomee-mobile-tab-active *,
+html[data-theme="dark-coffee"] button[class~="dark:bg-[#161311]"] * {
+  color: #231710 !important;
+}
+
+html[data-theme="dark-coffee"] [class~="hover:bg-[#B24E29]"]:hover,
+html[data-theme="dark-coffee"] [class~="hover:bg-[#B34B25]"]:hover,
+html[data-theme="dark-coffee"] [class~="hover:bg-[#B34D28]"]:hover,
+html[data-theme="dark-coffee"] [class~="hover:bg-[#92542B]"]:hover,
+html[data-theme="dark-coffee"] [class~="hover:bg-[#785C42]"]:hover {
+  background-color: #D4A476 !important;
+  color: #231710 !important;
+}
+
+/* Flat subtle scrollbar for Dark Coffee */
+html[data-theme="dark-coffee"] ::-webkit-scrollbar-thumb {
+  background: rgba(201, 150, 102, 0.35);
+}
+html[data-theme="dark-coffee"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(201, 150, 102, 0.55);
+}
+
+/* ==========================================================================
    LOW-OVERHEAD GPU-ACCELERATED SNOWFALL PARTICLES (NO-LAG)
    ========================================================================== */
 @keyframes snowfall {

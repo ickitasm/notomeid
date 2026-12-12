@@ -267,11 +267,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       accent: '#C85A32',
     },
     {
-      id: 'dark',
-      name: 'Roast Dark',
-      sub: 'Kopi Sangrai Gelap',
-      bg: '#161311',
-      accent: '#D9822B',
+      id: 'dark-coffee',
+      name: 'Dark Coffee',
+      sub: 'Cokelat Kopi Hangat',
+      bg: '#2C1E16',
+      accent: '#C99666',
     },
     {
       id: 'christmas',
@@ -355,11 +355,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <span>{t.themeLabel}</span>
                   <SectionInfoButton
                     label={t.themeLabel}
-                    text="Pilih palet tampilan aplikasi antara Warm Paper, Roast Dark, atau Christmas Eve yang otomatis tersinkronisasi di semua perangkat."
+                    text="Pilih palet tampilan aplikasi antara Warm Paper, Dark Coffee, atau Christmas Eve yang otomatis tersinkronisasi di semua perangkat."
                   />
                 </div>
                 <span className="text-xs text-[#7B6F63] uppercase tracking-wider font-mono font-semibold shrink-0">
-                  {preferences.theme}
+                  {preferences.theme === 'dark-coffee'
+                    ? 'Dark Coffee'
+                    : preferences.theme === 'christmas'
+                    ? 'Christmas Eve'
+                    : 'Warm Paper'}
                 </span>
               </div>
 

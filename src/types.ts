@@ -132,7 +132,7 @@ export interface EventInboxItem {
   isRead: boolean;
 }
 
-export type ThemeMode = 'light' | 'dark' | 'christmas';
+export type ThemeMode = 'light' | 'dark-coffee' | 'christmas';
 
 export type ModuleId = 'notes' | 'calendar' | 'media' | 'nutrition' | 'pet' | 'dream' | 'music';
 

@@ -13,7 +13,7 @@ import {
   Copy,
   Check,
   Sun,
-  Moon,
+  Coffee,
   Trees,
   ShieldCheck,
   QrCode,
@@ -77,8 +77,8 @@ export const DesktopBlockedView: React.FC<DesktopBlockedViewProps> = ({
         >
           {theme === 'christmas' ? (
             <Trees className="w-4.5 h-4.5 text-[#10B981]" />
-          ) : theme === 'dark' ? (
-            <Moon className="w-4.5 h-4.5 text-[#D9822B]" />
+          ) : theme === 'dark-coffee' ? (
+            <Coffee className="w-4.5 h-4.5 text-[#C99666]" />
           ) : (
             <Sun className="w-4.5 h-4.5 text-[#C85A32]" />
           )}

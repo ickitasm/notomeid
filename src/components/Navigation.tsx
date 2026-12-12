@@ -10,7 +10,7 @@ import {
   HeartPulse,
   Calendar,
   Sun,
-  Moon,
+  Coffee,
   Sliders,
   LogOut,
   ShieldCheck,
@@ -108,25 +108,28 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
   }, []);
 
   return (
-    <div ref={profileRef} className="relative min-w-0">
+    <div ref={profileRef} className="relative shrink-0">
       <button
         type="button"
         onClick={() => setIsProfileOpen((v) => !v)}
-        className="flex items-center gap-1.5 h-8 md:h-9 px-2.5 max-w-full min-w-0 rounded-md border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] hover:border-[#C85A32]/50 transition-colors touch-manipulation cursor-pointer"
-        title={t.accountDetails}
+        aria-label={t.accountDetails}
+        title={user?.fullName || user?.email || t.accountDetails}
+        className="w-10 h-10 p-0 rounded-md overflow-hidden bg-[#C85A32] hover:opacity-90 active:scale-95 transition-all flex items-center justify-center text-white text-base font-bold touch-manipulation cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C85A32]"
       >
-        <div className="w-5 h-5 md:w-6 md:h-6 rounded-[4px] overflow-hidden bg-[#C85A32] flex items-center justify-center text-white text-xs font-bold shrink-0">
-          {user?.avatarUrl ? (
-            <img src={user.avatarUrl} alt="Avatar Pengguna" className="w-full h-full object-cover" />
-          ) : user?.email ? (
-            user.email.charAt(0).toUpperCase()
-          ) : (
-            'N'
-          )}
-        </div>
-        <span className="text-xs md:text-sm font-medium max-w-[96px] truncate text-[#2B241E] dark:text-[#EFE9E2]">
-          {user?.fullName || (user?.email ? user.email.split('@')[0] : 'Menu')}
-        </span>
+        {user?.avatarUrl ? (
+          <img
+            src={user.avatarUrl}
+            alt={user.fullName || 'Avatar Pengguna'}
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover"
+          />
+        ) : user?.fullName ? (
+          user.fullName.charAt(0).toUpperCase()
+        ) : user?.email ? (
+          user.email.charAt(0).toUpperCase()
+        ) : (
+          'N'
+        )}
       </button>
 
       {isProfileOpen && (
@@ -294,10 +297,17 @@ export const Navigation: React.FC<NavigationProps> = ({
       : activeNavItem.label;
 
   const renderThemeIcon = () => {
-    if (theme === 'christmas') return <Trees className="w-4 h-4 text-[#6EE7B7]" />;
-    if (theme === 'dark') return <Moon className="w-4 h-4 text-[#D9822B]" />;
-    return <Sun className="w-4 h-4 text-[#C85A32]" />;
+    if (theme === 'christmas') return <Trees className="w-5 h-5 text-[#6EE7B7]" />;
+    if (theme === 'dark-coffee') return <Coffee className="w-5 h-5 text-[#C99666]" />;
+    return <Sun className="w-5 h-5 text-[#C85A32]" />;
   };
+
+  const themeLabel =
+    theme === 'christmas'
+      ? 'Christmas Eve'
+      : theme === 'dark-coffee'
+      ? 'Dark Coffee'
+      : 'Warm Paper';
 
   const mobileGridClass = MOBILE_GRID_COLS[navItems.length] || 'grid-cols-7';
 
@@ -306,7 +316,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       {/* Tablet & Desktop Left Collapsible Sidebar (>= 768px) */}
       <aside
         aria-label="Navigasi Sidebar Utama"
-        className={`hidden md:flex flex-col sticky top-0 h-dvh shrink-0 border-r border-[#D9CEBF] dark:border-[#352E28] bg-[#FAF7F2]/95 dark:bg-[#161311]/95 backdrop-blur-md transition-[width] duration-200 z-30 ${
+        className={`notomee-nav-surface hidden md:flex flex-col sticky top-0 h-dvh shrink-0 border-r border-[#D9CEBF] dark:border-[#352E28] bg-[#FAF7F2]/95 dark:bg-[#161311]/95 backdrop-blur-md transition-[width] duration-200 z-30 ${
           isSidebarCollapsed ? 'w-[76px]' : 'w-64'
         }`}
       >
@@ -355,7 +365,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                   isSidebarCollapsed ? 'justify-center px-2' : 'px-3.5'
                 } ${
                   isActive
-                    ? 'bg-[#FFFDF9] dark:bg-[#2A231D] text-[#2B241E] dark:text-[#EFE9E2] font-bold border border-[#C85A32]/50 dark:border-[#D9822B]/50'
+                    ? 'notomee-nav-tab-active bg-[#FFFDF9] dark:bg-[#2A231D] text-[#2B241E] dark:text-[#EFE9E2] font-bold border border-[#C85A32]/50 dark:border-[#D9822B]/50'
                     : 'text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD]/70 dark:hover:bg-[#201B17] border border-transparent'
                 }`}
               >
@@ -378,7 +388,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                 isSidebarCollapsed ? 'justify-center px-2' : 'px-3.5'
               } ${
                 activeOverlay === 'admin'
-                  ? 'bg-[#C85A32]/15 text-[#C85A32] border border-[#C85A32]/40'
+                  ? 'notomee-nav-tab-active bg-[#C85A32]/15 text-[#C85A32] border border-[#C85A32]/40'
                   : 'text-[#C85A32] hover:bg-[#C85A32]/10 border border-transparent'
               }`}
             >
@@ -411,7 +421,7 @@ export const Navigation: React.FC<NavigationProps> = ({
               isSidebarCollapsed ? 'justify-center px-2' : 'px-3.5'
             } ${
               activeOverlay === 'settings'
-                ? 'bg-[#FFFDF9] dark:bg-[#2A231D] text-[#2B241E] dark:text-[#EFE9E2] font-bold border border-[#C85A32]/50 dark:border-[#D9822B]/50'
+                ? 'notomee-nav-tab-active bg-[#FFFDF9] dark:bg-[#2A231D] text-[#2B241E] dark:text-[#EFE9E2] font-bold border border-[#C85A32]/50 dark:border-[#D9822B]/50'
                 : 'text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD]/70 dark:hover:bg-[#201B17] border border-transparent'
             }`}
           >
@@ -445,7 +455,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       {/* Right Main Column (Mobile Top Bar OR Tablet/Desktop Top Utility Bar + Workspace) */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Mobile Top Bar (< 768px) */}
-        <header className="md:hidden sticky top-0 z-30 border-b border-[#D9CEBF] dark:border-[#352E28] bg-[#FAF7F2]/95 dark:bg-[#161311]/95 backdrop-blur-md transition-colors">
+        <header className="notomee-nav-surface md:hidden sticky top-0 z-30 border-b border-[#D9CEBF] dark:border-[#352E28] bg-[#FAF7F2]/95 dark:bg-[#161311]/95 backdrop-blur-md transition-colors">
           <div className="px-4 h-16 flex items-center justify-between gap-2">
             <button
               type="button"
@@ -457,13 +467,13 @@ export const Navigation: React.FC<NavigationProps> = ({
               <BrandLogo size="sm" />
             </button>
 
-            <div className="flex items-center gap-1.5 min-w-0">
+            <div className="flex items-center gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={onToggleTheme}
                 aria-label="Ganti tema"
-                className="w-8 h-8 md:w-9 md:h-9 flex items-center justify-center rounded-md border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] active:scale-95 transition-all touch-manipulation cursor-pointer shrink-0"
-                title={`Tema saat ini: ${theme}. Klik untuk beralih.`}
+                className="w-10 h-10 flex items-center justify-center rounded-md border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] active:scale-95 transition-all touch-manipulation cursor-pointer shrink-0"
+                title={`Tema saat ini: ${themeLabel}. Klik untuk beralih.`}
               >
                 {renderThemeIcon()}
               </button>
@@ -483,7 +493,7 @@ export const Navigation: React.FC<NavigationProps> = ({
         </header>
 
         {/* Tablet & Desktop Top Utility Bar (>= 768px) */}
-        <header className="hidden md:flex sticky top-0 z-20 h-16 border-b border-[#D9CEBF] dark:border-[#352E28] bg-[#FAF7F2]/90 dark:bg-[#161311]/90 backdrop-blur-md transition-colors shrink-0">
+        <header className="notomee-nav-surface hidden md:flex sticky top-0 z-20 h-16 border-b border-[#D9CEBF] dark:border-[#352E28] bg-[#FAF7F2]/90 dark:bg-[#161311]/90 backdrop-blur-md transition-colors shrink-0">
           <div className="max-w-7xl mx-auto w-full px-6 lg:px-8 flex items-center justify-between gap-4">
             {/* Active Section Breadcrumb */}
             <div className="flex items-center gap-2.5 min-w-0">
@@ -494,13 +504,13 @@ export const Navigation: React.FC<NavigationProps> = ({
             </div>
 
             {/* Right Quick Utilities */}
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={onToggleTheme}
                 aria-label="Ganti tema"
-                className="w-8 h-8 md:w-9 md:h-9 flex items-center justify-center rounded-md border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] active:scale-95 transition-all touch-manipulation cursor-pointer shrink-0"
-                title={`Tema saat ini: ${theme}. Klik untuk beralih.`}
+                className="w-10 h-10 flex items-center justify-center rounded-md border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] active:scale-95 transition-all touch-manipulation cursor-pointer shrink-0"
+                title={`Tema saat ini: ${themeLabel}. Klik untuk beralih.`}
               >
                 {renderThemeIcon()}
               </button>
@@ -524,7 +534,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       </div>
 
       {/* Mobile Bottom Navigation Bar (< 768px) — Dynamic grid-cols matching active modules */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FAF7F2]/95 dark:bg-[#161311]/95 backdrop-blur-xl border-t border-[#D9CEBF] dark:border-[#382E26] safe-area-pb select-none shadow-lg">
+      <div className="notomee-nav-surface md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FAF7F2]/95 dark:bg-[#161311]/95 backdrop-blur-xl border-t border-[#D9CEBF] dark:border-[#382E26] safe-area-pb select-none shadow-lg">
         <nav className={`grid ${mobileGridClass} items-center h-18 max-w-lg mx-auto px-0.5`}>
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -538,7 +548,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 className={`flex flex-col items-center justify-center min-h-[54px] min-w-0 py-1 px-0.5 transition-all duration-200 touch-manipulation cursor-pointer active:scale-95 ${
-                  isActive ? 'opacity-100' : 'opacity-70 hover:opacity-100'
+                  isActive ? 'notomee-mobile-tab-active opacity-100' : 'opacity-70 hover:opacity-100'
                 }`}
               >
                 <div

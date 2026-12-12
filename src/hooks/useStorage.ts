@@ -65,8 +65,16 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
 };
 
 function normalizePreferences(raw: Partial<UserPreferences> | null | undefined): UserPreferences {
-  const validThemes: ThemeMode[] = ['light', 'dark', 'christmas'];
-  const theme: ThemeMode = raw?.theme && validThemes.includes(raw.theme) ? raw.theme : 'light';
+  const rawTheme = raw?.theme as string | undefined;
+  const mappedTheme =
+    rawTheme === 'roast' || rawTheme === 'roast-dark' || rawTheme === 'dark'
+      ? 'dark-coffee'
+      : rawTheme;
+  const validThemes: ThemeMode[] = ['light', 'dark-coffee', 'christmas'];
+  const theme: ThemeMode =
+    mappedTheme && validThemes.includes(mappedTheme as ThemeMode)
+      ? (mappedTheme as ThemeMode)
+      : 'light';
 
   const rawModules = Array.isArray(raw?.enabledModules) ? raw.enabledModules : [];
   const validModules = Array.from(
@@ -952,7 +960,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
   useEffect(() => {
     const effectiveTheme: ThemeMode = forceWarmPaperDom ? 'light' : preferences.theme;
     document.documentElement.setAttribute('data-theme', effectiveTheme);
-    if (effectiveTheme === 'dark' || effectiveTheme === 'christmas') {
+    if (effectiveTheme === 'dark-coffee' || effectiveTheme === 'christmas') {
       document.documentElement.classList.add('dark');
     } else {
       document.documentElement.classList.remove('dark');
@@ -979,7 +987,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
 
   const toggleTheme = useCallback(() => {
     setPreferencesState((prev) => {
-      const themes: ThemeMode[] = ['light', 'dark', 'christmas'];
+      const themes: ThemeMode[] = ['light', 'dark-coffee', 'christmas'];
       const currentIndex = themes.indexOf(prev.theme);
       const nextTheme = themes[(currentIndex + 1) % themes.length];
       const next = normalizePreferences({ ...prev, theme: nextTheme });
