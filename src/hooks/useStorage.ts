@@ -20,6 +20,7 @@ import {
   DreamLog,
   DreamLucidityLevel,
   MusicTrack,
+  SportActivity,
   ModuleId,
 } from '../types';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
@@ -30,6 +31,12 @@ import {
   normalizeSpotifyTrackUri,
   normalizeSpotifyTrackUrl,
 } from '../lib/musicUtils';
+import {
+  buildCalendarEventPayloadForSport,
+  computeAvgPaceMinPerKm,
+  normalizeSportType,
+  sanitizeRoutePoints,
+} from '../lib/sportUtils';
 
 const STORAGE_KEYS = {
   PREFS: 'chronolife_prefs_v1',
@@ -43,6 +50,7 @@ const STORAGE_KEYS = {
   NOTES: 'chronolife_notes_v1',
   DREAMS: 'chronolife_dreams_v1',
   MUSIC: 'chronolife_music_v1',
+  SPORTS: 'chronolife_sports_v1',
 };
 
 export const ALL_MODULE_IDS: ModuleId[] = [
@@ -53,6 +61,7 @@ export const ALL_MODULE_IDS: ModuleId[] = [
   'pet',
   'dream',
   'music',
+  'sport',
 ];
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
@@ -530,6 +539,49 @@ function mapMusicRow(row: any): MusicTrack {
   };
 }
 
+function normalizeSportSource(val: unknown): 'gps' | 'manual' | 'gpx' {
+  if (val === 'gps' || val === 'gpx' || val === 'manual') return val;
+  return 'manual';
+}
+
+function normalizeLocalSportActivity(raw: any): SportActivity {
+  const now = new Date().toISOString();
+  const sportType = normalizeSportType(raw?.sportType ?? raw?.sport_type);
+  const durationSeconds = Math.max(0, Math.round(Number(raw?.durationSeconds ?? raw?.duration_seconds ?? 0) || 0));
+  const rawDistance = Number(raw?.distanceKm ?? raw?.distance_km ?? 0);
+  const distanceKm = Number.isFinite(rawDistance) && rawDistance > 0
+    ? Math.round(rawDistance * 1000) / 1000
+    : 0;
+  const rawPace = raw?.avgPaceMinPerKm ?? raw?.avg_pace_min_per_km;
+  const avgPaceMinPerKm =
+    distanceKm > 0
+      ? rawPace != null && Number.isFinite(Number(rawPace)) && Number(rawPace) > 0
+        ? Math.round(Number(rawPace) * 100) / 100
+        : computeAvgPaceMinPerKm(distanceKm, durationSeconds)
+      : null;
+
+  return {
+    id: String(raw?.id || generateClientId('sport')),
+    sportType,
+    title: String(raw?.title ?? '').trim() || 'Aktivitas Olahraga',
+    activityDate: sanitizeRequiredDate(raw?.activityDate ?? raw?.activity_date),
+    startTime: String(raw?.startTime ?? raw?.start_time ?? '06:00').trim() || '06:00',
+    durationSeconds,
+    distanceKm,
+    avgPaceMinPerKm,
+    caloriesBurned: Math.max(0, Math.round(Number(raw?.caloriesBurned ?? raw?.calories_burned ?? 0) || 0)),
+    notes: sanitizeNullableText(raw?.notes) ?? undefined,
+    routePoints: sanitizeRoutePoints(raw?.routePoints ?? raw?.route_points),
+    source: normalizeSportSource(raw?.source),
+    createdAt: sanitizeIsoTimestamp(raw?.createdAt ?? raw?.created_at ?? now),
+    updatedAt: sanitizeIsoTimestamp(raw?.updatedAt ?? raw?.updated_at ?? raw?.createdAt ?? raw?.created_at ?? now),
+  };
+}
+
+function mapSportActivityRow(row: any): SportActivity {
+  return normalizeLocalSportActivity(row);
+}
+
 // --- Supabase Payload Builders (Client TS -> PostgreSQL columns strictly matching supabase_schema.sql) ---
 
 function toMediaDbRow(item: MediaItem, userId: string) {
@@ -781,6 +833,35 @@ function toMusicDbRow(track: MusicTrack, userId: string) {
   };
 }
 
+function toSportActivityDbRow(act: SportActivity, userId: string) {
+  const cleanDistance = Math.max(0, Math.round((Number(act.distanceKm ?? 0) || 0) * 1000) / 1000);
+  const cleanDuration = Math.max(0, Math.round(Number(act.durationSeconds ?? 0) || 0));
+  const cleanPace =
+    cleanDistance > 0
+      ? act.avgPaceMinPerKm != null && Number.isFinite(Number(act.avgPaceMinPerKm)) && Number(act.avgPaceMinPerKm) > 0
+        ? Math.round(Number(act.avgPaceMinPerKm) * 100) / 100
+        : computeAvgPaceMinPerKm(cleanDistance, cleanDuration)
+      : null;
+
+  return {
+    id: String(act.id),
+    user_id: userId,
+    sport_type: normalizeSportType(act.sportType),
+    title: String(act.title ?? '').trim() || 'Aktivitas Olahraga',
+    activity_date: sanitizeRequiredDate(act.activityDate),
+    start_time: String(act.startTime ?? '06:00').trim() || '06:00',
+    duration_seconds: cleanDuration,
+    distance_km: cleanDistance,
+    avg_pace_min_per_km: cleanPace,
+    calories_burned: Math.max(0, Math.round(Number(act.caloriesBurned ?? 0) || 0)),
+    notes: sanitizeNullableText(act.notes),
+    route_points: sanitizeRoutePoints(act.routePoints),
+    source: normalizeSportSource(act.source),
+    created_at: sanitizeIsoTimestamp(act.createdAt),
+    updated_at: sanitizeIsoTimestamp(act.updatedAt),
+  };
+}
+
 export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
   const [preferences, setPreferencesState] = useState<UserPreferences>(() =>
     normalizePreferences(loadStored<Partial<UserPreferences>>(STORAGE_KEYS.PREFS, DEFAULT_PREFERENCES))
@@ -822,6 +903,10 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
     loadStored<MusicTrack[]>(STORAGE_KEYS.MUSIC, [])
   );
 
+  const [sportActivities, setSportActivitiesState] = useState<SportActivity[]>(() =>
+    loadStored<any[]>(STORAGE_KEYS.SPORTS, []).map(normalizeLocalSportActivity)
+  );
+
   const prefsRef = useRef(preferences);
   prefsRef.current = preferences;
   const mediaItemsRef = useRef(mediaItems);
@@ -842,6 +927,8 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
   dreamLogsRef.current = dreamLogs;
   const musicTracksRef = useRef(musicTracks);
   musicTracksRef.current = musicTracks;
+  const sportActivitiesRef = useRef(sportActivities);
+  sportActivitiesRef.current = sportActivities;
 
   const canSyncCloud = Boolean(isSupabaseConfigured && supabase && userId);
 
@@ -946,6 +1033,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           notesRes,
           dreamsRes,
           musicRes,
+          sportsRes,
         ] = await Promise.all([
           client.from('media_items').select('*').eq('user_id', userId).order('updated_at', { ascending: false }),
           client.from('daily_nutrition_logs').select('*').eq('user_id', userId).order('date', { ascending: false }),
@@ -957,6 +1045,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           client.from('notes').select('*').eq('user_id', userId).order('updated_at', { ascending: false }),
           client.from('dreams').select('*').eq('user_id', userId).order('dream_date', { ascending: false, nullsFirst: false }),
           client.from('music_tracks').select('*').eq('user_id', userId).order('updated_at', { ascending: false }),
+          client.from('sport_activities').select('*').eq('user_id', userId).order('activity_date', { ascending: false }).order('created_at', { ascending: false }),
         ]);
 
         if (cancelled) return;
@@ -1048,6 +1137,15 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           musicTracksRef.current = mapped;
           setMusicTracksState(mapped);
           saveStored(STORAGE_KEYS.MUSIC, mapped);
+        }
+
+        if (sportsRes.error) {
+          console.warn('Supabase fetch sport_activities note:', sportsRes.error.message);
+        } else if (sportsRes.data) {
+          const mapped = sportsRes.data.map(mapSportActivityRow);
+          sportActivitiesRef.current = mapped;
+          setSportActivitiesState(mapped);
+          saveStored(STORAGE_KEYS.SPORTS, mapped);
         }
       } catch (err) {
         console.error('Supabase hydration exception:', err);
@@ -2325,6 +2423,200 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
     [executeCloudWrite]
   );
 
+  // --- SPORT ACTIVITIES OPERATIONS (with Automatic Calendar Sync) ---
+  const addSportActivity = useCallback(
+    async (
+      activity: Omit<SportActivity, 'id' | 'createdAt' | 'updatedAt'>
+    ): Promise<CloudSyncResult<SportActivity>> => {
+      const prevSports = sportActivitiesRef.current;
+      const prevEvents = calendarEventsRef.current;
+      const now = new Date().toISOString();
+
+      const newActivity: SportActivity = normalizeLocalSportActivity({
+        ...activity,
+        id: generateClientId('sport'),
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      const linkedEvent: CalendarEvent = {
+        ...buildCalendarEventPayloadForSport(newActivity),
+        id: generateClientId('evt'),
+      };
+
+      const nextSports = [newActivity, ...prevSports].sort((a, b) => {
+        const cmp = b.activityDate.localeCompare(a.activityDate);
+        if (cmp !== 0) return cmp;
+        return b.createdAt.localeCompare(a.createdAt);
+      });
+      const nextEvents = [linkedEvent, ...prevEvents];
+
+      sportActivitiesRef.current = nextSports;
+      setSportActivitiesState(nextSports);
+      saveStored(STORAGE_KEYS.SPORTS, nextSports);
+
+      calendarEventsRef.current = nextEvents;
+      setCalendarEventsState(nextEvents);
+      saveStored(STORAGE_KEYS.EVENTS, nextEvents);
+
+      const res = await executeCloudWrite('insert sport_activities', async ({ client, uid }) => {
+        const { error: sportErr } = await client
+          .from('sport_activities')
+          .insert([toSportActivityDbRow(newActivity, uid)]);
+        if (sportErr) return { error: sportErr };
+
+        const { error: evtErr } = await client
+          .from('calendar_events')
+          .insert([toEventDbRow(linkedEvent, uid)]);
+        if (evtErr) return { error: evtErr };
+
+        return { error: null };
+      });
+
+      if (!res.success) {
+        sportActivitiesRef.current = prevSports;
+        setSportActivitiesState(prevSports);
+        saveStored(STORAGE_KEYS.SPORTS, prevSports);
+
+        calendarEventsRef.current = prevEvents;
+        setCalendarEventsState(prevEvents);
+        saveStored(STORAGE_KEYS.EVENTS, prevEvents);
+        return { success: false, error: res.error, code: res.code };
+      }
+
+      return { success: true, data: newActivity };
+    },
+    [executeCloudWrite]
+  );
+
+  const updateSportActivity = useCallback(
+    async (
+      id: string,
+      updates: Partial<SportActivity>
+    ): Promise<CloudSyncResult<SportActivity>> => {
+      const prevSports = sportActivitiesRef.current;
+      const prevEvents = calendarEventsRef.current;
+      const existing = prevSports.find((item) => item.id === id);
+      if (!existing) {
+        return { success: false, error: 'Sesi olahraga tidak ditemukan.' };
+      }
+
+      const updatedActivity: SportActivity = normalizeLocalSportActivity({
+        ...existing,
+        ...updates,
+        id: existing.id,
+        createdAt: existing.createdAt,
+        updatedAt: new Date().toISOString(),
+      });
+
+      const nextSports = prevSports
+        .map((item) => (item.id === id ? updatedActivity : item))
+        .sort((a, b) => {
+          const cmp = b.activityDate.localeCompare(a.activityDate);
+          if (cmp !== 0) return cmp;
+          return b.createdAt.localeCompare(a.createdAt);
+        });
+
+      const eventPayload = buildCalendarEventPayloadForSport(updatedActivity);
+      const existingLinkedEvent = prevEvents.find((e) => e.relatedId === id);
+      const targetCalendarEvent: CalendarEvent = existingLinkedEvent
+        ? { ...existingLinkedEvent, ...eventPayload }
+        : { ...eventPayload, id: generateClientId('evt') };
+
+      const nextEvents = existingLinkedEvent
+        ? prevEvents.map((e) => (e.id === existingLinkedEvent.id ? targetCalendarEvent : e))
+        : [targetCalendarEvent, ...prevEvents];
+
+      sportActivitiesRef.current = nextSports;
+      setSportActivitiesState(nextSports);
+      saveStored(STORAGE_KEYS.SPORTS, nextSports);
+
+      calendarEventsRef.current = nextEvents;
+      setCalendarEventsState(nextEvents);
+      saveStored(STORAGE_KEYS.EVENTS, nextEvents);
+
+      const res = await executeCloudWrite('upsert sport_activities', async ({ client, uid }) => {
+        const { error: sportErr } = await client
+          .from('sport_activities')
+          .upsert([toSportActivityDbRow(updatedActivity, uid)], { onConflict: 'id' });
+        if (sportErr) return { error: sportErr };
+
+        const { error: evtErr } = await client
+          .from('calendar_events')
+          .upsert([toEventDbRow(targetCalendarEvent, uid)], { onConflict: 'id' });
+        if (evtErr) return { error: evtErr };
+
+        return { error: null };
+      });
+
+      if (!res.success) {
+        sportActivitiesRef.current = prevSports;
+        setSportActivitiesState(prevSports);
+        saveStored(STORAGE_KEYS.SPORTS, prevSports);
+
+        calendarEventsRef.current = prevEvents;
+        setCalendarEventsState(prevEvents);
+        saveStored(STORAGE_KEYS.EVENTS, prevEvents);
+        return { success: false, error: res.error, code: res.code };
+      }
+
+      return { success: true, data: updatedActivity };
+    },
+    [executeCloudWrite]
+  );
+
+  const deleteSportActivity = useCallback(
+    async (id: string): Promise<CloudSyncResult> => {
+      const prevSports = sportActivitiesRef.current;
+      const prevEvents = calendarEventsRef.current;
+      const linkedEvents = prevEvents.filter((e) => e.relatedId === id);
+
+      const nextSports = prevSports.filter((item) => item.id !== id);
+      const nextEvents = prevEvents.filter((e) => e.relatedId !== id);
+
+      sportActivitiesRef.current = nextSports;
+      setSportActivitiesState(nextSports);
+      saveStored(STORAGE_KEYS.SPORTS, nextSports);
+
+      calendarEventsRef.current = nextEvents;
+      setCalendarEventsState(nextEvents);
+      saveStored(STORAGE_KEYS.EVENTS, nextEvents);
+      linkedEvents.forEach((evt) => saveEventReminder(evt.id, undefined));
+
+      const res = await executeCloudWrite('delete sport_activities', async ({ client, uid }) => {
+        const { error: sportErr } = await client
+          .from('sport_activities')
+          .delete()
+          .eq('id', id)
+          .eq('user_id', uid);
+        if (sportErr) return { error: sportErr };
+
+        const { error: evtErr } = await client
+          .from('calendar_events')
+          .delete()
+          .eq('related_id', id)
+          .eq('user_id', uid);
+        if (evtErr) return { error: evtErr };
+
+        return { error: null };
+      });
+
+      if (!res.success) {
+        sportActivitiesRef.current = prevSports;
+        setSportActivitiesState(prevSports);
+        saveStored(STORAGE_KEYS.SPORTS, prevSports);
+
+        calendarEventsRef.current = prevEvents;
+        setCalendarEventsState(prevEvents);
+        saveStored(STORAGE_KEYS.EVENTS, prevEvents);
+        linkedEvents.forEach((evt) => saveEventReminder(evt.id, evt.reminderMinutes));
+      }
+
+      return res;
+    },
+    [executeCloudWrite]
+  );
+
   // --- CLOUD BULK SYNC HELPERS (for import / reset / wipe) ---
   const syncBundleToCloud = useCallback(
     async (
@@ -2338,6 +2630,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
         notes: NoteItem[];
         dreamLogs: DreamLog[];
         musicTracks: MusicTrack[];
+        sportActivities: SportActivity[];
       },
       options?: { successMessage?: string; errorTitle?: string }
     ): Promise<CloudSyncResult> => {
@@ -2386,6 +2679,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           client.from('notes').delete().eq('user_id', uid),
           client.from('dreams').delete().eq('user_id', uid),
           client.from('music_tracks').delete().eq('user_id', uid),
+          client.from('sport_activities').delete().eq('user_id', uid),
         ]);
         const firstParentDelErr = parentDelResults.find((r) => r.error)?.error;
         if (firstParentDelErr) {
@@ -2524,6 +2818,19 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           }
         }
 
+        if (bundle.sportActivities.length > 0) {
+          const res = await upsertChunked(
+            'sport_activities',
+            bundle.sportActivities.map((s) => toSportActivityDbRow(s, uid)),
+            'id'
+          );
+          if (res.error) {
+            const { formatted, code } = formatSupabaseError(res.error);
+            showCloudToast('error', errorTitle, formatted);
+            return { success: false, error: formatted, code };
+          }
+        }
+
         showCloudToast('success', successMessage);
         return { success: true };
       } catch (err) {
@@ -2549,6 +2856,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
     let latestNotes = notesRef.current;
     let latestDreamLogs = dreamLogsRef.current;
     let latestMusicTracks = musicTracksRef.current;
+    let latestSportActivities = sportActivitiesRef.current;
 
     const ctx = await resolveCloudSession();
     if (ctx) {
@@ -2597,6 +2905,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           medsRes,
           dreamsRes,
           musicRes,
+          sportsRes,
         ] = await Promise.all([
           fetchAllRows('notes', 'updated_at', false),
           fetchAllRows('calendar_events', 'date', true),
@@ -2608,6 +2917,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           fetchAllRows('pet_medications', 'created_at', false),
           fetchAllRows('dreams', 'dream_date', false),
           fetchAllRows('music_tracks', 'updated_at', false),
+          fetchAllRows('sport_activities', 'activity_date', false),
         ]);
 
         const firstErr = [
@@ -2621,6 +2931,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           medsRes,
           dreamsRes,
           musicRes,
+          sportsRes,
         ].find((r) => r.error)?.error;
 
         if (firstErr) {
@@ -2644,6 +2955,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
         latestMedications = medsRes.data.map(mapMedicationRow);
         latestDreamLogs = dreamsRes.data.map(mapDreamRow);
         latestMusicTracks = musicRes.data.map(mapMusicRow);
+        latestSportActivities = sportsRes.data.map(mapSportActivityRow);
 
         // Keep local cache & state aligned with fresh cloud snapshot
         notesRef.current = latestNotes;
@@ -2681,6 +2993,10 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
         musicTracksRef.current = latestMusicTracks;
         setMusicTracksState(latestMusicTracks);
         saveStored(STORAGE_KEYS.MUSIC, latestMusicTracks);
+
+        sportActivitiesRef.current = latestSportActivities;
+        setSportActivitiesState(latestSportActivities);
+        saveStored(STORAGE_KEYS.SPORTS, latestSportActivities);
       } catch (err) {
         const { formatted, code } = formatSupabaseError(err);
         showCloudToast('error', 'Gagal mengunduh cadangan cloud', formatted);
@@ -2715,6 +3031,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       medications: latestMedications,
       dreamLogs: latestDreamLogs,
       musicTracks: latestMusicTracks,
+      sportActivities: latestSportActivities,
     };
 
     const fileName = `notomee-backup-${todayIsoDate()}.json`;
@@ -2784,6 +3101,8 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
         'dreams',
         'musicTracks',
         'music_tracks',
+        'sportActivities',
+        'sport_activities',
       ].some((key) => Object.prototype.hasOwnProperty.call(data, key));
 
       if (!hasKnownCollection) {
@@ -2822,6 +3141,8 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           data.dreams,
           data.musicTracks,
           data.music_tracks,
+          data.sportActivities,
+          data.sport_activities,
         ];
         for (const arr of candidateArrays) {
           if (Array.isArray(arr)) {
@@ -3285,6 +3606,28 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
             })
         : musicTracksRef.current;
 
+      // 9b. Sport Activities (before Calendar Events so relatedId remapping stays valid)
+      const rawSportsArr = Array.isArray(data.sportActivities)
+        ? data.sportActivities
+        : Array.isArray(data.sport_activities)
+        ? data.sport_activities
+        : null;
+      const normalizedSports: SportActivity[] = rawSportsArr
+        ? rawSportsArr
+            .filter((s: any) => s && typeof s === 'object')
+            .map((s: any) => {
+              const oldId = typeof s.id === 'string' && s.id.trim() ? s.id.trim() : '';
+              const nextId = resolveItemId('sportActivities', oldId);
+              if (oldId && !entityIdMap.has(oldId)) {
+                entityIdMap.set(oldId, nextId);
+              }
+              return normalizeLocalSportActivity({
+                ...s,
+                id: nextId,
+              });
+            })
+        : sportActivitiesRef.current;
+
       // 10. Calendar Events (processed after other entities so relatedId can be remapped if needed)
       const rawEventsArr = Array.isArray(data.calendarEvents)
         ? data.calendarEvents
@@ -3337,6 +3680,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
             notes: normalizedNotes,
             dreamLogs: normalizedDreams,
             musicTracks: normalizedMusic,
+            sportActivities: normalizedSports,
           },
           {
             successMessage: 'Data berhasil dipulihkan ke cloud',
@@ -3398,6 +3742,10 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       setMusicTracksState(normalizedMusic);
       saveStored(STORAGE_KEYS.MUSIC, normalizedMusic);
 
+      sportActivitiesRef.current = normalizedSports;
+      setSportActivitiesState(normalizedSports);
+      saveStored(STORAGE_KEYS.SPORTS, normalizedSports);
+
       if (!canSyncCloud || !ctx) {
         showCloudToast('success', 'Data berhasil dipulihkan ke penyimpanan lokal');
       }
@@ -3418,6 +3766,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
     notesRef.current = [];
     dreamLogsRef.current = [];
     musicTracksRef.current = [];
+    sportActivitiesRef.current = [];
 
     setMediaItemsState([]);
     setNutritionLogsState([]);
@@ -3428,6 +3777,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
     setNotesState([]);
     setDreamLogsState([]);
     setMusicTracksState([]);
+    setSportActivitiesState([]);
 
     saveStored(STORAGE_KEYS.MEDIA, []);
     saveStored(STORAGE_KEYS.NUTRITION, []);
@@ -3439,6 +3789,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
     saveStored(STORAGE_KEYS.NOTES, []);
     saveStored(STORAGE_KEYS.DREAMS, []);
     saveStored(STORAGE_KEYS.MUSIC, []);
+    saveStored(STORAGE_KEYS.SPORTS, []);
 
     if (canSyncCloud) {
       void syncBundleToCloud({
@@ -3451,6 +3802,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
         notes: [],
         dreamLogs: [],
         musicTracks: [],
+        sportActivities: [],
       });
     }
   }, [canSyncCloud, syncBundleToCloud]);
@@ -3520,6 +3872,11 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
     deleteMusicTrack,
     togglePinMusicTrack,
     importMusicTracksBatch,
+    // Sport Tracker (Olahraga)
+    sportActivities,
+    addSportActivity,
+    updateSportActivity,
+    deleteSportActivity,
     // Backup & Reset
     exportAllData,
     importAllData,

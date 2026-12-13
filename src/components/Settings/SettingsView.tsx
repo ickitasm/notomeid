@@ -26,6 +26,7 @@ import {
   Info,
   AlertCircle,
   PlayCircle,
+  Activity,
 } from 'lucide-react';
 import { UserPreferences, ThemeMode, ModuleId } from '../../types';
 import { translations } from '../../lib/translations';
@@ -174,6 +175,7 @@ const MODULE_META: {
   { id: 'pet', label: 'Hewan', icon: HeartPulse },
   { id: 'dream', label: 'Mimpi', icon: MoonStar },
   { id: 'music', label: 'Musik', icon: Disc3 },
+  { id: 'sport', label: 'Olahraga', icon: Activity },
 ];
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -447,7 +449,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 />
               </div>
               <span className="text-xs font-mono font-semibold text-[#7B6F63] dark:text-[#9F9184] shrink-0">
-                {enabledModules.length}/7 aktif
+                {enabledModules.length}/{ALL_MODULE_IDS.length} aktif
               </span>
             </div>
 
@@ -652,7 +654,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </span>
               <SectionInfoButton
                 label={t.clearData}
-                text="Menghapus seluruh catatan, kalender, media, nutrisi, hewan, mimpi, dan arsip musik hingga kosong bersih tanpa memulihkan data contoh."
+                text="Menghapus seluruh catatan, kalender, media, nutrisi, hewan, mimpi, arsip musik, dan sesi olahraga hingga kosong bersih tanpa memulihkan data contoh."
               />
             </div>
             <button

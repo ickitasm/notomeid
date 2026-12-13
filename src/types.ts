@@ -134,7 +134,7 @@ export interface EventInboxItem {
 
 export type ThemeMode = 'light' | 'dark-coffee' | 'christmas';
 
-export type ModuleId = 'notes' | 'calendar' | 'media' | 'nutrition' | 'pet' | 'dream' | 'music';
+export type ModuleId = 'notes' | 'calendar' | 'media' | 'nutrition' | 'pet' | 'dream' | 'music' | 'sport';
 
 export interface UserPreferences {
   theme: ThemeMode;
@@ -143,6 +143,28 @@ export interface UserPreferences {
   defaultCalorieGoal: number;
   defaultSugarLimit: number; // in grams
   weightUnit: 'kg' | 'lbs';
+}
+
+// --- OLAHRAGA (SPORT TRACKER) MODULE TYPES ---
+export type SportType = 'run' | 'walk' | 'ride' | 'workout';
+export type SportActivitySource = 'gps' | 'manual' | 'gpx';
+export type RoutePoint = [number, number]; // [lat, lng]
+
+export interface SportActivity {
+  id: string;
+  sportType: SportType;
+  title: string;
+  activityDate: string; // YYYY-MM-DD
+  startTime: string; // HH:mm
+  durationSeconds: number;
+  distanceKm: number;
+  avgPaceMinPerKm: number | null;
+  caloriesBurned: number;
+  notes?: string;
+  routePoints: RoutePoint[];
+  source: SportActivitySource;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface InvitedUser {

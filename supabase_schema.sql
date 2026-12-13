@@ -664,4 +664,37 @@ CREATE POLICY "Owners can delete own social files" ON storage.objects
         AND public.is_active_member()
     );
 
+-- =========================================================================
+-- 16. Sport Activities Table (Olahraga Tracker + Route Points + Active-Member RLS)
+-- =========================================================================
+CREATE TABLE IF NOT EXISTS public.sport_activities (
+    id TEXT PRIMARY KEY,
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid(),
+    sport_type TEXT NOT NULL CHECK (sport_type IN ('run', 'walk', 'ride', 'workout')),
+    title TEXT NOT NULL,
+    activity_date DATE NOT NULL,
+    start_time TEXT NOT NULL DEFAULT '06:00',
+    duration_seconds INTEGER NOT NULL DEFAULT 0,
+    distance_km NUMERIC(9, 3) NOT NULL DEFAULT 0,
+    avg_pace_min_per_km NUMERIC(6, 2),
+    calories_burned INTEGER NOT NULL DEFAULT 0,
+    notes TEXT,
+    route_points JSONB NOT NULL DEFAULT '[]'::jsonb,
+    source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('gps', 'manual', 'gpx')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_sport_activities_user_date
+    ON public.sport_activities(user_id, activity_date DESC, created_at DESC);
+
+ALTER TABLE public.sport_activities ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users access own sport activities" ON public.sport_activities;
+CREATE POLICY "Users access own sport activities" ON public.sport_activities
+    FOR ALL
+    USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+
 

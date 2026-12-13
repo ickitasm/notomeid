@@ -15,6 +15,7 @@ import { MasterCalendarView } from './components/MasterCalendar/MasterCalendarVi
 import { NotesView } from './components/Notes/NotesView';
 import { DreamCatcherView } from './components/DreamCatcher/DreamCatcherView';
 import { MusicVaultView } from './components/MusicVault/MusicVaultView';
+import { SportTrackerView } from './components/SportTracker/SportTrackerView';
 import { SettingsView } from './components/Settings/SettingsView';
 import { AuthView } from './components/Auth/AuthView';
 import { AccessDeniedView } from './components/Auth/AccessDeniedView';
@@ -53,6 +54,7 @@ export const MODULE_TO_TAB: Record<ModuleId, ActiveTab> = {
   pet: 'pets',
   dream: 'dreams',
   music: 'music',
+  sport: 'sports',
 };
 
 export const TAB_TO_MODULE: Record<ActiveTab, ModuleId> = {
@@ -63,6 +65,7 @@ export const TAB_TO_MODULE: Record<ActiveTab, ModuleId> = {
   pets: 'pet',
   dreams: 'dream',
   music: 'music',
+  sports: 'sport',
 };
 
 const TAB_LABELS_ID: Record<ActiveTab, string> = {
@@ -73,6 +76,7 @@ const TAB_LABELS_ID: Record<ActiveTab, string> = {
   notes: 'Catatan',
   music: 'Musik',
   dreams: 'Mimpi',
+  sports: 'Olahraga',
 };
 
 type NotomeeTutorialStepId = '1' | '2' | '3' | '4a' | '4b' | '5';
@@ -94,7 +98,7 @@ const NOTOMEE_TUTORIAL_STEPS: Record<NotomeeTutorialStepId, SpotlightTutorialSte
     stepNumberLabel: '2/5',
     title: 'Navigasi Modul Notomee',
     description:
-      'Gunakan bilah navigasi ini untuk berpindah antar modul seperti Catatan, Kalender, Film, Nutrisi, Hewan, Mimpi, dan Musik.',
+      'Gunakan bilah navigasi ini untuk berpindah antar modul seperti Catatan, Kalender, Film, Nutrisi, Hewan, Mimpi, Musik, dan Olahraga.',
     padding: 6,
     borderRadius: 6,
   },
@@ -952,6 +956,17 @@ export default function App() {
                   language={currentLanguage}
                 />
               )}
+
+              {activeTab === 'sports' && enabledModules.includes('sport') && (
+                <SportTrackerView
+                  activities={storage.sportActivities}
+                  nutritionLogs={storage.nutritionLogs}
+                  theme={storage.preferences.theme}
+                  onAddActivity={storage.addSportActivity}
+                  onUpdateActivity={storage.updateSportActivity}
+                  onDeleteActivity={storage.deleteSportActivity}
+                />
+              )}
             </React.Fragment>
           )}
         </main>
@@ -963,7 +978,7 @@ export default function App() {
               <span className="font-bold text-[#2D2823] dark:text-[#EAE3DA]">Notome</span>
               <span>·</span>
               <span>
-                Ruang Pribadi Catatan, Kalender, Hiburan, Nutrisi, Hewan, Mimpi & Musik
+                Ruang Pribadi Catatan, Kalender, Hiburan, Nutrisi, Hewan, Mimpi, Musik & Olahraga
               </span>
             </div>
 
@@ -1029,6 +1044,15 @@ export default function App() {
                   className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
                 >
                   {tNav.music}
+                </button>
+              )}
+              {enabledModules.includes('sport') && (
+                <button
+                  type="button"
+                  onClick={() => handleTabSelect('sports')}
+                  className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
+                >
+                  {tNav.sports}
                 </button>
               )}
             </div>

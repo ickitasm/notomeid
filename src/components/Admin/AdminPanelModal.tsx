@@ -235,6 +235,11 @@ CREATE POLICY "Users access own music tracks" ON public.music_tracks
     FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
     WITH CHECK (auth.uid() = user_id AND public.is_active_member());
 
+DROP POLICY IF EXISTS "Users access own sport activities" ON public.sport_activities;
+CREATE POLICY "Users access own sport activities" ON public.sport_activities
+    FOR ALL USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
 DROP POLICY IF EXISTS "Users access own media" ON public.media_items;
 CREATE POLICY "Users access own media" ON public.media_items
     FOR ALL USING (auth.uid() = user_id AND public.is_active_member())

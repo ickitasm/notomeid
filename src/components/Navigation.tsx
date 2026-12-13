@@ -23,6 +23,7 @@ import {
   Inbox,
   Compass,
   ArrowLeft,
+  Activity,
 } from 'lucide-react';
 import { AppUser } from '../hooks/useAuth';
 import { translations, Language } from '../lib/translations';
@@ -30,7 +31,15 @@ import { ThemeMode, ModuleId } from '../types';
 import { BrandLogo } from './Brand/BrandLogo';
 import { StatusEmblemBadge } from './Common/StatusEmblemBadge';
 
-export type ActiveTab = 'media' | 'nutrition' | 'pets' | 'calendar' | 'notes' | 'dreams' | 'music';
+export type ActiveTab =
+  | 'media'
+  | 'nutrition'
+  | 'pets'
+  | 'calendar'
+  | 'notes'
+  | 'dreams'
+  | 'music'
+  | 'sports';
 
 interface NavigationProps {
   activeTab: ActiveTab;
@@ -67,6 +76,7 @@ const MOBILE_GRID_COLS: Record<number, string> = {
   5: 'grid-cols-5',
   6: 'grid-cols-6',
   7: 'grid-cols-7',
+  8: 'grid-cols-8',
 };
 
 interface ProfileMenuProps {
@@ -333,6 +343,7 @@ export const Navigation: React.FC<NavigationProps> = ({
     { id: 'pets', moduleId: 'pet', label: t.pets, shortLabel: t.petsShort, icon: HeartPulse },
     { id: 'dreams', moduleId: 'dream', label: t.dreams, shortLabel: t.dreamsShort, icon: MoonStar },
     { id: 'music', moduleId: 'music', label: t.music, shortLabel: t.musicShort, icon: Disc3 },
+    { id: 'sports', moduleId: 'sport', label: t.sports, shortLabel: t.sportsShort, icon: Activity },
   ];
 
   const navItems = allNavItems.filter((item) => enabledModules.includes(item.moduleId));
@@ -366,7 +377,7 @@ export const Navigation: React.FC<NavigationProps> = ({
       ? 'Dark Coffee'
       : 'Warm Paper';
 
-  const mobileGridClass = MOBILE_GRID_COLS[navItems.length] || 'grid-cols-7';
+  const mobileGridClass = MOBILE_GRID_COLS[navItems.length] || 'grid-cols-8';
 
   return (
     <div className="flex-1 flex flex-col md:flex-row min-w-0">
@@ -614,6 +625,7 @@ export const Navigation: React.FC<NavigationProps> = ({
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = !activeOverlay && activeTab === item.id;
+            const isCompactEight = navItems.length >= 8;
             return (
               <button
                 key={item.id}
@@ -622,21 +634,29 @@ export const Navigation: React.FC<NavigationProps> = ({
                   onTabChange(item.id);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className={`flex flex-col items-center justify-center min-h-[54px] min-w-0 py-1 px-0.5 transition-all duration-200 touch-manipulation cursor-pointer active:scale-95 ${
+                className={`flex flex-col items-center justify-center min-h-[54px] min-w-0 py-1 px-0 transition-all duration-200 touch-manipulation cursor-pointer active:scale-95 ${
                   isActive ? 'notomee-mobile-tab-active opacity-100' : 'opacity-70 hover:opacity-100'
                 }`}
               >
                 <div
-                  className={`p-1.5 rounded-[2px] border transition-all duration-200 ${
+                  className={`${
+                    isCompactEight ? 'p-1' : 'p-1.5'
+                  } rounded-[2px] border transition-all duration-200 ${
                     isActive
                       ? 'bg-[#C85A32]/15 text-[#C85A32] border-[#C85A32]/45'
                       : 'border-transparent text-[#1F1914] dark:text-[#F2EDE8]'
                   }`}
                 >
-                  <Icon className="w-5 h-5 stroke-[2.25]" />
+                  <Icon
+                    className={`${
+                      isCompactEight ? 'w-[18px] h-[18px]' : 'w-5 h-5'
+                    } stroke-[2.25]`}
+                  />
                 </div>
                 <span
-                  className={`text-[11px] leading-tight tracking-tight mt-0.5 px-0.5 truncate max-w-full transition-colors ${
+                  className={`${
+                    isCompactEight ? 'text-[9.5px] tracking-tighter' : 'text-[11px] tracking-tight'
+                  } leading-tight mt-0.5 px-0.5 truncate max-w-full transition-colors ${
                     isActive
                       ? 'text-[#C85A32] font-bold'
                       : 'text-[#1F1914] dark:text-[#F2EDE8] font-semibold'

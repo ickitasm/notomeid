@@ -861,4 +861,63 @@ html[data-theme="christmas"] .tocenter-dot-grid {
   }
 }
 
+/* ==========================================================================
+   LEAFLET OPENSTREETMAP ROUTE MAPS (WARM PAPER, DARK COFFEE, CHRISTMAS EVE)
+   ========================================================================== */
+.notomee-leaflet-map.leaflet-container {
+  z-index: 0 !important;
+  font-family: var(--font-sans) !important;
+  background-color: #EFE8DD !important;
+}
+
+html[data-theme="dark-coffee"] .notomee-leaflet-map.leaflet-container {
+  background-color: #16100C !important;
+}
+
+html[data-theme="christmas"] .notomee-leaflet-map.leaflet-container {
+  background-color: #081C13 !important;
+}
+
+html[data-theme="dark-coffee"] .notomee-leaflet-tiles {
+  filter: invert(92%) hue-rotate(180deg) brightness(0.9) contrast(0.9) sepia(0.28) !important;
+}
+
+html[data-theme="christmas"] .notomee-leaflet-tiles {
+  filter: invert(92%) hue-rotate(172deg) brightness(0.86) contrast(0.92) saturate(0.85) !important;
+}
+
+.notomee-leaflet-map .leaflet-control-attribution {
+  font-size: 10px !important;
+  padding: 1px 6px !important;
+  background: rgba(255, 253, 249, 0.82) !important;
+  color: #594E44 !important;
+}
+
+.notomee-leaflet-map .leaflet-control-attribution a {
+  color: #594E44 !important;
+}
+
+html[data-theme="dark-coffee"] .notomee-leaflet-map .leaflet-control-attribution {
+  background: rgba(28, 19, 14, 0.85) !important;
+  color: #A89582 !important;
+}
+
+html[data-theme="dark-coffee"] .notomee-leaflet-map .leaflet-control-attribution a {
+  color: #EDE3D8 !important;
+}
+
+html[data-theme="christmas"] .notomee-leaflet-map .leaflet-control-attribution {
+  background: rgba(14, 35, 27, 0.85) !important;
+  color: #B7E4C7 !important;
+}
+
+html[data-theme="christmas"] .notomee-leaflet-map .leaflet-control-attribution a {
+  color: #F4FAF6 !important;
+}
+
+.notomee-leaflet-map .leaflet-control-zoom a {
+  border-radius: 2px !important;
+}
+
+
 
