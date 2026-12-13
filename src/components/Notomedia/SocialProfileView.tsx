@@ -1150,6 +1150,11 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                   parsedNote?.poll?.question ||
                   'Kartu catatan'
                 : '';
+              const visibleCommentCount = post.comments.filter(
+                (c) =>
+                  c.moderationStatus !== 'quarantined' ||
+                  Boolean(currentUserId && c.userId === currentUserId)
+              ).length;
 
               return (
                 <button
@@ -1212,7 +1217,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                           </span>
                           <span className="inline-flex items-center gap-1.5">
                             <MessageSquare className="w-4 h-4 fill-white" />
-                            <span>{post.comments.length}</span>
+                            <span>{visibleCommentCount}</span>
                           </span>
                         </div>
                       </>
@@ -1269,7 +1274,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                         </span>
                         <span className="inline-flex items-center gap-1">
                           <MessageSquare className="w-3 h-3" />
-                          <span>{post.comments.length}</span>
+                          <span>{visibleCommentCount}</span>
                         </span>
                       </div>
                     </div>

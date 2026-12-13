@@ -367,6 +367,8 @@ export interface SocialComment {
   postId: string;
   userId: string;
   content: string;
+  moderationStatus?: SocialModerationStatus;
+  moderationReason?: string | null;
   createdAt: string;
   author?: SocialProfile;
 }

@@ -586,8 +586,21 @@ CREATE TABLE IF NOT EXISTS public.social_comments (
     post_id UUID NOT NULL REFERENCES public.social_posts(id) ON DELETE CASCADE,
     user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid(),
     content TEXT NOT NULL,
+    moderation_status TEXT NOT NULL DEFAULT 'approved' CHECK (moderation_status IN ('pending', 'approved', 'quarantined')),
+    moderation_reason TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.social_comments
+    ADD COLUMN IF NOT EXISTS moderation_status TEXT NOT NULL DEFAULT 'approved',
+    ADD COLUMN IF NOT EXISTS moderation_reason TEXT;
+
+ALTER TABLE public.social_comments
+    DROP CONSTRAINT IF EXISTS social_comments_moderation_status_check;
+
+ALTER TABLE public.social_comments
+    ADD CONSTRAINT social_comments_moderation_status_check
+    CHECK (moderation_status IN ('pending', 'approved', 'quarantined'));
 
 CREATE TABLE IF NOT EXISTS public.social_follows (
     follower_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid(),
@@ -751,7 +764,15 @@ CREATE POLICY "Users can remove own social likes" ON public.social_likes
 -- Policies for social_comments
 DROP POLICY IF EXISTS "Active members can view social comments" ON public.social_comments;
 CREATE POLICY "Active members can view social comments" ON public.social_comments
-    FOR SELECT USING (public.is_active_member());
+    FOR SELECT USING (
+        public.is_active_member()
+        AND (
+            moderation_status IS NULL
+            OR moderation_status = 'approved'
+            OR auth.uid() = user_id
+            OR public.is_primary_admin()
+        )
+    );
 
 DROP POLICY IF EXISTS "Active members can add own social comments" ON public.social_comments;
 CREATE POLICY "Active members can add own social comments" ON public.social_comments

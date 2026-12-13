@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useRef, useMemo, useEffect } from 'react';
-import { X, Send, Trash2, MessageSquare } from 'lucide-react';
+import { X, Send, Trash2, MessageSquare, ShieldAlert } from 'lucide-react';
 import { SocialComment, SocialPost, SocialProfile } from '../../types';
 import { formatRelativeTimeId, parseReplyMarker } from '../../hooks/useNotomedia';
 import { isSafeImageUrl } from '../../lib/imageCompression';
@@ -26,7 +26,11 @@ interface CommentBottomSheetModalProps {
   profiles?: SocialProfile[];
   profilesByUsername?: Record<string, SocialProfile>;
   onClose: () => void;
-  onAddComment: (postId: string, content: string) => Promise<{ success: boolean; error?: string }>;
+  onAddComment: (
+    postId: string,
+    content: string
+  ) => Promise<{ success: boolean; comment?: SocialComment; error?: string }>;
+  onRefreshComment?: (postId: string, commentId: string) => Promise<void> | void;
   onDeleteComment: (commentId: string, postId: string) => Promise<{ success: boolean; error?: string }>;
   onSelectAuthor: (userId: string) => void;
 }
@@ -52,6 +56,7 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
   profilesByUsername,
   onClose,
   onAddComment,
+  onRefreshComment,
   onDeleteComment,
   onSelectAuthor,
 }) => {
@@ -64,6 +69,7 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
   const [mentionActiveIdx, setMentionActiveIdx] = useState(0);
 
   const commentInputRef = useRef<HTMLInputElement>(null);
+  const refreshTimersRef = useRef<number[]>([]);
 
   const mentionMatches = useMemo(
     () =>
@@ -73,7 +79,7 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
     [mentionCandidate, profiles]
   );
 
-  // Reset draft state when closing or switching posts
+  // Reset draft state and clear pending moderation refresh timers when closing or switching posts
   useEffect(() => {
     if (!isOpen) {
       setCommentText('');
@@ -83,6 +89,10 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
       setMentionCandidate(null);
       setMentionActiveIdx(0);
     }
+    return () => {
+      refreshTimersRef.current.forEach((timerId) => window.clearTimeout(timerId));
+      refreshTimersRef.current = [];
+    };
   }, [isOpen, post?.id]);
 
   // Body scroll lock, Escape dismissal, and mobile visualViewport adaptation
@@ -117,12 +127,21 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
     };
   }, [isOpen, onClose]);
 
+  const visibleComments = useMemo(() => {
+    if (!post) return [] as SocialComment[];
+    return post.comments.filter(
+      (comment) =>
+        comment.moderationStatus !== 'quarantined' ||
+        Boolean(currentUserId && comment.userId === currentUserId)
+    );
+  }, [currentUserId, post]);
+
   const { rootComments, repliesByRootId } = useMemo(() => {
     if (!post) {
       return { rootComments: [] as ParsedComment[], repliesByRootId: new Map<string, ParsedComment[]>() };
     }
 
-    const parsedList: ParsedComment[] = post.comments.map((comment) => {
+    const parsedList: ParsedComment[] = visibleComments.map((comment) => {
       const parsed = parseReplyMarker(comment.content);
       return {
         comment,
@@ -147,7 +166,7 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
     });
 
     return { rootComments: roots, repliesByRootId: repliesMap };
-  }, [post]);
+  }, [post, visibleComments]);
 
   if (!isOpen || !post) return null;
 
@@ -185,6 +204,15 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
       setCommentText('');
       setReplyTarget(null);
       setMentionCandidate(null);
+      if (res.comment?.id && onRefreshComment) {
+        const targetPostId = post.id;
+        const targetCommentId = res.comment.id;
+        const timerId = window.setTimeout(() => {
+          refreshTimersRef.current = refreshTimersRef.current.filter((id) => id !== timerId);
+          void onRefreshComment(targetPostId, targetCommentId);
+        }, 2000);
+        refreshTimersRef.current.push(timerId);
+      }
     } else {
       setCommentError(res.error || 'Gagal mengirim komentar.');
     }
@@ -291,6 +319,26 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
               {formatRelativeTimeId(comment.createdAt)}
             </span>
           </div>
+
+          {isCommentOwner && comment.moderationStatus === 'quarantined' && (
+            <div
+              role="status"
+              className={`mt-1.5 mb-1.5 px-2.5 py-2 rounded-[2px] border flex items-start gap-2 text-xs ${
+                isDark
+                  ? 'border-amber-800/70 bg-[#1F150C] text-amber-200'
+                  : 'border-amber-400 bg-amber-50 text-amber-900'
+              }`}
+            >
+              <ShieldAlert className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#C85A32]" />
+              <div className="min-w-0 space-y-0.5">
+                <p className="font-bold leading-snug">Komentar Ditahan Sistem (Karantina)</p>
+                <p className="leading-relaxed opacity-90">
+                  {comment.moderationReason ||
+                    'Komentar ini sementara hanya tampil untuk Anda karena sedang ditinjau oleh Admin dan tidak tayang ke publik.'}
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Seamless CSS Elbow Connector -> Comment Text */}
           <div className="flex items-start gap-2 mt-1">
@@ -416,7 +464,7 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
             <span
               className={`text-xs tabular-nums ${isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'}`}
             >
-              ({post.comments.length})
+              ({visibleComments.length})
             </span>
           </div>
 

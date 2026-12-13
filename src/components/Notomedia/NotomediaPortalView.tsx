@@ -877,6 +877,34 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     return res;
   };
 
+  const handleRefreshCommentStatus = useCallback(
+    async (postId: string, commentId: string) => {
+      const updatedComment = await notomedia.syncCommentById(commentId, postId);
+      if (!updatedComment) return;
+      setViewedPosts((prev) =>
+        prev.map((p) => {
+          if (p.id !== postId) return p;
+          if (
+            updatedComment.moderationStatus === 'quarantined' &&
+            updatedComment.userId !== user?.id
+          ) {
+            return {
+              ...p,
+              comments: p.comments.filter((c) => c.id !== commentId),
+            };
+          }
+          return {
+            ...p,
+            comments: p.comments.map((c) =>
+              c.id === commentId ? { ...c, ...updatedComment } : c
+            ),
+          };
+        })
+      );
+    },
+    [notomedia, user?.id]
+  );
+
   const activeCommentPost = useMemo(() => {
     if (!activeCommentPostId) return null;
     return (
@@ -1834,6 +1862,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         profilesByUsername={notomedia.profilesByUsername}
         onClose={() => setActiveCommentPostId(null)}
         onAddComment={handleAddComment}
+        onRefreshComment={handleRefreshCommentStatus}
         onDeleteComment={handleDeleteComment}
         onSelectAuthor={handleSelectAuthor}
       />

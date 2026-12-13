@@ -597,7 +597,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         supabase.from('social_likes').select('post_id, user_id').in('post_id', postIds),
         supabase
           .from('social_comments')
-          .select('id, post_id, user_id, content, created_at')
+          .select('*')
           .in('post_id', postIds)
           .order('created_at', { ascending: true }),
       ]);
@@ -605,9 +605,11 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       const likesRows = likesRes.data || [];
       const commentsRows = commentsRes.data || [];
       commentsRows.forEach((c: any) => {
-        if (!isPollVoteContent(String(c.content ?? ''))) {
-          authorIds.add(String(c.user_id));
-        }
+        if (isPollVoteContent(String(c.content ?? ''))) return;
+        const cUid = String(c.user_id);
+        const cStatus = normalizeModerationStatus(c.moderation_status);
+        if (cStatus === 'quarantined' && cUid !== currentUserId) return;
+        authorIds.add(cUid);
       });
 
       const { data: profilesData } = await supabase
@@ -656,12 +658,23 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           return;
         }
 
+        const commentStatus = normalizeModerationStatus(c.moderation_status);
+        if (commentStatus === 'quarantined' && uid !== currentUserId) {
+          return;
+        }
+        const commentReason =
+          typeof c.moderation_reason === 'string' && c.moderation_reason.trim()
+            ? c.moderation_reason.trim()
+            : null;
+
         const list = commentsMap.get(pid) || [];
         list.push({
           id: String(c.id),
           postId: pid,
           userId: uid,
           content: rawText,
+          moderationStatus: commentStatus,
+          moderationReason: commentReason,
           createdAt: c.created_at || new Date().toISOString(),
           author: profileMap.get(uid) || fallbackProfile(uid),
         });
@@ -864,8 +877,16 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         );
         const localVotes = loadLocal<Record<string, Record<string, number>>>(LOCAL_POLL_VOTES_KEY, {});
         const hydratedLocal = localPosts.map((post) => {
+          const visibleComments = (post.comments || []).filter(
+            (c) => c.moderationStatus !== 'quarantined' || c.userId === user.id
+          );
           const parsed = parseNotomediaContent(post.content, post.postType);
-          if (!parsed.poll) return post;
+          if (!parsed.poll) {
+            return {
+              ...post,
+              comments: visibleComments,
+            };
+          }
           const postVoteMap = localVotes[post.id] || {};
           const voteEntries = Object.entries(postVoteMap).map(([uid, optionIndex]) => ({
             userId: uid,
@@ -874,6 +895,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           const tallies = computePollTallies(parsed.poll.options.length, voteEntries, user.id);
           return {
             ...post,
+            comments: visibleComments,
             poll: parsed.poll,
             ...tallies,
           };
@@ -1255,7 +1277,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
             .limit(100),
           supabase
             .from('social_comments')
-            .select('id, post_id, user_id, content, created_at')
+            .select('*')
             .neq('user_id', user.id)
             .ilike('content', '[[reply:%')
             .order('created_at', { ascending: false })
@@ -1297,7 +1319,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
                   .limit(120),
                 supabase
                   .from('social_comments')
-                  .select('id, post_id, user_id, content, created_at')
+                  .select('*')
                   .in('post_id', ownPostIds)
                   .neq('user_id', user.id)
                   .order('created_at', { ascending: false })
@@ -1310,6 +1332,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
         (ownPostCommentsRes.data || []).forEach((c: any) => {
           if (isPollVoteContent(String(c.content ?? ''))) return;
+          if (c.moderation_status === 'quarantined') return;
           commentMap.set(String(c.id), c);
         });
 
@@ -1317,6 +1340,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         const extraPostIds = new Set<string>();
         (replyCommentsRes.data || []).forEach((c: any) => {
           if (isPollVoteContent(String(c.content ?? ''))) return;
+          if (c.moderation_status === 'quarantined') return;
           const parsed = parseReplyMarker(String(c.content ?? ''));
           const targetsMe = Boolean(
             (parsed.parentId && myCommentIds.has(parsed.parentId)) ||
@@ -2249,6 +2273,50 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
                 }
               }
             )
+            .on(
+              'postgres_changes',
+              {
+                event: 'UPDATE',
+                schema: 'public',
+                table: 'social_comments',
+              },
+              (payload) => {
+                const row = payload.new as Record<string, any> | undefined;
+                if (!row?.id || !row?.post_id) return;
+                const commentId = String(row.id);
+                const postId = String(row.post_id);
+                const commentOwnerId = String(row.user_id || '');
+                const nextStatus = normalizeModerationStatus(row.moderation_status);
+                const nextReason =
+                  typeof row.moderation_reason === 'string' && row.moderation_reason.trim()
+                    ? row.moderation_reason.trim()
+                    : null;
+
+                setPosts((prev) =>
+                  prev.map((p) => {
+                    if (p.id !== postId) return p;
+                    if (nextStatus === 'quarantined' && commentOwnerId !== user.id) {
+                      return {
+                        ...p,
+                        comments: p.comments.filter((c) => c.id !== commentId),
+                      };
+                    }
+                    return {
+                      ...p,
+                      comments: p.comments.map((c) =>
+                        c.id === commentId
+                          ? {
+                              ...c,
+                              moderationStatus: nextStatus,
+                              moderationReason: nextReason,
+                            }
+                          : c
+                      ),
+                    };
+                  })
+                );
+              }
+            )
             .subscribe()
         : null;
 
@@ -2374,13 +2442,20 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
       if (!isCloudReady || !supabase) {
         const localProfiles = loadLocal<Record<string, SocialProfile>>(LOCAL_SOCIAL_PROFILES_KEY, {});
-        const localPosts = loadLocal<SocialPost[]>(LOCAL_SOCIAL_POSTS_KEY, []).filter(
-          (p) =>
-            p.userId === targetUserId &&
-            !moderatedPostsRef.current[p.id] &&
-            (isViewingSelf ||
-              (p.moderationStatus !== 'quarantined' && p.moderationStatus !== 'pending'))
-        );
+        const localPosts = loadLocal<SocialPost[]>(LOCAL_SOCIAL_POSTS_KEY, [])
+          .filter(
+            (p) =>
+              p.userId === targetUserId &&
+              !moderatedPostsRef.current[p.id] &&
+              (isViewingSelf ||
+                (p.moderationStatus !== 'quarantined' && p.moderationStatus !== 'pending'))
+          )
+          .map((p) => ({
+            ...p,
+            comments: (p.comments || []).filter(
+              (c) => c.moderationStatus !== 'quarantined' || c.userId === user?.id
+            ),
+          }));
         await fetchAchievementMetrics(targetUserId);
         const rawLocal = localProfiles[targetUserId];
         if (rawLocal) {
@@ -3099,6 +3174,11 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           postId,
           userId: user.id,
           content: String(data.content),
+          moderationStatus: normalizeModerationStatus(data.moderation_status),
+          moderationReason:
+            typeof data.moderation_reason === 'string' && data.moderation_reason.trim()
+              ? data.moderation_reason.trim()
+              : null,
           createdAt: data.created_at || new Date().toISOString(),
           author,
         };
@@ -3114,6 +3194,64 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       }
     },
     [ensureMyProfile, fetchAchievementMetrics, isCloudReady, sendNotomediaNotification, user]
+  );
+
+  // Lightweight sync for a single comment's moderation_status & moderation_reason
+  const syncCommentById = useCallback(
+    async (commentId: string, postId: string): Promise<SocialComment | null> => {
+      if (!isCloudReady || !supabase || !user) return null;
+      try {
+        const { data, error: fetchErr } = await supabase
+          .from('social_comments')
+          .select('*')
+          .eq('id', commentId)
+          .maybeSingle();
+
+        if (fetchErr || !data) return null;
+
+        const commentOwnerId = String(data.user_id || '');
+        const nextStatus = normalizeModerationStatus(data.moderation_status);
+        const nextReason =
+          typeof data.moderation_reason === 'string' && data.moderation_reason.trim()
+            ? data.moderation_reason.trim()
+            : null;
+
+        const existingPost = postsRef.current.find((p) => p.id === postId);
+        const existingComment = existingPost?.comments.find((c) => c.id === commentId);
+        const updatedComment: SocialComment = {
+          ...(existingComment || {
+            id: String(data.id),
+            postId: String(data.post_id),
+            userId: commentOwnerId,
+            content: String(data.content ?? ''),
+            createdAt: data.created_at || new Date().toISOString(),
+          }),
+          moderationStatus: nextStatus,
+          moderationReason: nextReason,
+        };
+
+        setPosts((prev) =>
+          prev.map((p) => {
+            if (p.id !== postId) return p;
+            if (nextStatus === 'quarantined' && commentOwnerId !== user.id) {
+              return {
+                ...p,
+                comments: p.comments.filter((c) => c.id !== commentId),
+              };
+            }
+            return {
+              ...p,
+              comments: p.comments.map((c) => (c.id === commentId ? updatedComment : c)),
+            };
+          })
+        );
+
+        return updatedComment;
+      } catch {
+        return null;
+      }
+    },
+    [isCloudReady, user]
   );
 
   // Delete own comment
@@ -4573,6 +4711,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     toggleLike,
     votePoll,
     addComment,
+    syncCommentById,
     deleteComment,
     updateProfile,
     updateEquippedBadges,

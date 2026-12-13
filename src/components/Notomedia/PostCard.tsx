@@ -754,7 +754,7 @@ export const PostCard: React.FC<PostCardProps> = ({
         <button
           type="button"
           onClick={() => onOpenComments(post)}
-          aria-label={`Buka komentar (${post.comments.length})`}
+          aria-label={`Buka komentar (${post.comments.filter((c) => c.moderationStatus !== 'quarantined' || Boolean(currentUserId && c.userId === currentUserId)).length})`}
           title="Komentar"
           className={`min-h-[44px] flex items-center justify-center gap-2 transition-colors cursor-pointer touch-manipulation ${
             isDark
@@ -763,7 +763,9 @@ export const PostCard: React.FC<PostCardProps> = ({
           }`}
         >
           <MessageSquare className="w-4 h-4 shrink-0" />
-          <span className="text-xs font-semibold tabular-nums">{post.comments.length}</span>
+          <span className="text-xs font-semibold tabular-nums">
+            {post.comments.filter((c) => c.moderationStatus !== 'quarantined' || Boolean(currentUserId && c.userId === currentUserId)).length}
+          </span>
         </button>
 
         <button
