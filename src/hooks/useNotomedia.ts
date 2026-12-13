@@ -399,6 +399,45 @@ function saveLocal<T>(key: string, data: T) {
   }
 }
 
+function extractNotoplayAchievementMetrics(walletRow: any) {
+  if (!walletRow || typeof walletRow !== 'object') {
+    return {
+      notoplayTotalPlayed: 0,
+      wordieWins: 0,
+      gachaSpins: 0,
+      memoryWins: 0,
+      mathHighScore: 0,
+      gachaUnlockedCount: 0,
+      arenaTotalWins: 0,
+    };
+  }
+  const stats =
+    walletRow.game_stats && typeof walletRow.game_stats === 'object'
+      ? walletRow.game_stats
+      : {};
+  const wordiePlayed = Math.max(0, Math.round(Number(stats.wordie_played ?? 0)) || 0);
+  const memoryPlayed = Math.max(0, Math.round(Number(stats.memory_played ?? 0)) || 0);
+  const mathPlayed = Math.max(0, Math.round(Number(stats.math_played ?? 0)) || 0);
+  const wordieWins = Math.max(0, Math.round(Number(stats.wordie_won ?? 0)) || 0);
+  const memoryWins = Math.max(0, Math.round(Number(stats.memory_won ?? 0)) || 0);
+  const mathHighScore = Math.max(0, Math.round(Number(stats.math_high_score ?? 0)) || 0);
+  const gachaSpins = Math.max(0, Math.round(Number(stats.gacha_spins ?? 0)) || 0);
+  const gachaUnlockedCount = Array.isArray(walletRow.unlocked_items)
+    ? walletRow.unlocked_items.filter((item: unknown) => typeof item === 'string' && item.trim())
+        .length
+    : 0;
+
+  return {
+    notoplayTotalPlayed: wordiePlayed + memoryPlayed + mathPlayed,
+    wordieWins,
+    gachaSpins,
+    memoryWins,
+    mathHighScore,
+    gachaUnlockedCount,
+    arenaTotalWins: wordieWins + memoryWins,
+  };
+}
+
 export function useNotomedia(user: AppUser | null, enabled: boolean) {
   const [myProfile, setMyProfile] = useState<SocialProfile | null>(null);
   const [initializingProfile, setInitializingProfile] = useState(false);
@@ -1488,11 +1527,14 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     [hydratePosts, isCloudReady, posts, user]
   );
 
-  // Compute accurate real-time metrics for the 10-badge Achievement system
+  // Compute accurate real-time metrics for the Achievement system (Notomedia + Notoplay)
   const fetchAchievementMetrics = useCallback(
     async (targetUserId: string): Promise<SocialAchievementMetrics> => {
       if (!targetUserId) return getDefaultAchievementMetrics();
       setLoadingAchievementsForUser(targetUserId);
+
+      const localWallets = loadLocal<Record<string, any>>('notoplay_wallets_v1', {});
+      const localNotoplayMetrics = extractNotoplayAchievementMetrics(localWallets[targetUserId]);
 
       try {
         if (!isCloudReady || !supabase) {
@@ -1525,6 +1567,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
             externalInteractions,
             likesReceived,
             commentsReceived,
+            ...localNotoplayMetrics,
           };
           setAchievementMetricsByUser((prev) => ({ ...prev, [targetUserId]: metrics }));
           return metrics;
@@ -1532,11 +1575,24 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
         const client = supabase;
 
-        const { data: ownPostRows } = await client
-          .from('social_posts')
-          .select('id')
-          .eq('user_id', targetUserId)
-          .limit(2000);
+        const [ownPostRowsRes, walletRes] = await Promise.all([
+          client
+            .from('social_posts')
+            .select('id')
+            .eq('user_id', targetUserId)
+            .limit(2000),
+          client
+            .from('notoplay_wallets')
+            .select('unlocked_items, game_stats')
+            .eq('user_id', targetUserId)
+            .maybeSingle(),
+        ]);
+
+        const ownPostRows = ownPostRowsRes.data;
+        const cloudNotoplayMetrics =
+          !walletRes.error && walletRes.data
+            ? extractNotoplayAchievementMetrics(walletRes.data)
+            : localNotoplayMetrics;
 
         const ownPostIds = (ownPostRows || [])
           .map((r: any) => String(r.id))
@@ -1607,6 +1663,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           externalInteractions,
           likesReceived,
           commentsReceived,
+          ...cloudNotoplayMetrics,
         };
         setAchievementMetricsByUser((prev) => ({ ...prev, [targetUserId]: metrics }));
         return metrics;
@@ -3445,8 +3502,51 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         return { success: false, error: 'Profil belum siap.' };
       }
 
-      const metrics =
+      const baseMetrics =
         achievementMetricsRef.current[user.id] || (await fetchAchievementMetrics(user.id));
+
+      const localWallets = loadLocal<Record<string, any>>('notoplay_wallets_v1', {});
+      let latestNotoplayMetrics = extractNotoplayAchievementMetrics(localWallets[user.id]);
+
+      if (isCloudReady && supabase) {
+        try {
+          const { data: walletRow, error: walletErr } = await supabase
+            .from('notoplay_wallets')
+            .select('unlocked_items, game_stats')
+            .eq('user_id', user.id)
+            .maybeSingle();
+          if (!walletErr && walletRow) {
+            latestNotoplayMetrics = extractNotoplayAchievementMetrics(walletRow);
+          }
+        } catch {
+          // fallback cleanly to local cache
+        }
+      }
+
+      const metrics: SocialAchievementMetrics = {
+        ...baseMetrics,
+        notoplayTotalPlayed: Math.max(
+          baseMetrics.notoplayTotalPlayed ?? 0,
+          latestNotoplayMetrics.notoplayTotalPlayed
+        ),
+        wordieWins: Math.max(baseMetrics.wordieWins ?? 0, latestNotoplayMetrics.wordieWins),
+        gachaSpins: Math.max(baseMetrics.gachaSpins ?? 0, latestNotoplayMetrics.gachaSpins),
+        memoryWins: Math.max(baseMetrics.memoryWins ?? 0, latestNotoplayMetrics.memoryWins),
+        mathHighScore: Math.max(
+          baseMetrics.mathHighScore ?? 0,
+          latestNotoplayMetrics.mathHighScore
+        ),
+        gachaUnlockedCount: Math.max(
+          baseMetrics.gachaUnlockedCount ?? 0,
+          latestNotoplayMetrics.gachaUnlockedCount
+        ),
+        arenaTotalWins: Math.max(
+          baseMetrics.arenaTotalWins ?? 0,
+          latestNotoplayMetrics.arenaTotalWins
+        ),
+      };
+
+      setAchievementMetricsByUser((prev) => ({ ...prev, [user.id]: metrics }));
       const unlockedSet = new Set(getUnlockedBadgeIds(metrics));
 
       const validatedBadges: AchievementBadgeId[] = [];

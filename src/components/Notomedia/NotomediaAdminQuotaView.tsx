@@ -45,6 +45,7 @@ import {
   DEFAULT_NOTOPLAY_CONFIG,
   NOTOPLAY_GAMES,
   NOTOPLAY_RARITY_META,
+  NOTOPLAY_ZONK_META,
   evaluateGameAvailability,
 } from '../../lib/notoplayCatalog';
 import { isSafeImageUrl } from '../../lib/imageCompression';
@@ -181,6 +182,7 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
   }, [notoplayConfig]);
 
   const dropRateSum =
+    Math.round(dropRatesDraft.zonk) +
     Math.round(dropRatesDraft.common) +
     Math.round(dropRatesDraft.uncommon) +
     Math.round(dropRatesDraft.rare) +
@@ -754,7 +756,32 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
                 isDark ? 'border-[#262626] bg-[#0A0A0A]' : 'border-[#D9CEBF] bg-[#FFFDF9]'
               }`}
             >
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <div className="space-y-1">
+                  <label
+                    htmlFor="admin-drop-rate-zonk"
+                    className="block text-xs font-bold"
+                    style={{ color: NOTOPLAY_ZONK_META.colorHex }}
+                  >
+                    Zonk (Batu) (%)
+                  </label>
+                  <input
+                    id="admin-drop-rate-zonk"
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={dropRatesDraft.zonk}
+                    onChange={(e) => {
+                      const val = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                      setDropRatesDraft((prev) => ({ ...prev, zonk: val }));
+                    }}
+                    className={`w-full min-h-[42px] px-3 py-1.5 rounded-[2px] border text-sm font-bold tabular-nums focus:outline-hidden focus:border-[#C85A32] ${
+                      isDark
+                        ? 'border-[#262626] bg-[#121212] text-[#F5F5F5]'
+                        : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E]'
+                    }`}
+                  />
+                </div>
                 {(['common', 'uncommon', 'rare', 'very_rare'] as const).map((rarity) => {
                   const meta = NOTOPLAY_RARITY_META[rarity];
                   return (

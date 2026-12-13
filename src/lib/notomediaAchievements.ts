@@ -124,7 +124,17 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     metric: 'posts_uploaded',
     accentColor: '#4F46E5',
   },
-  // Notoplay Achievements
+  // Notoplay Achievements (Diurutkan dari yang paling mudah hingga paling sulit)
+  {
+    id: 'play_first_game',
+    code: 'pg',
+    category: 'notoplay',
+    title: 'Pemain Pemula',
+    description: 'Mainkan 1 sesi game apa saja (Wordie, Memory Cards, atau Quick Math) di Notoplay.',
+    target: 1,
+    metric: 'notoplay_total_played',
+    accentColor: '#64748B',
+  },
   {
     id: 'wordie_winner',
     code: 'ww',
@@ -136,34 +146,74 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     accentColor: '#10B981',
   },
   {
+    id: 'gacha_spinner_3',
+    code: 'gs',
+    category: 'notoplay',
+    title: 'Pemutar Kapsul',
+    description: 'Putar mesin Gachapon Notoplay sebanyak 3 kali untuk mencoba keberuntungan.',
+    target: 3,
+    metric: 'gacha_spins',
+    accentColor: '#C85A32',
+  },
+  {
     id: 'memory_master',
     code: 'mm',
     category: 'notoplay',
-    title: 'Master Memory Card',
-    description: 'Menuntaskan papan Memory Card sebanyak 5 kali untuk melatih daya ingat.',
-    target: 5,
+    title: 'Penakluk Kartu',
+    description: 'Menuntaskan papan Memory Cards sebanyak 3 kali untuk melatih daya ingat.',
+    target: 3,
     metric: 'memory_wins',
-    accentColor: '#C85A32',
+    accentColor: '#B45309',
+  },
+  {
+    id: 'math_rookie',
+    code: 'mr',
+    category: 'notoplay',
+    title: 'Otak Encer',
+    description: 'Meraih skor minimal 60 poin dalam satu sesi permainan Quick Math.',
+    target: 60,
+    metric: 'math_high_score',
+    accentColor: '#2563EB',
+  },
+  {
+    id: 'gacha_collector',
+    code: 'gc',
+    category: 'notoplay',
+    title: 'Kolektor Pemula',
+    description: 'Mengumpulkan minimal 5 item unik dari mesin Gachapon Notoplay.',
+    target: 5,
+    metric: 'gacha_unlocked_count',
+    accentColor: '#7C3AED',
   },
   {
     id: 'math_lightning',
     code: 'ml',
     category: 'notoplay',
     title: 'Kalkulator Kilat',
-    description: 'Mencapai skor tertinggi minimal 100 poin dalam satu sesi Matematika Cepat.',
-    target: 100,
+    description: 'Mencapai skor tertinggi minimal 120 poin dalam satu sesi Quick Math.',
+    target: 120,
     metric: 'math_high_score',
     accentColor: '#D97706',
   },
   {
-    id: 'gacha_collector',
-    code: 'gc',
+    id: 'arena_champion',
+    code: 'ac',
     category: 'notoplay',
-    title: 'Kolektor Gachapon',
-    description: 'Mengumpulkan minimal 5 item unik dari mesin Gachapon Notoplay.',
-    target: 5,
+    title: 'Juara Arena',
+    description: 'Memenangkan total 10 ronde permainan Wordie atau Memory Cards di Notoplay.',
+    target: 10,
+    metric: 'arena_total_wins',
+    accentColor: '#DC2626',
+  },
+  {
+    id: 'gacha_master',
+    code: 'gm',
+    category: 'notoplay',
+    title: 'Kolektor Sejati',
+    description: 'Mengumpulkan minimal 15 item unik dari mesin Gachapon Notoplay.',
+    target: 15,
     metric: 'gacha_unlocked_count',
-    accentColor: '#7C3AED',
+    accentColor: '#059669',
   },
 ];
 
@@ -185,10 +235,13 @@ export function getDefaultAchievementMetrics(): SocialAchievementMetrics {
     externalInteractions: 0,
     likesReceived: 0,
     commentsReceived: 0,
+    notoplayTotalPlayed: 0,
     wordieWins: 0,
+    gachaSpins: 0,
     memoryWins: 0,
     mathHighScore: 0,
     gachaUnlockedCount: 0,
+    arenaTotalWins: 0,
   };
 }
 
@@ -224,8 +277,14 @@ export function getAchievementProgress(
     case 'comments_received':
       rawCurrent = Math.max(0, metrics.commentsReceived);
       break;
+    case 'notoplay_total_played':
+      rawCurrent = Math.max(0, metrics.notoplayTotalPlayed ?? 0);
+      break;
     case 'wordie_wins':
       rawCurrent = Math.max(0, metrics.wordieWins ?? 0);
+      break;
+    case 'gacha_spins':
+      rawCurrent = Math.max(0, metrics.gachaSpins ?? 0);
       break;
     case 'memory_wins':
       rawCurrent = Math.max(0, metrics.memoryWins ?? 0);
@@ -235,6 +294,9 @@ export function getAchievementProgress(
       break;
     case 'gacha_unlocked_count':
       rawCurrent = Math.max(0, metrics.gachaUnlockedCount ?? 0);
+      break;
+    case 'arena_total_wins':
+      rawCurrent = Math.max(0, metrics.arenaTotalWins ?? 0);
       break;
   }
 
@@ -263,18 +325,30 @@ export function getAchievementProgress(
     statusText = unlocked
       ? `Tercapai — ${rawCurrent} komentar diterima`
       : `Sudah menerima ${rawCurrent} dari ${target} komentar`;
+  } else if (badge.metric === 'notoplay_total_played') {
+    statusText = unlocked
+      ? `Tercapai — ${rawCurrent} sesi permainan Notoplay dimainkan`
+      : `Sudah memainkan ${rawCurrent} dari ${target} sesi permainan Notoplay`;
   } else if (badge.metric === 'wordie_wins') {
     statusText = unlocked
       ? `Tercapai — ${rawCurrent} kemenangan Wordie diraih`
       : `Sudah menang ${rawCurrent} dari ${target} ronde Wordie`;
+  } else if (badge.metric === 'gacha_spins') {
+    statusText = unlocked
+      ? `Tercapai — ${rawCurrent} kali memutar Gachapon`
+      : `Sudah memutar Gachapon ${rawCurrent} dari ${target} kali`;
   } else if (badge.metric === 'memory_wins') {
     statusText = unlocked
-      ? `Tercapai — ${rawCurrent} papan Memory Card diselesaikan`
-      : `Sudah menuntaskan ${rawCurrent} dari ${target} papan Memory Card`;
+      ? `Tercapai — ${rawCurrent} papan Memory Cards diselesaikan`
+      : `Sudah menuntaskan ${rawCurrent} dari ${target} papan Memory Cards`;
   } else if (badge.metric === 'math_high_score') {
     statusText = unlocked
-      ? `Tercapai — Skor tertinggi Matematika Cepat ${rawCurrent} poin`
+      ? `Tercapai — Skor tertinggi Quick Math ${rawCurrent} poin`
       : `Skor terbaik saat ini ${rawCurrent} dari target ${target} poin`;
+  } else if (badge.metric === 'arena_total_wins') {
+    statusText = unlocked
+      ? `Tercapai — ${rawCurrent} ronde Wordie & Memory Cards dimenangkan`
+      : `Sudah menang ${rawCurrent} dari ${target} ronde Wordie & Memory Cards`;
   } else {
     statusText = unlocked
       ? `Tercapai — ${rawCurrent} item Gachapon unik terkumpul`

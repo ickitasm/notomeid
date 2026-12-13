@@ -722,6 +722,7 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
       }
 
       const rateSum =
+        Math.round(nextInput.drop_rates.zonk) +
         Math.round(nextInput.drop_rates.common) +
         Math.round(nextInput.drop_rates.uncommon) +
         Math.round(nextInput.drop_rates.rare) +
@@ -732,6 +733,7 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
       }
 
       const cleanRates: NotoplayDropRates = {
+        zonk: Math.max(0, Math.round(nextInput.drop_rates.zonk)),
         common: Math.max(0, Math.round(nextInput.drop_rates.common)),
         uncommon: Math.max(0, Math.round(nextInput.drop_rates.uncommon)),
         rare: Math.max(0, Math.round(nextInput.drop_rates.rare)),

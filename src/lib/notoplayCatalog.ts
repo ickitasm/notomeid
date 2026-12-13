@@ -20,10 +20,11 @@ export const NOTOPLAY_WIN_BONUS_PC = 5;
 export const NOTOPLAY_DUPLICATE_REFUND_PC = 10;
 
 export const DEFAULT_NOTOPLAY_DROP_RATES: NotoplayDropRates = {
-  common: 45,
-  uncommon: 30,
-  rare: 18,
-  very_rare: 7,
+  zonk: 30,
+  common: 35,
+  uncommon: 20,
+  rare: 10,
+  very_rare: 5,
 };
 
 export const DEFAULT_NOTOPLAY_CONFIG: NotoplayConfig = {
@@ -88,6 +89,13 @@ export const NOTOPLAY_RARITY_META: Record<
     darkBadgeClass: 'border-amber-700/80 bg-amber-950/60 text-amber-300',
     capsuleColor: '#F59E0B',
   },
+};
+
+export const NOTOPLAY_ZONK_META = {
+  label: 'Zonk',
+  colorHex: '#6B7280',
+  lightBadgeClass: 'border-stone-300 bg-stone-100 text-stone-700',
+  darkBadgeClass: 'border-stone-700 bg-stone-900/70 text-stone-300',
 };
 
 export const NOTOPLAY_ITEM_CATALOG: NotoplayCatalogItem[] = [
@@ -610,6 +618,7 @@ export function evaluateGameAvailability(
 export function normalizeDropRates(raw?: Partial<NotoplayDropRates> | null): NotoplayDropRates {
   if (
     !raw ||
+    typeof raw.zonk !== 'number' ||
     typeof raw.common !== 'number' ||
     typeof raw.uncommon !== 'number' ||
     typeof raw.rare !== 'number' ||
@@ -617,27 +626,32 @@ export function normalizeDropRates(raw?: Partial<NotoplayDropRates> | null): Not
   ) {
     return { ...DEFAULT_NOTOPLAY_DROP_RATES };
   }
+  const zonk = Math.max(0, Math.round(raw.zonk));
   const common = Math.max(0, Math.round(raw.common));
   const uncommon = Math.max(0, Math.round(raw.uncommon));
   const rare = Math.max(0, Math.round(raw.rare));
   const very_rare = Math.max(0, Math.round(raw.very_rare));
-  const sum = common + uncommon + rare + very_rare;
+  const sum = zonk + common + uncommon + rare + very_rare;
   if (sum !== 100) {
     return { ...DEFAULT_NOTOPLAY_DROP_RATES };
   }
-  return { common, uncommon, rare, very_rare };
+  return { zonk, common, uncommon, rare, very_rare };
 }
 
-function pickRarity(dropRates: NotoplayDropRates): NotoplayRarity {
+function pickRarity(dropRates: NotoplayDropRates): 'zonk' | NotoplayRarity {
   const roll = Math.random() * 100;
   if (roll < dropRates.very_rare) return 'very_rare';
   if (roll < dropRates.very_rare + dropRates.rare) return 'rare';
   if (roll < dropRates.very_rare + dropRates.rare + dropRates.uncommon) return 'uncommon';
-  return 'common';
+  if (roll < dropRates.very_rare + dropRates.rare + dropRates.uncommon + dropRates.common) {
+    return 'common';
+  }
+  return 'zonk';
 }
 
 export interface GachaPullResultItem {
-  item: NotoplayCatalogItem;
+  item: NotoplayCatalogItem | null;
+  isZonk: boolean;
   isDuplicate: boolean;
   refundCoins: number;
 }
@@ -656,8 +670,18 @@ export function rollGachaPulls(
   let totalDuplicateRefund = 0;
 
   for (let i = 0; i < count; i += 1) {
-    const rarity = pickRarity(dropRates);
-    const pool = NOTOPLAY_ITEM_CATALOG.filter((item) => item.rarity === rarity);
+    const rolled = pickRarity(dropRates);
+    if (rolled === 'zonk') {
+      pulls.push({
+        item: null,
+        isZonk: true,
+        isDuplicate: false,
+        refundCoins: 0,
+      });
+      continue;
+    }
+
+    const pool = NOTOPLAY_ITEM_CATALOG.filter((item) => item.rarity === rolled);
     const fallbackPool = pool.length > 0 ? pool : NOTOPLAY_ITEM_CATALOG;
     const picked = fallbackPool[Math.floor(Math.random() * fallbackPool.length)];
     const isDuplicate = ownedSet.has(picked.id);
@@ -671,6 +695,7 @@ export function rollGachaPulls(
 
     pulls.push({
       item: picked,
+      isZonk: false,
       isDuplicate,
       refundCoins,
     });

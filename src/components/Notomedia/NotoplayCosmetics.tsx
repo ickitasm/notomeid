@@ -473,7 +473,7 @@ export const NotoplayVirtualPet: React.FC<NotoplayVirtualPetProps> = ({
     <div className="relative inline-flex flex-col items-center shrink-0 select-none">
       {activeLine && (
         <div
-          className={`absolute -top-7 right-0 whitespace-nowrap px-2 py-0.5 rounded-[2px] border text-[10px] font-semibold shadow-sm z-10 animate-in fade-in duration-150 ${
+          className={`pointer-events-none absolute -top-7 right-0 whitespace-nowrap px-2 py-0.5 rounded-[2px] border text-[10px] font-semibold shadow-sm z-10 animate-in fade-in duration-150 ${
             isDark
               ? 'bg-[#121212] border-[#333333] text-[#F5F5F5]'
               : 'bg-[#FFFDF9] border-[#D9CEBF] text-[#2B241E]'

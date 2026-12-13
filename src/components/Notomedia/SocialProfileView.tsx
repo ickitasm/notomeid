@@ -918,7 +918,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
         {(() => {
           const profileCosmetics = cosmeticsByUserId?.[profile.id];
           return (
-            <div className="p-5 sm:p-6">
+            <div className="relative p-5 sm:p-6">
               <div className="flex items-start gap-4 min-w-0">
                 <NotoplayAvatarFrame
                   frameId={profileCosmetics?.equipped_frame}
@@ -1004,8 +1004,8 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                   <div className="pt-2 flex items-end justify-between gap-3">
                     <div
                       className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums ${
-                        isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'
-                      }`}
+                        profileCosmetics?.equipped_pet ? 'sm:pr-14' : ''
+                      } ${isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'}`}
                     >
                       <span>
                         <strong className={isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'}>
@@ -1037,10 +1037,10 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                     </div>
 
                     {profileCosmetics?.equipped_pet && (
-                      <div className="shrink-0 pl-2">
+                      <div className="shrink-0 pl-2 sm:pl-0 sm:absolute sm:right-5 sm:bottom-4">
                         <NotoplayVirtualPet
                           petId={profileCosmetics.equipped_pet}
-                          size="md"
+                          size="sm"
                           isDark={isDark}
                         />
                       </div>

@@ -900,7 +900,7 @@ CREATE TABLE IF NOT EXISTS public.notoplay_config (
     math_override TEXT NOT NULL DEFAULT 'schedule' CHECK (math_override IN ('schedule', 'force_open', 'force_closed')),
     gacha_cost_single INTEGER NOT NULL DEFAULT 25,
     gacha_cost_multi INTEGER NOT NULL DEFAULT 100,
-    drop_rates JSONB NOT NULL DEFAULT '{"common":45,"uncommon":30,"rare":18,"very_rare":7}'::jsonb,
+    drop_rates JSONB NOT NULL DEFAULT '{"zonk":30,"common":35,"uncommon":20,"rare":10,"very_rare":5}'::jsonb,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

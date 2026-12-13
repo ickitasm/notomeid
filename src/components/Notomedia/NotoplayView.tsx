@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
   ChevronLeft,
@@ -35,9 +35,9 @@ import {
   NOTOPLAY_ITEM_CATALOG,
   NOTOPLAY_RARITY_META,
   NOTOPLAY_WIN_BONUS_PC,
+  NOTOPLAY_ZONK_META,
   evaluateGameAvailability,
   getItemsByCategory,
-  getWibTodayLabel,
   playNotoplaySound,
 } from '../../lib/notoplayCatalog';
 import { getNoteBackgroundOption } from '../../lib/notomediaContent';
@@ -105,7 +105,7 @@ const COLLECTION_FILTERS: {
   id: 'all' | NotoplayItemCategory;
   label: string;
 }[] = [
-  { id: 'all', label: 'Semua' },
+  { id: 'all', label: 'Semua Kategori' },
   { id: 'frame', label: 'Ava Frame' },
   { id: 'note_theme', label: 'Note Pallete' },
   { id: 'mini_badge', label: 'Stickon-Name' },
@@ -164,6 +164,15 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
   } | null>(null);
 
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const gachaResultsRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!gachaResults || activePage !== 'gachapon') return;
+    const rafId = window.requestAnimationFrame(() => {
+      gachaResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [activePage, gachaResults]);
 
   const currentIndex = NOTOPLAY_PAGES.findIndex((p) => p.id === activePage);
   const currentPageMeta = NOTOPLAY_PAGES[currentIndex] || NOTOPLAY_PAGES[1];
@@ -221,8 +230,6 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
     }
   };
 
-  const wibTodayText = getWibTodayLabel();
-
   const handleSpin = async (count: 1 | 5) => {
     if (gachaAnimating || spinningGacha) return;
     const cost = count === 5 ? config.gacha_cost_multi : config.gacha_cost_single;
@@ -244,9 +251,10 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
       }
 
       const hasRareOrBetter = outcome.pulls.some(
-        (p) => p.item.rarity === 'rare' || p.item.rarity === 'very_rare'
+        (p) => !p.isZonk && p.item && (p.item.rarity === 'rare' || p.item.rarity === 'very_rare')
       );
-      playNotoplaySound(hasRareOrBetter ? 'rare' : 'win', muted);
+      const allZonk = outcome.pulls.every((p) => p.isZonk);
+      playNotoplaySound(hasRareOrBetter ? 'rare' : allZonk ? 'lose' : 'win', muted);
 
       setGachaResults({
         pulls: outcome.pulls,
@@ -431,68 +439,13 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
-      {/* Top Sub-Navigation Shell (To Center Style: < | Colored Active Page | > + 5 Horizontal Tabs) */}
+      {/* Top Sub-Navigation Shell (Directly starts with < | Colored Active Page | >) */}
       <section
         aria-label="Navigasi Halaman Notoplay"
-        className={`border-b px-4 sm:px-5 pt-4 pb-3.5 space-y-3 ${
+        className={`border-b px-4 sm:px-5 py-3.5 ${
           isDark ? 'bg-[#000000] border-[#262626]' : 'bg-[#FAF7F2] border-[#D9CEBF]'
         }`}
       >
-        {/* Compact Header Strip */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <Gamepad2 className="w-4.5 h-4.5 text-[#C85A32] shrink-0" />
-            <span className="text-sm font-bold tracking-tight">Notoplay</span>
-            <span className={`text-xs truncate ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
-              · {wibTodayText}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span
-              className={`px-2 py-1 rounded-[2px] border text-xs font-bold tabular-nums ${
-                isDark
-                  ? 'border-[#262626] bg-[#0A0A0A] text-[#F5F5F5]'
-                  : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E]'
-              }`}
-            >
-              {wallet.play_coins.toLocaleString('id-ID')}{' '}
-              <span className="text-[#C85A32]">PC</span>
-            </span>
-
-            <button
-              type="button"
-              onClick={() => setMuted((prev) => !prev)}
-              aria-label={muted ? 'Aktifkan suara game' : 'Matikan suara game'}
-              title={muted ? 'Aktifkan suara game' : 'Matikan suara game'}
-              className={`min-w-[38px] min-h-[38px] rounded-[2px] border flex items-center justify-center transition-colors cursor-pointer ${
-                isDark
-                  ? 'border-[#262626] bg-[#0A0A0A] text-[#A8A8A8] hover:text-[#F5F5F5]'
-                  : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#6F645A] hover:text-[#2B241E]'
-              }`}
-            >
-              {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void onRefresh()}
-              disabled={loading}
-              aria-label="Segarkan data Notoplay"
-              title="Segarkan data Notoplay"
-              className={`min-w-[38px] min-h-[38px] rounded-[2px] border flex items-center justify-center transition-colors cursor-pointer ${
-                isDark
-                  ? 'border-[#262626] bg-[#0A0A0A] text-[#A8A8A8] hover:text-[#F5F5F5]'
-                  : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#6F645A] hover:text-[#2B241E]'
-              }`}
-            >
-              <RefreshCw
-                className={`w-4 h-4 ${loading ? 'animate-spin text-[#C85A32]' : ''}`}
-              />
-            </button>
-          </div>
-        </div>
-
         {/* To Center-Style Left/Right Bar (Title Only, CAPSLOCK) */}
         <div className="flex items-stretch gap-0">
           <button
@@ -606,7 +559,41 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
 
             {/* 2. Bagian PLAY MEDIA */}
             <section className={`p-4 rounded-[2px] border space-y-2.5 ${surfaceCardClass}`}>
-              <h2 className="text-sm font-bold uppercase tracking-wider">PLAY MEDIA</h2>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-bold uppercase tracking-wider">PLAY MEDIA</h2>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setMuted((prev) => !prev)}
+                    aria-label={muted ? 'Aktifkan suara game' : 'Matikan suara game'}
+                    title={muted ? 'Aktifkan suara game' : 'Matikan suara game'}
+                    className={`min-w-[34px] min-h-[34px] rounded-[2px] border flex items-center justify-center transition-colors cursor-pointer ${
+                      isDark
+                        ? 'border-[#262626] bg-[#121212] text-[#A8A8A8] hover:text-[#F5F5F5]'
+                        : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#6F645A] hover:text-[#2B241E]'
+                    }`}
+                  >
+                    {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void onRefresh()}
+                    disabled={loading}
+                    aria-label="Segarkan data Notoplay"
+                    title="Segarkan data Notoplay"
+                    className={`min-w-[34px] min-h-[34px] rounded-[2px] border flex items-center justify-center transition-colors cursor-pointer ${
+                      isDark
+                        ? 'border-[#262626] bg-[#121212] text-[#A8A8A8] hover:text-[#F5F5F5]'
+                        : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#6F645A] hover:text-[#2B241E]'
+                    }`}
+                  >
+                    <RefreshCw
+                      className={`w-4 h-4 ${loading ? 'animate-spin text-[#C85A32]' : ''}`}
+                    />
+                  </button>
+                </div>
+              </div>
 
               <div
                 className={`divide-y border rounded-[2px] ${
@@ -729,44 +716,40 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
               </div>
             </section>
 
-            {/* 4. Bagian PLAY COLLECTION (Tanpa ikon kotak & tanpa teks deskripsi item) */}
+            {/* 4. Bagian PLAY COLLECTION (Dropdown Kategori & Nama di Atas, Rarity di Bawah) */}
             <section className={`p-4 rounded-[2px] border space-y-3 ${surfaceCardClass}`}>
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-bold uppercase tracking-wider">
-                  PLAY COLLECTION
-                </h2>
-                <span className={`text-xs font-semibold tabular-nums ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
-                  {unlockedCount}/{totalCatalogCount} terbuka
-                </span>
-              </div>
+                <div className="flex items-baseline gap-2 min-w-0">
+                  <h2 className="text-sm font-bold uppercase tracking-wider shrink-0">
+                    PLAY COLLECTION
+                  </h2>
+                  <span
+                    className={`text-xs font-semibold tabular-nums truncate ${
+                      isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'
+                    }`}
+                  >
+                    {unlockedCount}/{totalCatalogCount}
+                  </span>
+                </div>
 
-              {/* Horizontal Text-Only Category Filter Buttons */}
-              <div
-                role="tablist"
-                aria-label="Filter Kategori Koleksi"
-                className="flex items-center gap-1.5 overflow-x-auto flex-nowrap whitespace-nowrap scrollbar-none pb-0.5"
-              >
-                {COLLECTION_FILTERS.map(({ id, label }) => {
-                  const active = collectionFilter === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setCollectionFilter(id)}
-                      className={`shrink-0 whitespace-nowrap min-h-[38px] px-3 py-1.5 rounded-[2px] border text-xs font-semibold transition-colors cursor-pointer touch-manipulation ${
-                        active
-                          ? 'border-[#C85A32] bg-[#C85A32] text-white'
-                          : isDark
-                          ? 'border-[#262626] bg-[#121212] text-[#A8A8A8] hover:text-[#F5F5F5]'
-                          : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#594E44] hover:text-[#2B241E]'
-                      }`}
-                    >
+                <select
+                  aria-label="Filter Kategori Koleksi"
+                  value={collectionFilter}
+                  onChange={(e) =>
+                    setCollectionFilter(e.target.value as 'all' | NotoplayItemCategory)
+                  }
+                  className={`min-h-[36px] px-2.5 py-1 rounded-[2px] border text-xs font-semibold focus:outline-hidden focus:border-[#C85A32] cursor-pointer ${
+                    isDark
+                      ? 'border-[#262626] bg-[#121212] text-[#F5F5F5]'
+                      : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E]'
+                  }`}
+                >
+                  {COLLECTION_FILTERS.map(({ id, label }) => (
+                    <option key={id} value={id}>
                       {label}
-                    </button>
-                  );
-                })}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {collectionFilter === 'note_theme' && (
@@ -782,7 +765,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                 </p>
               )}
 
-              {/* Direct Item List (Visual Preview, Name, Rarity Label, Pasang/Lepas Only) */}
+              {/* Direct Item List (Visual Preview, Name Top / Rarity Bottom, Pasang/Lepas Only) */}
               <div className="space-y-2">
                 {filteredCatalogItems.map((item) => {
                   const owned = wallet.unlocked_items.includes(item.id);
@@ -804,18 +787,16 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <ItemMiniPreview item={item} isDark={isDark} />
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-sm font-bold truncate">{item.name}</span>
-                            <span
-                              className={`text-[11px] font-bold ${
-                                isDark ? 'opacity-90' : ''
-                              }`}
-                              style={{ color: rarityMeta.colorHex }}
-                            >
-                              · {rarityMeta.label}
-                            </span>
-                          </div>
+                        <div className="min-w-0 flex flex-col">
+                          <span className="text-sm font-bold truncate">{item.name}</span>
+                          <span
+                            className={`text-[11px] font-bold leading-tight mt-0.5 ${
+                              isDark ? 'opacity-90' : ''
+                            }`}
+                            style={{ color: rarityMeta.colorHex }}
+                          >
+                            {rarityMeta.label}
+                          </span>
                         </div>
                       </div>
 
@@ -1029,8 +1010,16 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                     </button>
                   </div>
 
-                  {/* Drop Rate Odds Strip */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px] tabular-nums">
+                  {/* Drop Rate Odds Strip (Including Zonk) */}
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-[11px] tabular-nums">
+                    <div
+                      className={`px-2 py-1.5 rounded-[2px] border flex items-center justify-between gap-1 ${
+                        isDark ? NOTOPLAY_ZONK_META.darkBadgeClass : NOTOPLAY_ZONK_META.lightBadgeClass
+                      }`}
+                    >
+                      <span className="font-semibold">{NOTOPLAY_ZONK_META.label}</span>
+                      <span className="font-bold">{config.drop_rates.zonk}%</span>
+                    </div>
                     {(['common', 'uncommon', 'rare', 'very_rare'] as const).map((rarity) => {
                       const meta = NOTOPLAY_RARITY_META[rarity];
                       const pct = config.drop_rates[rarity];
@@ -1051,9 +1040,10 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
               </div>
             </div>
 
-            {/* Inline Spin Results Card (No Modal) */}
+            {/* Inline Spin Results Card (No Modal, Auto-scroll Target) */}
             {gachaResults && (
               <section
+                ref={gachaResultsRef}
                 aria-label="Hasil Putaran Gachapon"
                 className={`p-4 sm:p-5 rounded-[2px] border space-y-3 animate-in fade-in duration-150 ${surfaceCardClass}`}
               >
@@ -1074,12 +1064,47 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
 
                 <div className="space-y-2">
                   {gachaResults.pulls.map((pull, idx) => {
-                    const rarityMeta = NOTOPLAY_RARITY_META[pull.item.rarity];
+                    if (pull.isZonk || !pull.item) {
+                      return (
+                        <div
+                          key={`zonk-${idx}`}
+                          className={`p-3 rounded-[2px] border flex items-center justify-between gap-3 ${
+                            isDark
+                              ? 'border-[#262626] bg-[#121212]'
+                              : 'border-[#D9CEBF] bg-[#FAF7F2]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <ZonkStonePreview isDark={isDark} />
+                            <div className="min-w-0 flex flex-col">
+                              <span className="text-sm font-bold truncate">Batu</span>
+                              <span
+                                className="text-[11px] font-bold leading-tight mt-0.5"
+                                style={{ color: NOTOPLAY_ZONK_META.colorHex }}
+                              >
+                                {NOTOPLAY_ZONK_META.label}
+                              </span>
+                            </div>
+                          </div>
+
+                          <span
+                            className={`shrink-0 text-[11px] font-medium ${
+                              isDark ? 'text-[#737373]' : 'text-[#8F8275]'
+                            }`}
+                          >
+                            Tanpa efek
+                          </span>
+                        </div>
+                      );
+                    }
+
+                    const pulledItem = pull.item;
+                    const rarityMeta = NOTOPLAY_RARITY_META[pulledItem.rarity];
                     const isEquipped =
-                      getEquippedIdForCategory(pull.item.category) === pull.item.id;
+                      getEquippedIdForCategory(pulledItem.category) === pulledItem.id;
                     return (
                       <div
-                        key={`${pull.item.id}-${idx}`}
+                        key={`${pulledItem.id}-${idx}`}
                         className={`p-3 rounded-[2px] border flex items-center justify-between gap-3 ${
                           isDark
                             ? 'border-[#262626] bg-[#121212]'
@@ -1087,17 +1112,15 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <ItemMiniPreview item={pull.item} isDark={isDark} />
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-sm font-bold truncate">{pull.item.name}</span>
-                              <span
-                                className="text-[11px] font-bold"
-                                style={{ color: rarityMeta.colorHex }}
-                              >
-                                · {rarityMeta.label}
-                              </span>
-                            </div>
+                          <ItemMiniPreview item={pulledItem} isDark={isDark} />
+                          <div className="min-w-0 flex flex-col">
+                            <span className="text-sm font-bold truncate">{pulledItem.name}</span>
+                            <span
+                              className="text-[11px] font-bold leading-tight mt-0.5"
+                              style={{ color: rarityMeta.colorHex }}
+                            >
+                              {rarityMeta.label}
+                            </span>
                           </div>
                         </div>
 
@@ -1108,7 +1131,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                         ) : (
                           <button
                             type="button"
-                            onClick={() => void handleToggleEquip(pull.item)}
+                            onClick={() => void handleToggleEquip(pulledItem)}
                             className={`shrink-0 px-2.5 py-1.5 rounded-[2px] text-xs font-semibold cursor-pointer ${
                               isEquipped
                                 ? 'border border-[#C85A32] text-[#C85A32]'
@@ -1221,3 +1244,29 @@ const ItemMiniPreview: React.FC<{ item: NotoplayCatalogItem; isDark: boolean }> 
     </div>
   );
 };
+
+const ZonkStonePreview: React.FC<{ isDark: boolean }> = ({ isDark }) => (
+  <div
+    className={`w-10 h-10 rounded-[2px] border flex items-center justify-center shrink-0 ${
+      isDark ? 'border-[#262626] bg-[#1A1A1A]' : 'border-[#D9CEBF] bg-[#F2ECE3]'
+    }`}
+  >
+    <svg viewBox="0 0 32 32" fill="none" className="w-7 h-7" aria-hidden="true">
+      <path
+        d="M7 22.5L5.5 16.5L10.5 10.5L17.5 8.5L24.5 12L26.5 19.5L22 23.5H10.5L7 22.5Z"
+        fill="#9CA3AF"
+        stroke="#4B5563"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M10.5 10.5L14 14.5L20 13.5L24.5 12"
+        stroke="#D1D5DB"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M13 18.5L16.5 19.5" stroke="#6B7280" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  </div>
+);

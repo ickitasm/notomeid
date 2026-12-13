@@ -1703,12 +1703,30 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               const profileCosmetics =
                 notoplay.cosmeticsByUserId[activeProfileData.id] ||
                 (isViewingOwnProfile && notoplay.wallet ? notoplay.wallet : undefined);
+              const gs = profileCosmetics?.game_stats;
+              const wordiePlayed = gs?.wordie_played ?? 0;
+              const memoryPlayed = gs?.memory_played ?? 0;
+              const mathPlayed = gs?.math_played ?? 0;
+              const wordieWins = gs?.wordie_won ?? 0;
+              const memoryWins = gs?.memory_won ?? 0;
               const mergedMetrics = {
                 ...baseMetrics,
-                wordieWins: profileCosmetics?.game_stats?.wordie_won ?? 0,
-                memoryWins: profileCosmetics?.game_stats?.memory_won ?? 0,
-                mathHighScore: profileCosmetics?.game_stats?.math_high_score ?? 0,
-                gachaUnlockedCount: profileCosmetics?.unlocked_items?.length ?? 0,
+                notoplayTotalPlayed: Math.max(
+                  baseMetrics.notoplayTotalPlayed ?? 0,
+                  wordiePlayed + memoryPlayed + mathPlayed
+                ),
+                wordieWins: Math.max(baseMetrics.wordieWins ?? 0, wordieWins),
+                gachaSpins: Math.max(baseMetrics.gachaSpins ?? 0, gs?.gacha_spins ?? 0),
+                memoryWins: Math.max(baseMetrics.memoryWins ?? 0, memoryWins),
+                mathHighScore: Math.max(baseMetrics.mathHighScore ?? 0, gs?.math_high_score ?? 0),
+                gachaUnlockedCount: Math.max(
+                  baseMetrics.gachaUnlockedCount ?? 0,
+                  profileCosmetics?.unlocked_items?.length ?? 0
+                ),
+                arenaTotalWins: Math.max(
+                  baseMetrics.arenaTotalWins ?? 0,
+                  wordieWins + memoryWins
+                ),
               };
               return (
                 <SocialProfileView

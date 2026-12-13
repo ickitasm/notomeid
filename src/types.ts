@@ -337,10 +337,15 @@ export type AchievementBadgeId =
   | 'note_bucket'
   | 'note_factory'
   | 'the_editor'
+  | 'play_first_game'
   | 'wordie_winner'
+  | 'gacha_spinner_3'
   | 'memory_master'
+  | 'math_rookie'
+  | 'gacha_collector'
   | 'math_lightning'
-  | 'gacha_collector';
+  | 'arena_champion'
+  | 'gacha_master';
 
 export type AchievementMetricType =
   | 'account_active'
@@ -348,10 +353,13 @@ export type AchievementMetricType =
   | 'external_interactions'
   | 'likes_received'
   | 'comments_received'
+  | 'notoplay_total_played'
   | 'wordie_wins'
+  | 'gacha_spins'
   | 'memory_wins'
   | 'math_high_score'
-  | 'gacha_unlocked_count';
+  | 'gacha_unlocked_count'
+  | 'arena_total_wins';
 
 export interface AchievementDefinition {
   id: AchievementBadgeId;
@@ -369,10 +377,13 @@ export interface SocialAchievementMetrics {
   externalInteractions: number;
   likesReceived: number;
   commentsReceived: number;
+  notoplayTotalPlayed?: number;
   wordieWins?: number;
+  gachaSpins?: number;
   memoryWins?: number;
   mathHighScore?: number;
   gachaUnlockedCount?: number;
+  arenaTotalWins?: number;
 }
 
 export interface SocialProfile {
@@ -560,6 +571,7 @@ export type NotoplayRarity = 'common' | 'uncommon' | 'rare' | 'very_rare';
 export type NotoplayItemCategory = 'frame' | 'note_theme' | 'mini_badge' | 'pet';
 
 export interface NotoplayDropRates {
+  zonk: number;
   common: number;
   uncommon: number;
   rare: number;
