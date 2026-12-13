@@ -764,6 +764,7 @@ export default function App() {
         <NotomediaPortalView
           key={notomediaMountKey}
           user={auth.user}
+          appTheme={storage.preferences.theme}
           onReturnToNotomee={() => switchDimension('notomee')}
           onSavePostToNotes={handleSaveNotomediaPostToNotes}
           tutorialDisabled={isTutorialPermanentlyDisabled(

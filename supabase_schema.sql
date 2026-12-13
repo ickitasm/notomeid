@@ -549,13 +549,15 @@ CREATE TABLE IF NOT EXISTS public.social_posts (
     image_url TEXT,
     image_path TEXT,
     media_urls JSONB NOT NULL DEFAULT '[]'::jsonb,
+    music_track JSONB,
     note_tag TEXT CHECK (note_tag IN ('Catatan', 'Kutipan', 'Momen', 'Ulasan')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 ALTER TABLE public.social_posts
-    ADD COLUMN IF NOT EXISTS media_urls JSONB NOT NULL DEFAULT '[]'::jsonb;
+    ADD COLUMN IF NOT EXISTS media_urls JSONB NOT NULL DEFAULT '[]'::jsonb,
+    ADD COLUMN IF NOT EXISTS music_track JSONB;
 
 CREATE TABLE IF NOT EXISTS public.social_likes (
     post_id UUID NOT NULL REFERENCES public.social_posts(id) ON DELETE CASCADE,

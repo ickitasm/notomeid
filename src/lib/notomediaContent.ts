@@ -3,12 +3,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { NoteBackgroundId, SocialPollData, SocialPostType } from '../types';
+import {
+  NoteBackgroundId,
+  SocialMusicTrack,
+  SocialPollData,
+  SocialPostType,
+} from '../types';
 
 const POLL_BLOCK_REGEX = /\[\[poll:([^\]]+)\]\]/g;
 const MORE_BLOCK_REGEX = /\[\[more:([^\]]+)\]\]/g;
 const BG_BLOCK_REGEX = /\[\[bg:([^\]]+)\]\]/g;
 const MEDIA_BLOCK_REGEX = /\[\[media:([^\]]+)\]\]/g;
+const MUSIC_BLOCK_REGEX = /\[\[music:([^\]]+)\]\]/g;
 const POLL_VOTE_REGEX = /^\[\[pollvote:(\d+)\]\]$/;
 
 export interface NoteBackgroundOption {
@@ -247,6 +253,50 @@ export function encodeMediaUrlsMarker(urls: string[]): string {
   return `[[media:${encodeUtf8Base64(JSON.stringify(clean))}]]`;
 }
 
+function isSafeHttpsOrHttpUrl(raw?: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return '';
+}
+
+export function normalizeMusicTrack(candidate: unknown): SocialMusicTrack | null {
+  if (!candidate) return null;
+  let obj: unknown = candidate;
+  if (typeof candidate === 'string') {
+    const trimmed = candidate.trim();
+    if (!trimmed.startsWith('{')) return null;
+    try {
+      obj = JSON.parse(trimmed);
+    } catch {
+      return null;
+    }
+  }
+  if (!obj || typeof obj !== 'object') return null;
+  const rec = obj as Record<string, unknown>;
+  const title = typeof rec.title === 'string' ? rec.title.trim().slice(0, 140) : '';
+  const artist = typeof rec.artist === 'string' ? rec.artist.trim().slice(0, 140) : '';
+  const previewUrl = isSafeHttpsOrHttpUrl(rec.previewUrl);
+  const artworkUrl = isSafeHttpsOrHttpUrl(rec.artworkUrl);
+  const trackViewUrl = isSafeHttpsOrHttpUrl(rec.trackViewUrl);
+
+  if (!title || !artist || !previewUrl) return null;
+  return {
+    title,
+    artist,
+    artworkUrl,
+    previewUrl,
+    trackViewUrl,
+  };
+}
+
+export function encodeMusicTrackMarker(track: SocialMusicTrack | null | undefined): string {
+  const normalized = normalizeMusicTrack(track);
+  if (!normalized) return '';
+  return `[[music:${encodeUtf8Base64(JSON.stringify(normalized))}]]`;
+}
+
 export function parseNotomediaContent(
   rawContent: string,
   postType: SocialPostType
@@ -256,12 +306,14 @@ export function parseNotomediaContent(
   poll?: SocialPollData;
   noteBackground: NoteBackgroundId;
   embeddedMediaUrls: string[];
+  embeddedMusicTrack: SocialMusicTrack | null;
 } {
   let working = rawContent || '';
   let poll: SocialPollData | undefined;
   let moreText = '';
   let noteBackground: NoteBackgroundId = 'default';
   let embeddedMediaUrls: string[] = [];
+  let embeddedMusicTrack: SocialMusicTrack | null = null;
 
   working = working.replace(POLL_BLOCK_REGEX, (_full, payload: string) => {
     const parsed = decodePollPayload(payload);
@@ -305,6 +357,18 @@ export function parseNotomediaContent(
     return '';
   });
 
+  working = working.replace(MUSIC_BLOCK_REGEX, (_full, payload: string) => {
+    const decoded = decodeUtf8Base64(payload);
+    if (decoded && !embeddedMusicTrack) {
+      try {
+        embeddedMusicTrack = normalizeMusicTrack(JSON.parse(decoded));
+      } catch {
+        // ignore invalid music payload
+      }
+    }
+    return '';
+  });
+
   const bodyContent = working.trim();
   if (postType === 'photo') {
     return {
@@ -313,6 +377,7 @@ export function parseNotomediaContent(
       poll,
       noteBackground: 'default',
       embeddedMediaUrls,
+      embeddedMusicTrack,
     };
   }
 
@@ -322,6 +387,7 @@ export function parseNotomediaContent(
     poll,
     noteBackground,
     embeddedMediaUrls,
+    embeddedMusicTrack,
   };
 }
 
@@ -394,11 +460,12 @@ export function sanitizeNotomediaRichHtml(rawHtml: string): string {
 export function stripNotomediaHtmlToPlainText(rawOrHtml: string): string {
   if (!rawOrHtml) return '';
 
-  // Strip any poll/more/background/media metadata markers first
+  // Strip any poll/more/background/media/music metadata markers first
   const withoutMarkers = rawOrHtml
     .replace(POLL_BLOCK_REGEX, '')
     .replace(BG_BLOCK_REGEX, '')
     .replace(MEDIA_BLOCK_REGEX, '')
+    .replace(MUSIC_BLOCK_REGEX, '')
     .replace(MORE_BLOCK_REGEX, (_full, payload: string) => {
       const decoded = decodeUtf8Base64(payload);
       return decoded ? `\n${decoded}` : '';

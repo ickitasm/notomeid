@@ -31,9 +31,11 @@ import {
   NotomediaInboxItem,
   NotomediaNotification,
   SocialNoteTag,
+  SocialMusicTrack,
   SocialPost,
   SocialPostType,
   SocialProfile,
+  ThemeMode,
 } from '../../types';
 import { BrandLogo } from '../Brand/BrandLogo';
 import {
@@ -47,6 +49,7 @@ import {
   formatQuotaLimitToastMessage,
   getDefaultAchievementMetrics,
 } from '../../lib/notomediaAchievements';
+import { notomediaAudioManager } from '../../lib/notomediaAudioManager';
 import { PostCard } from './PostCard';
 import { PostComposerView } from './PostComposerView';
 import { SocialProfileSubView, SocialProfileView } from './SocialProfileView';
@@ -103,6 +106,7 @@ const NOTOMEDIA_TUTORIAL_STEPS: Record<NotomediaTutorialStepNum, SpotlightTutori
 
 interface NotomediaPortalViewProps {
   user: AppUser | null;
+  appTheme?: ThemeMode;
   onReturnToNotomee: () => void;
   onSavePostToNotes: (post: SocialPost) => void;
   tutorialDisabled?: boolean;
@@ -169,6 +173,7 @@ function formatInboxSummaryToast(items: NotomediaInboxItem[]): {
 
 export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   user,
+  appTheme = 'light',
   onReturnToNotomee,
   onSavePostToNotes,
   tutorialDisabled,
@@ -573,6 +578,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     noteTag?: SocialNoteTag;
     imageFile?: File | null;
     imageFiles?: File[];
+    musicTrack?: SocialMusicTrack | null;
   }) => {
     const res = await notomedia.createPost(input);
     if (res.success) {
@@ -905,6 +911,33 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   );
 
   const unreadCount = notomedia.unreadInboxCount;
+
+  // Pause feed/detail audio when leaving feed/post-detail views or opening overlays
+  useEffect(() => {
+    const shouldPauseAudio =
+      composerOpen ||
+      isModerationOpen ||
+      isAdminQuotaPanelOpen ||
+      Boolean(activeCommentPostId) ||
+      (portalTab !== 'feed' && !isProfilePostDetailOpen);
+
+    if (shouldPauseAudio) {
+      notomediaAudioManager.stopAll(false);
+    }
+  }, [
+    activeCommentPostId,
+    composerOpen,
+    isAdminQuotaPanelOpen,
+    isModerationOpen,
+    isProfilePostDetailOpen,
+    portalTab,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      notomediaAudioManager.stopAll(false);
+    };
+  }, []);
 
   return (
     <div
@@ -1443,6 +1476,8 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                         currentUserId={user?.id}
                         isHighlighted={highlightedPostId === post.id}
                         isDark={isDark}
+                        appTheme={appTheme}
+                        enableAutoAudio={!composerOpen && !isModerationOpen && !activeCommentPostId}
                         flush
                         profilesByUsername={notomedia.profilesByUsername}
                         onToggleLike={notomedia.toggleLike}
@@ -1509,6 +1544,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                   }
                   loadingAchievements={notomedia.loadingAchievementsForUser === activeProfileData.id}
                   isDark={isDark}
+                  appTheme={appTheme}
                   onToggleTheme={handleToggleNotomediaTheme}
                   isAuthorAdmin={notomedia.isAuthorAdmin}
                   onUpdateProfile={handleUpdateProfileWithToast}

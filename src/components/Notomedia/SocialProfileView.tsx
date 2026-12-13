@@ -27,6 +27,7 @@ import {
   SocialNoteTag,
   SocialPost,
   SocialProfile,
+  ThemeMode,
 } from '../../types';
 import {
   compressAvatarToWebP,
@@ -71,6 +72,7 @@ interface SocialProfileViewProps {
   achievementMetrics: SocialAchievementMetrics;
   loadingAchievements?: boolean;
   isDark: boolean;
+  appTheme?: ThemeMode;
   onToggleTheme: () => void;
   isAuthorAdmin: (userId?: string | null, username?: string | null) => boolean;
   onUpdateProfile: (input: {
@@ -115,6 +117,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
   achievementMetrics,
   loadingAchievements = false,
   isDark,
+  appTheme = 'light',
   onToggleTheme,
   isAuthorAdmin,
   onUpdateProfile,
@@ -829,6 +832,8 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
             post={selectedPost}
             currentUserId={currentUserId}
             isDark={isDark}
+            appTheme={appTheme}
+            enableAutoAudio={true}
             flush
             profilesByUsername={profilesByUsername}
             onToggleLike={onToggleLike}

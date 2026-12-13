@@ -376,6 +376,14 @@ export interface SocialPollData {
   options: string[];
 }
 
+export interface SocialMusicTrack {
+  title: string;
+  artist: string;
+  artworkUrl: string;
+  previewUrl: string;
+  trackViewUrl: string;
+}
+
 export interface SocialPost {
   id: string;
   userId: string;
@@ -385,6 +393,7 @@ export interface SocialPost {
   imagePath?: string;
   mediaUrls?: string[];
   mediaPaths?: string[];
+  musicTrack?: SocialMusicTrack | null;
   noteTag?: SocialNoteTag;
   createdAt: string;
   updatedAt: string;

@@ -10,6 +10,7 @@ import {
   SocialComment,
   SocialPostType,
   SocialNoteTag,
+  SocialMusicTrack,
   NotomediaInboxItem,
   NotomediaNotification,
   NotomediaNotificationType,
@@ -30,9 +31,11 @@ import {
 } from '../lib/imageCompression';
 import {
   encodeMediaUrlsMarker,
+  encodeMusicTrackMarker,
   extractMentionUsernames,
   formatPollVoteContent,
   isPollVoteContent,
+  normalizeMusicTrack,
   parseNotomediaContent,
   parsePollVoteIndex,
   stripNotomediaHtmlToPlainText,
@@ -674,6 +677,9 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
             )
           : { pollVotes: undefined, totalPollVotes: undefined, myPollVote: undefined };
 
+        const resolvedMusicTrack =
+          normalizeMusicTrack(row.music_track) || parsedContent.embeddedMusicTrack || null;
+
         return {
           id: pid,
           userId: uid,
@@ -683,6 +689,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           imagePath: row.image_path ?? mediaPaths[0] ?? undefined,
           mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
           mediaPaths: mediaPaths.length > 0 ? mediaPaths : undefined,
+          musicTrack: resolvedMusicTrack,
           noteTag: row.note_tag ?? undefined,
           createdAt: row.created_at || new Date().toISOString(),
           updatedAt: row.updated_at || row.created_at || new Date().toISOString(),
@@ -2172,7 +2179,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     [fetchAchievementMetrics, hydratePosts, isCloudReady, user?.id]
   );
 
-  // Create a new photo (1-3 carousel) or note post (with rolling 24h quota enforcement + @mention notifications)
+  // Create a new photo (1-3 carousel) or note post (with rolling 24h quota enforcement + @mention notifications + optional musicTrack)
   const createPost = useCallback(
     async (input: {
       postType: SocialPostType;
@@ -2180,6 +2187,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       noteTag?: SocialNoteTag;
       imageFile?: File | null;
       imageFiles?: File[];
+      musicTrack?: SocialMusicTrack | null;
     }): Promise<{
       success: boolean;
       post?: SocialPost;
@@ -2192,6 +2200,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       const ensuredProfile = myProfileRef.current || (await ensureMyProfile());
       const author = ensuredProfile || fallbackProfile(user.id);
       const trimmedContent = input.content.trim();
+      const normalizedTrack = normalizeMusicTrack(input.musicTrack);
       const filesToUpload = (
         input.imageFiles && input.imageFiles.length > 0
           ? input.imageFiles
@@ -2253,6 +2262,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           content: trimmedContent,
           imageUrl: localUrls[0],
           mediaUrls: localUrls.length > 0 ? localUrls : undefined,
+          musicTrack: normalizedTrack,
           noteTag: input.noteTag || (input.postType === 'note' ? 'Catatan' : undefined),
           createdAt: now,
           updatedAt: now,
@@ -2311,7 +2321,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           }
         }
 
-        const basePayload = {
+        const basePayload: Record<string, unknown> = {
           user_id: user.id,
           post_type: input.postType,
           content: trimmedContent,
@@ -2320,29 +2330,52 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           note_tag: input.noteTag || (input.postType === 'note' ? 'Catatan' : null),
         };
 
+        let includeMediaUrls = true;
+        let includeMusicTrack = Boolean(normalizedTrack);
+
+        const buildInsertPayload = (): Record<string, unknown> => {
+          const extraMarkers: string[] = [];
+          if (!includeMediaUrls && publicUrls.length > 0) {
+            const mediaMarker = encodeMediaUrlsMarker(publicUrls);
+            if (mediaMarker) extraMarkers.push(mediaMarker);
+          }
+          if (!includeMusicTrack && normalizedTrack) {
+            const musicMarker = encodeMusicTrackMarker(normalizedTrack);
+            if (musicMarker) extraMarkers.push(musicMarker);
+          }
+          const finalContent = [trimmedContent, ...extraMarkers].filter(Boolean).join('\n');
+          const payload: Record<string, unknown> = {
+            ...basePayload,
+            content: finalContent,
+          };
+          if (includeMediaUrls) {
+            payload.media_urls = publicUrls;
+          }
+          if (includeMusicTrack && normalizedTrack) {
+            payload.music_track = normalizedTrack;
+          }
+          return payload;
+        };
+
         let insertRes = await supabase
           .from('social_posts')
-          .insert([
-            {
-              ...basePayload,
-              media_urls: publicUrls,
-            },
-          ])
+          .insert([buildInsertPayload()])
           .select('*')
           .single();
 
-        // Fallback if media_urls column hasn't been added via ALTER TABLE yet
-        if (insertRes.error && isMissingSchemaError(insertRes.error, 'media_urls')) {
-          const mediaMarker = publicUrls.length > 0 ? encodeMediaUrlsMarker(publicUrls) : '';
-          const fallbackContent = [trimmedContent, mediaMarker].filter(Boolean).join('\n');
+        // Retry gracefully if media_urls and/or music_track columns haven't been added via ALTER TABLE yet
+        for (let attempt = 0; attempt < 2 && insertRes.error; attempt += 1) {
+          const missingMedia =
+            includeMediaUrls && isMissingSchemaError(insertRes.error, 'media_urls');
+          const missingMusic =
+            includeMusicTrack && isMissingSchemaError(insertRes.error, 'music_track');
+          if (!missingMedia && !missingMusic) break;
+          if (missingMedia) includeMediaUrls = false;
+          if (missingMusic) includeMusicTrack = false;
+
           insertRes = await supabase
             .from('social_posts')
-            .insert([
-              {
-                ...basePayload,
-                content: fallbackContent,
-              },
-            ])
+            .insert([buildInsertPayload()])
             .select('*')
             .single();
         }
@@ -2362,6 +2395,11 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           pType === 'photo'
             ? resolveRowMediaUrls(inserted, parsedCreated.embeddedMediaUrls)
             : [];
+        const resolvedTrack =
+          normalizeMusicTrack(inserted.music_track) ||
+          parsedCreated.embeddedMusicTrack ||
+          normalizedTrack ||
+          null;
 
         const newPost: SocialPost = {
           id: String(inserted.id),
@@ -2377,6 +2415,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
               ? publicUrls
               : undefined,
           mediaPaths: uploadedPaths.length > 0 ? uploadedPaths : undefined,
+          musicTrack: resolvedTrack,
           noteTag: inserted.note_tag ?? undefined,
           createdAt: inserted.created_at || new Date().toISOString(),
           updatedAt: inserted.updated_at || inserted.created_at || new Date().toISOString(),

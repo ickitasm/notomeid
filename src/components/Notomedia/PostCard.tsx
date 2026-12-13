@@ -12,8 +12,12 @@ import {
   Check,
   BarChart2,
   Settings,
+  Music,
+  Volume2,
+  VolumeX,
+  ExternalLink,
 } from 'lucide-react';
-import { SocialNoteTag, SocialPost, SocialProfile } from '../../types';
+import { SocialNoteTag, SocialPost, SocialProfile, ThemeMode } from '../../types';
 import { formatRelativeTimeId } from '../../hooks/useNotomedia';
 import { isSafeImageUrl } from '../../lib/imageCompression';
 import {
@@ -21,6 +25,7 @@ import {
   parseNotomediaContent,
   stripNotomediaHtmlToPlainText,
 } from '../../lib/notomediaContent';
+import { useNotomediaPostAudio } from '../../lib/notomediaAudioManager';
 import { ConfirmDeleteModal } from '../Common/ConfirmDeleteModal';
 import { NoteRichTextRenderer } from './NoteRichTextRenderer';
 import { PostMediaCarousel } from './PostMediaCarousel';
@@ -31,6 +36,8 @@ interface PostCardProps {
   currentUserId?: string;
   isHighlighted?: boolean;
   isDark?: boolean;
+  appTheme?: ThemeMode;
+  enableAutoAudio?: boolean;
   flush?: boolean;
   profilesByUsername?: Record<string, SocialProfile>;
   onToggleLike: (postId: string) => void;
@@ -49,6 +56,8 @@ export const PostCard: React.FC<PostCardProps> = ({
   currentUserId,
   isHighlighted = false,
   isDark = false,
+  appTheme = 'light',
+  enableAutoAudio = true,
   flush = false,
   profilesByUsername,
   onToggleLike,
@@ -80,8 +89,20 @@ export const PostCard: React.FC<PostCardProps> = ({
   const bodyContent = parsedContent.bodyContent;
   const moreText = parsedContent.moreText;
   const poll = post.poll || parsedContent.poll;
+  const musicTrack = post.musicTrack || parsedContent.embeddedMusicTrack || null;
   const noteBgOption =
     post.postType === 'note' ? getNoteBackgroundOption(parsedContent.noteBackground) : null;
+
+  const {
+    targetRef: audioTargetRef,
+    isMuted,
+    isThisPostPlaying: isPlaying,
+    toggleMute,
+  } = useNotomediaPostAudio(
+    post.id,
+    musicTrack?.previewUrl,
+    Boolean(enableAutoAudio && musicTrack?.previewUrl)
+  );
 
   const hasBodyOrMore = Boolean(bodyContent || moreText);
   const myPollVote = post.myPollVote ?? null;
@@ -93,8 +114,60 @@ export const PostCard: React.FC<PostCardProps> = ({
     poll?.question.slice(0, 60) ||
     `Postingan ${post.postType === 'photo' ? 'Foto' : 'Catatan'}`;
 
+  const musicBarPalette =
+    appTheme === 'christmas'
+      ? isDark
+        ? {
+            container: 'bg-[#0C1F17] border-[#1E4735]',
+            coverBorder: 'border-[#255741] bg-[#122D21]',
+            title: 'text-[#F2FAF5]',
+            artist: 'text-[#A3CDB6]',
+            accentIcon: 'text-[#DC2626]',
+            muteBtnActive: 'border-[#DC2626]/60 bg-[#DC2626]/15 text-[#FCA5A5]',
+            muteBtnMuted: 'border-[#1E4735] bg-[#122D21] text-[#A3CDB6] hover:text-[#F2FAF5]',
+          }
+        : {
+            container: 'bg-[#EEF6F1] border-[#C4DECD]',
+            coverBorder: 'border-[#B3D2BE] bg-[#E3EFE8]',
+            title: 'text-[#143326]',
+            artist: 'text-[#3F6B54]',
+            accentIcon: 'text-[#B91C1C]',
+            muteBtnActive: 'border-[#B91C1C]/45 bg-[#B91C1C]/12 text-[#B91C1C]',
+            muteBtnMuted: 'border-[#C4DECD] bg-[#FAFDFB] text-[#3F6B54] hover:text-[#143326]',
+          }
+      : isDark || appTheme === 'dark-coffee'
+      ? isDark
+        ? {
+            container: 'bg-[#15110E] border-[#332922]',
+            coverBorder: 'border-[#3D3128] bg-[#211A15]',
+            title: 'text-[#F3ECE4]',
+            artist: 'text-[#B5A596]',
+            accentIcon: 'text-[#C88A52]',
+            muteBtnActive: 'border-[#C88A52]/65 bg-[#C88A52]/18 text-[#E4AF7D]',
+            muteBtnMuted: 'border-[#332922] bg-[#1F1915] text-[#B5A596] hover:text-[#F3ECE4]',
+          }
+        : {
+            container: 'bg-[#EFE5D8] border-[#CDBEA9]',
+            coverBorder: 'border-[#C5B49D] bg-[#E5D7C6]',
+            title: 'text-[#2B2017]',
+            artist: 'text-[#6A5849]',
+            accentIcon: 'text-[#8C5327]',
+            muteBtnActive: 'border-[#8C5327]/50 bg-[#8C5327]/12 text-[#8C5327]',
+            muteBtnMuted: 'border-[#CDBEA9] bg-[#FAF5EE] text-[#6A5849] hover:text-[#2B2017]',
+          }
+      : {
+          container: 'bg-[#F4ECE1] border-[#D9CEBF]',
+          coverBorder: 'border-[#D9CEBF] bg-[#FAF7F2]',
+          title: 'text-[#2B241E]',
+          artist: 'text-[#6F645A]',
+          accentIcon: 'text-[#C85A32]',
+          muteBtnActive: 'border-[#C85A32]/50 bg-[#C85A32]/12 text-[#C85A32]',
+          muteBtnMuted: 'border-[#D9CEBF] bg-[#FFFDF9] text-[#6F645A] hover:text-[#2B241E]',
+        };
+
   return (
     <article
+      ref={audioTargetRef}
       id={`notomedia-post-${post.id}`}
       className={`font-sans transition-all duration-300 ${
         isDark ? 'bg-[#000000]' : 'bg-[#FAF7F2]'
@@ -382,6 +455,80 @@ export const PostCard: React.FC<PostCardProps> = ({
                 : 'Pilih salah satu opsi untuk melihat hasil suara'}
             </p>
           </div>
+        </div>
+      )}
+
+      {/* Minimalist Song Attachment Bar (Auto-plays when centered & unmuted) */}
+      {musicTrack && (
+        <div
+          className={`mx-4 sm:mx-5 mb-3 mt-1 px-2.5 py-2 rounded-[2px] border flex items-center gap-2.5 transition-colors ${musicBarPalette.container}`}
+        >
+          {isSafeImageUrl(musicTrack.artworkUrl) ? (
+            <img
+              src={musicTrack.artworkUrl}
+              alt={musicTrack.title}
+              referrerPolicy="no-referrer"
+              loading="lazy"
+              className={`w-9 h-9 rounded-[2px] object-cover border shrink-0 ${musicBarPalette.coverBorder}`}
+            />
+          ) : (
+            <div
+              className={`w-9 h-9 rounded-[2px] border flex items-center justify-center shrink-0 ${musicBarPalette.coverBorder}`}
+            >
+              <Music className={`w-4 h-4 ${musicBarPalette.accentIcon}`} />
+            </div>
+          )}
+
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <p className={`text-xs font-bold truncate ${musicBarPalette.title}`}>
+                {musicTrack.title}
+              </p>
+              {isPlaying && (
+                <span
+                  aria-label="Sedang diputar"
+                  className="inline-flex items-end gap-[2px] h-2.5 shrink-0"
+                >
+                  <span className="w-[2px] h-2.5 bg-[#C85A32] animate-pulse" />
+                  <span className="w-[2px] h-1.5 bg-[#C85A32] animate-pulse" />
+                  <span className="w-[2px] h-2 bg-[#C85A32] animate-pulse" />
+                </span>
+              )}
+            </div>
+            <p className={`text-[11px] truncate ${musicBarPalette.artist}`}>
+              {musicTrack.artist}
+            </p>
+          </div>
+
+          {musicTrack.trackViewUrl && isSafeImageUrl(musicTrack.trackViewUrl) && (
+            <a
+              href={musicTrack.trackViewUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Buka ${musicTrack.title} di Apple Music`}
+              title="Buka di Apple Music"
+              className={`min-w-[32px] min-h-[32px] rounded-[2px] flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity shrink-0 ${musicBarPalette.artist}`}
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          )}
+
+          <button
+            type="button"
+            onClick={toggleMute}
+            aria-pressed={!isMuted}
+            aria-label={isMuted ? 'Bunyikan lagu' : 'Bisukan lagu'}
+            title={isMuted ? 'Bunyikan lagu' : 'Bisukan lagu'}
+            className={`min-w-[36px] min-h-[36px] px-2 rounded-[2px] border flex items-center justify-center gap-1.5 text-[11px] font-semibold transition-colors cursor-pointer touch-manipulation shrink-0 ${
+              isMuted ? musicBarPalette.muteBtnMuted : musicBarPalette.muteBtnActive
+            }`}
+          >
+            {isMuted ? (
+              <VolumeX className="w-4 h-4 shrink-0" />
+            ) : (
+              <Volume2 className="w-4 h-4 shrink-0" />
+            )}
+          </button>
         </div>
       )}
 
