@@ -415,53 +415,13 @@ export const SportActivityPage: React.FC<SportActivityPageProps> = ({
     : 'Input Manual';
 
   return (
-    <div className="sport-module font-sans space-y-6 sm:space-y-8 pb-28 md:pb-16 animate-fade-in">
-      {/* Top Bar: Kembali Button (Top-Left) + Page Title */}
-      <div className="flex items-center justify-between gap-4 pb-4 border-b border-[#D8CEC1] dark:border-[#38312B]">
-        <button
-          type="button"
-          disabled={isSaving}
-          onClick={handleBackPress}
-          className="min-h-[46px] px-4 py-2 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-base font-semibold text-[#2B241E] dark:text-[#EFE9E2] inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 transition-colors shrink-0"
-        >
-          <ArrowLeft className="w-5 h-5" />
-          <span>Kembali</span>
-        </button>
-
-        <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-[#2B241E] dark:text-[#EFE9E2] text-right truncate">
+    <div className="sport-module font-sans space-y-5 sm:space-y-6 pb-36 md:pb-24 animate-fade-in">
+      {/* Page Title */}
+      <div className="pb-3 border-b border-[#D8CEC1] dark:border-[#38312B]">
+        <h1 className="text-2xl sm:text-3xl font-bold text-[#2B241E] dark:text-[#EFE9E2] truncate">
           {pageTitle}
         </h1>
       </div>
-
-      {/* Confirmation Banner if user taps Kembali during active GPS tracking */}
-      {confirmLeaveGps && (
-        <div className="p-4 sm:p-5 rounded-[2px] border border-[#C85A32]/50 bg-[#C85A32]/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="text-base font-bold text-[#2B241E] dark:text-[#EFE9E2]">
-              Rekaman GPS masih aktif
-            </div>
-            <p className="text-sm sm:text-base text-[#594E44] dark:text-[#C5B8AA]">
-              Kembali sekarang akan membatalkan rekaman rute GPS saat ini. Tekan Selesai jika ingin menyimpannya.
-            </p>
-          </div>
-          <div className="flex items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setConfirmLeaveGps(false)}
-              className="min-h-[44px] px-4 py-2 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-sm sm:text-base font-semibold cursor-pointer"
-            >
-              Lanjut Rekam
-            </button>
-            <button
-              type="button"
-              onClick={handleConfirmLeaveAndDiscard}
-              className="min-h-[44px] px-4 py-2 rounded-[2px] bg-rose-600 hover:bg-rose-700 text-white text-sm sm:text-base font-semibold cursor-pointer"
-            >
-              Batalkan & Kembali
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* LIVE GPS RECORDING FULL-PAGE WORKSPACE */}
       {!isEditing && entryMode === 'gps' && gpsStatus !== 'review' ? (
@@ -885,20 +845,12 @@ export const SportActivityPage: React.FC<SportActivityPageProps> = ({
             </div>
           )}
 
-          {/* Footer Actions */}
-          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3 pt-4 border-t border-[#EAE2D8] dark:border-[#2E2823]">
-            <button
-              type="button"
-              disabled={isSaving}
-              onClick={handleBackPress}
-              className="min-h-[48px] px-5 py-2.5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] text-base font-semibold text-[#594E44] dark:text-[#C5B8AA] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] cursor-pointer"
-            >
-              Batal
-            </button>
+          {/* Footer Submit Action */}
+          <div className="flex items-center justify-end pt-4 border-t border-[#EAE2D8] dark:border-[#2E2823]">
             <button
               type="submit"
               disabled={isSaving}
-              className="min-h-[48px] px-6 py-2.5 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-base font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              className="w-full sm:w-auto min-h-[48px] px-6 py-2.5 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-base font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
               <Check className="w-5 h-5" />
               <span>
@@ -912,6 +864,51 @@ export const SportActivityPage: React.FC<SportActivityPageProps> = ({
           </div>
         </form>
       )}
+
+      {/* Confirmation card above floating Kembali button if GPS recording is active */}
+      {confirmLeaveGps && (
+        <div className="fixed bottom-[calc(10.5rem+env(safe-area-inset-bottom,0px))] right-4 md:bottom-24 md:right-6 z-40 w-[calc(100vw-2rem)] max-w-sm p-4 rounded-[2px] border border-[#C85A32]/60 bg-[#FFFDF9] dark:bg-[#1C1815] shadow-2xl space-y-3 animate-fade-in">
+          <div className="space-y-1">
+            <div className="text-base font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+              Rekaman GPS masih aktif
+            </div>
+            <p className="text-sm text-[#594E44] dark:text-[#C5B8AA]">
+              Kembali sekarang akan membatalkan rekaman rute GPS saat ini.
+            </p>
+          </div>
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setConfirmLeaveGps(false)}
+              className="min-h-[42px] px-3.5 py-2 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#25201C] text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] cursor-pointer"
+            >
+              Lanjut Rekam
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmLeaveAndDiscard}
+              className="min-h-[42px] px-3.5 py-2 rounded-[2px] bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold cursor-pointer"
+            >
+              Batalkan & Kembali
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Floating Kembali Button in Bottom-Right (Thumb-reachable above mobile bottom nav) */}
+      <div className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] right-4 md:bottom-6 md:right-6 z-40 pointer-events-none">
+        <button
+          type="button"
+          disabled={isSaving}
+          onClick={handleBackPress}
+          aria-label="Kembali ke RECORDS"
+          title="Kembali ke RECORDS"
+          className="pointer-events-auto h-13 sm:h-14 px-5 rounded-full bg-[#FFFDF9] dark:bg-[#241E1A] text-[#2B241E] dark:text-[#EFE9E2] border border-[#C9BEB0] dark:border-[#4A4038] shadow-2xl hover:scale-105 active:scale-95 transition-all inline-flex items-center justify-center gap-2 text-base font-semibold cursor-pointer disabled:opacity-50 touch-manipulation focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#C85A32]"
+        >
+          <ArrowLeft className="w-5 h-5" />
+          <span>Kembali</span>
+        </button>
+      </div>
     </div>
   );
 };

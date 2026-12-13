@@ -239,18 +239,18 @@ export const SportTrackerView: React.FC<SportTrackerViewProps> = ({
   ];
 
   return (
-    <div className="sport-module font-sans space-y-6 sm:space-y-8 pb-36 md:pb-24 animate-fade-in">
+    <div className="sport-module font-sans space-y-2.5 sm:space-y-3 pb-36 md:pb-24 animate-fade-in">
       {/* Centered Top Navigation Bar: < RECORDS / BEST > */}
       <nav
         aria-label="Navigasi tampilan Olahraga"
-        className="flex items-center justify-center gap-4 sm:gap-8 pb-4 border-b border-[#D8CEC1] dark:border-[#38312B]"
+        className="flex items-center justify-center gap-4 sm:gap-8 -mt-1 sm:-mt-2 py-0"
       >
         <button
           type="button"
           onClick={toggleSection}
           aria-label={activeSection === 'records' ? 'Pindah ke BEST' : 'Pindah ke RECORDS'}
           title={activeSection === 'records' ? 'Lihat BEST' : 'Lihat RECORDS'}
-          className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] cursor-pointer transition-colors"
+          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] cursor-pointer transition-colors"
         >
           <ChevronLeft className="w-6 h-6" />
         </button>
@@ -264,7 +264,7 @@ export const SportTrackerView: React.FC<SportTrackerViewProps> = ({
           onClick={toggleSection}
           aria-label={activeSection === 'records' ? 'Pindah ke BEST' : 'Pindah ke RECORDS'}
           title={activeSection === 'records' ? 'Lihat BEST' : 'Lihat RECORDS'}
-          className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] cursor-pointer transition-colors"
+          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] cursor-pointer transition-colors"
         >
           <ChevronRight className="w-6 h-6" />
         </button>
@@ -272,7 +272,7 @@ export const SportTrackerView: React.FC<SportTrackerViewProps> = ({
 
       {/* RECORDS VIEW */}
       {activeSection === 'records' ? (
-        <>
+        <div className="space-y-6">
           {/* Search Bar & Sport Type Filter */}
           <div className="space-y-4">
             <div className="relative rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#25201C] shadow-xs">
@@ -488,29 +488,7 @@ export const SportTrackerView: React.FC<SportTrackerViewProps> = ({
             </div>
           )}
 
-          {/* Floating Action Button (+) in Bottom-Right: Rekam GPS & Input Manual */}
-          <FloatingActionCluster
-            primaryLabel="Catat Olahraga"
-            primaryIcon={<Plus className="w-6 h-6" />}
-            primaryAccentClass="bg-[#C85A32] hover:bg-[#B24E29]"
-            kpiLabel="Lihat Statistik Olahraga"
-            onKpiClick={() => setIsKpiOpen(true)}
-            speedDialOptions={[
-              {
-                id: 'gps',
-                label: 'Rekam GPS',
-                icon: <GpsIcon className="w-5 h-5" />,
-                onClick: () => openRecorder('gps'),
-              },
-              {
-                id: 'manual',
-                label: 'Input Manual',
-                icon: <PenLine className="w-5 h-5" />,
-                onClick: () => openRecorder('manual'),
-              },
-            ]}
-          />
-        </>
+        </div>
       ) : (
         /* BEST VIEW: PERSONAL BEST DETAIL PAGE */
         <div className="space-y-6">
@@ -646,6 +624,29 @@ export const SportTrackerView: React.FC<SportTrackerViewProps> = ({
           )}
         </div>
       )}
+
+      {/* Floating Action Cluster (+) & Statistik: Persistent on both RECORDS and BEST */}
+      <FloatingActionCluster
+        primaryLabel="Catat Olahraga"
+        primaryIcon={<Plus className="w-6 h-6" />}
+        primaryAccentClass="bg-[#C85A32] hover:bg-[#B24E29]"
+        kpiLabel="Lihat Statistik Olahraga"
+        onKpiClick={() => setIsKpiOpen(true)}
+        speedDialOptions={[
+          {
+            id: 'gps',
+            label: 'Rekam GPS',
+            icon: <GpsIcon className="w-5 h-5" />,
+            onClick: () => openRecorder('gps'),
+          },
+          {
+            id: 'manual',
+            label: 'Input Manual',
+            icon: <PenLine className="w-5 h-5" />,
+            onClick: () => openRecorder('manual'),
+          },
+        ]}
+      />
 
       {/* Activity & Route Detail Inspection Modal */}
       {inspectingActivity && (
