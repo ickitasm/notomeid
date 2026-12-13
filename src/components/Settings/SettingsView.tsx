@@ -432,137 +432,139 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </div>
 
-      {/* Section 2: Cadangan & Pemulihan Data + Lumbung Database */}
-      <div className="space-y-4 p-4 sm:p-5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815]">
-        <div className="flex items-center gap-2 font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
-          <Database className="w-4.5 h-4.5 text-[#8C6D4F] shrink-0" />
-          <span>{t.localBackupTitle}</span>
-          <SectionInfoButton
-            label={t.localBackupTitle}
-            text={t.localBackupDesc}
-          />
-        </div>
-
-        {/* Real-Time Lumbung Database Card directly above Unduh & Pulihkan Data */}
-        <DatabaseBarnCard
-          theme={preferences.theme}
-          refreshSignal={storageStatsRefreshSignal}
-        />
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <button
-            type="button"
-            onClick={handleExportClick}
-            disabled={isExporting || isImporting}
-            className="min-h-[44px] flex items-center justify-center gap-2 py-2.5 px-4 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed touch-manipulation cursor-pointer whitespace-nowrap"
-          >
-            {isExporting ? (
-              <RefreshCw className="w-4 h-4 text-[#8C6D4F] animate-spin" />
-            ) : (
-              <Download className="w-4 h-4 text-[#8C6D4F]" />
-            )}
-            <span>{isExporting ? 'Mengunduh...' : t.downloadBackup}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={isExporting || isImporting}
-            className="min-h-[44px] flex items-center justify-center gap-2 py-2.5 px-4 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed touch-manipulation cursor-pointer whitespace-nowrap"
-          >
-            {isImporting ? (
-              <RefreshCw className="w-4 h-4 text-[#8C6D4F] animate-spin" />
-            ) : (
-              <Upload className="w-4 h-4 text-[#8C6D4F]" />
-            )}
-            <span>{isImporting ? 'Memulihkan...' : t.restoreFile}</span>
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json,.json"
-            onChange={handleFileChange}
-            className="hidden"
-          />
-        </div>
-      </div>
-
-      {/* Section 3: Pengaturan Umum Lainnya */}
+      {/* Section 2: Pengaturan Modul, Cadangan & Pengaturan Umum Lainnya */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Pengaturan Modul */}
-        <div className="lg:col-span-7 p-4 sm:p-5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] space-y-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
-              <LayoutGrid className="w-4.5 h-4.5 text-[#C85A32] shrink-0" />
-              <span>{t.modulesTitle}</span>
-              <SectionInfoButton
-                label={t.modulesTitle}
-                text={t.modulesDesc}
-              />
+        <div className="lg:col-span-7 space-y-5">
+          {/* Pengaturan Modul */}
+          <div className="p-4 sm:p-5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
+                <LayoutGrid className="w-4.5 h-4.5 text-[#C85A32] shrink-0" />
+                <span>{t.modulesTitle}</span>
+                <SectionInfoButton
+                  label={t.modulesTitle}
+                  text={t.modulesDesc}
+                />
+              </div>
+              <span className="text-xs font-mono font-semibold text-[#7B6F63] dark:text-[#9F9184] shrink-0">
+                {enabledModules.length}/7 aktif
+              </span>
             </div>
-            <span className="text-xs font-mono font-semibold text-[#7B6F63] dark:text-[#9F9184] shrink-0">
-              {enabledModules.length}/7 aktif
-            </span>
+
+            <div className="divide-y divide-[#EAE2D8] dark:divide-[#2E2823] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#221D19]">
+              {MODULE_META.map((mod) => {
+                const Icon = mod.icon;
+                const isEnabled = enabledModules.includes(mod.id);
+                const isLockedLast = isEnabled && enabledModules.length <= 1;
+
+                return (
+                  <div
+                    key={mod.id}
+                    className="flex items-center justify-between gap-3 px-3.5 py-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`w-9 h-9 rounded-[2px] border flex items-center justify-center shrink-0 ${
+                          isEnabled
+                            ? 'border-[#C85A32]/40 bg-[#C85A32]/10 text-[#C85A32]'
+                            : 'border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#161311] text-[#8F8275]'
+                        }`}
+                      >
+                        <Icon className="w-4.5 h-4.5" />
+                      </div>
+                      <span className="text-sm sm:text-base font-semibold text-[#2B241E] dark:text-[#EFE9E2] truncate">
+                        {mod.label}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isEnabled}
+                      aria-label={`Aktifkan modul ${mod.label}`}
+                      disabled={isLockedLast}
+                      onClick={() => handleToggleModule(mod.id)}
+                      title={isLockedLast ? t.modulesMinLocked : mod.label}
+                      className={`relative inline-flex items-center w-14 h-8 p-1 rounded-[2px] border transition-colors shrink-0 ${
+                        isLockedLast
+                          ? 'cursor-not-allowed opacity-70 bg-[#C85A32] border-[#A84824]'
+                          : isEnabled
+                          ? 'cursor-pointer bg-[#C85A32] border-[#A84824]'
+                          : 'cursor-pointer bg-[#EAE2D7] dark:bg-[#161311] border-[#C9BEB0] dark:border-[#3D352E]'
+                      }`}
+                    >
+                      <span
+                        className={`w-5 h-5 rounded-[2px] bg-[#FFFDF9] dark:bg-[#EDE3D8] border border-black/15 flex items-center justify-center transition-transform duration-150 ${
+                          isEnabled ? 'translate-x-6' : 'translate-x-0'
+                        }`}
+                      >
+                        {isLockedLast && <Lock className="w-3 h-3 text-[#C85A32]" />}
+                      </span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="divide-y divide-[#EAE2D8] dark:divide-[#2E2823] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#221D19]">
-            {MODULE_META.map((mod) => {
-              const Icon = mod.icon;
-              const isEnabled = enabledModules.includes(mod.id);
-              const isLockedLast = isEnabled && enabledModules.length <= 1;
+          {/* Cadangan & Pemulihan Data + Database */}
+          <div className="space-y-4 p-4 sm:p-5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815]">
+            <div className="flex items-center gap-2 font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
+              <Database className="w-4.5 h-4.5 text-[#8C6D4F] shrink-0" />
+              <span>{t.localBackupTitle}</span>
+              <SectionInfoButton
+                label={t.localBackupTitle}
+                text={t.localBackupDesc}
+              />
+            </div>
 
-              return (
-                <div
-                  key={mod.id}
-                  className="flex items-center justify-between gap-3 px-3.5 py-3"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={`w-9 h-9 rounded-[2px] border flex items-center justify-center shrink-0 ${
-                        isEnabled
-                          ? 'border-[#C85A32]/40 bg-[#C85A32]/10 text-[#C85A32]'
-                          : 'border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#161311] text-[#8F8275]'
-                      }`}
-                    >
-                      <Icon className="w-4.5 h-4.5" />
-                    </div>
-                    <span className="text-sm sm:text-base font-semibold text-[#2B241E] dark:text-[#EFE9E2] truncate">
-                      {mod.label}
-                    </span>
-                  </div>
+            {/* Real-Time Database Card directly above Unduh & Pulihkan Data */}
+            <DatabaseBarnCard
+              theme={preferences.theme}
+              refreshSignal={storageStatsRefreshSignal}
+            />
 
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={isEnabled}
-                    aria-label={`Aktifkan modul ${mod.label}`}
-                    disabled={isLockedLast}
-                    onClick={() => handleToggleModule(mod.id)}
-                    title={isLockedLast ? t.modulesMinLocked : mod.label}
-                    className={`relative inline-flex items-center w-14 h-8 p-1 rounded-[2px] border transition-colors shrink-0 ${
-                      isLockedLast
-                        ? 'cursor-not-allowed opacity-70 bg-[#C85A32] border-[#A84824]'
-                        : isEnabled
-                        ? 'cursor-pointer bg-[#C85A32] border-[#A84824]'
-                        : 'cursor-pointer bg-[#EAE2D7] dark:bg-[#161311] border-[#C9BEB0] dark:border-[#3D352E]'
-                    }`}
-                  >
-                    <span
-                      className={`w-5 h-5 rounded-[2px] bg-[#FFFDF9] dark:bg-[#EDE3D8] border border-black/15 flex items-center justify-center transition-transform duration-150 ${
-                        isEnabled ? 'translate-x-6' : 'translate-x-0'
-                      }`}
-                    >
-                      {isLockedLast && <Lock className="w-3 h-3 text-[#C85A32]" />}
-                    </span>
-                  </button>
-                </div>
-              );
-            })}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={handleExportClick}
+                disabled={isExporting || isImporting}
+                className="min-h-[44px] flex items-center justify-center gap-2 py-2.5 px-4 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed touch-manipulation cursor-pointer whitespace-nowrap"
+              >
+                {isExporting ? (
+                  <RefreshCw className="w-4 h-4 text-[#8C6D4F] animate-spin" />
+                ) : (
+                  <Download className="w-4 h-4 text-[#8C6D4F]" />
+                )}
+                <span>{isExporting ? 'Mengunduh...' : t.downloadBackup}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isExporting || isImporting}
+                className="min-h-[44px] flex items-center justify-center gap-2 py-2.5 px-4 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#25201C] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed touch-manipulation cursor-pointer whitespace-nowrap"
+              >
+                {isImporting ? (
+                  <RefreshCw className="w-4 h-4 text-[#8C6D4F] animate-spin" />
+                ) : (
+                  <Upload className="w-4 h-4 text-[#8C6D4F]" />
+                )}
+                <span>{isImporting ? 'Memulihkan...' : t.restoreFile}</span>
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/json,.json"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+            </div>
           </div>
         </div>
 
         {/* Right Utility Stack: Nutrition Targets, Tutorial Replay, Wipe Data */}
-        <div className="lg:col-span-5 space-y-5">
+        <div className="lg:col-span-5 space-y-5 lg:sticky lg:top-24">
           {/* Nutritional Baseline Targets */}
           <form
             onSubmit={handleSaveGoals}

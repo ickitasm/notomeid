@@ -339,7 +339,7 @@ export const DatabaseBarnCard: React.FC<DatabaseBarnCardProps> = ({
             viewBox="0 0 112 128"
             className="w-20 h-24 sm:w-24 sm:h-28 select-none"
             role="img"
-            aria-label={`Ilustrasi Lumbung Database terisi ${formatPercentLabel(usedPercent)}`}
+            aria-label={`Ilustrasi kapasitas Database terisi ${formatPercentLabel(usedPercent)}`}
           >
             <defs>
               <clipPath id={`barn-chamber-${clipId}`}>
@@ -484,10 +484,10 @@ export const DatabaseBarnCard: React.FC<DatabaseBarnCardProps> = ({
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="text-sm font-bold text-[#2B241E] dark:text-[#EFE9E2] leading-tight">
-                Lumbung Database
+                Database
               </div>
               <div className="text-xs text-[#7B6F63] dark:text-[#9F9184] mt-0.5 font-mono tabular-nums">
-                Kapasitas Global · {quotaLabel}
+                Global / {quotaLabel}
               </div>
             </div>
 
