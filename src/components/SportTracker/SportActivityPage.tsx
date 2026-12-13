@@ -895,7 +895,7 @@ export const SportActivityPage: React.FC<SportActivityPageProps> = ({
         </div>
       )}
 
-      {/* Floating Kembali Button in Bottom-Right (Thumb-reachable above mobile bottom nav) */}
+      {/* Circular Back FAB in Bottom-Right (Same size, shadow & style as + FAB) */}
       <div className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] right-4 md:bottom-6 md:right-6 z-40 pointer-events-none">
         <button
           type="button"
@@ -903,10 +903,10 @@ export const SportActivityPage: React.FC<SportActivityPageProps> = ({
           onClick={handleBackPress}
           aria-label="Kembali ke RECORDS"
           title="Kembali ke RECORDS"
-          className="pointer-events-auto h-13 sm:h-14 px-5 rounded-full bg-[#FFFDF9] dark:bg-[#241E1A] text-[#2B241E] dark:text-[#EFE9E2] border border-[#C9BEB0] dark:border-[#4A4038] shadow-2xl hover:scale-105 active:scale-95 transition-all inline-flex items-center justify-center gap-2 text-base font-semibold cursor-pointer disabled:opacity-50 touch-manipulation focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#C85A32]"
+          className="pointer-events-auto w-14 h-14 rounded-full bg-[#C85A32] hover:bg-[#B24E29] text-white shadow-2xl hover:scale-105 active:scale-95 transition-all flex items-center justify-center cursor-pointer border border-black/25 dark:border-white/20 disabled:opacity-50 touch-manipulation focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#C85A32]"
         >
-          <ArrowLeft className="w-5 h-5" />
-          <span>Kembali</span>
+          <ArrowLeft className="w-6 h-6" />
+          <span className="sr-only">Kembali ke RECORDS</span>
         </button>
       </div>
     </div>

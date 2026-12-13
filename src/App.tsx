@@ -5,7 +5,7 @@
 
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { CheckCircle2, AlertCircle, X } from 'lucide-react';
-import { useStorage, ALL_MODULE_IDS } from './hooks/useStorage';
+import { useStorage, DEFAULT_ENABLED_MODULES } from './hooks/useStorage';
 import { useAuth } from './hooks/useAuth';
 import { Navigation, ActiveTab } from './components/Navigation';
 import { MediaView } from './components/MediaTracker/MediaView';
@@ -98,7 +98,7 @@ const NOTOMEE_TUTORIAL_STEPS: Record<NotomeeTutorialStepId, SpotlightTutorialSte
     stepNumberLabel: '2/5',
     title: 'Navigasi Modul Notomee',
     description:
-      'Gunakan bilah navigasi ini untuk berpindah antar modul seperti Catatan, Kalender, Film, Nutrisi, Hewan, Mimpi, Musik, dan Olahraga.',
+      'Gunakan bilah navigasi ini untuk berpindah antar modul aktif Anda, dan atur modul lainnya kapan saja di Pengaturan.',
     padding: 6,
     borderRadius: 6,
   },
@@ -297,7 +297,7 @@ export default function App() {
   const enabledModules: ModuleId[] = useMemo(() => {
     const raw = storage.preferences.enabledModules;
     if (!Array.isArray(raw) || raw.length === 0) {
-      return ALL_MODULE_IDS;
+      return DEFAULT_ENABLED_MODULES;
     }
     return raw;
   }, [storage.preferences.enabledModules]);

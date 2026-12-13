@@ -22,7 +22,6 @@ interface FullPageFormShellProps {
 export const FullPageFormShell: React.FC<FullPageFormShellProps> = ({
   title,
   subtitle,
-  icon,
   backLabel = 'Kembali',
   onBack,
   headerActions,
@@ -47,32 +46,20 @@ export const FullPageFormShell: React.FC<FullPageFormShellProps> = ({
   );
 
   return (
-    <div className={`${maxWidthClass} mx-auto space-y-4 sm:space-y-5 animate-in fade-in duration-150`}>
-      {/* Top Full-Page Navigation & Title Bar */}
-      <div className="rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] px-4 py-3 sm:px-5 sm:py-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0 flex-1">
-          <button
-            type="button"
-            onClick={onBack}
-            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#161311] text-sm font-semibold text-[#594E44] dark:text-[#C5B8AA] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:border-[#C85A32]/50 transition-colors cursor-pointer shrink-0 whitespace-nowrap touch-manipulation"
-          >
-            <ArrowLeft className="w-4 h-4 shrink-0" />
-            <span>{backLabel}</span>
-          </button>
-
-          <div className="min-w-0 flex items-center gap-2.5">
-            {icon && <div className="shrink-0">{icon}</div>}
-            <div className="min-w-0">
-              <h2 className="text-base sm:text-xl font-bold text-[#2B241E] dark:text-[#EFE9E2] truncate">
-                {title}
-              </h2>
-              {subtitle && (
-                <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] truncate">
-                  {subtitle}
-                </p>
-              )}
-            </div>
-          </div>
+    <div
+      className={`${maxWidthClass} mx-auto space-y-4 sm:space-y-5 pb-36 md:pb-24 animate-in fade-in duration-150`}
+    >
+      {/* Clean Plain Page Header (No left Back button or icon box) */}
+      <div className="pb-3 border-b border-[#D8CEC1] dark:border-[#38312B] flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-xl sm:text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2] truncate">
+            {title}
+          </h2>
+          {subtitle && (
+            <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] mt-0.5 truncate">
+              {subtitle}
+            </p>
+          )}
         </div>
 
         {headerActions && (
@@ -81,6 +68,20 @@ export const FullPageFormShell: React.FC<FullPageFormShellProps> = ({
       </div>
 
       {onSubmit ? <form onSubmit={onSubmit}>{bodyContent}</form> : bodyContent}
+
+      {/* Uniform Circular Back FAB in Bottom-Right (Same size, shadow & style as + FAB) */}
+      <div className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] right-4 md:bottom-6 md:right-6 z-40 pointer-events-none">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label={backLabel}
+          title={backLabel}
+          className="pointer-events-auto w-14 h-14 rounded-full bg-[#C85A32] hover:bg-[#B24E29] text-white shadow-2xl hover:scale-105 active:scale-95 transition-all flex items-center justify-center cursor-pointer border border-black/25 dark:border-white/20 touch-manipulation focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#C85A32]"
+        >
+          <ArrowLeft className="w-6 h-6" />
+          <span className="sr-only">{backLabel}</span>
+        </button>
+      </div>
     </div>
   );
 };

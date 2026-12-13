@@ -64,10 +64,18 @@ export const ALL_MODULE_IDS: ModuleId[] = [
   'sport',
 ];
 
+export const DEFAULT_ENABLED_MODULES: ModuleId[] = [
+  'notes',
+  'calendar',
+  'media',
+  'nutrition',
+  'pet',
+];
+
 export const DEFAULT_PREFERENCES: UserPreferences = {
   theme: 'light',
   language: 'id',
-  enabledModules: [...ALL_MODULE_IDS],
+  enabledModules: [...DEFAULT_ENABLED_MODULES],
   defaultCalorieGoal: 2100,
   defaultSugarLimit: 36,
   weightUnit: 'kg',
@@ -93,7 +101,7 @@ function normalizePreferences(raw: Partial<UserPreferences> | null | undefined):
   return {
     theme,
     language: 'id',
-    enabledModules: validModules.length > 0 ? validModules : [...ALL_MODULE_IDS],
+    enabledModules: validModules.length > 0 ? validModules : [...DEFAULT_ENABLED_MODULES],
     defaultCalorieGoal: Number(raw?.defaultCalorieGoal) || DEFAULT_PREFERENCES.defaultCalorieGoal,
     defaultSugarLimit: Number(raw?.defaultSugarLimit) || DEFAULT_PREFERENCES.defaultSugarLimit,
     weightUnit: raw?.weightUnit === 'lbs' ? 'lbs' : 'kg',

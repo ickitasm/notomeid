@@ -727,14 +727,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
             </>
           }
           footer={
-            <div className="w-full flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5">
-              <button
-                type="button"
-                onClick={handleAttemptClose}
-                className="min-h-[44px] px-4 py-2 rounded-[2px] text-sm font-medium text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] transition-colors cursor-pointer"
-              >
-                Kembali ke Catatan
-              </button>
+            <div className="w-full flex items-center justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setMode('edit')}
