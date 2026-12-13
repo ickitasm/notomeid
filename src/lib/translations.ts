@@ -238,7 +238,7 @@ export const translations = {
     settings: {
       title: 'Pengaturan & Sinkronisasi',
       generalTab: 'Umum & Cadangan',
-      cloudTab: 'Sinkronisasi Cloud',
+      cloudTab: 'Sinkronisasi Cloud & Notifikasi',
       themeLabel: 'Tema Tampilan Aplikasi',
       themeWarmPaper: 'Warm Paper (Kertas Hangat)',
       themeDarkCoffee: 'Dark Coffee (Cokelat Kopi)',

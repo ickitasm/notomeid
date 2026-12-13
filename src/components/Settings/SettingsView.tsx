@@ -27,12 +27,29 @@ import {
   Info,
   AlertCircle,
   PlayCircle,
+  Bell,
+  BellOff,
+  Send,
+  Smartphone,
 } from 'lucide-react';
 import { UserPreferences, ThemeMode, ModuleId } from '../../types';
 import { isSupabaseConfigured, testSupabaseConnection } from '../../lib/supabase';
 import { translations } from '../../lib/translations';
 import { ALL_MODULE_IDS, CloudSyncResult } from '../../hooks/useStorage';
 import { MassiveResetModal } from './MassiveResetModal';
+import {
+  AllDayRemindHour,
+  PushSubscriptionRecord,
+  RemindMinutesBefore,
+  getCurrentDevicePushSubscription,
+  getVapidPublicKey,
+  isStandaloneDisplayMode,
+  isWebPushSupported,
+  sendTestWebPush,
+  subscribeDeviceToWebPush,
+  unsubscribeDeviceFromWebPush,
+  updateDevicePushPreferences,
+} from '../../lib/webPush';
 
 export interface SettingsViewProps {
   onBack: () => void;
@@ -42,6 +59,7 @@ export interface SettingsViewProps {
   onExportData: () => Promise<CloudSyncResult | void> | CloudSyncResult | void;
   onImportData: (jsonStr: string) => Promise<CloudSyncResult | boolean> | CloudSyncResult | boolean;
   onClearAllData: () => void;
+  userId?: string | null;
   isPrimaryAdmin?: boolean;
   onReplayTutorial?: () => void;
 }
@@ -185,6 +203,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onExportData,
   onImportData,
   onClearAllData,
+  userId,
   isPrimaryAdmin = false,
   onReplayTutorial,
 }) => {
@@ -197,6 +216,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isImporting, setIsImporting] = useState(false);
   const [activeTab, setActiveTab] = useState<'general' | 'cloud'>('general');
   const [isMassiveResetOpen, setIsMassiveResetOpen] = useState(false);
+  const [pushRecord, setPushRecord] = useState<PushSubscriptionRecord | null>(null);
+  const [isLoadingPush, setIsLoadingPush] = useState(false);
+  const [isSubscribingPush, setIsSubscribingPush] = useState(false);
+  const [isUpdatingPushPrefs, setIsUpdatingPushPrefs] = useState(false);
+  const [isTestingPush, setIsTestingPush] = useState(false);
+  const [isUnsubscribingPush, setIsUnsubscribingPush] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const statusTimerRef = useRef<number | null>(null);
 
@@ -219,6 +244,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       }
     };
   }, []);
+
+  const refreshPushSubscription = useCallback(async () => {
+    if (!userId || !isSupabaseConfigured || !isWebPushSupported()) {
+      setPushRecord(null);
+      return;
+    }
+    setIsLoadingPush(true);
+    const res = await getCurrentDevicePushSubscription(userId);
+    if (res.success) {
+      setPushRecord(res.data ?? null);
+    }
+    setIsLoadingPush(false);
+  }, [userId]);
+
+  useEffect(() => {
+    void refreshPushSubscription();
+  }, [refreshPushSubscription]);
+
+  useEffect(() => {
+    if (activeTab === 'cloud') {
+      void refreshPushSubscription();
+    }
+  }, [activeTab, refreshPushSubscription]);
 
   const t = translations.id.settings;
 
@@ -322,6 +370,125 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       3500
     );
   };
+
+  const handleEnableWebPush = async () => {
+    if (!userId) {
+      showInlineStatus('error', 'Masuk dengan akun terverifikasi terlebih dahulu.', 4000);
+      return;
+    }
+    if (isSubscribingPush) return;
+    setIsSubscribingPush(true);
+    const res = await subscribeDeviceToWebPush(userId);
+    setIsSubscribingPush(false);
+    if (res.success && res.data) {
+      setPushRecord(res.data);
+      showInlineStatus('success', 'Notifikasi push layar aktif di perangkat ini.', 3500);
+    } else {
+      showInlineStatus(
+        'error',
+        res.error || 'Gagal mengaktifkan notifikasi push di perangkat ini.',
+        5500
+      );
+    }
+  };
+
+  const handleTogglePushEnabled = async () => {
+    if (!pushRecord || isUpdatingPushPrefs || isUnsubscribingPush) return;
+    const prevRecord = pushRecord;
+    const nextEnabled = !prevRecord.is_enabled;
+    setPushRecord({ ...prevRecord, is_enabled: nextEnabled });
+    setIsUpdatingPushPrefs(true);
+    const res = await updateDevicePushPreferences(prevRecord.endpoint, {
+      is_enabled: nextEnabled,
+    });
+    setIsUpdatingPushPrefs(false);
+    if (res.success && res.data) {
+      setPushRecord(res.data);
+      showInlineStatus(
+        'success',
+        nextEnabled
+          ? 'Notifikasi perangkat ini diaktifkan.'
+          : 'Notifikasi perangkat ini dijeda sementara.',
+        3000
+      );
+    } else {
+      setPushRecord(prevRecord);
+      showInlineStatus('error', res.error || 'Gagal memperbarui status notifikasi.', 4500);
+    }
+  };
+
+  const handleChangeRemindMinutes = async (minutes: RemindMinutesBefore) => {
+    if (!pushRecord || isUpdatingPushPrefs || isUnsubscribingPush) return;
+    const prevRecord = pushRecord;
+    setPushRecord({ ...prevRecord, remind_minutes_before: minutes });
+    setIsUpdatingPushPrefs(true);
+    const res = await updateDevicePushPreferences(prevRecord.endpoint, {
+      remind_minutes_before: minutes,
+    });
+    setIsUpdatingPushPrefs(false);
+    if (res.success && res.data) {
+      setPushRecord(res.data);
+      showInlineStatus('success', 'Waktu pengingat acara ber-jam disimpan.', 2500);
+    } else {
+      setPushRecord(prevRecord);
+      showInlineStatus('error', res.error || 'Gagal menyimpan waktu pengingat.', 4500);
+    }
+  };
+
+  const handleChangeAllDayHour = async (hour: AllDayRemindHour) => {
+    if (!pushRecord || isUpdatingPushPrefs || isUnsubscribingPush) return;
+    const prevRecord = pushRecord;
+    setPushRecord({ ...prevRecord, all_day_remind_hour: hour });
+    setIsUpdatingPushPrefs(true);
+    const res = await updateDevicePushPreferences(prevRecord.endpoint, {
+      all_day_remind_hour: hour,
+    });
+    setIsUpdatingPushPrefs(false);
+    if (res.success && res.data) {
+      setPushRecord(res.data);
+      showInlineStatus('success', 'Jam pengingat acara seharian disimpan.', 2500);
+    } else {
+      setPushRecord(prevRecord);
+      showInlineStatus('error', res.error || 'Gagal menyimpan jam pengingat.', 4500);
+    }
+  };
+
+  const handleSendTestPush = async () => {
+    if (!pushRecord || isTestingPush || isUnsubscribingPush) return;
+    setIsTestingPush(true);
+    const res = await sendTestWebPush(pushRecord.endpoint);
+    setIsTestingPush(false);
+    if (res.success) {
+      showInlineStatus('success', 'Tes notifikasi dikirim ke perangkat ini.', 3500);
+    } else {
+      showInlineStatus(
+        'error',
+        res.error || 'Gagal mengirim tes notifikasi dari server.',
+        5500
+      );
+    }
+  };
+
+  const handleUnsubscribeWebPush = async () => {
+    if (!pushRecord || isUnsubscribingPush || isSubscribingPush) return;
+    setIsUnsubscribingPush(true);
+    const res = await unsubscribeDeviceFromWebPush();
+    setIsUnsubscribingPush(false);
+    if (res.success) {
+      setPushRecord(null);
+      showInlineStatus('success', 'Notifikasi push dinonaktifkan di perangkat ini.', 3500);
+    } else {
+      showInlineStatus(
+        'error',
+        res.error || 'Gagal menonaktifkan langganan push perangkat.',
+        5000
+      );
+    }
+  };
+
+  const vapidKeyConfigured = Boolean(getVapidPublicKey());
+  const webPushSupported = isWebPushSupported();
+  const isStandalone = isStandaloneDisplayMode();
 
   const allThemes: {
     id: ThemeMode;
@@ -713,9 +880,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
       ) : (
-        /* Cloud Sync Tab */
-        <div className="max-w-3xl space-y-4">
-          <div className="p-5 sm:p-6 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] space-y-4">
+        /* Cloud Sync & Web Push Tab */
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Cloud Sync Status Card */}
+          <div className="lg:col-span-5 p-5 sm:p-6 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] space-y-4">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <span className="font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
@@ -737,16 +905,247 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </span>
             </div>
 
+            <p className="text-xs sm:text-sm text-[#6F645A] dark:text-[#A89C90] leading-relaxed">
+              {isSupabaseConfigured ? t.cloudConnectedDesc : t.cloudOfflineDesc}
+            </p>
+
             {isSupabaseConfigured && (
               <button
                 type="button"
                 onClick={handleTestSupabase}
                 disabled={isTestingSupabase}
-                className="min-h-[44px] flex items-center gap-2 px-4 py-2.5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-white dark:bg-[#201B17] text-sm font-semibold text-[#594E44] dark:text-[#C5B8AA] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] disabled:opacity-50 transition-colors cursor-pointer"
+                className="min-h-[44px] flex items-center gap-2 px-4 py-2.5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#25201C] text-sm font-semibold text-[#594E44] dark:text-[#C5B8AA] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] disabled:opacity-50 transition-colors cursor-pointer touch-manipulation"
               >
                 <RefreshCw className={`w-4 h-4 ${isTestingSupabase ? 'animate-spin' : ''}`} />
                 <span>{t.testConnection}</span>
               </button>
+            )}
+          </div>
+
+          {/* Web Push Screen Notification Control Card (VAPID) */}
+          <div className="lg:col-span-7 p-5 sm:p-6 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] space-y-4">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-2 min-w-0">
+                <Bell className="w-4.5 h-4.5 text-[#C85A32] shrink-0" />
+                <span className="font-bold text-base text-[#2B241E] dark:text-[#EFE9E2] truncate">
+                  Notifikasi Push Layar (VAPID)
+                </span>
+                <SectionInfoButton
+                  label="Notifikasi Push Layar (VAPID)"
+                  text="Kirim pengingat acara kalender langsung ke layar perangkat ini meski browser atau tab Notomee sedang ditutup."
+                />
+              </div>
+
+              {pushRecord ? (
+                <span
+                  className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-[2px] border font-mono font-semibold shrink-0 ${
+                    pushRecord.is_enabled
+                      ? 'bg-[#5B7A58]/15 border-[#5B7A58]/40 text-[#5B7A58]'
+                      : 'bg-amber-100 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300'
+                  }`}
+                >
+                  {pushRecord.is_enabled ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <BellOff className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span>{pushRecord.is_enabled ? 'Aktif' : 'Dijeda'}</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#25201C] text-[#7B6F63] dark:text-[#A89C90] font-mono font-semibold shrink-0">
+                  <BellOff className="w-3.5 h-3.5 shrink-0" />
+                  <span>Belum Aktif</span>
+                </span>
+              )}
+            </div>
+
+            {isLoadingPush ? (
+              <div className="flex items-center gap-2.5 py-4 text-sm text-[#7B6F63] dark:text-[#9F9184]">
+                <RefreshCw className="w-4 h-4 animate-spin text-[#C85A32] shrink-0" />
+                <span>Memeriksa status langganan perangkat ini...</span>
+              </div>
+            ) : !pushRecord ? (
+              <div className="space-y-3.5">
+                <p className="text-xs sm:text-sm text-[#6F645A] dark:text-[#A89C90] leading-relaxed">
+                  Aktifkan notifikasi layar untuk menerima pengingat agenda kalender langsung di perangkat ini, lengkap dengan pengaturan waktu pengingat khusus perangkat.
+                </p>
+
+                {(!isSupabaseConfigured || !userId || !vapidKeyConfigured || !webPushSupported) && (
+                  <div className="p-3 rounded-[2px] border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                    <span>
+                      {!isSupabaseConfigured || !userId
+                        ? 'Masuk dengan akun cloud yang terhubung ke Supabase untuk mendaftarkan perangkat.'
+                        : !vapidKeyConfigured
+                        ? 'Variabel VITE_VAPID_PUBLIC_KEY belum dikonfigurasi pada environment aplikasi.'
+                        : 'Browser ini belum mendukung Push Notification API.'}
+                    </span>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => void handleEnableWebPush()}
+                  disabled={
+                    isSubscribingPush ||
+                    !isSupabaseConfigured ||
+                    !userId ||
+                    !vapidKeyConfigured ||
+                    !webPushSupported
+                  }
+                  className="min-h-[44px] w-full sm:w-auto flex items-center justify-center gap-2 py-2.5 px-5 rounded-[2px] border border-[#A84824] bg-[#C85A32] hover:bg-[#B24E29] text-white text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation cursor-pointer whitespace-nowrap"
+                >
+                  {isSubscribingPush ? (
+                    <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
+                  ) : (
+                    <Bell className="w-4 h-4 shrink-0" />
+                  )}
+                  <span>
+                    {isSubscribingPush
+                      ? 'Mengaktifkan...'
+                      : 'Aktifkan Notifikasi di Perangkat Ini'}
+                  </span>
+                </button>
+
+                {!isStandalone && (
+                  <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] leading-snug">
+                    Khusus pengguna iPhone/iPad: buka menu Bagikan lalu pilih Tambah ke Layar Utama (Home Screen) terlebih dahulu agar push aktif.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {/* Active Device & Enable Switch Row */}
+                <div className="flex items-center justify-between gap-3 px-3.5 py-3 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#25201C]">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Smartphone className="w-4.5 h-4.5 text-[#C85A32] shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] truncate">
+                        {pushRecord.device_label || 'Perangkat Ini'}
+                      </div>
+                      <div className="text-xs text-[#7B6F63] dark:text-[#9F9184]">
+                        {pushRecord.is_enabled
+                          ? 'Pengingat push aktif untuk perangkat ini'
+                          : 'Pengingat push dijeda sementara di perangkat ini'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={pushRecord.is_enabled}
+                    aria-label="Aktifkan atau jeda notifikasi push perangkat ini"
+                    disabled={isUpdatingPushPrefs || isUnsubscribingPush}
+                    onClick={() => void handleTogglePushEnabled()}
+                    className={`relative inline-flex items-center w-14 h-8 p-1 rounded-[2px] border transition-colors shrink-0 disabled:opacity-60 ${
+                      pushRecord.is_enabled
+                        ? 'cursor-pointer bg-[#C85A32] border-[#A84824]'
+                        : 'cursor-pointer bg-[#EAE2D7] dark:bg-[#161311] border-[#C9BEB0] dark:border-[#3D352E]'
+                    }`}
+                  >
+                    <span
+                      className={`w-5 h-5 rounded-[2px] bg-[#FFFDF9] dark:bg-[#EDE3D8] border border-black/15 transition-transform duration-150 ${
+                        pushRecord.is_enabled ? 'translate-x-6' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* Per-Device Reminder Timing Controls */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label
+                      htmlFor="push-remind-minutes-select"
+                      className="block text-xs sm:text-sm font-medium text-[#7B6F63] dark:text-[#9F9184] mb-1.5"
+                    >
+                      Pengingat Acara Ber-Jam
+                    </label>
+                    <select
+                      id="push-remind-minutes-select"
+                      value={pushRecord.remind_minutes_before}
+                      disabled={isUpdatingPushPrefs || isUnsubscribingPush}
+                      onChange={(e) =>
+                        void handleChangeRemindMinutes(
+                          Number(e.target.value) as RemindMinutesBefore
+                        )
+                      }
+                      className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#25201C] text-sm font-medium text-[#2B241E] dark:text-[#EFE9E2] tabular-nums disabled:opacity-60 cursor-pointer"
+                    >
+                      <option value={15}>15 menit sebelum acara</option>
+                      <option value={30}>30 menit sebelum acara</option>
+                      <option value={60}>1 jam sebelum acara</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="push-allday-hour-select"
+                      className="block text-xs sm:text-sm font-medium text-[#7B6F63] dark:text-[#9F9184] mb-1.5"
+                    >
+                      Jam Pengingat Acara Seharian
+                    </label>
+                    <select
+                      id="push-allday-hour-select"
+                      value={pushRecord.all_day_remind_hour}
+                      disabled={isUpdatingPushPrefs || isUnsubscribingPush}
+                      onChange={(e) =>
+                        void handleChangeAllDayHour(
+                          Number(e.target.value) as AllDayRemindHour
+                        )
+                      }
+                      className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#25201C] text-sm font-medium text-[#2B241E] dark:text-[#EFE9E2] font-mono tabular-nums disabled:opacity-60 cursor-pointer"
+                    >
+                      <option value={6}>06:00 WIB</option>
+                      <option value={7}>07:00 WIB</option>
+                      <option value={8}>08:00 WIB</option>
+                      <option value={9}>09:00 WIB</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Device Test & Unsubscribe Actions */}
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => void handleSendTestPush()}
+                    disabled={isTestingPush || isUnsubscribingPush || !pushRecord.is_enabled}
+                    title={
+                      pushRecord.is_enabled
+                        ? 'Kirim notifikasi uji coba ke perangkat ini'
+                        : 'Aktifkan sakelar notifikasi terlebih dahulu untuk menguji'
+                    }
+                    className="min-h-[44px] flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-[2px] border border-[#A84824] bg-[#C85A32] hover:bg-[#B24E29] text-white text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation cursor-pointer whitespace-nowrap"
+                  >
+                    {isTestingPush ? (
+                      <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
+                    ) : (
+                      <Send className="w-4 h-4 shrink-0" />
+                    )}
+                    <span>
+                      {isTestingPush ? 'Mengirim Tes...' : 'Kirim Tes Notifikasi'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleUnsubscribeWebPush()}
+                    disabled={isUnsubscribingPush || isTestingPush}
+                    className="min-h-[44px] flex items-center justify-center gap-2 py-2.5 px-4 rounded-[2px] border border-rose-400 dark:border-rose-800 text-rose-600 dark:text-rose-400 bg-[#FFFDF9] dark:bg-rose-950/30 hover:bg-rose-50 dark:hover:bg-rose-900/40 text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation cursor-pointer whitespace-nowrap"
+                  >
+                    {isUnsubscribingPush ? (
+                      <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
+                    ) : (
+                      <BellOff className="w-4 h-4 shrink-0" />
+                    )}
+                    <span>
+                      {isUnsubscribingPush
+                        ? 'Menonaktifkan...'
+                        : 'Nonaktifkan di Perangkat Ini'}
+                    </span>
+                  </button>
+                </div>
+              </div>
             )}
           </div>
         </div>

@@ -781,6 +781,7 @@ export default function App() {
               onExportData={storage.exportAllData}
               onImportData={storage.importAllData}
               onClearAllData={storage.clearAllData}
+              userId={auth.user?.provider === 'guest' ? null : auth.user?.id}
               isPrimaryAdmin={auth.isPrimaryAdmin}
               onReplayTutorial={handleReplayTutorial}
             />
