@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import {
   NoteBackgroundId,
+  SocialModerationStatus,
   SocialMusicTrack,
   SocialNoteTag,
   SocialPollData,
@@ -79,6 +80,7 @@ interface PostComposerViewProps {
     imageFiles?: File[];
     youtubeVideoId?: string | null;
     musicTrack?: SocialMusicTrack | null;
+    moderationStatus?: SocialModerationStatus;
   }) => Promise<{ success: boolean; error?: string }>;
 }
 
@@ -504,6 +506,7 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
       imageFiles: uploadFiles,
       youtubeVideoId: submitYoutubeId,
       musicTrack: selectedTrack,
+      moderationStatus: 'pending',
     });
     setSubmitting(false);
 

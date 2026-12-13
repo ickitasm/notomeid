@@ -30,6 +30,7 @@ import {
   AchievementBadgeId,
   NotomediaInboxItem,
   NotomediaNotification,
+  SocialModerationStatus,
   SocialNoteTag,
   SocialMusicTrack,
   SocialPost,
@@ -595,16 +596,25 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     imageFiles?: File[];
     youtubeVideoId?: string | null;
     musicTrack?: SocialMusicTrack | null;
+    moderationStatus?: SocialModerationStatus;
   }) => {
     const res = await notomedia.createPost(input);
     if (res.success) {
+      const isPending = res.post?.moderationStatus === 'pending';
       showToast(
         'success',
-        input.youtubeVideoId
+        isPending
+          ? input.youtubeVideoId
+            ? 'Video YouTube dikirim'
+            : input.postType === 'photo'
+            ? 'Foto dikirim'
+            : 'Catatan dikirim'
+          : input.youtubeVideoId
           ? 'Video YouTube berhasil diterbitkan'
           : input.postType === 'photo'
           ? 'Foto berhasil diterbitkan'
-          : 'Catatan berhasil diterbitkan'
+          : 'Catatan berhasil diterbitkan',
+        isPending ? { subtitle: 'Sedang diverifikasi keamanan...' } : undefined
       );
     } else if (res.quotaReached) {
       showToast('error', res.error || formatQuotaLimitToastMessage(res.nextResetAt ?? null), {

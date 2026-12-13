@@ -301,6 +301,12 @@ function extractStoragePathFromPublicUrl(url?: string | null): string | null {
   }
 }
 
+function normalizeModerationStatus(value: unknown): SocialModerationStatus {
+  if (value === 'quarantined') return 'quarantined';
+  if (value === 'pending') return 'pending';
+  return 'approved';
+}
+
 function resolveRowMediaUrls(row: any, embeddedMediaUrls: string[]): string[] {
   const candidates: string[] = [];
   const rawMedia = row?.media_urls;
@@ -692,8 +698,9 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           (isValidYoutubeVideoId(row.youtube_video_id) ? String(row.youtube_video_id).trim() : null) ||
           parsedContent.embeddedYoutubeVideoId ||
           null;
-        const moderationStatus: SocialModerationStatus =
-          row.moderation_status === 'quarantined' ? 'quarantined' : 'approved';
+        const moderationStatus: SocialModerationStatus = normalizeModerationStatus(
+          row.moderation_status
+        );
         const moderationReason =
           typeof row.moderation_reason === 'string' && row.moderation_reason.trim()
             ? row.moderation_reason.trim()
@@ -852,7 +859,8 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         const localPosts = loadLocal<SocialPost[]>(LOCAL_SOCIAL_POSTS_KEY, []).filter(
           (p) =>
             !moderatedPostsRef.current[p.id] &&
-            (p.moderationStatus !== 'quarantined' || p.userId === user.id)
+            (p.userId === user.id ||
+              (p.moderationStatus !== 'quarantined' && p.moderationStatus !== 'pending'))
         );
         const localVotes = loadLocal<Record<string, Record<string, number>>>(LOCAL_POLL_VOTES_KEY, {});
         const hydratedLocal = localPosts.map((post) => {
@@ -942,7 +950,8 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         const visibleRows = rows.filter(
           (r: any) =>
             !moderatedPostsRef.current[String(r.id)] &&
-            (r.moderation_status !== 'quarantined' || String(r.user_id) === user.id)
+            (String(r.user_id) === user.id ||
+              (r.moderation_status !== 'quarantined' && r.moderation_status !== 'pending'))
         );
         const hydrated = await hydratePosts(visibleRows, user.id);
 
@@ -1429,10 +1438,11 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           .maybeSingle();
 
         if (!data) return false;
+        const rowStatus = normalizeModerationStatus(data.moderation_status);
+        const isOwnerRow = String(data.user_id) === user.id;
         if (
-          data.moderation_status === 'quarantined' &&
-          String(data.user_id) !== user.id &&
-          !checkIsAdmin(user.email)
+          (rowStatus === 'pending' && !isOwnerRow) ||
+          (rowStatus === 'quarantined' && !isOwnerRow && !checkIsAdmin(user.email))
         ) {
           return false;
         }
@@ -2171,6 +2181,74 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
                 void loadNotifications();
               }
             )
+            .on(
+              'postgres_changes',
+              {
+                event: 'UPDATE',
+                schema: 'public',
+                table: 'social_posts',
+              },
+              (payload) => {
+                const row = payload.new as Record<string, any> | undefined;
+                if (!row?.id) return;
+                const postId = String(row.id);
+                if (moderatedPostsRef.current[postId]) return;
+
+                const ownerId = String(row.user_id || '');
+                const nextStatus = normalizeModerationStatus(row.moderation_status);
+                const nextReason =
+                  typeof row.moderation_reason === 'string' && row.moderation_reason.trim()
+                    ? row.moderation_reason.trim()
+                    : null;
+                const nextReportCount =
+                  typeof row.report_count === 'number' && Number.isFinite(row.report_count)
+                    ? Math.max(0, row.report_count)
+                    : undefined;
+                const nextUpdatedAt =
+                  typeof row.updated_at === 'string' ? row.updated_at : undefined;
+
+                const existsInFeed = postsRef.current.some((p) => p.id === postId);
+                if (existsInFeed) {
+                  setPosts((prev) => {
+                    if (
+                      (nextStatus === 'pending' || nextStatus === 'quarantined') &&
+                      ownerId !== user.id
+                    ) {
+                      return prev.filter((p) => p.id !== postId);
+                    }
+                    return prev.map((p) =>
+                      p.id === postId
+                        ? {
+                            ...p,
+                            moderationStatus: nextStatus,
+                            moderationReason: nextReason,
+                            reportCount: nextReportCount ?? p.reportCount,
+                            updatedAt: nextUpdatedAt || p.updatedAt,
+                          }
+                        : p
+                    );
+                  });
+                  return;
+                }
+
+                // If another member's newly submitted post just transitioned from 'pending' -> 'approved',
+                // hydrate and surface it in the feed automatically without requiring a manual refresh.
+                const createdMs = Date.parse(String(row.created_at || ''));
+                const isRecentPost = !Number.isNaN(createdMs) && Date.now() - createdMs < 10 * 60_000;
+                if (nextStatus === 'approved' && ownerId !== user.id && isRecentPost) {
+                  void hydratePosts([row], user.id).then((hydrated) => {
+                    if (hydrated.length === 0) return;
+                    const newItem = hydrated[0];
+                    setPosts((prev) => {
+                      if (prev.some((p) => p.id === newItem.id) || moderatedPostsRef.current[newItem.id]) {
+                        return prev;
+                      }
+                      return [newItem, ...prev];
+                    });
+                  });
+                }
+              }
+            )
             .subscribe()
         : null;
 
@@ -2182,7 +2260,90 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         void supabase.removeChannel(channel);
       }
     };
-  }, [applyGovernanceRow, enabled, isCloudReady, loadNotifications, syncGovernanceSettings, user]);
+  }, [applyGovernanceRow, enabled, hydratePosts, isCloudReady, loadNotifications, syncGovernanceSettings, user]);
+
+  // Lightweight fallback sync while any of the current user's own posts are still 'pending' moderation
+  const pendingOwnPostIds = useMemo(
+    () =>
+      user
+        ? posts
+            .filter((p) => p.userId === user.id && p.moderationStatus === 'pending')
+            .map((p) => p.id)
+        : [],
+    [posts, user]
+  );
+
+  useEffect(() => {
+    if (!enabled || !isCloudReady || !supabase || !user || pendingOwnPostIds.length === 0) {
+      return;
+    }
+
+    let active = true;
+    const client = supabase;
+
+    const syncPendingPosts = async () => {
+      try {
+        const { data, error: pollErr } = await client
+          .from('social_posts')
+          .select('id, moderation_status, moderation_reason, report_count, updated_at')
+          .in('id', pendingOwnPostIds);
+
+        if (!active || pollErr || !Array.isArray(data)) return;
+
+        const byId = new Map<string, any>();
+        data.forEach((row: any) => {
+          if (row?.id) byId.set(String(row.id), row);
+        });
+
+        setPosts((prev) => {
+          let changed = false;
+          const next = prev.map((p) => {
+            const row = byId.get(p.id);
+            if (!row) return p;
+            const nextStatus = normalizeModerationStatus(row.moderation_status);
+            const nextReason =
+              typeof row.moderation_reason === 'string' && row.moderation_reason.trim()
+                ? row.moderation_reason.trim()
+                : null;
+            const nextReportCount =
+              typeof row.report_count === 'number' && Number.isFinite(row.report_count)
+                ? Math.max(0, row.report_count)
+                : p.reportCount;
+            const nextUpdatedAt =
+              typeof row.updated_at === 'string' ? row.updated_at : p.updatedAt;
+
+            if (
+              p.moderationStatus !== nextStatus ||
+              (p.moderationReason ?? null) !== nextReason ||
+              p.reportCount !== nextReportCount
+            ) {
+              changed = true;
+              return {
+                ...p,
+                moderationStatus: nextStatus,
+                moderationReason: nextReason,
+                reportCount: nextReportCount,
+                updatedAt: nextUpdatedAt,
+              };
+            }
+            return p;
+          });
+          return changed ? next : prev;
+        });
+      } catch {
+        // Silent fallback when Realtime isn't triggered yet
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      void syncPendingPosts();
+    }, 2000);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [enabled, isCloudReady, pendingOwnPostIds, user]);
 
   // Background cleanup when the current user's own post was moderated-deleted by admin
   useEffect(() => {
@@ -2217,7 +2378,8 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           (p) =>
             p.userId === targetUserId &&
             !moderatedPostsRef.current[p.id] &&
-            (isViewingSelf || p.moderationStatus !== 'quarantined')
+            (isViewingSelf ||
+              (p.moderationStatus !== 'quarantined' && p.moderationStatus !== 'pending'))
         );
         await fetchAchievementMetrics(targetUserId);
         const rawLocal = localProfiles[targetUserId];
@@ -2253,7 +2415,8 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       const visibleRows = (postsRes.data || []).filter(
         (row: any) =>
           !moderatedPostsRef.current[String(row.id)] &&
-          (isViewingSelf || row.moderation_status !== 'quarantined')
+          (isViewingSelf ||
+            (row.moderation_status !== 'quarantined' && row.moderation_status !== 'pending'))
       );
       const hydrated = await hydratePosts(visibleRows, user?.id);
       return { profile, posts: hydrated };
@@ -2271,6 +2434,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       imageFiles?: File[];
       youtubeVideoId?: string | null;
       musicTrack?: SocialMusicTrack | null;
+      moderationStatus?: SocialModerationStatus;
     }): Promise<{
       success: boolean;
       post?: SocialPost;
@@ -2483,7 +2647,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
             payload.youtube_video_id = normalizedYoutubeId;
           }
           if (includeModerationStatus) {
-            payload.moderation_status = 'approved';
+            payload.moderation_status = input.moderationStatus ?? 'pending';
           }
           return payload;
         };
@@ -2563,8 +2727,10 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           youtubeVideoId: resolvedYoutubeId,
           musicTrack: resolvedTrack,
           noteTag: inserted.note_tag ?? undefined,
-          moderationStatus:
-            inserted.moderation_status === 'quarantined' ? 'quarantined' : 'approved',
+          moderationStatus: normalizeModerationStatus(
+            inserted.moderation_status ??
+              (includeModerationStatus ? input.moderationStatus ?? 'pending' : 'approved')
+          ),
           moderationReason:
             typeof inserted.moderation_reason === 'string' && inserted.moderation_reason.trim()
               ? inserted.moderation_reason.trim()
@@ -3203,9 +3369,15 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     [ensureMyProfile, fetchAchievementMetrics, isCloudReady, user]
   );
 
-  // Client-side search filter applied cleanly over loaded posts (excluding moderated-deleted posts)
+  // Client-side search filter applied cleanly over loaded posts (excluding moderated-deleted posts & non-owner pending/quarantined posts)
   const filteredPosts = posts.filter((post) => {
     if (moderatedPostsMap[post.id]) return false;
+    if (
+      (post.moderationStatus === 'quarantined' || post.moderationStatus === 'pending') &&
+      post.userId !== user?.id
+    ) {
+      return false;
+    }
     if (typeFilter !== 'all' && post.postType !== typeFilter) return false;
     if (tagFilter && post.noteTag !== tagFilter) return false;
     if (youtubeFilter) {

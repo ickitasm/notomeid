@@ -197,6 +197,10 @@ export const PostCard: React.FC<PostCardProps> = ({
       ? 'Postingan Video YouTube'
       : `Postingan ${post.postType === 'photo' ? 'Foto' : 'Catatan'}`);
 
+  const pendingBannerPalette = isDark
+    ? 'border-[#2D2620] bg-[#14110E] text-[#C9BEB2]'
+    : 'border-[#DFD5C8] bg-[#F5EFE6] text-[#6B5D51]';
+
   const quarantineBannerPalette =
     appTheme === 'christmas'
       ? isDark
@@ -414,6 +418,18 @@ export const PostCard: React.FC<PostCardProps> = ({
           )}
         </div>
       </div>
+
+      {/* Layer 2: Owner Pending Security Verification Strip (Only visible to post owner) */}
+      {isOwner && post.moderationStatus === 'pending' && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`mx-4 sm:mx-5 mb-3 px-3 py-2 rounded-[2px] border flex items-center gap-2 text-xs ${pendingBannerPalette}`}
+        >
+          <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin text-[#C85A32]" />
+          <span className="font-medium">Sedang diverifikasi keamanan...</span>
+        </div>
+      )}
 
       {/* Layer 2: Owner Quarantine Status Banner (Only visible to post owner) */}
       {isOwner && post.moderationStatus === 'quarantined' && (

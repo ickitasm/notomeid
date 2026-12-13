@@ -384,7 +384,7 @@ export interface SocialMusicTrack {
   trackViewUrl: string;
 }
 
-export type SocialModerationStatus = 'approved' | 'quarantined';
+export type SocialModerationStatus = 'pending' | 'approved' | 'quarantined';
 
 export type NotomediaReportReason =
   | 'Konten Tidak Senonoh'

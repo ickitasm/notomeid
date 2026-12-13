@@ -552,7 +552,7 @@ CREATE TABLE IF NOT EXISTS public.social_posts (
     youtube_video_id TEXT,
     music_track JSONB,
     note_tag TEXT CHECK (note_tag IN ('Catatan', 'Kutipan', 'Momen', 'Ulasan')),
-    moderation_status TEXT NOT NULL DEFAULT 'approved' CHECK (moderation_status IN ('approved', 'quarantined')),
+    moderation_status TEXT NOT NULL DEFAULT 'pending' CHECK (moderation_status IN ('pending', 'approved', 'quarantined')),
     moderation_reason TEXT,
     report_count INT NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -566,6 +566,13 @@ ALTER TABLE public.social_posts
     ADD COLUMN IF NOT EXISTS moderation_status TEXT NOT NULL DEFAULT 'approved',
     ADD COLUMN IF NOT EXISTS moderation_reason TEXT,
     ADD COLUMN IF NOT EXISTS report_count INT NOT NULL DEFAULT 0;
+
+ALTER TABLE public.social_posts
+    DROP CONSTRAINT IF EXISTS social_posts_moderation_status_check;
+
+ALTER TABLE public.social_posts
+    ADD CONSTRAINT social_posts_moderation_status_check
+    CHECK (moderation_status IN ('pending', 'approved', 'quarantined'));
 
 CREATE TABLE IF NOT EXISTS public.social_likes (
     post_id UUID NOT NULL REFERENCES public.social_posts(id) ON DELETE CASCADE,
