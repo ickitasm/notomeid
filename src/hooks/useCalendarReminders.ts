@@ -346,6 +346,7 @@ export function useCalendarReminders(calendarEvents: CalendarEvent[]) {
     inboxItems,
     unreadCount,
     permission,
+    syncPermission,
     requestPermission,
     sendTestNotification,
     markAsRead,

@@ -101,7 +101,7 @@ export const QNA_DATA: Record<AppLogPortal, QnaEntry[]> = {
       id: 'qna-notomee-5',
       question: 'Bagaimana cara mencadangkan dan memulihkan data lewat file JSON?',
       answer: [
-        'Buka menu profil di pojok kanan atas lalu pilih "Pengaturan & Sinkronisasi". Di sana tersedia tombol "Unduh Cadangan (JSON)" untuk menyimpan seluruh data Anda ke dalam satu file cadangan di perangkat.',
+        'Buka menu profil di pojok kanan atas lalu pilih "Pengaturan". Di sana tersedia tombol "Unduh Cadangan (JSON)" untuk menyimpan seluruh data Anda ke dalam satu file cadangan di perangkat.',
         'Jika suatu saat Anda ingin memulihkan isi cadangan tersebut, cukup klik "Pulihkan Data (JSON)" dan pilih file cadangan Anda. Sistem akan otomatis menyinkronkan data kembali ke akun cloud Anda.',
       ],
     },
@@ -247,7 +247,7 @@ export const USER_GUIDE_DATA: Record<AppLogPortal, UserGuideSection[]> = {
       steps: [
         'Di modul Musik, tambahkan lagu secara manual, tempel tautan Spotify untuk mengambil info cover otomatis, atau impor banyak file playlist CSV dari Exportify sekaligus tanpa duplikat.',
         'Tulis kutipan lirik favorit dan catatan memori pribadi tentang momen di balik lagu tersebut.',
-        'Untuk mencadangkan seluruh isi 7 modul sekaligus, buka menu Profil > Pengaturan & Sinkronisasi, lalu klik "Unduh Cadangan (JSON)" untuk menyimpan file arsip ke perangkat Anda.',
+        'Untuk mencadangkan seluruh isi 7 modul sekaligus, buka menu Profil > Pengaturan, lalu klik "Unduh Cadangan (JSON)" untuk menyimpan file arsip ke perangkat Anda.',
         'Jika suatu saat perlu memulihkan cadangan, klik "Pulihkan Data (JSON)" di menu yang sama dan pilih file JSON cadangan Anda.',
       ],
     },
@@ -358,7 +358,7 @@ export const PRIVACY_POLICY_DATA: Record<AppLogPortal, PrivacyPolicyDoc> = {
         id: 'pp-notomee-4',
         title: '4. Hak Anda atas Salinan & Penghapusan Data',
         points: [
-          'Anda memegang kendali penuh atas data Anda sendiri. Kapan saja Anda dapat mengunduh seluruh salinan data Anda dalam format file JSON melalui menu Pengaturan & Sinkronisasi.',
+          'Anda memegang kendali penuh atas data Anda sendiri. Kapan saja Anda dapat mengunduh seluruh salinan data Anda dalam format file JSON melalui menu Pengaturan.',
           'Anda juga dapat menghapus item tertentu satu per satu atau membersihkan seluruh data pribadi Anda kapan saja langsung dari menu Pengaturan.',
         ],
       },

@@ -131,8 +131,8 @@ const NOTOMEE_TUTORIAL_STEPS: Record<NotomeeTutorialStepId, SpotlightTutorialSte
         text: 'Pantau pengingat jadwal dan notifikasi kalender terbaru.',
       },
       {
-        label: 'Pengaturan & Sinkronisasi',
-        text: 'Atur modul aktif, target harian, cadangan JSON, serta status cloud.',
+        label: 'Pengaturan',
+        text: 'Atur tema tampilan, modul aktif, target harian, serta cadangan data JSON.',
       },
       {
         label: 'to Center',
@@ -856,7 +856,6 @@ export default function App() {
               onExportData={storage.exportAllData}
               onImportData={storage.importAllData}
               onClearAllData={storage.clearAllData}
-              userId={auth.user?.provider === 'guest' ? null : auth.user?.id}
               isPrimaryAdmin={auth.isPrimaryAdmin}
               onReplayTutorial={handleReplayTutorial}
             />
@@ -1038,15 +1037,14 @@ export default function App() {
       </Navigation>
       )}
 
-      {/* Calendar Event Inbox & Browser Notification Modal */}
+      {/* Calendar Event Inbox & Screen Push Notification Modal */}
       <EventInboxModal
         isOpen={isEventInboxOpen}
         onClose={() => setIsEventInboxOpen(false)}
+        userId={auth.user?.provider === 'guest' ? null : auth.user?.id}
         inboxItems={calendarReminders.inboxItems}
         unreadCount={calendarReminders.unreadCount}
-        permission={calendarReminders.permission}
-        onRequestPermission={calendarReminders.requestPermission}
-        onSendTestNotification={calendarReminders.sendTestNotification}
+        onSyncPermission={calendarReminders.syncPermission}
         onSelectItem={(item) => {
           calendarReminders.markAsRead(item.id);
           setIsEventInboxOpen(false);

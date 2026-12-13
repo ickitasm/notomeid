@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Inbox,
   Bell,
@@ -15,19 +15,31 @@ import {
   Trash2,
   ChevronRight,
   Send,
+  RefreshCw,
 } from 'lucide-react';
 import { EventInboxItem } from '../../types';
 import { AdaptiveModalShell } from '../Common/AdaptiveModalShell';
-import { BrowserNotificationPermission } from '../../hooks/useCalendarReminders';
+import { isSupabaseConfigured } from '../../lib/supabase';
+import {
+  PushSubscriptionRecord,
+  getCurrentDevicePushSubscription,
+  getVapidPublicKey,
+  isIosDevice,
+  isStandaloneDisplayMode,
+  isWebPushSupported,
+  sendTestWebPush,
+  subscribeDeviceToWebPush,
+  unsubscribeDeviceFromWebPush,
+  updateDevicePushPreferences,
+} from '../../lib/webPush';
 
 interface EventInboxModalProps {
   isOpen: boolean;
   onClose: () => void;
+  userId?: string | null;
   inboxItems: EventInboxItem[];
   unreadCount: number;
-  permission: BrowserNotificationPermission;
-  onRequestPermission: () => Promise<BrowserNotificationPermission>;
-  onSendTestNotification: () => Promise<{ ok: boolean; reason?: string }>;
+  onSyncPermission?: () => void;
   onSelectItem: (item: EventInboxItem) => void;
   onMarkAllAsRead: () => void;
   onClearAll: () => void;
@@ -74,35 +86,128 @@ function formatTriggeredAt(isoStr: string): string {
 export const EventInboxModal: React.FC<EventInboxModalProps> = ({
   isOpen,
   onClose,
+  userId,
   inboxItems,
   unreadCount,
-  permission,
-  onRequestPermission,
-  onSendTestNotification,
+  onSyncPermission,
   onSelectItem,
   onMarkAllAsRead,
   onClearAll,
 }) => {
-  const [testFeedback, setTestFeedback] = useState<string | null>(null);
-  const [isTesting, setIsTesting] = useState(false);
+  const [pushRecord, setPushRecord] = useState<PushSubscriptionRecord | null>(null);
+  const [isLoadingPush, setIsLoadingPush] = useState(false);
+  const [isSubscribingPush, setIsSubscribingPush] = useState(false);
+  const [isTestingPush, setIsTestingPush] = useState(false);
+  const [isUnsubscribingPush, setIsUnsubscribingPush] = useState(false);
+  const [pushFeedback, setPushFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
-  const handleRequestPermission = async () => {
-    setTestFeedback(null);
-    const result = await onRequestPermission();
-    if (result === 'granted') {
-      setTestFeedback('Notifikasi browser berhasil diaktifkan.');
-    } else if (result === 'denied') {
-      setTestFeedback('Izin ditolak. Aktifkan melalui pengaturan situs browser Anda.');
+  const vapidKeyConfigured = Boolean(getVapidPublicKey());
+  const webPushSupported = isWebPushSupported();
+  const isIosNotStandalone = isIosDevice() && !isStandaloneDisplayMode();
+  const isPushSubscribedActive = Boolean(pushRecord && pushRecord.is_enabled);
+
+  const refreshPushSubscription = useCallback(async () => {
+    if (!userId || !isSupabaseConfigured || !isWebPushSupported()) {
+      setPushRecord(null);
+      return;
+    }
+    setIsLoadingPush(true);
+    const res = await getCurrentDevicePushSubscription(userId);
+    if (res.success) {
+      setPushRecord(res.data ?? null);
+    }
+    setIsLoadingPush(false);
+  }, [userId]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setPushFeedback(null);
+    onSyncPermission?.();
+    void refreshPushSubscription();
+  }, [isOpen, onSyncPermission, refreshPushSubscription]);
+
+  const handleEnablePush = async () => {
+    if (!userId) {
+      setPushFeedback({
+        type: 'error',
+        message: 'Masuk dengan akun cloud terlebih dahulu untuk mengaktifkan push layar.',
+      });
+      return;
+    }
+    if (isSubscribingPush) return;
+
+    setPushFeedback(null);
+    setIsSubscribingPush(true);
+
+    let res;
+    if (pushRecord && !pushRecord.is_enabled) {
+      res = await updateDevicePushPreferences(pushRecord.endpoint, { is_enabled: true });
+    } else {
+      res = await subscribeDeviceToWebPush(userId);
+    }
+
+    setIsSubscribingPush(false);
+    onSyncPermission?.();
+
+    if (res.success && res.data) {
+      setPushRecord(res.data);
+      setPushFeedback({
+        type: 'success',
+        message: 'Notifikasi push layar aktif di perangkat ini.',
+      });
+    } else {
+      setPushFeedback({
+        type: 'error',
+        message: res.error || 'Gagal mengaktifkan notifikasi push di perangkat ini.',
+      });
     }
   };
 
-  const handleTest = async () => {
-    setIsTesting(true);
-    setTestFeedback(null);
-    const res = await onSendTestNotification();
-    setTestFeedback(res.ok ? 'Notifikasi tes berhasil dikirim.' : res.reason || 'Gagal mengirim tes.');
-    setIsTesting(false);
+  const handleTestPush = async () => {
+    if (!pushRecord || isTestingPush || isUnsubscribingPush) return;
+    setPushFeedback(null);
+    setIsTestingPush(true);
+    const res = await sendTestWebPush(pushRecord.endpoint);
+    setIsTestingPush(false);
+    if (res.success) {
+      setPushFeedback({
+        type: 'success',
+        message: 'Notifikasi tes dikirim ke perangkat ini.',
+      });
+    } else {
+      setPushFeedback({
+        type: 'error',
+        message: res.error || 'Gagal mengirim tes notifikasi dari server.',
+      });
+    }
   };
+
+  const handleDisablePush = async () => {
+    if (!pushRecord || isUnsubscribingPush || isSubscribingPush) return;
+    setPushFeedback(null);
+    setIsUnsubscribingPush(true);
+    const res = await unsubscribeDeviceFromWebPush();
+    setIsUnsubscribingPush(false);
+    onSyncPermission?.();
+    if (res.success) {
+      setPushRecord(null);
+      setPushFeedback({
+        type: 'success',
+        message: 'Notifikasi push dinonaktifkan di perangkat ini.',
+      });
+    } else {
+      setPushFeedback({
+        type: 'error',
+        message: res.error || 'Gagal menonaktifkan langganan notifikasi perangkat.',
+      });
+    }
+  };
+
+  const canEnablePush =
+    Boolean(userId) && isSupabaseConfigured && vapidKeyConfigured && webPushSupported;
 
   return (
     <AdaptiveModalShell
@@ -110,7 +215,7 @@ export const EventInboxModal: React.FC<EventInboxModalProps> = ({
       onClose={onClose}
       maxWidthClass="md:max-w-xl"
       title="Kotak Masuk Acara"
-      subtitle="Pengingat jadwal kalender & notifikasi browser"
+      subtitle="Pengingat jadwal kalender & notifikasi push layar"
       closeLabel="Tutup Kotak Masuk"
       icon={
         <div className="w-8 h-8 rounded-[2px] bg-[#C85A32]/15 text-[#C85A32] flex items-center justify-center">
@@ -133,61 +238,103 @@ export const EventInboxModal: React.FC<EventInboxModalProps> = ({
       }
     >
       <div className="space-y-4">
-        {/* Browser Notification Status Strip */}
+        {/* Compact Screen Push Notification Strip (VAPID) */}
         <div className="p-3.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2 min-w-0">
-              {permission === 'granted' ? (
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              {isPushSubscribedActive ? (
                 <BellRing className="w-4 h-4 text-[#5B7A58] shrink-0" />
-              ) : permission === 'denied' || permission === 'unsupported' ? (
+              ) : !webPushSupported ? (
                 <BellOff className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
               ) : (
                 <Bell className="w-4 h-4 text-[#C85A32] shrink-0" />
               )}
               <div className="min-w-0">
                 <div className="text-xs sm:text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2]">
-                  {permission === 'granted'
-                    ? 'Notifikasi Browser Aktif'
-                    : permission === 'denied'
-                    ? 'Notifikasi Browser Diblokir'
-                    : permission === 'unsupported'
-                    ? 'Notifikasi Browser Tidak Didukung'
-                    : 'Notifikasi Browser Belum Aktif'}
+                  Notifikasi Push Layar
                 </div>
-                {permission === 'denied' && (
-                  <p className="text-xs text-[#7B6F63] dark:text-[#9F9184]">
-                    Buka ikon gembok / pengaturan situs di browser untuk mengizinkan pop-up.
-                  </p>
-                )}
+                <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] leading-snug mt-0.5">
+                  {!userId || !isSupabaseConfigured
+                    ? 'Masuk dengan akun cloud untuk menerima push reminder kalender di perangkat ini.'
+                    : !vapidKeyConfigured
+                    ? 'Kunci publik VAPID belum dikonfigurasi pada environment aplikasi.'
+                    : !webPushSupported
+                    ? isIosNotStandalone
+                      ? 'Browser iOS belum mendukung push di tab biasa; tambahkan ke Home Screen dahulu.'
+                      : 'Browser ini belum mendukung Push Notification API.'
+                    : isPushSubscribedActive
+                    ? `Aktif di ${pushRecord?.device_label || 'perangkat ini'} untuk pengingat kalender saat aplikasi ditutup.`
+                    : 'Terima pengingat jadwal kalender langsung di layar perangkat meski tab ditutup.'}
+                </p>
               </div>
             </div>
 
-            {permission === 'default' && (
+            {isLoadingPush ? (
+              <span className="inline-flex items-center gap-1.5 text-xs text-[#7B6F63] dark:text-[#9F9184] shrink-0">
+                <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#C85A32]" />
+                <span>Memeriksa...</span>
+              </span>
+            ) : isPushSubscribedActive ? (
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => void handleTestPush()}
+                  disabled={isTestingPush || isUnsubscribingPush}
+                  className="min-h-[36px] px-3 py-1.5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] text-xs font-semibold text-[#2B241E] dark:text-[#EFE9E2] inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 disabled:opacity-50 whitespace-nowrap"
+                >
+                  {isTestingPush ? (
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#C85A32]" />
+                  ) : (
+                    <Send className="w-3.5 h-3.5 text-[#C85A32]" />
+                  )}
+                  <span>{isTestingPush ? 'Mengirim...' : 'Tes'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleDisablePush()}
+                  disabled={isUnsubscribingPush || isTestingPush}
+                  className="min-h-[36px] px-3 py-1.5 rounded-[2px] border border-rose-300 dark:border-rose-800 bg-[#FFFDF9] dark:bg-rose-950/30 hover:bg-rose-50 dark:hover:bg-rose-900/40 text-xs font-semibold text-rose-600 dark:text-rose-400 inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 disabled:opacity-50 whitespace-nowrap"
+                >
+                  {isUnsubscribingPush ? (
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <BellOff className="w-3.5 h-3.5" />
+                  )}
+                  <span>{isUnsubscribingPush ? 'Menonaktifkan...' : 'Nonaktifkan'}</span>
+                </button>
+              </div>
+            ) : (
               <button
                 type="button"
-                onClick={handleRequestPermission}
-                className="min-h-[36px] px-3 py-1.5 rounded-[2px] bg-[#C85A32] hover:bg-[#B34B25] text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                onClick={() => void handleEnablePush()}
+                disabled={isSubscribingPush || !canEnablePush}
+                className="min-h-[36px] px-3 py-1.5 rounded-[2px] bg-[#C85A32] hover:bg-[#B34B25] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
               >
-                Aktifkan Notifikasi Browser
-              </button>
-            )}
-
-            {permission === 'granted' && (
-              <button
-                type="button"
-                onClick={handleTest}
-                disabled={isTesting}
-                className="min-h-[36px] px-3 py-1.5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] hover:bg-[#EFE8DD] dark:hover:bg-[#25201C] text-xs font-semibold text-[#2B241E] dark:text-[#EFE9E2] inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
-              >
-                <Send className="w-3.5 h-3.5 text-[#C85A32]" />
-                <span>{isTesting ? 'Mengirim...' : 'Tes'}</span>
+                {isSubscribingPush ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Bell className="w-3.5 h-3.5" />
+                )}
+                <span>{isSubscribingPush ? 'Mengaktifkan...' : 'Aktifkan Notifikasi'}</span>
               </button>
             )}
           </div>
 
-          {testFeedback && (
-            <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] pt-1 border-t border-[#EAE2D8] dark:border-[#2E2823]">
-              {testFeedback}
+          {isIosNotStandalone && !isPushSubscribedActive && (
+            <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] leading-snug pt-1 border-t border-[#EAE2D8] dark:border-[#2E2823]">
+              Pengguna iPhone/iPad: buka menu Bagikan lalu pilih Tambah ke Layar Utama (Home Screen) terlebih dahulu.
+            </p>
+          )}
+
+          {pushFeedback && (
+            <p
+              className={`text-xs pt-1 border-t border-[#EAE2D8] dark:border-[#2E2823] ${
+                pushFeedback.type === 'error'
+                  ? 'text-rose-600 dark:text-rose-400'
+                  : 'text-[#5B7A58] dark:text-[#92C48E]'
+              }`}
+            >
+              {pushFeedback.message}
             </p>
           )}
         </div>

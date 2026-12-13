@@ -23,7 +23,7 @@ export const translations = {
       notesShort: 'Catatan',
       dreamsShort: 'Mimpi',
       musicShort: 'Musik',
-      syncAndData: 'Pengaturan & Sinkronisasi',
+      syncAndData: 'Pengaturan',
       accountDetails: 'Detail Akun',
       signOut: 'Keluar dari Notome',
       verifiedGoogle: 'Terverifikasi Google',
@@ -236,7 +236,7 @@ export const translations = {
     },
     // Settings Modal
     settings: {
-      title: 'Pengaturan & Sinkronisasi',
+      title: 'Pengaturan',
       generalTab: 'Umum & Cadangan',
       cloudTab: 'Sinkronisasi Cloud & Notifikasi',
       themeLabel: 'Tema Tampilan Aplikasi',
