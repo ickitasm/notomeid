@@ -33,6 +33,17 @@ import { useDeviceDetection } from './hooks/useDeviceDetection';
 import { ModuleId, AppDimension, SocialPost } from './types';
 import { NotomediaPortalView } from './components/Notomedia/NotomediaPortalView';
 import { parseNotomediaContent, stripNotomediaHtmlToPlainText } from './lib/notomediaContent';
+import {
+  SpotlightTutorialOverlay,
+  SpotlightTutorialStep,
+  TutorialThemeVariant,
+} from './components/Common/SpotlightTutorialOverlay';
+import {
+  evaluateAndConsumeLoginTutorialTrigger,
+  isTutorialPermanentlyDisabled,
+  markTutorialPortalDone,
+  resetTutorialSessionProgress,
+} from './lib/tutorialStorage';
 
 export const MODULE_TO_TAB: Record<ModuleId, ActiveTab> = {
   notes: 'notes',
@@ -64,6 +75,87 @@ const TAB_LABELS_ID: Record<ActiveTab, string> = {
   dreams: 'Mimpi',
 };
 
+type NotomeeTutorialStepId = '1' | '2' | '3' | '4a' | '4b' | '5';
+
+const NOTOMEE_TUTORIAL_STEPS: Record<NotomeeTutorialStepId, SpotlightTutorialStep> = {
+  '1': {
+    id: '1',
+    targetId: 'notomee-fab-add',
+    stepNumberLabel: '1/5',
+    title: 'Buat Catatan Pertama',
+    description:
+      'Ketuk tombol + kapan saja untuk membuat catatan, tugas, atau entri baru dengan cepat.',
+    padding: 8,
+    borderRadius: 6,
+  },
+  '2': {
+    id: '2',
+    targetId: 'notomee-bottom-nav',
+    stepNumberLabel: '2/5',
+    title: 'Navigasi Modul Notomee',
+    description:
+      'Gunakan bilah navigasi ini untuk berpindah antar modul seperti Catatan, Kalender, Film, Nutrisi, Hewan, Mimpi, dan Musik.',
+    padding: 6,
+    borderRadius: 6,
+  },
+  '3': {
+    id: '3',
+    targetId: 'notomee-theme-toggle',
+    stepNumberLabel: '3/5',
+    title: 'Ganti Tema Instan',
+    description:
+      'Ketuk ikon ini untuk mengganti suasana antarmuka dengan cepat antara Warm Paper, Dark Coffee, atau Christmas Eve.',
+    padding: 6,
+    borderRadius: 6,
+  },
+  '4a': {
+    id: '4a',
+    targetId: 'notomee-profile-btn',
+    stepNumberLabel: '4/5',
+    title: 'Menu Profil & Pengaturan',
+    description:
+      'Ketuk foto profil Anda atau tekan Lanjut untuk melihat Kotak Masuk, Pengaturan, dan to Center.',
+    allowTargetClick: true,
+    padding: 6,
+    borderRadius: 8,
+  },
+  '4b': {
+    id: '4b',
+    targetId: 'notomee-profile-menu-group',
+    stepNumberLabel: '4/5',
+    title: 'Isi Menu Profil',
+    description: 'Di dalam menu profil, tersedia tiga fitur utama:',
+    bullets: [
+      {
+        label: 'Kotak Masuk',
+        text: 'Pantau pengingat jadwal dan notifikasi kalender terbaru.',
+      },
+      {
+        label: 'Pengaturan & Sinkronisasi',
+        text: 'Atur modul aktif, target harian, cadangan JSON, serta status cloud.',
+      },
+      {
+        label: 'to Center',
+        text: 'Akses log pembaruan, kebijakan privasi, panduan, dan kirim masukan.',
+      },
+    ],
+    padding: 6,
+    borderRadius: 4,
+  },
+  '5': {
+    id: '5',
+    targetId: 'notomee-brand-logo',
+    stepNumberLabel: '5/5',
+    title: 'Masuk ke Portal Notomedia',
+    description:
+      'Ketuk logo Notomee di pojok kiri atas untuk masuk ke portal sosial Notomedia bersama anggota lain!',
+    allowTargetClick: true,
+    isLastStep: true,
+    padding: 6,
+    borderRadius: 6,
+  },
+};
+
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('notes');
   const [tabNavSeq, setTabNavSeq] = useState(0);
@@ -78,10 +170,13 @@ export default function App() {
   const [isEnteringNotomedia, setIsEnteringNotomedia] = useState(false);
   const [portalOriginRect, setPortalOriginRect] = useState<DOMRect | null>(null);
   const [notomediaMountKey, setNotomediaMountKey] = useState(0);
+  const [notomeeTutorialStep, setNotomeeTutorialStep] = useState<NotomeeTutorialStepId | null>(null);
+  const [isTutorialProfileOpen, setIsTutorialProfileOpen] = useState(false);
   const returnFadeTimerRef = useRef<number | null>(null);
   const returnFadeRafRef = useRef<number | null>(null);
   const toCenterFadeTimerRef = useRef<number | null>(null);
   const toCenterFadeRafRef = useRef<number | null>(null);
+  const tutorialStartTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
@@ -89,6 +184,7 @@ export default function App() {
       if (returnFadeRafRef.current) window.cancelAnimationFrame(returnFadeRafRef.current);
       if (toCenterFadeTimerRef.current) window.clearTimeout(toCenterFadeTimerRef.current);
       if (toCenterFadeRafRef.current) window.cancelAnimationFrame(toCenterFadeRafRef.current);
+      if (tutorialStartTimerRef.current) window.clearTimeout(tutorialStartTimerRef.current);
     };
   }, []);
 
@@ -155,6 +251,11 @@ export default function App() {
     if (target === activeDimension || isEnteringNotomedia || isTransitioningDimension) return;
 
     if (target === 'notomedia') {
+      if (notomeeTutorialStep !== null && auth.user?.id) {
+        markTutorialPortalDone(auth.user.id, 'notomee');
+        setIsTutorialProfileOpen(false);
+        setNotomeeTutorialStep(null);
+      }
       let resolvedRect: DOMRect | null =
         originRect && originRect.width > 0 && originRect.height > 0 ? originRect : null;
 
@@ -270,6 +371,166 @@ export default function App() {
     }
   }, [auth.notice, auth.clearNotice]);
 
+  // Reset local tutorial UI if user signs out or becomes Primary Admin
+  useEffect(() => {
+    if (!auth.user || auth.isPrimaryAdmin) {
+      if (tutorialStartTimerRef.current) {
+        window.clearTimeout(tutorialStartTimerRef.current);
+        tutorialStartTimerRef.current = null;
+      }
+      setNotomeeTutorialStep(null);
+      setIsTutorialProfileOpen(false);
+    }
+  }, [auth.user, auth.isPrimaryAdmin]);
+
+  // Auto-trigger Stage 1 Tutorial on fresh login for regular users only (!isPrimaryAdmin)
+  useEffect(() => {
+    const canAutoStart =
+      Boolean(auth.user?.id) &&
+      !auth.loading &&
+      !auth.checkingWhitelist &&
+      isUserAuthorized &&
+      !auth.isPrimaryAdmin &&
+      !(maintenance.isMaintenance && !auth.isPrimaryAdmin);
+
+    if (!canAutoStart || !auth.user?.id) return;
+
+    const disabled = isTutorialPermanentlyDisabled(auth.user.id, auth.user.tutorialDisabled);
+    const shouldStart = evaluateAndConsumeLoginTutorialTrigger({
+      userId: auth.user.id,
+      sessionToken: auth.sessionAccessToken,
+      authEvent: auth.lastAuthEvent,
+      disabled,
+    });
+
+    if (!shouldStart) return;
+
+    if (tutorialStartTimerRef.current) {
+      window.clearTimeout(tutorialStartTimerRef.current);
+    }
+    setActiveDimension('notomee');
+    setIsSettingsOpen(false);
+    setIsAdminOpen(false);
+    setIsToCenterOpen(false);
+    setIsEventInboxOpen(false);
+    if (enabledModules.includes('notes')) {
+      setActiveTab('notes');
+    }
+    setIsTutorialProfileOpen(false);
+    tutorialStartTimerRef.current = window.setTimeout(() => {
+      tutorialStartTimerRef.current = null;
+      setNotomeeTutorialStep('1');
+    }, 450);
+  }, [
+    auth.user?.id,
+    auth.user?.tutorialDisabled,
+    auth.loading,
+    auth.checkingWhitelist,
+    auth.sessionAccessToken,
+    auth.lastAuthEvent,
+    auth.isPrimaryAdmin,
+    isUserAuthorized,
+    maintenance.isMaintenance,
+    enabledModules,
+  ]);
+
+  const handleNotomeeTutorialNext = useCallback(() => {
+    setNotomeeTutorialStep((prev) => {
+      if (prev === '1') return '2';
+      if (prev === '2') return '3';
+      if (prev === '3') {
+        setIsTutorialProfileOpen(false);
+        return '4a';
+      }
+      if (prev === '4a') {
+        setIsTutorialProfileOpen(true);
+        return '4b';
+      }
+      if (prev === '4b') {
+        setIsTutorialProfileOpen(false);
+        return '5';
+      }
+      if (prev === '5') {
+        if (auth.user?.id) {
+          markTutorialPortalDone(auth.user.id, 'notomee');
+        }
+        setIsTutorialProfileOpen(false);
+        return null;
+      }
+      return null;
+    });
+  }, [auth.user?.id]);
+
+  const handleNotomeeTutorialSkip = useCallback(() => {
+    if (auth.user?.id) {
+      markTutorialPortalDone(auth.user.id, 'notomee');
+    }
+    setIsTutorialProfileOpen(false);
+    setNotomeeTutorialStep(null);
+  }, [auth.user?.id]);
+
+  const handleDisableTutorialForever = useCallback(() => {
+    if (tutorialStartTimerRef.current) {
+      window.clearTimeout(tutorialStartTimerRef.current);
+      tutorialStartTimerRef.current = null;
+    }
+    void auth.setTutorialDisabled(true);
+    if (auth.user?.id) {
+      markTutorialPortalDone(auth.user.id, 'notomee');
+      markTutorialPortalDone(auth.user.id, 'notomedia');
+    }
+    setIsTutorialProfileOpen(false);
+    setNotomeeTutorialStep(null);
+    storage.showCloudToast(
+      'success',
+      'Tutorial interaktif dinonaktifkan. Anda dapat memutarnya kembali di Pengaturan.'
+    );
+  }, [auth, storage]);
+
+  const handleTutorialProfileOpenChange = useCallback(
+    (open: boolean) => {
+      if (notomeeTutorialStep === '4a') {
+        if (open) {
+          setIsTutorialProfileOpen(true);
+          setNotomeeTutorialStep('4b');
+        } else {
+          setIsTutorialProfileOpen(false);
+        }
+        return;
+      }
+      if (notomeeTutorialStep === '4b') {
+        // Keep dropdown bright & open until user clicks Lanjut / Lewati / Jangan tampilkan lagi
+        setIsTutorialProfileOpen(true);
+      }
+    },
+    [notomeeTutorialStep]
+  );
+
+  const handleReplayTutorial = useCallback(() => {
+    if (!auth.user?.id || auth.isPrimaryAdmin) return;
+    if (tutorialStartTimerRef.current) {
+      window.clearTimeout(tutorialStartTimerRef.current);
+    }
+    void auth.setTutorialDisabled(false);
+    resetTutorialSessionProgress(auth.user.id);
+    if (!enabledModules.includes('notes')) {
+      storage.updatePreferences({ enabledModules: ['notes', ...enabledModules] });
+    }
+    setIsSettingsOpen(false);
+    setIsAdminOpen(false);
+    setIsToCenterOpen(false);
+    setIsEventInboxOpen(false);
+    setActiveDimension('notomee');
+    setActiveTab('notes');
+    setTabNavSeq((prev) => prev + 1);
+    setIsTutorialProfileOpen(false);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    tutorialStartTimerRef.current = window.setTimeout(() => {
+      tutorialStartTimerRef.current = null;
+      setNotomeeTutorialStep('1');
+    }, 180);
+  }, [auth, enabledModules, storage]);
+
   // If user is logged in but not authorized, OR was immediately signed out due to revoked/uninvited status
   if (
     auth.accessDeniedInfo ||
@@ -369,6 +630,11 @@ export default function App() {
           user={auth.user}
           onReturnToNotomee={() => switchDimension('notomee')}
           onSavePostToNotes={handleSaveNotomediaPostToNotes}
+          tutorialDisabled={isTutorialPermanentlyDisabled(
+            auth.user?.id,
+            auth.user?.tutorialDisabled
+          )}
+          onDisableTutorialForever={handleDisableTutorialForever}
         />
       ) : isToCenterOpen ? (
         <ToCenterView
@@ -436,6 +702,19 @@ export default function App() {
           onToggleSidebar={() => setManualSidebarCollapsed(!isSidebarCollapsed)}
           onBrandClick={(rect) => switchDimension('notomedia', rect)}
           homeTab={firstActiveTab}
+          isProfileMenuOpen={
+            notomeeTutorialStep === '4a' || notomeeTutorialStep === '4b'
+              ? isTutorialProfileOpen
+              : undefined
+          }
+          onProfileMenuOpenChange={
+            notomeeTutorialStep === '4a' || notomeeTutorialStep === '4b'
+              ? handleTutorialProfileOpenChange
+              : undefined
+          }
+          disableProfileAutoClose={
+            notomeeTutorialStep === '4a' || notomeeTutorialStep === '4b'
+          }
         >
         {/* Main Content Area - Centered max-w-7xl container */}
         <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 pb-28 sm:pb-32 md:pb-12 min-w-0">
@@ -502,6 +781,8 @@ export default function App() {
               onExportData={storage.exportAllData}
               onImportData={storage.importAllData}
               onClearAllData={storage.clearAllData}
+              isPrimaryAdmin={auth.isPrimaryAdmin}
+              onReplayTutorial={handleReplayTutorial}
             />
           ) : (
             <React.Fragment key={`${activeTab}-${tabNavSeq}`}>
@@ -739,6 +1020,24 @@ export default function App() {
         originRect={portalOriginRect}
         onBeforeFadeOut={handlePortalBeforeFadeOut}
         onComplete={handlePortalEnterComplete}
+      />
+
+      <SpotlightTutorialOverlay
+        isOpen={
+          activeDimension === 'notomee' &&
+          notomeeTutorialStep !== null &&
+          !auth.isPrimaryAdmin &&
+          !isSettingsOpen &&
+          !isAdminOpen &&
+          !isToCenterOpen &&
+          !isEventInboxOpen &&
+          !isEnteringNotomedia
+        }
+        step={notomeeTutorialStep ? NOTOMEE_TUTORIAL_STEPS[notomeeTutorialStep] : null}
+        themeVariant={storage.preferences.theme as TutorialThemeVariant}
+        onNext={handleNotomeeTutorialNext}
+        onSkip={handleNotomeeTutorialSkip}
+        onDisableForever={handleDisableTutorialForever}
       />
     </div>
   );

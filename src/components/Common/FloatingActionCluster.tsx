@@ -23,6 +23,7 @@ interface FloatingActionClusterProps {
   kpiIcon?: React.ReactNode;
   onKpiClick: () => void;
   speedDialOptions?: SpeedDialOption[];
+  primaryTutorialTarget?: string;
 }
 
 export const FloatingActionCluster: React.FC<FloatingActionClusterProps> = ({
@@ -34,6 +35,7 @@ export const FloatingActionCluster: React.FC<FloatingActionClusterProps> = ({
   kpiIcon,
   onKpiClick,
   speedDialOptions,
+  primaryTutorialTarget,
 }) => {
   const [isSpeedDialOpen, setIsSpeedDialOpen] = useState(false);
   const clusterRef = useRef<HTMLDivElement>(null);
@@ -136,6 +138,7 @@ export const FloatingActionCluster: React.FC<FloatingActionClusterProps> = ({
         {/* Primary Add Data FAB */}
         <button
           type="button"
+          data-tutorial-target={primaryTutorialTarget}
           onClick={handlePrimaryPress}
           aria-label={primaryLabel}
           title={primaryLabel}

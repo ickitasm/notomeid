@@ -43,11 +43,59 @@ import { NotomediaInboxView } from './NotomediaInboxView';
 import { CommentBottomSheetModal } from './CommentBottomSheetModal';
 import { NotomediaAdminQuotaView } from './NotomediaAdminQuotaView';
 import { NotomediaModerationView } from './NotomediaModerationView';
+import {
+  SpotlightTutorialOverlay,
+  SpotlightTutorialStep,
+} from '../Common/SpotlightTutorialOverlay';
+import {
+  isTutorialPermanentlyDisabled,
+  isTutorialPortalDone,
+  markTutorialPortalDone,
+  persistTutorialDisabledLocal,
+} from '../../lib/tutorialStorage';
+
+type NotomediaTutorialStepNum = 1 | 2 | 3;
+
+const NOTOMEDIA_TUTORIAL_STEPS: Record<NotomediaTutorialStepNum, SpotlightTutorialStep> = {
+  1: {
+    id: 'notomedia-1',
+    targetId: 'notomedia-nav-feed',
+    stepNumberLabel: '1/3',
+    title: 'Feed Notomedia',
+    description:
+      'Jelajahi kiriman foto, catatan, dan polling terbaru dari seluruh anggota. Ketuk tombol + di kanan bawah untuk membuat kiriman Anda sendiri.',
+    padding: 6,
+    borderRadius: 6,
+  },
+  2: {
+    id: 'notomedia-2',
+    targetId: 'notomedia-nav-inbox',
+    stepNumberLabel: '2/3',
+    title: 'Inbox Sosial',
+    description:
+      'Pantau seluruh komentar, balasan, dan apresiasi (like) terbaru dari anggota lain terhadap kiriman Anda.',
+    padding: 6,
+    borderRadius: 6,
+  },
+  3: {
+    id: 'notomedia-3',
+    targetId: 'notomedia-nav-profile',
+    stepNumberLabel: '3/3',
+    title: 'Profil & Pencapaian',
+    description:
+      'Kelola biodata, foto profil, emblem lencana yang dipasang, serta pantau progres seluruh Achievement Anda di sini.',
+    isLastStep: true,
+    padding: 6,
+    borderRadius: 6,
+  },
+};
 
 interface NotomediaPortalViewProps {
   user: AppUser | null;
   onReturnToNotomee: () => void;
   onSavePostToNotes: (post: SocialPost) => void;
+  tutorialDisabled?: boolean;
+  onDisableTutorialForever?: () => void;
 }
 
 interface PortalToast {
@@ -112,6 +160,8 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   user,
   onReturnToNotomee,
   onSavePostToNotes,
+  tutorialDisabled,
+  onDisableTutorialForever,
 }) => {
   const notomedia = useNotomedia(user, true);
   const isPrimaryAdmin = checkIsAdmin(user?.email);
@@ -123,6 +173,8 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   const [isDark, setIsDark] = useState<boolean>(readInitialNotomediaDark);
   const [composerOpen, setComposerOpen] = useState(false);
   const [moderatingPost, setModeratingPost] = useState<SocialPost | null>(null);
+  const [notomediaTutorialStep, setNotomediaTutorialStep] =
+    useState<NotomediaTutorialStepNum | null>(null);
 
   // Active post whose Instagram-style Comment Bottom Sheet is open
   const [activeCommentPostId, setActiveCommentPostId] = useState<string | null>(null);
@@ -259,6 +311,36 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     };
   }, []);
 
+  // Auto-trigger Stage 2 Notomedia Spotlight Tutorial (1600ms after entry) for regular users
+  const effectiveTutorialDisabled =
+    tutorialDisabled ?? isTutorialPermanentlyDisabled(user?.id, user?.tutorialDisabled);
+
+  useEffect(() => {
+    if (!user?.id || isPrimaryAdmin || effectiveTutorialDisabled) {
+      setNotomediaTutorialStep(null);
+      return;
+    }
+    if (isTutorialPortalDone(user.id, 'notomedia')) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      if (isTutorialPortalDone(user.id, 'notomedia')) return;
+      setComposerOpen(false);
+      setModeratingPost(null);
+      setActiveCommentPostId(null);
+      setViewedProfile(null);
+      setProfileSubView('overview');
+      setSelectedProfilePostId(null);
+      setSelectedBadgeId(null);
+      setPortalTab('feed');
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      setNotomediaTutorialStep(1);
+    }, 1600);
+
+    return () => window.clearTimeout(timer);
+  }, [user?.id, isPrimaryAdmin, effectiveTutorialDisabled]);
+
   const handleSelectAuthor = useCallback(
     async (targetUserId: string) => {
       setComposerOpen(false);
@@ -361,6 +443,46 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     setPortalTab('admin');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [isPrimaryAdmin]);
+
+  const handleNotomediaTutorialNext = useCallback(() => {
+    setNotomediaTutorialStep((prev) => {
+      if (prev === 1) {
+        handleInboxTabClick();
+        return 2;
+      }
+      if (prev === 2) {
+        handleProfileTabClick();
+        return 3;
+      }
+      if (prev === 3) {
+        if (user?.id) {
+          markTutorialPortalDone(user.id, 'notomedia');
+        }
+        return null;
+      }
+      return null;
+    });
+  }, [handleInboxTabClick, handleProfileTabClick, user?.id]);
+
+  const handleNotomediaTutorialSkip = useCallback(() => {
+    if (user?.id) {
+      markTutorialPortalDone(user.id, 'notomedia');
+    }
+    setNotomediaTutorialStep(null);
+  }, [user?.id]);
+
+  const handleNotomediaDisableForever = useCallback(() => {
+    if (user?.id) {
+      markTutorialPortalDone(user.id, 'notomedia');
+      persistTutorialDisabledLocal(user.id, true);
+    }
+    setNotomediaTutorialStep(null);
+    if (onDisableTutorialForever) {
+      onDisableTutorialForever();
+    } else {
+      showToast('success', 'Tutorial interaktif dinonaktifkan permanen.');
+    }
+  }, [onDisableTutorialForever, showToast, user?.id]);
 
   const handleQuotaIndicatorClick = useCallback(async () => {
     const freshQuota = await notomedia.refreshQuota();
@@ -1163,6 +1285,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
           >
             <button
               type="button"
+              data-tutorial-target="notomedia-nav-feed"
               onClick={handleFeedTabClick}
               title={portalTab === 'feed' ? 'Klik untuk menyegarkan Feed' : 'Buka Feed'}
               className={`flex flex-col items-center justify-center min-h-[48px] py-1 transition-all cursor-pointer ${
@@ -1183,6 +1306,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
             <button
               type="button"
+              data-tutorial-target="notomedia-nav-inbox"
               onClick={handleInboxTabClick}
               title={portalTab === 'inbox' ? 'Klik untuk menyegarkan Inbox' : 'Buka Inbox'}
               className={`relative flex flex-col items-center justify-center min-h-[48px] py-1 transition-all cursor-pointer ${
@@ -1214,6 +1338,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
             <button
               type="button"
+              data-tutorial-target="notomedia-nav-profile"
               onClick={handleProfileTabClick}
               title={
                 portalTab === 'profile' &&
@@ -1344,6 +1469,21 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
           </button>
         </div>
       )}
+
+      <SpotlightTutorialOverlay
+        isOpen={
+          notomediaTutorialStep !== null &&
+          !isPrimaryAdmin &&
+          !composerOpen &&
+          !moderatingPost &&
+          !activeCommentPost
+        }
+        step={notomediaTutorialStep ? NOTOMEDIA_TUTORIAL_STEPS[notomediaTutorialStep] : null}
+        themeVariant={isDark ? 'notomedia-dark' : 'notomedia-light'}
+        onNext={handleNotomediaTutorialNext}
+        onSkip={handleNotomediaTutorialSkip}
+        onDisableForever={handleNotomediaDisableForever}
+      />
     </div>
   );
 };

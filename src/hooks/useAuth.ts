@@ -6,6 +6,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { InvitedUser } from '../types';
+import {
+  clearAllTutorialSessionState,
+  persistTutorialDisabledLocal,
+} from '../lib/tutorialStorage';
 
 export const PRIMARY_ADMIN_EMAIL = 'mike777rafael@gmail.com';
 export const PRIMARY_ADMIN_EMAILS = [PRIMARY_ADMIN_EMAIL];
@@ -24,6 +28,7 @@ export interface AppUser {
   avatarUrl?: string;
   provider: 'google' | 'email' | 'guest';
   createdAt?: string;
+  tutorialDisabled?: boolean;
 }
 
 export interface AuthNotice {
@@ -150,6 +155,8 @@ export function useAuth() {
     return false;
   });
   const lastLoginUpdatedKeyRef = useRef<string | null>(null);
+  const [sessionAccessToken, setSessionAccessToken] = useState<string | null>(null);
+  const [lastAuthEvent, setLastAuthEvent] = useState<string | null>(null);
 
   const updateWhitelistStatus = useCallback((allowed: boolean | null) => {
     isWhitelistedRef.current = allowed;
@@ -455,6 +462,10 @@ export function useAuth() {
       avatarUrl: u.user_metadata?.avatar_url || u.user_metadata?.picture,
       provider: (u.app_metadata?.provider as 'google' | 'email') || 'google',
       createdAt: u.created_at,
+      tutorialDisabled:
+        typeof u.user_metadata?.tutorial_disabled === 'boolean'
+          ? u.user_metadata.tutorial_disabled
+          : undefined,
     });
 
     const isSameAppUser = (a: AppUser | null, b: AppUser): boolean =>
@@ -464,7 +475,8 @@ export function useAuth() {
           a.email.toLowerCase() === b.email.toLowerCase() &&
           a.fullName === b.fullName &&
           a.avatarUrl === b.avatarUrl &&
-          a.provider === b.provider
+          a.provider === b.provider &&
+          a.tutorialDisabled === b.tutorialDisabled
       );
 
     // Check active session from Supabase on initial app load
@@ -474,6 +486,11 @@ export function useAuth() {
       }
       if (session?.user) {
         const nextUser = toAppUser(session.user);
+        if (typeof nextUser.tutorialDisabled === 'boolean') {
+          persistTutorialDisabledLocal(nextUser.id, nextUser.tutorialDisabled);
+        }
+        setSessionAccessToken(session.access_token || `session-${session.user.id}`);
+        setLastAuthEvent((prev) => prev || 'INITIAL_SESSION');
         setUser((prev) => {
           if (isSameAppUser(prev, nextUser)) return prev;
           localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(nextUser));
@@ -492,6 +509,11 @@ export function useAuth() {
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (session?.user) {
         const nextUser = toAppUser(session.user);
+        if (typeof nextUser.tutorialDisabled === 'boolean') {
+          persistTutorialDisabledLocal(nextUser.id, nextUser.tutorialDisabled);
+        }
+        setSessionAccessToken(session.access_token || `session-${session.user.id}`);
+        setLastAuthEvent(event);
 
         // Silent background revalidation on every auth session event
         setUser((prev) => {
@@ -534,8 +556,13 @@ export function useAuth() {
         // If logged in as guest locally, don't clear unless explicitly signed out
         verifiedSessionKeyRef.current = null;
         isWhitelistedRef.current = null;
+        setSessionAccessToken(null);
+        setLastAuthEvent(event);
         setUser((prev) => {
           if (prev?.provider === 'guest') return prev;
+          if (event === 'SIGNED_OUT' && prev?.id) {
+            clearAllTutorialSessionState(prev.id);
+          }
           localStorage.removeItem(LOCAL_AUTH_KEY);
           return null;
         });
@@ -723,6 +750,8 @@ export function useAuth() {
       provider: 'guest',
       createdAt: new Date().toISOString(),
     };
+    setSessionAccessToken(`guest-${guestUser.id}`);
+    setLastAuthEvent('SIGNED_IN');
     setUser(guestUser);
     localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(guestUser));
     return { success: true };
@@ -859,19 +888,50 @@ export function useAuth() {
 
   // 8. Sign Out
   const signOut = useCallback(async () => {
+    const previousUserId = userRef.current?.id;
     verifiedSessionKeyRef.current = null;
     updateWhitelistStatus(null);
     setAccessDeniedInfo(null);
     userRef.current = null;
     setUser(null);
+    setSessionAccessToken(null);
+    setLastAuthEvent('SIGNED_OUT');
     setIsPrimaryAdmin(false);
     setCheckingWhitelist(false);
     lastLoginUpdatedKeyRef.current = null;
+    clearAllTutorialSessionState(previousUserId);
     localStorage.removeItem(LOCAL_AUTH_KEY);
     if (isSupabaseConfigured && supabase) {
       await supabase.auth.signOut();
     }
   }, [updateWhitelistStatus]);
+
+  // 9. Persist tutorial_disabled preference locally & in Supabase user_metadata
+  const setTutorialDisabled = useCallback(async (disabled: boolean) => {
+    const current = userRef.current;
+    if (current?.id) {
+      persistTutorialDisabledLocal(current.id, disabled);
+    }
+    setUser((prev) => {
+      if (!prev) return prev;
+      const updated: AppUser = { ...prev, tutorialDisabled: disabled };
+      localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(updated));
+      return updated;
+    });
+
+    if (isSupabaseConfigured && supabase && current && current.provider !== 'guest') {
+      try {
+        const { error: metaErr } = await supabase.auth.updateUser({
+          data: { tutorial_disabled: disabled },
+        });
+        if (metaErr) {
+          console.warn('Failed updating tutorial_disabled metadata:', metaErr.message);
+        }
+      } catch (err) {
+        console.warn('Exception updating tutorial_disabled metadata:', err);
+      }
+    }
+  }, []);
 
   return {
     user,
@@ -893,6 +953,9 @@ export function useAuth() {
     signUpWithEmail,
     signInAsGuest,
     signOut,
+    sessionAccessToken,
+    lastAuthEvent,
+    setTutorialDisabled,
     isSupabaseConfigured,
   };
 }

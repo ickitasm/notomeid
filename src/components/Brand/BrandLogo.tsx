@@ -14,6 +14,7 @@ interface BrandLogoProps {
   brandName?: string;
   subtitleText?: string;
   darkMode?: boolean;
+  tutorialTarget?: string;
 }
 
 export const BrandLogo: React.FC<BrandLogoProps> = ({
@@ -25,6 +26,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   brandName = 'Notomee',
   subtitleText = 'Ruang Pribadi',
   darkMode,
+  tutorialTarget,
 }) => {
   // Dimensions and styling based on size variant
   const emblemSizes = {
@@ -42,6 +44,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   return (
     <div
       data-brand-logo="true"
+      data-tutorial-target={tutorialTarget}
       draggable="false"
       onContextMenu={(e) => e.preventDefault()}
       className={`inline-flex items-center gap-2.5 sm:gap-3 select-none pointer-events-auto cursor-pointer ${

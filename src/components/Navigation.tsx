@@ -53,6 +53,9 @@ interface NavigationProps {
   isSidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
   onBrandClick?: (originRect?: DOMRect) => void;
+  isProfileMenuOpen?: boolean;
+  onProfileMenuOpenChange?: (open: boolean) => void;
+  disableProfileAutoClose?: boolean;
   children?: React.ReactNode;
 }
 
@@ -78,6 +81,9 @@ interface ProfileMenuProps {
   isInToCenter?: boolean;
   onBackToNotomee?: () => void;
   onSignOut?: () => void;
+  controlledOpen?: boolean;
+  onControlledOpenChange?: (open: boolean) => void;
+  disableAutoClose?: boolean;
 }
 
 export const ProfileMenu: React.FC<ProfileMenuProps> = ({
@@ -92,8 +98,20 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
   isInToCenter = false,
   onBackToNotomee,
   onSignOut,
+  controlledOpen,
+  onControlledOpenChange,
+  disableAutoClose = false,
 }) => {
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const isProfileOpen = controlledOpen !== undefined ? controlledOpen : uncontrolledOpen;
+  const setIsProfileOpen = (next: boolean | ((prev: boolean) => boolean)) => {
+    const resolved = typeof next === 'function' ? next(isProfileOpen) : next;
+    if (onControlledOpenChange) {
+      onControlledOpenChange(resolved);
+    } else {
+      setUncontrolledOpen(resolved);
+    }
+  };
   const profileRef = useRef<HTMLDivElement>(null);
   const t = translations.id.nav;
   const menuIconClass =
@@ -101,22 +119,31 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
+      if (disableAutoClose) return;
       const target = event.target as Element | null;
-      if (target?.closest?.('[data-status-emblem-popover]')) {
+      if (
+        target?.closest?.('[data-status-emblem-popover]') ||
+        target?.closest?.('[data-tutorial-overlay="true"]')
+      ) {
         return;
       }
       if (profileRef.current && !profileRef.current.contains(target as Node)) {
-        setIsProfileOpen(false);
+        if (onControlledOpenChange) {
+          onControlledOpenChange(false);
+        } else {
+          setUncontrolledOpen(false);
+        }
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  }, [disableAutoClose, onControlledOpenChange]);
 
   return (
     <div ref={profileRef} className="relative shrink-0">
       <button
         type="button"
+        data-tutorial-target="notomee-profile-btn"
         onClick={() => setIsProfileOpen((v) => !v)}
         aria-label={t.accountDetails}
         title={user?.fullName || user?.email || t.accountDetails}
@@ -141,7 +168,9 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
       {isProfileOpen && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="absolute right-0 mt-2 w-72 sm:w-80 max-w-[calc(100vw-1.5rem)] rounded-[2px] border border-[#D8CEC1] dark:border-[#3D352E] bg-[#FFFDF9] dark:bg-[#1C1815] p-3.5 shadow-2xl z-50 text-sm space-y-2.5 animate-in fade-in duration-150"
+          className={`absolute right-0 mt-2 w-72 sm:w-80 max-w-[calc(100vw-1.5rem)] rounded-[2px] border border-[#D8CEC1] dark:border-[#3D352E] bg-[#FFFDF9] dark:bg-[#1C1815] p-3.5 shadow-2xl z-50 text-sm space-y-2.5 ${
+            disableAutoClose ? '' : 'animate-in fade-in duration-150'
+          }`}
         >
           <div className="pb-2.5 border-b border-[#EAE2D8] dark:border-[#2E2823]">
             <div className="flex items-center justify-between gap-2">
@@ -179,38 +208,57 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
             </button>
           )}
 
-          {onOpenEventInbox && (
+          <div
+            data-tutorial-target="notomee-profile-menu-group"
+            className="space-y-1.5 rounded-[2px] bg-[#FFFDF9] dark:bg-[#1C1815]"
+          >
+            {onOpenEventInbox && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsProfileOpen(false);
+                  onOpenEventInbox();
+                }}
+                className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[2px] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] transition-colors cursor-pointer font-medium text-sm"
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <Inbox className={`w-4.5 h-4.5 ${menuIconClass} shrink-0`} />
+                  <span className="truncate">Kotak Masuk</span>
+                </span>
+                {unreadEventCount > 0 && (
+                  <span className="px-1.5 py-0.5 min-w-[20px] text-center rounded-[2px] bg-[#C85A32] text-white text-xs font-mono font-bold tabular-nums shrink-0">
+                    {unreadEventCount > 99 ? '99+' : unreadEventCount}
+                  </span>
+                )}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => {
                 setIsProfileOpen(false);
-                onOpenEventInbox();
+                onOpenSettings();
               }}
-              className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[2px] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] transition-colors cursor-pointer font-medium text-sm"
+              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[2px] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] transition-colors cursor-pointer font-medium text-sm"
             >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <Inbox className={`w-4.5 h-4.5 ${menuIconClass} shrink-0`} />
-                <span className="truncate">Kotak Masuk</span>
-              </span>
-              {unreadEventCount > 0 && (
-                <span className="px-1.5 py-0.5 min-w-[20px] text-center rounded-[2px] bg-[#C85A32] text-white text-xs font-mono font-bold tabular-nums shrink-0">
-                  {unreadEventCount > 99 ? '99+' : unreadEventCount}
-                </span>
-              )}
+              <Sliders className={`w-4.5 h-4.5 ${menuIconClass} shrink-0`} />
+              <span>{t.syncAndData}</span>
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={() => {
-              setIsProfileOpen(false);
-              onOpenSettings();
-            }}
-            className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[2px] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] transition-colors cursor-pointer font-medium text-sm"
-          >
-            <Sliders className={`w-4.5 h-4.5 ${menuIconClass} shrink-0`} />
-            <span>{t.syncAndData}</span>
-          </button>
+            {!isInToCenter && onOpenToCenter && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsProfileOpen(false);
+                  onOpenToCenter();
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[2px] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] transition-colors cursor-pointer font-medium text-sm"
+              >
+                <Compass className={`w-4.5 h-4.5 ${menuIconClass} shrink-0`} />
+                <span>to Center</span>
+              </button>
+            )}
+          </div>
 
           {isInToCenter && onBackToNotomee && (
             <button
@@ -223,20 +271,6 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
             >
               <ArrowLeft className={`w-4.5 h-4.5 ${menuIconClass} shrink-0`} />
               <span>Kembali ke Notomee</span>
-            </button>
-          )}
-
-          {!isInToCenter && onOpenToCenter && (
-            <button
-              type="button"
-              onClick={() => {
-                setIsProfileOpen(false);
-                onOpenToCenter();
-              }}
-              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[2px] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] transition-colors cursor-pointer font-medium text-sm"
-            >
-              <Compass className={`w-4.5 h-4.5 ${menuIconClass} shrink-0`} />
-              <span>to Center</span>
             </button>
           )}
 
@@ -278,6 +312,9 @@ export const Navigation: React.FC<NavigationProps> = ({
   isSidebarCollapsed = false,
   onToggleSidebar,
   onBrandClick,
+  isProfileMenuOpen,
+  onProfileMenuOpenChange,
+  disableProfileAutoClose = false,
   children,
 }) => {
   const t = translations.id.nav;
@@ -348,6 +385,7 @@ export const Navigation: React.FC<NavigationProps> = ({
         >
           <button
             type="button"
+            data-tutorial-target="notomee-brand-logo"
             onClick={(e) => {
               if (onBrandClick) {
                 const logoEl = e.currentTarget.querySelector('[data-brand-logo="true"]');
@@ -378,30 +416,32 @@ export const Navigation: React.FC<NavigationProps> = ({
         </div>
 
         {/* Primary Module Links (Only Enabled Modules) */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = !activeOverlay && activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onTabChange(item.id)}
-                title={item.label}
-                aria-label={item.label}
-                className={`w-full flex items-center gap-3 min-h-[44px] rounded-[2px] text-[15px] transition-all whitespace-nowrap cursor-pointer touch-manipulation ${
-                  isSidebarCollapsed ? 'justify-center px-2' : 'px-3.5'
-                } ${
-                  isActive
-                    ? 'notomee-nav-tab-active bg-[#FFFDF9] dark:bg-[#2A231D] text-[#2B241E] dark:text-[#EFE9E2] font-bold border border-[#C85A32]/50 dark:border-[#D9822B]/50'
-                    : 'text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD]/70 dark:hover:bg-[#201B17] border border-transparent'
-                }`}
-              >
-                <Icon className={`w-4.5 h-4.5 shrink-0 ${isActive ? 'text-[#C85A32]' : ''}`} />
-                {!isSidebarCollapsed && <span className="truncate">{item.label}</span>}
-              </button>
-            );
-          })}
+        <nav className="flex-1 overflow-y-auto px-3 py-4">
+          <div data-tutorial-target="notomee-bottom-nav" className="space-y-1.5">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = !activeOverlay && activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onTabChange(item.id)}
+                  title={item.label}
+                  aria-label={item.label}
+                  className={`w-full flex items-center gap-3 min-h-[44px] rounded-[2px] text-[15px] transition-all whitespace-nowrap cursor-pointer touch-manipulation ${
+                    isSidebarCollapsed ? 'justify-center px-2' : 'px-3.5'
+                  } ${
+                    isActive
+                      ? 'notomee-nav-tab-active bg-[#FFFDF9] dark:bg-[#2A231D] text-[#2B241E] dark:text-[#EFE9E2] font-bold border border-[#C85A32]/50 dark:border-[#D9822B]/50'
+                      : 'text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD]/70 dark:hover:bg-[#201B17] border border-transparent'
+                  }`}
+                >
+                  <Icon className={`w-4.5 h-4.5 shrink-0 ${isActive ? 'text-[#C85A32]' : ''}`} />
+                  {!isSidebarCollapsed && <span className="truncate">{item.label}</span>}
+                </button>
+              );
+            })}
+          </div>
         </nav>
 
         {/* Sidebar Utility Footer */}
@@ -472,6 +512,7 @@ export const Navigation: React.FC<NavigationProps> = ({
           <div className="px-4 h-16 flex items-center justify-between gap-2">
             <button
               type="button"
+              data-tutorial-target="notomee-brand-logo"
               onClick={(e) => {
                 if (onBrandClick) {
                   const logoEl = e.currentTarget.querySelector('[data-brand-logo="true"]');
@@ -491,6 +532,7 @@ export const Navigation: React.FC<NavigationProps> = ({
             <div className="flex items-center gap-2.5 shrink-0">
               <button
                 type="button"
+                data-tutorial-target="notomee-theme-toggle"
                 onClick={onToggleTheme}
                 aria-label="Ganti tema"
                 className="w-10 h-10 flex items-center justify-center rounded-md border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] active:scale-95 transition-all touch-manipulation cursor-pointer shrink-0"
@@ -509,6 +551,9 @@ export const Navigation: React.FC<NavigationProps> = ({
                 onOpenSettings={onOpenSettings}
                 onOpenToCenter={onOpenToCenter}
                 onSignOut={onSignOut}
+                controlledOpen={isProfileMenuOpen}
+                onControlledOpenChange={onProfileMenuOpenChange}
+                disableAutoClose={disableProfileAutoClose}
               />
             </div>
           </div>
@@ -529,6 +574,7 @@ export const Navigation: React.FC<NavigationProps> = ({
             <div className="flex items-center gap-2.5 shrink-0">
               <button
                 type="button"
+                data-tutorial-target="notomee-theme-toggle"
                 onClick={onToggleTheme}
                 aria-label="Ganti tema"
                 className="w-10 h-10 flex items-center justify-center rounded-md border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#6F645A] dark:text-[#A89C90] hover:text-[#2B241E] dark:hover:text-[#EFE9E2] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] active:scale-95 transition-all touch-manipulation cursor-pointer shrink-0"
@@ -547,6 +593,9 @@ export const Navigation: React.FC<NavigationProps> = ({
                 onOpenSettings={onOpenSettings}
                 onOpenToCenter={onOpenToCenter}
                 onSignOut={onSignOut}
+                controlledOpen={isProfileMenuOpen}
+                onControlledOpenChange={onProfileMenuOpenChange}
+                disableAutoClose={disableProfileAutoClose}
               />
             </div>
           </div>
@@ -558,7 +607,10 @@ export const Navigation: React.FC<NavigationProps> = ({
 
       {/* Mobile Bottom Navigation Bar (< 768px) — Dynamic grid-cols matching active modules */}
       <div className="notomee-nav-surface md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FAF7F2]/95 dark:bg-[#161311]/95 backdrop-blur-xl border-t border-[#D9CEBF] dark:border-[#382E26] safe-area-pb select-none shadow-lg">
-        <nav className={`grid ${mobileGridClass} items-center h-18 max-w-lg mx-auto px-0.5`}>
+        <nav
+          data-tutorial-target="notomee-bottom-nav"
+          className={`grid ${mobileGridClass} items-center h-18 max-w-lg mx-auto px-0.5`}
+        >
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = !activeOverlay && activeTab === item.id;

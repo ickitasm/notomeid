@@ -26,6 +26,7 @@ import {
   Lock,
   Info,
   AlertCircle,
+  PlayCircle,
 } from 'lucide-react';
 import { UserPreferences, ThemeMode, ModuleId } from '../../types';
 import { isSupabaseConfigured, testSupabaseConnection } from '../../lib/supabase';
@@ -41,6 +42,8 @@ export interface SettingsViewProps {
   onExportData: () => Promise<CloudSyncResult | void> | CloudSyncResult | void;
   onImportData: (jsonStr: string) => Promise<CloudSyncResult | boolean> | CloudSyncResult | boolean;
   onClearAllData: () => void;
+  isPrimaryAdmin?: boolean;
+  onReplayTutorial?: () => void;
 }
 
 interface SectionInfoButtonProps {
@@ -182,6 +185,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onExportData,
   onImportData,
   onClearAllData,
+  isPrimaryAdmin = false,
+  onReplayTutorial,
 }) => {
   const [calorieGoal, setCalorieGoal] = useState<number>(preferences?.defaultCalorieGoal ?? 2100);
   const [sugarLimit, setSugarLimit] = useState<number>(preferences?.defaultSugarLimit ?? 36);
@@ -659,6 +664,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 />
               </div>
             </div>
+
+            {/* Reka Ulang Tutorial (Regular Users Only) */}
+            {!isPrimaryAdmin && onReplayTutorial && (
+              <div className="space-y-3 p-4 sm:p-5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815]">
+                <div className="flex items-center gap-2 font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
+                  <PlayCircle className="w-4.5 h-4.5 text-[#C85A32] shrink-0" />
+                  <span>Tutorial Interaktif</span>
+                  <SectionInfoButton
+                    label="Tutorial Interaktif"
+                    text="Putar kembali panduan spotlight interaktif untuk mengenal tombol utama di Notomee dan Notomedia dari awal."
+                  />
+                </div>
+                <p className="text-xs sm:text-sm text-[#6F645A] dark:text-[#A89C90] leading-relaxed">
+                  Putar ulang panduan pengenalan antarmuka Notomee dan portal sosial Notomedia kapan saja.
+                </p>
+                <button
+                  type="button"
+                  onClick={onReplayTutorial}
+                  className="min-h-[44px] w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-[2px] border border-[#A84824] bg-[#C85A32] hover:bg-[#B24E29] text-white text-sm font-semibold transition-all active:scale-[0.98] touch-manipulation cursor-pointer"
+                >
+                  <PlayCircle className="w-4 h-4 shrink-0" />
+                  <span>Reka Ulang Tutorial</span>
+                </button>
+              </div>
+            )}
 
             {/* Reset / Wipe All Data */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 rounded-[2px] border border-rose-300 dark:border-rose-900/70 bg-rose-50/40 dark:bg-rose-950/20">

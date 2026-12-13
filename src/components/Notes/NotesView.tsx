@@ -266,6 +266,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
             primaryIcon={<PenLine className="w-6 h-6" />}
             onPrimaryClick={handleOpenAdd}
             primaryAccentClass="bg-[#D97706] hover:bg-[#B45309]"
+            primaryTutorialTarget="notomee-fab-add"
             kpiLabel={t.kpiBtnLabel}
             onKpiClick={() => setIsKpiOpen(true)}
           />
