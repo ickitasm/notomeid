@@ -951,6 +951,12 @@ CREATE POLICY "Users can update own notoplay wallet" ON public.notoplay_wallets
     USING (auth.uid() = user_id AND public.is_active_member())
     WITH CHECK (auth.uid() = user_id AND public.is_active_member());
 
+DROP POLICY IF EXISTS "Primary Admin can manage any notoplay wallet" ON public.notoplay_wallets;
+CREATE POLICY "Primary Admin can manage any notoplay wallet" ON public.notoplay_wallets
+    FOR ALL
+    USING (public.is_primary_admin())
+    WITH CHECK (public.is_primary_admin());
+
 CREATE TABLE IF NOT EXISTS public.notoplay_sessions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid(),

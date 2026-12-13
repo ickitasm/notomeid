@@ -22,6 +22,7 @@ import {
   BarChart2,
   MessageSquare,
   Gamepad2,
+  Coins,
 } from 'lucide-react';
 import {
   AdminQuarantinedComment,
@@ -89,6 +90,12 @@ interface NotomediaAdminQuotaViewProps {
     drop_rates: NotoplayDropRates;
   }) => Promise<{ success: boolean; error?: string }>;
   onRefreshNotoplay?: () => Promise<void>;
+  playCoinsByUserId?: Record<string, number>;
+  grantingPlayCoins?: boolean;
+  onGrantPlayCoins?: (
+    targetUserId: string,
+    amount: number
+  ) => Promise<{ success: boolean; newBalance?: number; error?: string }>;
   onShowToast: (type: 'success' | 'error' | 'info', message: string) => void;
 }
 
@@ -128,9 +135,14 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
   savingNotoplayConfig = false,
   onUpdateNotoplayConfig,
   onRefreshNotoplay,
+  playCoinsByUserId = {},
+  grantingPlayCoins = false,
+  onGrantPlayCoins,
   onShowToast,
 }) => {
   const [activeTab, setActiveTab] = useState<'quota' | 'quarantine' | 'notoplay'>('quota');
+  const [pcTargetUserId, setPcTargetUserId] = useState<string>(currentUserId || '');
+  const [customPcAmount, setCustomPcAmount] = useState<string>('250');
   const [wordieOverride, setWordieOverride] = useState<NotoplayOverrideMode>(
     notoplayConfig.wordie_override
   );
@@ -165,6 +177,12 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
     Math.round(dropRatesDraft.epic) +
     Math.round(dropRatesDraft.legendary);
 
+  useEffect(() => {
+    if (!pcTargetUserId && currentUserId) {
+      setPcTargetUserId(currentUserId);
+    }
+  }, [currentUserId, pcTargetUserId]);
+
   const handleSaveNotoplayAdmin = async () => {
     if (!onUpdateNotoplayConfig || dropRateSum !== 100 || savingNotoplayConfig) return;
     const res = await onUpdateNotoplayConfig({
@@ -179,6 +197,36 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
       onShowToast('success', 'Pengaturan Notoplay & drop rate Gachapon berhasil disimpan.');
     } else {
       onShowToast('error', res.error || 'Gagal menyimpan pengaturan Notoplay.');
+    }
+  };
+
+  const handleGrantCoins = async (amount: number) => {
+    if (!onGrantPlayCoins || grantingPlayCoins) return;
+    const targetId = pcTargetUserId || currentUserId || '';
+    if (!targetId) {
+      onShowToast('error', 'Akun tujuan belum tersedia.');
+      return;
+    }
+    const cleanAmount = Math.round(Number(amount));
+    if (!Number.isFinite(cleanAmount) || cleanAmount <= 0) {
+      onShowToast('error', 'Masukkan nominal Play Coins yang valid (> 0).');
+      return;
+    }
+    const res = await onGrantPlayCoins(targetId, cleanAmount);
+    if (res.success) {
+      const targetLabel =
+        targetId === currentUserId
+          ? 'akun Admin Anda'
+          : (() => {
+              const found = members.find((m) => m.userId === targetId);
+              return found ? formatMemberTargetLabel(found) : 'anggota terpilih';
+            })();
+      onShowToast(
+        'success',
+        `+${cleanAmount.toLocaleString('id-ID')} PC ditambahkan ke ${targetLabel} (total: ${(res.newBalance ?? 0).toLocaleString('id-ID')} PC).`
+      );
+    } else {
+      onShowToast('error', res.error || 'Gagal menambahkan Play Coins.');
     }
   };
   const [members, setMembers] = useState<AdminQuotaMember[]>([]);
@@ -785,6 +833,131 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
               </div>
             </div>
           </section>
+
+          {/* 3. Kelola Play Coins (PC) Admin & Bonus Anggota */}
+          {onGrantPlayCoins && (
+            <section className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider">
+                  Kelola Play Coins (PC) Admin
+                </h2>
+                <span className={`text-xs font-semibold tabular-nums ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
+                  Saat ini:{' '}
+                  <strong className="text-[#C85A32]">
+                    {(playCoinsByUserId[pcTargetUserId || currentUserId || ''] ?? 0).toLocaleString('id-ID')}{' '}
+                    PC
+                  </strong>
+                </span>
+              </div>
+
+              <div
+                className={`p-4 rounded-[2px] border space-y-4 ${
+                  isDark ? 'border-[#262626] bg-[#0A0A0A]' : 'border-[#D9CEBF] bg-[#FFFDF9]'
+                }`}
+              >
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="admin-pc-target-select"
+                    className={`block text-xs font-semibold ${
+                      isDark ? 'text-[#A8A8A8]' : 'text-[#594E44]'
+                    }`}
+                  >
+                    Akun Tujuan Top-Up / Bonus PC
+                  </label>
+                  <select
+                    id="admin-pc-target-select"
+                    value={pcTargetUserId || currentUserId || ''}
+                    onChange={(e) => setPcTargetUserId(e.target.value)}
+                    className={`w-full min-h-[42px] px-3 py-2 rounded-[2px] border text-sm font-medium focus:outline-hidden focus:border-[#C85A32] ${
+                      isDark
+                        ? 'border-[#262626] bg-[#121212] text-[#F5F5F5]'
+                        : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E]'
+                    }`}
+                  >
+                    {currentUserId && (
+                      <option value={currentUserId}>
+                        Akun Admin Saya ({(playCoinsByUserId[currentUserId] ?? 0).toLocaleString('id-ID')} PC)
+                      </option>
+                    )}
+                    {members
+                      .filter((m) => Boolean(m.userId) && m.userId !== currentUserId)
+                      .map((m) => (
+                        <option key={m.userId} value={m.userId}>
+                          {m.displayName} ({formatMemberTargetLabel(m)}) ·{' '}
+                          {(playCoinsByUserId[m.userId!] ?? 0).toLocaleString('id-ID')} PC
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                {/* Quick Top-Up Buttons */}
+                <div className="space-y-1.5">
+                  <p className={`text-xs font-semibold ${isDark ? 'text-[#A8A8A8]' : 'text-[#594E44]'}`}>
+                    Tambah Cepat
+                  </p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[100, 500, 1000].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        disabled={grantingPlayCoins}
+                        onClick={() => void handleGrantCoins(preset)}
+                        className={`min-h-[42px] px-3 py-2 rounded-[2px] border text-xs sm:text-sm font-bold tabular-nums inline-flex items-center justify-center gap-1 transition-colors cursor-pointer disabled:opacity-50 ${
+                          isDark
+                            ? 'border-[#C85A32]/50 bg-[#C85A32]/15 text-[#F5F5F5] hover:bg-[#C85A32]/25'
+                            : 'border-[#C85A32]/50 bg-[#FAF7F2] text-[#C85A32] hover:bg-[#C85A32] hover:text-white'
+                        }`}
+                      >
+                        <Coins className="w-3.5 h-3.5 shrink-0" />
+                        <span>+{preset} PC</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Custom Nominal Input */}
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="admin-pc-custom-input"
+                    className={`block text-xs font-semibold ${
+                      isDark ? 'text-[#A8A8A8]' : 'text-[#594E44]'
+                    }`}
+                  >
+                    Nominal Kustom (PC)
+                  </label>
+                  <div className="flex items-stretch gap-2">
+                    <input
+                      id="admin-pc-custom-input"
+                      type="number"
+                      min={1}
+                      max={100000}
+                      value={customPcAmount}
+                      onChange={(e) => setCustomPcAmount(e.target.value)}
+                      placeholder="Contoh: 250"
+                      className={`flex-1 min-w-0 min-h-[42px] px-3 py-2 rounded-[2px] border text-sm font-bold tabular-nums focus:outline-hidden focus:border-[#C85A32] ${
+                        isDark
+                          ? 'border-[#262626] bg-[#121212] text-[#F5F5F5]'
+                          : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E]'
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      disabled={grantingPlayCoins}
+                      onClick={() => void handleGrantCoins(Number(customPcAmount))}
+                      className="min-h-[42px] px-4 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] disabled:opacity-50 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                    >
+                      {grantingPlayCoins ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Plus className="w-4 h-4" />
+                      )}
+                      <span>Tambah PC</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
         </div>
       ) : activeTab === 'quarantine' ? (
         loadingQuarantine && totalQuarantineCount === 0 ? (

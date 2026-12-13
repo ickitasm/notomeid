@@ -200,10 +200,19 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
       return out;
     }
   );
+  const [playCoinsByUserId, setPlayCoinsByUserId] = useState<Record<string, number>>(() => {
+    const localMap = loadLocal<Record<string, NotoplayWallet>>(LOCAL_NOTOPLAY_WALLETS_KEY, {});
+    const out: Record<string, number> = {};
+    Object.entries(localMap).forEach(([uid, w]) => {
+      out[uid] = mapWalletRow(w, uid).play_coins;
+    });
+    return out;
+  });
   const [todaySessions, setTodaySessions] = useState<NotoplaySession[]>([]);
   const [loading, setLoading] = useState(false);
   const [spinningGacha, setSpinningGacha] = useState(false);
   const [savingConfig, setSavingConfig] = useState(false);
+  const [grantingCoins, setGrantingCoins] = useState(false);
   const [wibDateToday, setWibDateToday] = useState<string>(() => getWibDateString());
 
   // Periodically check WIB day boundary so daily quota resets cleanly at 00:00 WIB
@@ -275,12 +284,14 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
 
       if (!allWalletsRes.error && Array.isArray(allWalletsRes.data)) {
         const nextCosmetics: Record<string, NotoplayPublicCosmetics> = {};
+        const nextCoinsMap: Record<string, number> = {};
         let ownWallet: NotoplayWallet | null = null;
 
         allWalletsRes.data.forEach((row: any) => {
           if (!row?.user_id) return;
           const mapped = mapWalletRow(row, row.user_id);
           nextCosmetics[mapped.user_id] = toPublicCosmetics(mapped);
+          nextCoinsMap[mapped.user_id] = mapped.play_coins;
           if (mapped.user_id === user.id) {
             ownWallet = mapped;
           }
@@ -313,11 +324,13 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
               ? mapWalletRow(insertedWallet, user.id)
               : fresh;
           nextCosmetics[user.id] = toPublicCosmetics(ownWallet);
+          nextCoinsMap[user.id] = ownWallet.play_coins;
         }
 
         setWallet(ownWallet);
         persistLocalWallet(ownWallet);
         setCosmeticsByUserId((prev) => ({ ...prev, ...nextCosmetics }));
+        setPlayCoinsByUserId((prev) => ({ ...prev, ...nextCoinsMap }));
       }
 
       if (!sessionsRes.error && Array.isArray(sessionsRes.data)) {
@@ -455,6 +468,7 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
       setTodaySessions((prev) => [...prev, newSession]);
       setWallet(nextWallet);
       persistLocalWallet(nextWallet);
+      setPlayCoinsByUserId((prev) => ({ ...prev, [user.id]: nextBalance }));
       setCosmeticsByUserId((prev) => ({
         ...prev,
         [user.id]: toPublicCosmetics(nextWallet),
@@ -588,6 +602,7 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
 
         setWallet(nextWallet);
         persistLocalWallet(nextWallet);
+        setPlayCoinsByUserId((prev) => ({ ...prev, [user.id]: nextBalance }));
         setCosmeticsByUserId((prev) => ({
           ...prev,
           [user.id]: toPublicCosmetics(nextWallet),
@@ -787,19 +802,164 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
     [config, isPrimaryAdmin]
   );
 
+  const adminGrantPlayCoins = useCallback(
+    async (
+      targetUserId: string,
+      amount: number
+    ): Promise<{ success: boolean; newBalance?: number; error?: string }> => {
+      if (!isPrimaryAdmin) {
+        return {
+          success: false,
+          error: 'Hanya Primary Admin yang dapat menambah Play Coins.',
+        };
+      }
+      const cleanUserId = targetUserId.trim();
+      const cleanAmount = Math.round(Number(amount));
+      if (!cleanUserId) {
+        return { success: false, error: 'Pilih akun tujuan terlebih dahulu.' };
+      }
+      if (!Number.isFinite(cleanAmount) || cleanAmount <= 0 || cleanAmount > 100_000) {
+        return {
+          success: false,
+          error: 'Nominal PC harus antara 1 hingga 100.000 PC.',
+        };
+      }
+
+      setGrantingCoins(true);
+      try {
+        const isSelf = Boolean(user?.id && cleanUserId === user.id);
+
+        if (!isSupabaseConfigured || !supabase) {
+          const localMap = loadLocal<Record<string, NotoplayWallet>>(
+            LOCAL_NOTOPLAY_WALLETS_KEY,
+            {}
+          );
+          const baseWallet = isSelf
+            ? wallet
+            : localMap[cleanUserId]
+            ? mapWalletRow(localMap[cleanUserId], cleanUserId)
+            : createEmptyWallet(cleanUserId);
+          const nextBalance = Math.max(0, baseWallet.play_coins + cleanAmount);
+          const nextTargetWallet: NotoplayWallet = {
+            ...baseWallet,
+            play_coins: nextBalance,
+          };
+          persistLocalWallet(nextTargetWallet);
+          setPlayCoinsByUserId((prev) => ({ ...prev, [cleanUserId]: nextBalance }));
+          if (isSelf) {
+            setWallet(nextTargetWallet);
+          }
+          return { success: true, newBalance: nextBalance };
+        }
+
+        const { data: existingRow, error: fetchErr } = await supabase
+          .from('notoplay_wallets')
+          .select(
+            'user_id, play_coins, unlocked_items, equipped_frame, equipped_note_theme, equipped_mini_badge, equipped_pet, game_stats'
+          )
+          .eq('user_id', cleanUserId)
+          .maybeSingle();
+
+        if (fetchErr) {
+          return { success: false, error: fetchErr.message };
+        }
+
+        const baseWallet = existingRow
+          ? mapWalletRow(existingRow, cleanUserId)
+          : isSelf
+          ? wallet
+          : createEmptyWallet(cleanUserId);
+
+        const nextBalance = Math.max(0, baseWallet.play_coins + cleanAmount);
+
+        if (existingRow) {
+          const { error: updateErr } = await supabase
+            .from('notoplay_wallets')
+            .update({ play_coins: nextBalance })
+            .eq('user_id', cleanUserId);
+
+          if (updateErr) {
+            return {
+              success: false,
+              error:
+                !isSelf && /row-level security|permission/i.test(updateErr.message)
+                  ? 'Izin RLS Supabase untuk Admin mengelola wallet anggota lain belum aktif. Jalankan kebijakan "Primary Admin can manage any notoplay wallet" di supabase_schema.sql.'
+                  : updateErr.message,
+            };
+          }
+        } else {
+          const fresh = {
+            ...baseWallet,
+            play_coins: nextBalance,
+          };
+          const { error: insertErr } = await supabase.from('notoplay_wallets').upsert(
+            {
+              user_id: cleanUserId,
+              play_coins: fresh.play_coins,
+              unlocked_items: fresh.unlocked_items,
+              equipped_frame: fresh.equipped_frame,
+              equipped_note_theme: fresh.equipped_note_theme,
+              equipped_mini_badge: fresh.equipped_mini_badge,
+              equipped_pet: fresh.equipped_pet,
+              game_stats: fresh.game_stats,
+            },
+            { onConflict: 'user_id' }
+          );
+
+          if (insertErr) {
+            return {
+              success: false,
+              error:
+                !isSelf && /row-level security|permission/i.test(insertErr.message)
+                  ? 'Izin RLS Supabase untuk Admin mengelola wallet anggota lain belum aktif. Jalankan kebijakan "Primary Admin can manage any notoplay wallet" di supabase_schema.sql.'
+                  : insertErr.message,
+            };
+          }
+        }
+
+        const nextTargetWallet: NotoplayWallet = {
+          ...baseWallet,
+          play_coins: nextBalance,
+        };
+        persistLocalWallet(nextTargetWallet);
+        setPlayCoinsByUserId((prev) => ({ ...prev, [cleanUserId]: nextBalance }));
+        setCosmeticsByUserId((prev) => ({
+          ...prev,
+          [cleanUserId]: toPublicCosmetics(nextTargetWallet),
+        }));
+        if (isSelf) {
+          setWallet(nextTargetWallet);
+        }
+
+        return { success: true, newBalance: nextBalance };
+      } catch (err: any) {
+        return {
+          success: false,
+          error: err?.message || 'Gagal menambahkan Play Coins.',
+        };
+      } finally {
+        setGrantingCoins(false);
+      }
+    },
+    [isPrimaryAdmin, persistLocalWallet, user?.id, wallet]
+  );
+
   return {
     config,
     wallet,
     cosmeticsByUserId,
+    playCoinsByUserId,
     quotaByGame,
     wibDateToday,
     loading,
     spinningGacha,
     savingConfig,
+    grantingCoins,
     refreshNotoplay: syncNotoplayData,
     recordGameSession,
     spinGachapon,
     equipCosmetic,
     updateAdminConfig,
+    adminGrantPlayCoins,
   };
 }

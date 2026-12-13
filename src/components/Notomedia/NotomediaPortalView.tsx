@@ -1383,6 +1383,9 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               savingNotoplayConfig={notoplay.savingConfig}
               onUpdateNotoplayConfig={notoplay.updateAdminConfig}
               onRefreshNotoplay={notoplay.refreshNotoplay}
+              playCoinsByUserId={notoplay.playCoinsByUserId}
+              grantingPlayCoins={notoplay.grantingCoins}
+              onGrantPlayCoins={notoplay.adminGrantPlayCoins}
               onShowToast={(type, message) => showToast(type, message)}
             />
           ) : portalTab === 'notoplay' ? (
@@ -1899,22 +1902,6 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
             <button
               type="button"
-              onClick={handleNotoplayTabClick}
-              title="Buka Notoplay · Mini-Game & Gachapon"
-              className={`flex flex-col items-center justify-center min-h-[48px] py-1 transition-all cursor-pointer ${
-                !composerOpen && !isModerationOpen && portalTab === 'notoplay'
-                  ? 'text-[#C85A32] font-bold'
-                  : isDark
-                  ? 'text-[#A8A8A8] hover:text-[#F5F5F5] font-semibold'
-                  : 'text-[#594E44] hover:text-[#2B241E] font-semibold'
-              }`}
-            >
-              <Gamepad2 className="w-5 h-5" />
-              <span className="text-[11px] mt-1">Notoplay</span>
-            </button>
-
-            <button
-              type="button"
               data-tutorial-target="notomedia-nav-profile"
               onClick={handleProfileTabClick}
               title={
@@ -1939,6 +1926,22 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                 <UserIcon className="w-5 h-5" />
               )}
               <span className="text-[11px] mt-1">Profil Saya</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleNotoplayTabClick}
+              title="Buka Notoplay · Mini-Game & Gachapon"
+              className={`flex flex-col items-center justify-center min-h-[48px] py-1 transition-all cursor-pointer ${
+                !composerOpen && !isModerationOpen && portalTab === 'notoplay'
+                  ? 'text-[#C85A32] font-bold'
+                  : isDark
+                  ? 'text-[#A8A8A8] hover:text-[#F5F5F5] font-semibold'
+                  : 'text-[#594E44] hover:text-[#2B241E] font-semibold'
+              }`}
+            >
+              <Gamepad2 className="w-5 h-5" />
+              <span className="text-[11px] mt-1">Notoplay</span>
             </button>
 
             {isPrimaryAdmin && (

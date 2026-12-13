@@ -5,7 +5,6 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  X,
   RotateCcw,
   Coffee,
   Feather,
@@ -23,25 +22,14 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { NotoplayGameType } from '../../types';
-import {
-  NOTOPLAY_BASE_REWARD_PC,
-  NOTOPLAY_WIN_BONUS_PC,
-  playNotoplaySound,
-} from '../../lib/notoplayCatalog';
+import { playNotoplaySound } from '../../lib/notoplayCatalog';
 import { isValidWordieGuess, pickRandomWordieTarget } from '../../lib/notoplayWordieWords';
 import { RecordGameSessionOutcome } from '../../hooks/useNotoplay';
 
-// =========================================================================
-// Shared Modal Shell for All 3 Mini-Games
-// =========================================================================
-
-interface GameModalProps {
-  gameType: NotoplayGameType;
+export interface NotoplayArenaProps {
   isDark: boolean;
   muted: boolean;
-  remainingQuota: number;
-  quotaLimit: number;
-  onClose: () => void;
+  isPractice: boolean;
   onRecordSession: (input: {
     gameType: NotoplayGameType;
     score: number;
@@ -49,115 +37,6 @@ interface GameModalProps {
     moves?: number;
   }) => Promise<RecordGameSessionOutcome>;
 }
-
-const GAME_TITLES: Record<NotoplayGameType, string> = {
-  wordie: 'Wordie · Tebak Kata',
-  memory: 'Memory Card · Pasang Kartu',
-  math: 'Matematika Cepat · 45 Detik',
-};
-
-export const NotoplayGameModal: React.FC<GameModalProps> = ({
-  gameType,
-  isDark,
-  muted,
-  remainingQuota,
-  quotaLimit,
-  onClose,
-  onRecordSession,
-}) => {
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const onEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onEsc);
-    return () => {
-      document.body.style.overflow = prev;
-      document.removeEventListener('keydown', onEsc);
-    };
-  }, [onClose]);
-
-  const isPractice = remainingQuota <= 0;
-
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={GAME_TITLES[gameType]}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-xs p-3 sm:p-4 animate-in fade-in duration-150"
-    >
-      <div
-        className={`w-full max-w-lg max-h-[92dvh] rounded-[2px] border shadow-2xl flex flex-col overflow-hidden ${
-          isDark
-            ? 'bg-[#0A0A0A] border-[#262626] text-[#F5F5F5]'
-            : 'bg-[#FFFDF9] border-[#D9CEBF] text-[#2B241E]'
-        }`}
-      >
-        {/* Top Arena Bar */}
-        <div
-          className={`shrink-0 px-4 py-3 border-b flex items-center justify-between gap-2 ${
-            isDark ? 'border-[#262626] bg-[#121212]' : 'border-[#EAE2D8] bg-[#FAF7F2]'
-          }`}
-        >
-          <div className="min-w-0">
-            <h2 className="text-sm sm:text-base font-bold truncate">{GAME_TITLES[gameType]}</h2>
-            <p className={`text-[11px] tabular-nums ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
-              {isPractice
-                ? `Mode Latihan (0 PC) · Kuota hadiah hari ini ${quotaLimit}/${quotaLimit} terpakai`
-                : `Sisa kuota hadiah hari ini: ${remainingQuota}/${quotaLimit} sesi (+${NOTOPLAY_BASE_REWARD_PC} PC, +${NOTOPLAY_WIN_BONUS_PC} PC bonus)`}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup game"
-            className={`min-w-[40px] min-h-[40px] rounded-[2px] flex items-center justify-center cursor-pointer transition-colors ${
-              isDark
-                ? 'text-[#A8A8A8] hover:text-[#F5F5F5] hover:bg-[#1E1E1E]'
-                : 'text-[#6F645A] hover:text-[#2B241E] hover:bg-[#EFE7DC]'
-            }`}
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Scrollable Game Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
-          {gameType === 'wordie' ? (
-            <WordieArena
-              isDark={isDark}
-              muted={muted}
-              isPractice={isPractice}
-              onRecordSession={onRecordSession}
-            />
-          ) : gameType === 'memory' ? (
-            <MemoryCardArena
-              isDark={isDark}
-              muted={muted}
-              isPractice={isPractice}
-              onRecordSession={onRecordSession}
-            />
-          ) : (
-            <FastMathArena
-              isDark={isDark}
-              muted={muted}
-              isPractice={isPractice}
-              onRecordSession={onRecordSession}
-            />
-          )}
-        </div>
-      </div>
-    </div>
-  );
-};
-
-// =========================================================================
-// 1. WORDIE (5-Letter Indonesian Word Puzzle)
-// =========================================================================
 
 type LetterState = 'empty' | 'typing' | 'correct' | 'present' | 'absent';
 
@@ -192,12 +71,12 @@ function evaluateWordieGuess(guess: string, target: string): LetterState[] {
   return result;
 }
 
-const WordieArena: React.FC<{
-  isDark: boolean;
-  muted: boolean;
-  isPractice: boolean;
-  onRecordSession: GameModalProps['onRecordSession'];
-}> = ({ isDark, muted, isPractice, onRecordSession }) => {
+export const WordieArena: React.FC<NotoplayArenaProps> = ({
+  isDark,
+  muted,
+  isPractice,
+  onRecordSession,
+}) => {
   const [target, setTarget] = useState<string>(() => pickRandomWordieTarget());
   const [guesses, setGuesses] = useState<string[]>([]);
   const [currentGuess, setCurrentGuess] = useState<string>('');
@@ -279,6 +158,16 @@ const WordieArena: React.FC<{
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const targetEl = document.activeElement as HTMLElement | null;
+      if (
+        targetEl &&
+        (targetEl.tagName === 'INPUT' ||
+          targetEl.tagName === 'TEXTAREA' ||
+          targetEl.tagName === 'SELECT' ||
+          targetEl.isContentEditable)
+      ) {
+        return;
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -518,12 +407,12 @@ function createShuffledDeck(): MemoryCardSlot[] {
   return paired;
 }
 
-const MemoryCardArena: React.FC<{
-  isDark: boolean;
-  muted: boolean;
-  isPractice: boolean;
-  onRecordSession: GameModalProps['onRecordSession'];
-}> = ({ isDark, muted, isPractice, onRecordSession }) => {
+export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
+  isDark,
+  muted,
+  isPractice,
+  onRecordSession,
+}) => {
   const [cards, setCards] = useState<MemoryCardSlot[]>(() => createShuffledDeck());
   const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
   const [moves, setMoves] = useState(0);
@@ -767,12 +656,12 @@ function generateMathProblem(): MathProblem {
 const MATH_DURATION_SEC = 45;
 const MATH_WIN_THRESHOLD_SCORE = 80;
 
-const FastMathArena: React.FC<{
-  isDark: boolean;
-  muted: boolean;
-  isPractice: boolean;
-  onRecordSession: GameModalProps['onRecordSession'];
-}> = ({ isDark, muted, isPractice, onRecordSession }) => {
+export const FastMathArena: React.FC<NotoplayArenaProps> = ({
+  isDark,
+  muted,
+  isPractice,
+  onRecordSession,
+}) => {
   const [phase, setPhase] = useState<'ready' | 'playing' | 'finished'>('ready');
   const [timeLeft, setTimeLeft] = useState(MATH_DURATION_SEC);
   const [problem, setProblem] = useState<MathProblem>(() => generateMathProblem());
