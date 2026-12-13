@@ -782,6 +782,15 @@ DROP POLICY IF EXISTS "Owners can delete own social comments" ON public.social_c
 CREATE POLICY "Owners can delete own social comments" ON public.social_comments
     FOR DELETE USING (auth.uid() = user_id AND public.is_active_member());
 
+DROP POLICY IF EXISTS "Primary Admin can update any social comment" ON public.social_comments;
+CREATE POLICY "Primary Admin can update any social comment" ON public.social_comments
+    FOR UPDATE USING (public.is_primary_admin())
+    WITH CHECK (public.is_primary_admin());
+
+DROP POLICY IF EXISTS "Primary Admin can delete any social comment" ON public.social_comments;
+CREATE POLICY "Primary Admin can delete any social comment" ON public.social_comments
+    FOR DELETE USING (public.is_primary_admin());
+
 -- Policies for social_follows
 DROP POLICY IF EXISTS "Active members can view social follows" ON public.social_follows;
 CREATE POLICY "Active members can view social follows" ON public.social_follows

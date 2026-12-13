@@ -20,8 +20,10 @@ import {
   Trash2,
   Flag,
   BarChart2,
+  MessageSquare,
 } from 'lucide-react';
 import {
+  AdminQuarantinedComment,
   AdminQuotaMember,
   QuotaOverrideRecord,
   SocialPost,
@@ -63,6 +65,9 @@ interface NotomediaAdminQuotaViewProps {
   fetchQuarantinedPosts?: () => Promise<SocialPost[]>;
   onRestorePost?: (postId: string) => Promise<{ success: boolean; error?: string }>;
   onDeletePostPermanently?: (post: SocialPost) => Promise<{ success: boolean; error?: string }>;
+  fetchQuarantinedComments?: () => Promise<AdminQuarantinedComment[]>;
+  onRestoreComment?: (commentId: string) => Promise<{ success: boolean; error?: string }>;
+  onDeleteCommentPermanently?: (commentId: string) => Promise<{ success: boolean; error?: string }>;
   onShowToast: (type: 'success' | 'error' | 'info', message: string) => void;
 }
 
@@ -95,6 +100,9 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
   fetchQuarantinedPosts,
   onRestorePost,
   onDeletePostPermanently,
+  fetchQuarantinedComments,
+  onRestoreComment,
+  onDeleteCommentPermanently,
   onShowToast,
 }) => {
   const [activeTab, setActiveTab] = useState<'quota' | 'quarantine'>('quota');
@@ -110,10 +118,15 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
   const [savingMemberKey, setSavingMemberKey] = useState<string | null>(null);
 
   const [quarantinedPosts, setQuarantinedPosts] = useState<SocialPost[]>([]);
+  const [quarantinedComments, setQuarantinedComments] = useState<AdminQuarantinedComment[]>([]);
   const [loadingQuarantine, setLoadingQuarantine] = useState(false);
   const [restoringPostId, setRestoringPostId] = useState<string | null>(null);
   const [pendingPermanentDelete, setPendingPermanentDelete] = useState<SocialPost | null>(null);
   const [deletingPostId, setDeletingPostId] = useState<string | null>(null);
+  const [restoringCommentId, setRestoringCommentId] = useState<string | null>(null);
+  const [pendingPermanentDeleteComment, setPendingPermanentDeleteComment] =
+    useState<AdminQuarantinedComment | null>(null);
+  const [deletingCommentId, setDeletingCommentId] = useState<string | null>(null);
 
   const normalizedAdminEmail = currentUserEmail?.toLowerCase().trim() || '';
 
@@ -127,27 +140,31 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
     }
   }, [fetchMembers]);
 
-  const loadQuarantinedPosts = useCallback(async () => {
-    if (!fetchQuarantinedPosts) return;
+  const loadQuarantinedData = useCallback(async () => {
+    if (!fetchQuarantinedPosts && !fetchQuarantinedComments) return;
     setLoadingQuarantine(true);
     try {
-      const list = await fetchQuarantinedPosts();
-      setQuarantinedPosts(list);
+      const [postList, commentList] = await Promise.all([
+        fetchQuarantinedPosts ? fetchQuarantinedPosts() : Promise.resolve([]),
+        fetchQuarantinedComments ? fetchQuarantinedComments() : Promise.resolve([]),
+      ]);
+      setQuarantinedPosts(postList);
+      setQuarantinedComments(commentList);
     } finally {
       setLoadingQuarantine(false);
     }
-  }, [fetchQuarantinedPosts]);
+  }, [fetchQuarantinedComments, fetchQuarantinedPosts]);
 
   useEffect(() => {
     void loadMembers();
-    void loadQuarantinedPosts();
-  }, [loadMembers, loadQuarantinedPosts]);
+    void loadQuarantinedData();
+  }, [loadMembers, loadQuarantinedData]);
 
   useEffect(() => {
     if (activeTab === 'quarantine') {
-      void loadQuarantinedPosts();
+      void loadQuarantinedData();
     }
-  }, [activeTab, loadQuarantinedPosts]);
+  }, [activeTab, loadQuarantinedData]);
 
   useEffect(() => {
     if (members.length === 0) return;
@@ -232,6 +249,38 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
     }
   };
 
+  const handleRestoreQuarantinedComment = async (comment: AdminQuarantinedComment) => {
+    if (!onRestoreComment || restoringCommentId || deletingCommentId) return;
+    setRestoringCommentId(comment.id);
+    const res = await onRestoreComment(comment.id);
+    setRestoringCommentId(null);
+
+    if (res.success) {
+      setQuarantinedComments((prev) => prev.filter((item) => item.id !== comment.id));
+      onShowToast('success', 'Komentar dipulihkan dan kembali tampil di postingan.');
+    } else {
+      onShowToast('error', res.error || 'Gagal memulihkan komentar.');
+    }
+  };
+
+  const handleConfirmPermanentDeleteComment = async () => {
+    if (!onDeleteCommentPermanently || !pendingPermanentDeleteComment || deletingCommentId) {
+      return;
+    }
+    const target = pendingPermanentDeleteComment;
+    setDeletingCommentId(target.id);
+    const res = await onDeleteCommentPermanently(target.id);
+    setDeletingCommentId(null);
+
+    if (res.success) {
+      setQuarantinedComments((prev) => prev.filter((item) => item.id !== target.id));
+      setPendingPermanentDeleteComment(null);
+      onShowToast('success', 'Komentar dihapus permanen.');
+    } else {
+      onShowToast('error', res.error || 'Gagal menghapus komentar secara permanen.');
+    }
+  };
+
   const quarantineAlertClass =
     appTheme === 'christmas'
       ? isDark
@@ -243,6 +292,7 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
         : 'border-amber-600/40 bg-[#FBF2E4] text-amber-900'
       : 'border-amber-400 bg-amber-50 text-amber-900';
 
+  const totalQuarantineCount = quarantinedPosts.length + quarantinedComments.length;
   const isRefreshLoading = activeTab === 'quota' ? loading : loadingQuarantine;
 
   return (
@@ -281,7 +331,7 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
               <p className={`text-xs leading-relaxed ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
                 {activeTab === 'quota'
                   ? `Atur batas postingan ${DAILY_UPLOAD_QUOTA}–${MAX_ADMIN_UPLOAD_QUOTA}x per 24 jam untuk seluruh anggota aktif maupun akun terdaftar yang belum aktif di Notomedia.`
-                  : 'Tinjau postingan yang dikarantina otomatis maupun dilaporkan komunitas. Pulihkan ke feed atau hapus permanen beserta lampiran medianya.'}
+                  : 'Tinjau postingan maupun komentar yang dikarantina otomatis atau dilaporkan komunitas. Pulihkan ke feed atau hapus permanen.'}
               </p>
             </div>
           </div>
@@ -289,7 +339,7 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
           <button
             type="button"
             onClick={() =>
-              void (activeTab === 'quota' ? loadMembers() : loadQuarantinedPosts())
+              void (activeTab === 'quota' ? loadMembers() : loadQuarantinedData())
             }
             disabled={isRefreshLoading}
             aria-label={
@@ -354,7 +404,7 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
           >
             <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
             <span>Karantina & Laporan</span>
-            {quarantinedPosts.length > 0 && (
+            {totalQuarantineCount > 0 && (
               <span
                 className={`px-1.5 py-0.5 rounded-[2px] text-[10px] font-bold tabular-nums leading-none ${
                   activeTab === 'quarantine'
@@ -362,7 +412,7 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
                     : 'bg-[#C85A32] text-white'
                 }`}
               >
-                {quarantinedPosts.length}
+                {totalQuarantineCount}
               </span>
             )}
           </button>
@@ -404,7 +454,7 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
       </section>
 
       {activeTab === 'quarantine' ? (
-        loadingQuarantine && quarantinedPosts.length === 0 ? (
+        loadingQuarantine && totalQuarantineCount === 0 ? (
           <div
             className={`border-b p-10 text-center text-sm ${
               isDark
@@ -414,7 +464,7 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
           >
             Memuat antrean karantina & laporan...
           </div>
-        ) : quarantinedPosts.length === 0 ? (
+        ) : totalQuarantineCount === 0 ? (
           <div
             className={`border-b p-10 text-center space-y-2 ${
               isDark
@@ -426,19 +476,60 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
               Antrean Karantina & Laporan Bersih
             </p>
             <p className="text-xs max-w-md mx-auto">
-              Belum ada postingan yang dikarantina atau dilaporkan oleh anggota komunitas saat ini.
+              Belum ada postingan maupun komentar yang dikarantina atau dilaporkan oleh anggota komunitas saat ini.
             </p>
           </div>
         ) : (
-          <div className="pb-32">
-            <div
-              className={`divide-y border-b ${
-                isDark
-                  ? 'divide-[#262626] border-[#262626] bg-[#000000]'
-                  : 'divide-[#D9CEBF] border-[#D9CEBF] bg-[#FAF7F2]'
-              }`}
-            >
-              {quarantinedPosts.map((post) => {
+          <div className="pb-32 space-y-6">
+            {/* Section 1: Postingan Dikarantina & Dilaporkan */}
+            <section>
+              <div
+                className={`px-4 sm:px-5 py-2.5 border-b flex items-center justify-between gap-2 ${
+                  isDark
+                    ? 'bg-[#0A0A0A] border-[#262626]'
+                    : 'bg-[#F2ECE3] border-[#D9CEBF]'
+                }`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <ShieldAlert className="w-4 h-4 text-[#C85A32] shrink-0" />
+                  <h2
+                    className={`text-xs sm:text-sm font-bold uppercase tracking-wider truncate ${
+                      isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                    }`}
+                  >
+                    Postingan Dikarantina & Dilaporkan
+                  </h2>
+                </div>
+                <span
+                  className={`px-2 py-0.5 rounded-[2px] border text-[11px] font-bold tabular-nums shrink-0 ${
+                    isDark
+                      ? 'border-[#262626] bg-[#000000] text-[#F5F5F5]'
+                      : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E]'
+                  }`}
+                >
+                  {quarantinedPosts.length}
+                </span>
+              </div>
+
+              {quarantinedPosts.length === 0 ? (
+                <div
+                  className={`border-b px-4 sm:px-5 py-6 text-xs text-center ${
+                    isDark
+                      ? 'bg-[#000000] border-[#262626] text-[#A8A8A8]'
+                      : 'bg-[#FAF7F2] border-[#D9CEBF] text-[#7B6F63]'
+                  }`}
+                >
+                  Tidak ada postingan yang dikarantina atau dilaporkan saat ini.
+                </div>
+              ) : (
+                <div
+                  className={`divide-y border-b ${
+                    isDark
+                      ? 'divide-[#262626] border-[#262626] bg-[#000000]'
+                      : 'divide-[#D9CEBF] border-[#D9CEBF] bg-[#FAF7F2]'
+                  }`}
+                >
+                  {quarantinedPosts.map((post) => {
                 const username = post.author.username || 'anggota';
                 const initial = username.charAt(0).toUpperCase();
                 const parsedContent = parseNotomediaContent(post.content, post.postType);
@@ -716,7 +807,192 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
                   </article>
                 );
               })}
-            </div>
+                </div>
+              )}
+            </section>
+
+            {/* Section 2: Komentar Dikarantina */}
+            <section>
+              <div
+                className={`px-4 sm:px-5 py-2.5 border-y flex items-center justify-between gap-2 ${
+                  isDark
+                    ? 'bg-[#0A0A0A] border-[#262626]'
+                    : 'bg-[#F2ECE3] border-[#D9CEBF]'
+                }`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <MessageSquare className="w-4 h-4 text-[#C85A32] shrink-0" />
+                  <h2
+                    className={`text-xs sm:text-sm font-bold uppercase tracking-wider truncate ${
+                      isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                    }`}
+                  >
+                    Komentar Dikarantina
+                  </h2>
+                </div>
+                <span
+                  className={`px-2 py-0.5 rounded-[2px] border text-[11px] font-bold tabular-nums shrink-0 ${
+                    isDark
+                      ? 'border-[#262626] bg-[#000000] text-[#F5F5F5]'
+                      : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E]'
+                  }`}
+                >
+                  {quarantinedComments.length}
+                </span>
+              </div>
+
+              {quarantinedComments.length === 0 ? (
+                <div
+                  className={`border-b px-4 sm:px-5 py-6 text-xs text-center ${
+                    isDark
+                      ? 'bg-[#000000] border-[#262626] text-[#A8A8A8]'
+                      : 'bg-[#FAF7F2] border-[#D9CEBF] text-[#7B6F63]'
+                  }`}
+                >
+                  Tidak ada komentar yang dikarantina saat ini.
+                </div>
+              ) : (
+                <div
+                  className={`divide-y border-b ${
+                    isDark
+                      ? 'divide-[#262626] border-[#262626] bg-[#000000]'
+                      : 'divide-[#D9CEBF] border-[#D9CEBF] bg-[#FAF7F2]'
+                  }`}
+                >
+                  {quarantinedComments.map((comment) => {
+                    const initial = (comment.authorUsername || comment.authorName || 'A')
+                      .charAt(0)
+                      .toUpperCase();
+                    const isProcessingComment =
+                      restoringCommentId === comment.id || deletingCommentId === comment.id;
+
+                    return (
+                      <article key={comment.id} className="px-4 sm:px-5 py-4 space-y-3">
+                        {/* Author + Timestamp + Quarantine Badge */}
+                        <div className="flex flex-wrap items-start justify-between gap-2.5">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div
+                              className={`w-8 h-8 rounded-[2px] border bg-[#C85A32] text-white flex items-center justify-center font-bold text-xs shrink-0 ${
+                                isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'
+                              }`}
+                            >
+                              {initial}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span
+                                  className={`text-sm font-bold truncate ${
+                                    isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                                  }`}
+                                >
+                                  {comment.authorName || `@${comment.authorUsername}`}
+                                </span>
+                                <span
+                                  className={`text-xs truncate ${
+                                    isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'
+                                  }`}
+                                >
+                                  @{comment.authorUsername}
+                                </span>
+                              </div>
+                              <p
+                                className={`text-xs ${
+                                  isDark ? 'text-[#8C8C8C]' : 'text-[#8F8275]'
+                                }`}
+                              >
+                                {formatRelativeTimeId(comment.createdAt)}
+                              </p>
+                            </div>
+                          </div>
+
+                          <span
+                            className={`px-2 py-0.5 rounded-[2px] border text-[11px] font-semibold shrink-0 ${quarantineAlertClass}`}
+                          >
+                            Karantina Sistem
+                          </span>
+                        </div>
+
+                        {/* Quarantine Reason */}
+                        <div
+                          className={`p-3 rounded-[2px] border text-xs leading-relaxed flex items-start gap-2 ${quarantineAlertClass}`}
+                        >
+                          <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                          <div className="min-w-0">
+                            <span className="font-bold">Alasan Karantina: </span>
+                            <span>
+                              {comment.moderationReason ||
+                                'Komentar ditahan otomatis oleh sistem moderasi.'}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Comment Content + Related Post Preview */}
+                        <div
+                          className={`rounded-[2px] border overflow-hidden ${
+                            isDark
+                              ? 'border-[#262626] bg-[#0A0A0A]'
+                              : 'border-[#D9CEBF] bg-[#FFFDF9]'
+                          }`}
+                        >
+                          <div className="p-3.5">
+                            <p
+                              className={`whitespace-pre-wrap break-words text-sm leading-relaxed ${
+                                isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                              }`}
+                            >
+                              {comment.content}
+                            </p>
+                          </div>
+                          <div
+                            className={`px-3.5 py-2 border-t text-xs flex items-start gap-2 ${
+                              isDark
+                                ? 'border-[#262626] bg-[#050505] text-[#A8A8A8]'
+                                : 'border-[#EAE2D8] bg-[#FAF7F2] text-[#6F645A]'
+                            }`}
+                          >
+                            <span className="font-semibold shrink-0">Pada postingan:</span>
+                            <span className="line-clamp-2 break-words">{comment.postPreview}</span>
+                          </div>
+                        </div>
+
+                        {/* Action Buttons */}
+                        <div className="grid grid-cols-2 gap-2.5 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => void handleRestoreQuarantinedComment(comment)}
+                            disabled={isProcessingComment}
+                            className={`min-h-[44px] px-3.5 py-2 rounded-[2px] border text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 touch-manipulation ${
+                              isDark
+                                ? 'border-emerald-800/70 bg-emerald-950/40 text-emerald-300 hover:bg-emerald-950/70'
+                                : 'border-emerald-500/50 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                            }`}
+                          >
+                            {restoringCommentId === comment.id ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <RotateCcw className="w-4 h-4 shrink-0" />
+                            )}
+                            <span>
+                              {restoringCommentId === comment.id ? 'Memulihkan...' : 'Pulihkan'}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setPendingPermanentDeleteComment(comment)}
+                            disabled={isProcessingComment}
+                            className="min-h-[44px] px-3.5 py-2 rounded-[2px] bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer touch-manipulation"
+                          >
+                            <Trash2 className="w-4 h-4 shrink-0" />
+                            <span>Hapus Permanen</span>
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
           </div>
         )
       ) : /* Member Quota Rows */
@@ -1076,6 +1352,67 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
                 (pendingPermanentDelete.youtubeVideoId
                   ? `Video YouTube (${pendingPermanentDelete.youtubeVideoId})`
                   : 'Postingan Media')}
+            </div>
+          </div>
+        )}
+      </AdaptiveModalShell>
+
+      {/* Confirmation Step Before Permanent Deletion of Quarantined Comment */}
+      <AdaptiveModalShell
+        isOpen={Boolean(pendingPermanentDeleteComment)}
+        onClose={() => !deletingCommentId && setPendingPermanentDeleteComment(null)}
+        title="Konfirmasi Hapus Komentar"
+        subtitle={
+          pendingPermanentDeleteComment
+            ? `@${pendingPermanentDeleteComment.authorUsername || 'anggota'}`
+            : undefined
+        }
+        icon={<ShieldAlert className="w-5 h-5 text-rose-500" />}
+        maxWidthClass="md:max-w-md"
+        forceDark={isDark}
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setPendingPermanentDeleteComment(null)}
+              disabled={Boolean(deletingCommentId)}
+              className={`min-h-[44px] px-4 py-2 rounded-[2px] border text-sm font-medium transition-colors cursor-pointer ${
+                isDark
+                  ? 'border-[#262626] text-[#A8A8A8] hover:text-[#F5F5F5] hover:bg-[#1E1E1E]'
+                  : 'border-[#D8CEC1] text-[#7B6F63] hover:text-[#2B241E] hover:bg-[#F4ECE3]'
+              }`}
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleConfirmPermanentDeleteComment()}
+              disabled={Boolean(deletingCommentId)}
+              className="min-h-[44px] px-5 py-2 rounded-[2px] bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              {deletingCommentId && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>{deletingCommentId ? 'Menghapus...' : 'Ya, Hapus Permanen'}</span>
+            </button>
+          </div>
+        }
+      >
+        {pendingPermanentDeleteComment && (
+          <div className="space-y-3 text-sm leading-relaxed">
+            <p className={isDark ? 'text-[#E0E0E0]' : 'text-[#594E44]'}>
+              Komentar milik{' '}
+              <strong className={isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'}>
+                @{pendingPermanentDeleteComment.authorUsername || 'anggota'}
+              </strong>{' '}
+              akan dihapus secara permanen dari database dan tidak dapat dipulihkan.
+            </p>
+            <div
+              className={`p-3 rounded-[2px] border text-xs whitespace-pre-wrap break-words ${
+                isDark
+                  ? 'border-[#262626] bg-[#000000] text-[#A8A8A8]'
+                  : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#6F645A]'
+              }`}
+            >
+              {pendingPermanentDeleteComment.content.slice(0, 180)}
             </div>
           </div>
         )}

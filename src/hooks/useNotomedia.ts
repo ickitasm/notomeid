@@ -20,6 +20,7 @@ import {
   ModeratedPostRecord,
   AdminNoticeRecord,
   AdminQuotaMember,
+  AdminQuarantinedComment,
   InvitedUser,
   NotomediaReportRecord,
   SocialModerationStatus,
@@ -4587,6 +4588,241 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     [fetchAchievementMetrics, isCloudReady, user]
   );
 
+  // Admin: Fetch quarantined comments (moderation_status = 'quarantined') with author profile & parent post preview
+  const fetchQuarantinedComments = useCallback(async (): Promise<AdminQuarantinedComment[]> => {
+    if (!user || !checkIsAdmin(user.email)) return [];
+
+    const buildPostPreview = (postRow: {
+      post_type?: string | null;
+      content?: string | null;
+      youtube_video_id?: string | null;
+      note_tag?: string | null;
+    } | null): string => {
+      if (!postRow) return 'Postingan tidak ditemukan';
+      const pType: SocialPostType = postRow.post_type === 'photo' ? 'photo' : 'note';
+      const rawContent = String(postRow.content ?? '');
+      const parsed = parseNotomediaContent(rawContent, pType);
+      const plain = stripNotomediaHtmlToPlainText(rawContent).trim();
+      if (plain) {
+        return plain.length > 140 ? `${plain.slice(0, 140)}...` : plain;
+      }
+      if (parsed.poll?.question) {
+        return `Polling: ${parsed.poll.question}`.slice(0, 140);
+      }
+      if (postRow.youtube_video_id || parsed.embeddedYoutubeVideoId) {
+        return 'Postingan Video YouTube';
+      }
+      return pType === 'photo'
+        ? 'Postingan Foto'
+        : `Kartu Catatan${postRow.note_tag ? ` (${postRow.note_tag})` : ''}`;
+    };
+
+    const formatCommentText = (rawText: string): string => {
+      const parsed = parseReplyMarker(rawText);
+      const clean = parsed.cleanContent || rawText;
+      return parsed.replyToUsername ? `@${parsed.replyToUsername} ${clean}`.trim() : clean;
+    };
+
+    if (!isCloudReady || !supabase) {
+      const localPosts = loadLocal<SocialPost[]>(LOCAL_SOCIAL_POSTS_KEY, []);
+      const results: AdminQuarantinedComment[] = [];
+      localPosts.forEach((post) => {
+        const preview = buildPostPreview({
+          post_type: post.postType,
+          content: post.content,
+          youtube_video_id: post.youtubeVideoId ?? null,
+          note_tag: post.noteTag ?? null,
+        });
+        (post.comments || []).forEach((comment) => {
+          if (comment.moderationStatus !== 'quarantined') return;
+          const fb = fallbackProfile(comment.userId);
+          results.push({
+            id: comment.id,
+            postId: post.id,
+            userId: comment.userId,
+            authorName: comment.author?.displayName || fb.displayName,
+            authorUsername: comment.author?.username || fb.username,
+            content: formatCommentText(comment.content),
+            moderationReason: comment.moderationReason ?? null,
+            createdAt: comment.createdAt,
+            postPreview: preview,
+          });
+        });
+      });
+      return results
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .slice(0, 100);
+    }
+
+    try {
+      const { data: commentRows, error: commentErr } = await supabase
+        .from('social_comments')
+        .select('*')
+        .eq('moderation_status', 'quarantined')
+        .order('created_at', { ascending: false })
+        .limit(100);
+
+      if (commentErr) {
+        if (isMissingSchemaError(commentErr, 'moderation_status')) {
+          return [];
+        }
+        throw commentErr;
+      }
+
+      const rows = commentRows || [];
+      if (rows.length === 0) return [];
+
+      const userIds = Array.from(new Set(rows.map((r: any) => String(r.user_id))));
+      const postIds = Array.from(new Set(rows.map((r: any) => String(r.post_id))));
+
+      const [profilesRes, postsRes] = await Promise.all([
+        supabase
+          .from('social_profiles')
+          .select('id, display_name, username')
+          .in('id', userIds),
+        supabase
+          .from('social_posts')
+          .select('id, post_type, content, youtube_video_id, note_tag')
+          .in('id', postIds),
+      ]);
+
+      const profileById = new Map<string, { displayName: string; username: string }>();
+      (profilesRes.data || []).forEach((p: any) => {
+        const pid = String(p.id);
+        const fb = fallbackProfile(pid);
+        profileById.set(pid, {
+          displayName: String(p.display_name || fb.displayName),
+          username: String(p.username || fb.username),
+        });
+      });
+
+      const postById = new Map<string, any>();
+      (postsRes.data || []).forEach((p: any) => {
+        postById.set(String(p.id), p);
+      });
+
+      return rows.map((row: any) => {
+        const uid = String(row.user_id);
+        const pid = String(row.post_id);
+        const prof = profileById.get(uid) || fallbackProfile(uid);
+        const parentPost = postById.get(pid) || null;
+        return {
+          id: String(row.id),
+          postId: pid,
+          userId: uid,
+          authorName: prof.displayName,
+          authorUsername: prof.username,
+          content: formatCommentText(String(row.content ?? '')),
+          moderationReason:
+            typeof row.moderation_reason === 'string' && row.moderation_reason.trim()
+              ? row.moderation_reason.trim()
+              : null,
+          createdAt: row.created_at || new Date().toISOString(),
+          postPreview: buildPostPreview(parentPost),
+        };
+      });
+    } catch (err) {
+      console.warn('Failed to load quarantined comments:', err);
+      return [];
+    }
+  }, [isCloudReady, user]);
+
+  // Admin: Restore a quarantined comment ("Pulihkan")
+  const restoreQuarantinedComment = useCallback(
+    async (commentId: string): Promise<{ success: boolean; error?: string }> => {
+      if (!user || !checkIsAdmin(user.email)) {
+        return { success: false, error: 'Akses ditolak: hanya Primary Admin.' };
+      }
+
+      if (!isCloudReady || !supabase) {
+        setPosts((prev) => {
+          const next = prev.map((p) => ({
+            ...p,
+            comments: p.comments.map((c) =>
+              c.id === commentId
+                ? { ...c, moderationStatus: 'approved' as const, moderationReason: null }
+                : c
+            ),
+          }));
+          saveLocal(LOCAL_SOCIAL_POSTS_KEY, next);
+          return next;
+        });
+        return { success: true };
+      }
+
+      try {
+        const { error: upErr } = await supabase
+          .from('social_comments')
+          .update({
+            moderation_status: 'approved',
+            moderation_reason: null,
+          })
+          .eq('id', commentId);
+
+        if (upErr) throw upErr;
+
+        setPosts((prev) =>
+          prev.map((p) => ({
+            ...p,
+            comments: p.comments.map((c) =>
+              c.id === commentId
+                ? { ...c, moderationStatus: 'approved', moderationReason: null }
+                : c
+            ),
+          }))
+        );
+        return { success: true };
+      } catch (err: any) {
+        return { success: false, error: err?.message || 'Gagal memulihkan komentar.' };
+      }
+    },
+    [isCloudReady, user]
+  );
+
+  // Admin: Permanently delete a quarantined comment from social_comments and update posts state
+  const permanentlyDeleteQuarantinedComment = useCallback(
+    async (commentId: string): Promise<{ success: boolean; error?: string }> => {
+      if (!user || !checkIsAdmin(user.email)) {
+        return { success: false, error: 'Akses ditolak: hanya Primary Admin.' };
+      }
+
+      if (!isCloudReady || !supabase) {
+        setPosts((prev) => {
+          const next = prev.map((p) => ({
+            ...p,
+            comments: p.comments.filter((c) => c.id !== commentId),
+          }));
+          saveLocal(LOCAL_SOCIAL_POSTS_KEY, next);
+          return next;
+        });
+        return { success: true };
+      }
+
+      try {
+        const { error: delErr } = await supabase
+          .from('social_comments')
+          .delete()
+          .eq('id', commentId);
+
+        if (delErr) throw delErr;
+
+        setPosts((prev) =>
+          prev.map((p) => ({
+            ...p,
+            comments: p.comments.filter((c) => c.id !== commentId),
+          }))
+        );
+        return { success: true };
+      } catch (err: any) {
+        return {
+          success: false,
+          error: err?.message || 'Gagal menghapus komentar secara permanen.',
+        };
+      }
+    },
+    [isCloudReady, user]
+  );
+
   // Unified chronological Inbox list (social interactions + admin/moderation notices + personal logs)
   const inboxItems: NotomediaInboxItem[] = useMemo(() => {
     const readSet = new Set(readInboxIds);
@@ -4732,6 +4968,9 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     fetchQuarantinedAndReportedPosts,
     restoreQuarantinedPost,
     permanentlyDeleteReportedPost,
+    fetchQuarantinedComments,
+    restoreQuarantinedComment,
+    permanentlyDeleteQuarantinedComment,
     isAuthorAdmin,
     inboxItems,
     unreadInboxCount,

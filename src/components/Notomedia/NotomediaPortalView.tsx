@@ -1315,6 +1315,20 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               fetchQuarantinedPosts={notomedia.fetchQuarantinedAndReportedPosts}
               onRestorePost={notomedia.restoreQuarantinedPost}
               onDeletePostPermanently={notomedia.permanentlyDeleteReportedPost}
+              fetchQuarantinedComments={notomedia.fetchQuarantinedComments}
+              onRestoreComment={notomedia.restoreQuarantinedComment}
+              onDeleteCommentPermanently={async (commentId) => {
+                const res = await notomedia.permanentlyDeleteQuarantinedComment(commentId);
+                if (res.success) {
+                  setViewedPosts((prev) =>
+                    prev.map((p) => ({
+                      ...p,
+                      comments: p.comments.filter((c) => c.id !== commentId),
+                    }))
+                  );
+                }
+                return res;
+              }}
               onShowToast={(type, message) => showToast(type, message)}
             />
           ) : portalTab === 'feed' ? (

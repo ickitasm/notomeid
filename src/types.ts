@@ -514,5 +514,17 @@ export interface AdminQuotaMember {
   role?: 'primary_admin' | 'member';
 }
 
+export interface AdminQuarantinedComment {
+  id: string;
+  postId: string;
+  userId: string;
+  authorName: string;
+  authorUsername: string;
+  content: string;
+  moderationReason: string | null;
+  createdAt: string;
+  postPreview: string;
+}
+
 
 
