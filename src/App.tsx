@@ -157,7 +157,13 @@ const NOTOMEE_TUTORIAL_STEPS: Record<NotomeeTutorialStepId, SpotlightTutorialSte
 };
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('notes');
+  const launchedWithCalendarTabRef = useRef<boolean>(
+    typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('tab') === 'calendar'
+  );
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() =>
+    launchedWithCalendarTabRef.current ? 'calendar' : 'notes'
+  );
   const [tabNavSeq, setTabNavSeq] = useState(0);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
@@ -191,6 +197,65 @@ export default function App() {
   useEffect(() => {
     document.title = 'Notomee';
   }, [activeDimension]);
+
+  // Handle ?tab=calendar deep link on load and clean the query parameter from URL
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    const requestedTab = url.searchParams.get('tab');
+    if (requestedTab === 'calendar') {
+      launchedWithCalendarTabRef.current = true;
+      setActiveDimension('notomee');
+      setIsSettingsOpen(false);
+      setIsAdminOpen(false);
+      setIsToCenterOpen(false);
+      setIsEventInboxOpen(false);
+      setActiveTab('calendar');
+      setTabNavSeq((prev) => prev + 1);
+    }
+    if (url.searchParams.has('tab')) {
+      url.searchParams.delete('tab');
+      const cleanUrl = `${url.pathname}${url.search}${url.hash}`;
+      window.history.replaceState(window.history.state, '', cleanUrl || '/');
+    }
+  }, []);
+
+  // Handle navigation messages from Service Worker notification clicks
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+
+    const handleServiceWorkerMessage = (event: MessageEvent) => {
+      const data = event.data;
+      if (!data || typeof data !== 'object') return;
+      if (data.type === 'NOTOMEE_NAVIGATE_TAB' && data.tab === 'calendar') {
+        launchedWithCalendarTabRef.current = true;
+        setActiveDimension('notomee');
+        setIsEnteringNotomedia(false);
+        setIsTransitioningDimension(false);
+        setIsClosingToCenter(false);
+        setIsSettingsOpen(false);
+        setIsAdminOpen(false);
+        setIsToCenterOpen(false);
+        setIsEventInboxOpen(false);
+        setIsTutorialProfileOpen(false);
+        setActiveTab('calendar');
+        setTabNavSeq((prev) => prev + 1);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('tab')) {
+          url.searchParams.delete('tab');
+          const cleanUrl = `${url.pathname}${url.search}${url.hash}`;
+          window.history.replaceState(window.history.state, '', cleanUrl || '/');
+        }
+      }
+    };
+
+    navigator.serviceWorker.addEventListener('message', handleServiceWorkerMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener('message', handleServiceWorkerMessage);
+    };
+  }, []);
 
   const auth = useAuth();
   const storage = useStorage(
@@ -393,7 +458,7 @@ export default function App() {
       !auth.isPrimaryAdmin &&
       !(maintenance.isMaintenance && !auth.isPrimaryAdmin);
 
-    if (!canAutoStart || !auth.user?.id) return;
+    if (!canAutoStart || !auth.user?.id || launchedWithCalendarTabRef.current) return;
 
     const disabled = isTutorialPermanentlyDisabled(auth.user.id, auth.user.tutorialDisabled);
     const shouldStart = evaluateAndConsumeLoginTutorialTrigger({

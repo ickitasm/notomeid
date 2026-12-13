@@ -13,21 +13,29 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('push', (event) => {
   let payload = {
-    title: 'Notomee',
-    body: 'Ada pengingat jadwal baru untuk Anda.',
+    title: 'Reminder: Notomee',
+    body: 'Ada reminder jadwal baru untuk Anda.',
     tag: 'notomee-push',
-    url: '/',
+    url: '/?tab=calendar',
   };
 
   if (event.data) {
     try {
       const parsed = event.data.json();
       if (parsed && typeof parsed === 'object') {
+        const rawTitle =
+          typeof parsed.title === 'string' && parsed.title.trim()
+            ? parsed.title.trim().replace(/^Pengingat:\s*/i, 'Reminder: ')
+            : payload.title;
+        const rawUrl =
+          typeof parsed.url === 'string' && parsed.url.trim()
+            ? parsed.url.trim()
+            : payload.url;
         payload = {
-          title: typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title : payload.title,
+          title: rawTitle,
           body: typeof parsed.body === 'string' && parsed.body.trim() ? parsed.body : payload.body,
           tag: typeof parsed.tag === 'string' && parsed.tag.trim() ? parsed.tag : payload.tag,
-          url: typeof parsed.url === 'string' && parsed.url.trim() ? parsed.url : payload.url,
+          url: rawUrl === '/' ? '/?tab=calendar' : rawUrl,
         };
       }
     } catch {
@@ -45,8 +53,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      icon: '/notomee_logos.png',
-      badge: '/notomee_logos.png',
+      icon: '/notomee-n-icon.png',
+      badge: '/notomee-n-icon.png',
       tag: payload.tag,
       data: { url: payload.url },
     })
@@ -59,11 +67,17 @@ self.addEventListener('notificationclick', (event) => {
   const rawUrl =
     event.notification &&
     event.notification.data &&
-    typeof event.notification.data.url === 'string'
-      ? event.notification.data.url
-      : '/';
+    typeof event.notification.data.url === 'string' &&
+    event.notification.data.url.trim()
+      ? event.notification.data.url.trim()
+      : '/?tab=calendar';
 
-  const targetUrl = new URL(rawUrl || '/', self.location.origin).href;
+  const normalizedUrl = rawUrl === '/' ? '/?tab=calendar' : rawUrl;
+  const targetUrlObj = new URL(normalizedUrl, self.location.origin);
+  if (!targetUrlObj.searchParams.has('tab')) {
+    targetUrlObj.searchParams.set('tab', 'calendar');
+  }
+  const targetUrl = targetUrlObj.href;
 
   event.waitUntil(
     self.clients
@@ -72,14 +86,15 @@ self.addEventListener('notificationclick', (event) => {
         for (const client of clientList) {
           if (client.url.startsWith(self.location.origin) && 'focus' in client) {
             return client.focus().then((focusedClient) => {
-              if (
-                focusedClient &&
-                'navigate' in focusedClient &&
-                focusedClient.url !== targetUrl
-              ) {
-                return focusedClient.navigate(targetUrl).catch(() => focusedClient);
+              const activeClient = focusedClient || client;
+              if (activeClient && 'postMessage' in activeClient) {
+                activeClient.postMessage({
+                  type: 'NOTOMEE_NAVIGATE_TAB',
+                  tab: 'calendar',
+                  url: targetUrl,
+                });
               }
-              return focusedClient;
+              return activeClient;
             });
           }
         }

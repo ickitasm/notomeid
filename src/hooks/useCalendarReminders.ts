@@ -110,8 +110,8 @@ async function triggerBrowserPopup(
 
   const options: NotificationOptions = {
     body,
-    icon: '/notomee_logos.png',
-    badge: '/notomee_logos.png',
+    icon: '/notomee-n-icon.png',
+    badge: '/notomee-n-icon.png',
     tag,
   };
 
@@ -195,8 +195,8 @@ export function useCalendarReminders(calendarEvents: CalendarEvent[]) {
     }
 
     const shown = await triggerBrowserPopup(
-      'Notome — Tes Pengingat Kalender',
-      'Notifikasi browser aktif! Pengingat jadwal kalender Anda akan muncul seperti ini.',
+      'Notomee — Tes Reminder Kalender',
+      'Notifikasi browser aktif! Reminder jadwal kalender Anda akan muncul seperti ini.',
       'notome-calendar-test'
     );
     return shown
@@ -262,7 +262,7 @@ export function useCalendarReminders(calendarEvents: CalendarEvent[]) {
       newInboxEntries.push(inboxEntry);
 
       void triggerBrowserPopup(
-        `Pengingat: ${evt.title}`,
+        `Reminder: ${evt.title}`,
         `${formatEventDateForNotification(evt.date)} pukul ${resolvedTime} · ${reminderLabel}`,
         dedupeKey
       );
