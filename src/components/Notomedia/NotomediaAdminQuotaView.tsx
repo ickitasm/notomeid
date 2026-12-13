@@ -15,8 +15,18 @@ import {
   Check,
   Clock,
   Mail,
+  ShieldAlert,
+  RotateCcw,
+  Trash2,
+  Flag,
+  BarChart2,
 } from 'lucide-react';
-import { AdminQuotaMember, QuotaOverrideRecord } from '../../types';
+import {
+  AdminQuotaMember,
+  QuotaOverrideRecord,
+  SocialPost,
+  ThemeMode,
+} from '../../types';
 import {
   DAILY_UPLOAD_QUOTA,
   MAX_ADMIN_UPLOAD_QUOTA,
@@ -25,19 +35,34 @@ import {
   formatQuotaCountdownId,
 } from '../../lib/notomediaAchievements';
 import { isSafeImageUrl } from '../../lib/imageCompression';
-import { resolveQuotaOverrideForMember } from '../../hooks/useNotomedia';
+import {
+  getNoteBackgroundOption,
+  parseNotomediaContent,
+  stripNotomediaHtmlToPlainText,
+} from '../../lib/notomediaContent';
+import { buildYoutubeNoCookieEmbedUrl } from '../../lib/notomediaModeration';
+import {
+  formatRelativeTimeId,
+  resolveQuotaOverrideForMember,
+} from '../../hooks/useNotomedia';
 import { AdaptiveModalShell } from '../Common/AdaptiveModalShell';
+import { PostMediaCarousel } from './PostMediaCarousel';
+import { NoteRichTextRenderer } from './NoteRichTextRenderer';
 
 interface NotomediaAdminQuotaViewProps {
   currentUserId?: string;
   currentUserEmail?: string;
   isDark: boolean;
+  appTheme?: ThemeMode;
   quotaOverrides: Record<string, QuotaOverrideRecord>;
   fetchMembers: () => Promise<AdminQuotaMember[]>;
   onUpdateQuota: (
     targetMember: AdminQuotaMember,
     newLimit: number
   ) => Promise<{ success: boolean; limit?: number; error?: string }>;
+  fetchQuarantinedPosts?: () => Promise<SocialPost[]>;
+  onRestorePost?: (postId: string) => Promise<{ success: boolean; error?: string }>;
+  onDeletePostPermanently?: (post: SocialPost) => Promise<{ success: boolean; error?: string }>;
   onShowToast: (type: 'success' | 'error' | 'info', message: string) => void;
 }
 
@@ -63,11 +88,16 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
   currentUserId,
   currentUserEmail,
   isDark,
+  appTheme = 'light',
   quotaOverrides,
   fetchMembers,
   onUpdateQuota,
+  fetchQuarantinedPosts,
+  onRestorePost,
+  onDeletePostPermanently,
   onShowToast,
 }) => {
+  const [activeTab, setActiveTab] = useState<'quota' | 'quarantine'>('quota');
   const [members, setMembers] = useState<AdminQuotaMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -78,6 +108,12 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
     nextLimit: number;
   } | null>(null);
   const [savingMemberKey, setSavingMemberKey] = useState<string | null>(null);
+
+  const [quarantinedPosts, setQuarantinedPosts] = useState<SocialPost[]>([]);
+  const [loadingQuarantine, setLoadingQuarantine] = useState(false);
+  const [restoringPostId, setRestoringPostId] = useState<string | null>(null);
+  const [pendingPermanentDelete, setPendingPermanentDelete] = useState<SocialPost | null>(null);
+  const [deletingPostId, setDeletingPostId] = useState<string | null>(null);
 
   const normalizedAdminEmail = currentUserEmail?.toLowerCase().trim() || '';
 
@@ -91,9 +127,27 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
     }
   }, [fetchMembers]);
 
+  const loadQuarantinedPosts = useCallback(async () => {
+    if (!fetchQuarantinedPosts) return;
+    setLoadingQuarantine(true);
+    try {
+      const list = await fetchQuarantinedPosts();
+      setQuarantinedPosts(list);
+    } finally {
+      setLoadingQuarantine(false);
+    }
+  }, [fetchQuarantinedPosts]);
+
   useEffect(() => {
     void loadMembers();
-  }, [loadMembers]);
+    void loadQuarantinedPosts();
+  }, [loadMembers, loadQuarantinedPosts]);
+
+  useEffect(() => {
+    if (activeTab === 'quarantine') {
+      void loadQuarantinedPosts();
+    }
+  }, [activeTab, loadQuarantinedPosts]);
 
   useEffect(() => {
     if (members.length === 0) return;
@@ -148,9 +202,52 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
     }
   };
 
+  const handleRestoreQuarantinedPost = async (post: SocialPost) => {
+    if (!onRestorePost || restoringPostId || deletingPostId) return;
+    setRestoringPostId(post.id);
+    const res = await onRestorePost(post.id);
+    setRestoringPostId(null);
+
+    if (res.success) {
+      setQuarantinedPosts((prev) => prev.filter((item) => item.id !== post.id));
+      onShowToast('success', 'Postingan dipulihkan ke feed dan daftar laporan dibersihkan.');
+    } else {
+      onShowToast('error', res.error || 'Gagal memulihkan postingan.');
+    }
+  };
+
+  const handleConfirmPermanentDelete = async () => {
+    if (!onDeletePostPermanently || !pendingPermanentDelete || deletingPostId) return;
+    const target = pendingPermanentDelete;
+    setDeletingPostId(target.id);
+    const res = await onDeletePostPermanently(target);
+    setDeletingPostId(null);
+
+    if (res.success) {
+      setQuarantinedPosts((prev) => prev.filter((item) => item.id !== target.id));
+      setPendingPermanentDelete(null);
+      onShowToast('success', 'Postingan beserta file medianya dihapus permanen.');
+    } else {
+      onShowToast('error', res.error || 'Gagal menghapus postingan secara permanen.');
+    }
+  };
+
+  const quarantineAlertClass =
+    appTheme === 'christmas'
+      ? isDark
+        ? 'border-[#7F1D1D] bg-[#241010] text-[#FECACA]'
+        : 'border-[#DC2626]/40 bg-[#FEF2F2] text-[#991B1B]'
+      : appTheme === 'dark-coffee' || isDark
+      ? isDark
+        ? 'border-amber-800/70 bg-[#1F150C] text-amber-200'
+        : 'border-amber-600/40 bg-[#FBF2E4] text-amber-900'
+      : 'border-amber-400 bg-amber-50 text-amber-900';
+
+  const isRefreshLoading = activeTab === 'quota' ? loading : loadingQuarantine;
+
   return (
     <div className="font-sans pb-16">
-      {/* Flush Header */}
+      {/* Flush Header & Top Tabs */}
       <section
         className={`border-b px-4 sm:px-5 py-4 space-y-3 ${
           isDark ? 'bg-[#000000] border-[#262626]' : 'bg-[#FAF7F2] border-[#D9CEBF]'
@@ -165,7 +262,11 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
                   : 'border-[#C85A32]/40 bg-[#C85A32]/10 text-[#C85A32]'
               }`}
             >
-              <Shield className="w-4 h-4" />
+              {activeTab === 'quota' ? (
+                <Shield className="w-4 h-4" />
+              ) : (
+                <ShieldAlert className="w-4 h-4" />
+              )}
             </div>
             <div className="min-w-0">
               <h1
@@ -173,65 +274,453 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
                   isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
                 }`}
               >
-                Panel Admin · Kuota Harian
+                {activeTab === 'quota'
+                  ? 'Panel Admin · Kuota Harian'
+                  : 'Panel Admin · Karantina & Laporan'}
               </h1>
               <p className={`text-xs leading-relaxed ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
-                Atur batas postingan {DAILY_UPLOAD_QUOTA}–{MAX_ADMIN_UPLOAD_QUOTA}x per 24 jam untuk seluruh anggota aktif maupun akun terdaftar yang belum aktif di Notomedia.
+                {activeTab === 'quota'
+                  ? `Atur batas postingan ${DAILY_UPLOAD_QUOTA}–${MAX_ADMIN_UPLOAD_QUOTA}x per 24 jam untuk seluruh anggota aktif maupun akun terdaftar yang belum aktif di Notomedia.`
+                  : 'Tinjau postingan yang dikarantina otomatis maupun dilaporkan komunitas. Pulihkan ke feed atau hapus permanen beserta lampiran medianya.'}
               </p>
             </div>
           </div>
 
           <button
             type="button"
-            onClick={() => void loadMembers()}
-            disabled={loading}
-            aria-label="Muat ulang daftar anggota"
-            title="Muat ulang daftar anggota"
+            onClick={() =>
+              void (activeTab === 'quota' ? loadMembers() : loadQuarantinedPosts())
+            }
+            disabled={isRefreshLoading}
+            aria-label={
+              activeTab === 'quota'
+                ? 'Muat ulang daftar anggota'
+                : 'Muat ulang daftar karantina dan laporan'
+            }
+            title={
+              activeTab === 'quota'
+                ? 'Muat ulang daftar anggota'
+                : 'Muat ulang daftar karantina & laporan'
+            }
             className={`min-w-[40px] min-h-[40px] rounded-[2px] border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
               isDark
                 ? 'border-[#262626] bg-[#0A0A0A] text-[#A8A8A8] hover:text-[#F5F5F5] hover:border-[#C85A32]'
                 : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#6F645A] hover:text-[#2B241E] hover:border-[#C85A32]'
             }`}
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#C85A32]' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${isRefreshLoading ? 'animate-spin text-[#C85A32]' : ''}`} />
           </button>
         </div>
 
-        {/* Member Search */}
-        <div className="relative">
-          <Search
-            className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${
-              isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'
+        {/* Crisp 2-Column Top Tab Switcher */}
+        <div
+          role="tablist"
+          aria-label="Menu Panel Admin"
+          className={`grid grid-cols-2 rounded-[2px] border overflow-hidden ${
+            isDark ? 'border-[#262626] bg-[#0A0A0A]' : 'border-[#D9CEBF] bg-[#F2ECE3]'
+          }`}
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'quota'}
+            onClick={() => setActiveTab('quota')}
+            className={`min-h-[42px] px-3 py-2 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 border-r transition-colors cursor-pointer ${
+              isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'
+            } ${
+              activeTab === 'quota'
+                ? 'bg-[#C85A32] text-white'
+                : isDark
+                ? 'text-[#A8A8A8] hover:text-[#F5F5F5]'
+                : 'text-[#6F645A] hover:text-[#2B241E]'
             }`}
-          />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari nama, @username, atau email anggota..."
-            className={`w-full min-h-[44px] pl-9 pr-9 py-2 rounded-[2px] border text-sm focus:outline-hidden focus:border-[#C85A32] ${
-              isDark
-                ? 'border-[#262626] bg-[#0A0A0A] text-[#F5F5F5] placeholder-[#A8A8A8]'
-                : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] placeholder-[#8F8275]'
+          >
+            <Shield className="w-3.5 h-3.5 shrink-0" />
+            <span>Kuota Harian</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'quarantine'}
+            onClick={() => setActiveTab('quarantine')}
+            className={`min-h-[42px] px-3 py-2 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              activeTab === 'quarantine'
+                ? 'bg-[#C85A32] text-white'
+                : isDark
+                ? 'text-[#A8A8A8] hover:text-[#F5F5F5]'
+                : 'text-[#6F645A] hover:text-[#2B241E]'
             }`}
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => setSearch('')}
-              aria-label="Hapus pencarian anggota"
-              className={`absolute right-2.5 top-1/2 -translate-y-1/2 p-1 cursor-pointer ${
-                isDark ? 'text-[#A8A8A8] hover:text-[#F5F5F5]' : 'text-[#8F8275] hover:text-[#2B241E]'
-              }`}
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
+          >
+            <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+            <span>Karantina & Laporan</span>
+            {quarantinedPosts.length > 0 && (
+              <span
+                className={`px-1.5 py-0.5 rounded-[2px] text-[10px] font-bold tabular-nums leading-none ${
+                  activeTab === 'quarantine'
+                    ? 'bg-white text-[#C85A32]'
+                    : 'bg-[#C85A32] text-white'
+                }`}
+              >
+                {quarantinedPosts.length}
+              </span>
+            )}
+          </button>
         </div>
+
+        {/* Member Search (only on Kuota Harian tab) */}
+        {activeTab === 'quota' && (
+          <div className="relative">
+            <Search
+              className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${
+                isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'
+              }`}
+            />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari nama, @username, atau email anggota..."
+              className={`w-full min-h-[44px] pl-9 pr-9 py-2 rounded-[2px] border text-sm focus:outline-hidden focus:border-[#C85A32] ${
+                isDark
+                  ? 'border-[#262626] bg-[#0A0A0A] text-[#F5F5F5] placeholder-[#A8A8A8]'
+                  : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] placeholder-[#8F8275]'
+              }`}
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                aria-label="Hapus pencarian anggota"
+                className={`absolute right-2.5 top-1/2 -translate-y-1/2 p-1 cursor-pointer ${
+                  isDark ? 'text-[#A8A8A8] hover:text-[#F5F5F5]' : 'text-[#8F8275] hover:text-[#2B241E]'
+                }`}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        )}
       </section>
 
-      {/* Member Quota Rows */}
-      {loading && members.length === 0 ? (
+      {activeTab === 'quarantine' ? (
+        loadingQuarantine && quarantinedPosts.length === 0 ? (
+          <div
+            className={`border-b p-10 text-center text-sm ${
+              isDark
+                ? 'bg-[#000000] border-[#262626] text-[#A8A8A8]'
+                : 'bg-[#FAF7F2] border-[#D9CEBF] text-[#7B6F63]'
+            }`}
+          >
+            Memuat antrean karantina & laporan...
+          </div>
+        ) : quarantinedPosts.length === 0 ? (
+          <div
+            className={`border-b p-10 text-center space-y-2 ${
+              isDark
+                ? 'bg-[#000000] border-[#262626] text-[#A8A8A8]'
+                : 'bg-[#FAF7F2] border-[#D9CEBF] text-[#7B6F63]'
+            }`}
+          >
+            <p className={`text-sm font-bold ${isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'}`}>
+              Antrean Karantina & Laporan Bersih
+            </p>
+            <p className="text-xs max-w-md mx-auto">
+              Belum ada postingan yang dikarantina atau dilaporkan oleh anggota komunitas saat ini.
+            </p>
+          </div>
+        ) : (
+          <div className="pb-32">
+            <div
+              className={`divide-y border-b ${
+                isDark
+                  ? 'divide-[#262626] border-[#262626] bg-[#000000]'
+                  : 'divide-[#D9CEBF] border-[#D9CEBF] bg-[#FAF7F2]'
+              }`}
+            >
+              {quarantinedPosts.map((post) => {
+                const username = post.author.username || 'anggota';
+                const initial = username.charAt(0).toUpperCase();
+                const parsedContent = parseNotomediaContent(post.content, post.postType);
+                const noteBgOption =
+                  post.postType === 'note'
+                    ? getNoteBackgroundOption(parsedContent.noteBackground)
+                    : null;
+                const poll = post.poll || parsedContent.poll;
+                const youtubeEmbedUrl = buildYoutubeNoCookieEmbedUrl(
+                  post.youtubeVideoId || parsedContent.embeddedYoutubeVideoId
+                );
+                const resolvedMediaUrls =
+                  post.mediaUrls && post.mediaUrls.length > 0
+                    ? post.mediaUrls
+                    : parsedContent.embeddedMediaUrls.length > 0
+                    ? parsedContent.embeddedMediaUrls
+                    : post.imageUrl
+                    ? [post.imageUrl]
+                    : [];
+                const reportCount = post.reportCount ?? post.reports?.length ?? 0;
+                const isQuarantined = post.moderationStatus === 'quarantined';
+                const isProcessing =
+                  restoringPostId === post.id || deletingPostId === post.id;
+
+                const reasonCounts = (post.reports || []).reduce<Record<string, number>>(
+                  (acc, item) => {
+                    const key = item.reason || 'Lainnya';
+                    acc[key] = (acc[key] || 0) + 1;
+                    return acc;
+                  },
+                  {}
+                );
+
+                return (
+                  <article key={post.id} className="px-4 sm:px-5 py-4 space-y-3.5">
+                    {/* Top Row: Author + Status + Report Count */}
+                    <div className="flex flex-wrap items-start justify-between gap-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div
+                          className={`w-9 h-9 rounded-[2px] overflow-hidden border bg-[#C85A32] text-white flex items-center justify-center font-bold text-xs shrink-0 ${
+                            isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'
+                          }`}
+                        >
+                          {isSafeImageUrl(post.author.avatarUrl) ? (
+                            <img
+                              src={post.author.avatarUrl}
+                              alt={username}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            initial
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`text-sm font-bold truncate ${
+                                isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                              }`}
+                            >
+                              {post.author.displayName || `@${username}`}
+                            </span>
+                            <span
+                              className={`text-xs truncate ${
+                                isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'
+                              }`}
+                            >
+                              @{username}
+                            </span>
+                          </div>
+                          <p className={`text-xs ${isDark ? 'text-[#8C8C8C]' : 'text-[#8F8275]'}`}>
+                            {formatRelativeTimeId(post.createdAt)}
+                            {post.noteTag ? ` · ${post.noteTag}` : ''}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <span
+                          className={`px-2 py-0.5 rounded-[2px] border text-[11px] font-semibold ${
+                            isQuarantined
+                              ? quarantineAlertClass
+                              : isDark
+                              ? 'border-[#262626] bg-[#0A0A0A] text-[#A8A8A8]'
+                              : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#6F645A]'
+                          }`}
+                        >
+                          {isQuarantined ? 'Karantina Sistem' : 'Dalam Pantauan'}
+                        </span>
+
+                        <span
+                          className={`px-2 py-0.5 rounded-[2px] border text-[11px] font-bold tabular-nums inline-flex items-center gap-1 ${
+                            reportCount >= 3
+                              ? isDark
+                                ? 'border-rose-900 bg-rose-950/60 text-rose-300'
+                                : 'border-rose-300 bg-rose-50 text-rose-700'
+                              : isDark
+                              ? 'border-[#262626] bg-[#0A0A0A] text-[#F5F5F5]'
+                              : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E]'
+                          }`}
+                        >
+                          <Flag className="w-3 h-3 text-[#C85A32]" />
+                          <span>{reportCount} Laporan</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Moderation Reason Box */}
+                    {post.moderationReason && (
+                      <div
+                        className={`p-3 rounded-[2px] border text-xs leading-relaxed flex items-start gap-2 ${quarantineAlertClass}`}
+                      >
+                        <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                        <div className="min-w-0">
+                          <span className="font-bold">Alasan Karantina: </span>
+                          <span>{post.moderationReason}</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Breakdown of User Report Reasons */}
+                    {Object.keys(reasonCounts).length > 0 && (
+                      <div
+                        className={`p-3 rounded-[2px] border space-y-1.5 ${
+                          isDark
+                            ? 'border-[#262626] bg-[#0A0A0A]'
+                            : 'border-[#D9CEBF] bg-[#FFFDF9]'
+                        }`}
+                      >
+                        <p
+                          className={`text-[11px] font-semibold uppercase tracking-wider ${
+                            isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'
+                          }`}
+                        >
+                          Rincian Laporan Anggota
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {Object.entries(reasonCounts).map(([reasonLabel, count]) => (
+                            <span
+                              key={reasonLabel}
+                              className={`px-2 py-1 rounded-[2px] border text-xs tabular-nums ${
+                                isDark
+                                  ? 'border-[#262626] bg-[#000000] text-[#E0E0E0]'
+                                  : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E]'
+                              }`}
+                            >
+                              {reasonLabel}: <strong>{count}</strong>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Post Content & Media Preview */}
+                    <div
+                      className={`rounded-[2px] border overflow-hidden ${
+                        isDark
+                          ? 'border-[#262626] bg-[#0A0A0A]'
+                          : 'border-[#D9CEBF] bg-[#FFFDF9]'
+                      }`}
+                    >
+                      {youtubeEmbedUrl ? (
+                        <div className="aspect-video w-full bg-black border-b border-inherit">
+                          <iframe
+                            src={youtubeEmbedUrl}
+                            title={`Pratinjau YouTube @${username}`}
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                            allowFullScreen
+                            loading="lazy"
+                            referrerPolicy="strict-origin-when-cross-origin"
+                            className="w-full h-full border-0"
+                          />
+                        </div>
+                      ) : (
+                        post.postType === 'photo' &&
+                        resolvedMediaUrls.length > 0 && (
+                          <div className="border-b border-inherit">
+                            <PostMediaCarousel
+                              mediaUrls={resolvedMediaUrls}
+                              altBase={`Lampiran @${username}`}
+                              isDark={isDark}
+                            />
+                          </div>
+                        )
+                      )}
+
+                      {(parsedContent.bodyContent || parsedContent.moreText) && (
+                        <div
+                          className={
+                            noteBgOption
+                              ? `${noteBgOption.bgClass} px-5 py-6`
+                              : 'p-3.5 space-y-1.5'
+                          }
+                        >
+                          {parsedContent.bodyContent &&
+                            (post.postType === 'note' ? (
+                              <NoteRichTextRenderer
+                                content={parsedContent.bodyContent}
+                                isDark={isDark}
+                                forceLightSurface={Boolean(noteBgOption)}
+                              />
+                            ) : (
+                              <p
+                                className={`whitespace-pre-wrap break-words text-sm leading-relaxed ${
+                                  isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                                }`}
+                              >
+                                {parsedContent.bodyContent}
+                              </p>
+                            ))}
+
+                          {parsedContent.moreText && (
+                            <p
+                              className={`text-xs whitespace-pre-wrap break-words pt-1 ${
+                                noteBgOption
+                                  ? 'text-[#473D34]'
+                                  : isDark
+                                  ? 'text-[#A8A8A8]'
+                                  : 'text-[#6F645A]'
+                              }`}
+                            >
+                              {parsedContent.moreText}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {poll && (
+                        <div
+                          className={`px-3.5 py-2.5 border-t flex items-center gap-2 text-xs ${
+                            isDark
+                              ? 'border-[#262626] text-[#A8A8A8]'
+                              : 'border-[#EAE2D8] text-[#6F645A]'
+                          }`}
+                        >
+                          <BarChart2 className="w-4 h-4 text-[#C85A32] shrink-0" />
+                          <span className="truncate">Polling: {poll.question}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Moderation Action Buttons */}
+                    <div className="grid grid-cols-2 gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => void handleRestoreQuarantinedPost(post)}
+                        disabled={isProcessing}
+                        className={`min-h-[44px] px-3.5 py-2 rounded-[2px] border text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 touch-manipulation ${
+                          isDark
+                            ? 'border-emerald-800/70 bg-emerald-950/40 text-emerald-300 hover:bg-emerald-950/70'
+                            : 'border-emerald-500/50 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                        }`}
+                      >
+                        {restoringPostId === post.id ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <RotateCcw className="w-4 h-4 shrink-0" />
+                        )}
+                        <span>
+                          {restoringPostId === post.id ? 'Memulihkan...' : 'Pulihkan'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setPendingPermanentDelete(post)}
+                        disabled={isProcessing}
+                        className="min-h-[44px] px-3.5 py-2 rounded-[2px] bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer touch-manipulation"
+                      >
+                        <Trash2 className="w-4 h-4 shrink-0" />
+                        <span>Hapus Permanen</span>
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        )
+      ) : /* Member Quota Rows */
+      loading && members.length === 0 ? (
         <div
           className={`border-b p-10 text-center text-sm ${
             isDark
@@ -524,6 +1013,70 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
                 ? `Siklus 24 jam baru akan dimulai saat ini, direset otomatis setiap 24 jam dengan batas ${pendingConfirm.nextLimit}x, dan pemberitahuan singkat akan dikirim ke Inbox anggota tersebut.`
                 : `Batas ${pendingConfirm.nextLimit}x/24 jam akan tersimpan berdasarkan email dan langsung berlaku otomatis ketika akun ini pertama kali masuk dan membuka Notomedia.`}
             </p>
+          </div>
+        )}
+      </AdaptiveModalShell>
+
+      {/* Confirmation Step Before Permanent Deletion of Quarantined/Reported Post */}
+      <AdaptiveModalShell
+        isOpen={Boolean(pendingPermanentDelete)}
+        onClose={() => !deletingPostId && setPendingPermanentDelete(null)}
+        title="Konfirmasi Hapus Permanen"
+        subtitle={
+          pendingPermanentDelete
+            ? `@${pendingPermanentDelete.author.username || 'anggota'}`
+            : undefined
+        }
+        icon={<ShieldAlert className="w-5 h-5 text-rose-500" />}
+        maxWidthClass="md:max-w-md"
+        forceDark={isDark}
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setPendingPermanentDelete(null)}
+              disabled={Boolean(deletingPostId)}
+              className={`min-h-[44px] px-4 py-2 rounded-[2px] border text-sm font-medium transition-colors cursor-pointer ${
+                isDark
+                  ? 'border-[#262626] text-[#A8A8A8] hover:text-[#F5F5F5] hover:bg-[#1E1E1E]'
+                  : 'border-[#D8CEC1] text-[#7B6F63] hover:text-[#2B241E] hover:bg-[#F4ECE3]'
+              }`}
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleConfirmPermanentDelete()}
+              disabled={Boolean(deletingPostId)}
+              className="min-h-[44px] px-5 py-2 rounded-[2px] bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              {deletingPostId && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>{deletingPostId ? 'Menghapus...' : 'Ya, Hapus Permanen'}</span>
+            </button>
+          </div>
+        }
+      >
+        {pendingPermanentDelete && (
+          <div className="space-y-3 text-sm leading-relaxed">
+            <p className={isDark ? 'text-[#E0E0E0]' : 'text-[#594E44]'}>
+              Postingan milik{' '}
+              <strong className={isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'}>
+                @{pendingPermanentDelete.author.username || 'anggota'}
+              </strong>{' '}
+              beserta seluruh laporan dan foto yang tersimpan di Supabase Storage akan dihapus secara permanen dan tidak dapat dipulihkan.
+            </p>
+            <div
+              className={`p-3 rounded-[2px] border text-xs ${
+                isDark
+                  ? 'border-[#262626] bg-[#000000] text-[#A8A8A8]'
+                  : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#6F645A]'
+              }`}
+            >
+              {stripNotomediaHtmlToPlainText(pendingPermanentDelete.content).slice(0, 140) ||
+                (pendingPermanentDelete.youtubeVideoId
+                  ? `Video YouTube (${pendingPermanentDelete.youtubeVideoId})`
+                  : 'Postingan Media')}
+            </div>
           </div>
         )}
       </AdaptiveModalShell>

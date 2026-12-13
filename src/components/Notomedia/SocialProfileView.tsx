@@ -20,6 +20,7 @@ import {
   Layers,
   UserPlus,
   UserCheck,
+  Play,
 } from 'lucide-react';
 import {
   AchievementBadgeId,
@@ -84,7 +85,7 @@ interface SocialProfileViewProps {
   onUpdateEquippedBadges: (
     badges: AchievementBadgeId[]
   ) => Promise<{ success: boolean; equippedBadges?: AchievementBadgeId[]; error?: string }>;
-  onShowToast?: (type: 'success' | 'error', message: string) => void;
+  onShowToast?: (type: 'success' | 'error' | 'info', message: string) => void;
   onToggleLike: (postId: string) => void;
   onVotePoll?: (postId: string, optionIndex: number) => void;
   onOpenComments: (post: SocialPost) => void;
@@ -94,6 +95,10 @@ interface SocialProfileViewProps {
   onSelectTag?: (tag: SocialNoteTag) => void;
   showModerationAction?: boolean;
   onModeratePost?: (post: SocialPost) => void;
+  onReportPost?: (
+    postId: string,
+    reason: string
+  ) => Promise<{ success: boolean; alreadyReported?: boolean; error?: string }>;
   profilesByUsername?: Record<string, SocialProfile>;
   isFollowing?: boolean;
   followersCount?: number;
@@ -132,6 +137,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
   onSelectTag,
   showModerationAction = false,
   onModeratePost,
+  onReportPost,
   profilesByUsername,
   isFollowing = false,
   followersCount = 0,
@@ -845,6 +851,8 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
             onSelectTag={onSelectTag}
             showModerationAction={showModerationAction}
             onModeratePost={onModeratePost}
+            onReportPost={onReportPost}
+            onShowToast={onShowToast}
           />
         </div>
       </div>
@@ -1117,18 +1125,22 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
           <div className="grid grid-cols-2">
             {posts.map((post, idx) => {
               const isPhoto = post.postType === 'photo';
+              const parsedPost = parseNotomediaContent(post.content, post.postType);
+              const youtubeId = post.youtubeVideoId || parsedPost.embeddedYoutubeVideoId || null;
               const mediaList =
                 post.mediaUrls && post.mediaUrls.length > 0
                   ? post.mediaUrls
+                  : parsedPost.embeddedMediaUrls.length > 0
+                  ? parsedPost.embeddedMediaUrls
                   : post.imageUrl
                   ? [post.imageUrl]
                   : [];
-              const thumbUrl = mediaList[0];
+              const thumbUrl = youtubeId
+                ? `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`
+                : mediaList[0];
               const hasPhoto =
-                isPhoto && isSafeImageUrl(thumbUrl) && !brokenGridImages[post.id];
-              const parsedNote = !isPhoto
-                ? parseNotomediaContent(post.content, post.postType)
-                : null;
+                isPhoto && Boolean(thumbUrl) && (Boolean(youtubeId) || isSafeImageUrl(thumbUrl)) && !brokenGridImages[post.id];
+              const parsedNote = !isPhoto ? parsedPost : null;
               const noteBg =
                 !isPhoto && parsedNote
                   ? getNoteBackgroundOption(parsedNote.noteBackground)
@@ -1149,7 +1161,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                   }}
                   aria-label={
                     isPhoto
-                      ? `Buka postingan foto ${
+                      ? `Buka postingan ${youtubeId ? 'video YouTube' : 'foto'} ${
                           post.content ? stripNotomediaHtmlToPlainText(post.content).slice(0, 40) : ''
                         }`.trim()
                       : `Buka kartu catatan ${post.noteTag || 'Catatan'}`
@@ -1170,7 +1182,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                           alt={
                             post.content
                               ? stripNotomediaHtmlToPlainText(post.content).slice(0, 60)
-                              : `Foto oleh @${profile.username}`
+                              : `${youtubeId ? 'Video YouTube' : 'Foto'} oleh @${profile.username}`
                           }
                           referrerPolicy="no-referrer"
                           loading="lazy"
@@ -1180,11 +1192,18 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                           }
                           className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
                         />
-                        {mediaList.length > 1 && (
-                          <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-[2px] bg-black/75 text-white text-[10px] font-bold tabular-nums inline-flex items-center gap-1 pointer-events-none">
-                            <Layers className="w-3 h-3" />
-                            <span>{mediaList.length}</span>
+                        {youtubeId ? (
+                          <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-[2px] bg-black/80 text-white text-[10px] font-bold inline-flex items-center gap-1 pointer-events-none">
+                            <Play className="w-3 h-3 fill-white" />
+                            <span>YouTube</span>
                           </span>
+                        ) : (
+                          mediaList.length > 1 && (
+                            <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-[2px] bg-black/75 text-white text-[10px] font-bold tabular-nums inline-flex items-center gap-1 pointer-events-none">
+                              <Layers className="w-3 h-3" />
+                              <span>{mediaList.length}</span>
+                            </span>
+                          )
                         )}
                         <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity duration-150 flex items-center justify-center gap-4 text-white text-xs sm:text-sm font-semibold tabular-nums">
                           <span className="inline-flex items-center gap-1.5">
@@ -1204,7 +1223,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                         }`}
                       >
                         <ImageIcon className="w-6 h-6 opacity-60" />
-                        <span className="text-xs">Gambar tidak dapat dimuat</span>
+                        <span className="text-xs">Media tidak dapat dimuat</span>
                       </div>
                     )
                   ) : (

@@ -549,15 +549,23 @@ CREATE TABLE IF NOT EXISTS public.social_posts (
     image_url TEXT,
     image_path TEXT,
     media_urls JSONB NOT NULL DEFAULT '[]'::jsonb,
+    youtube_video_id TEXT,
     music_track JSONB,
     note_tag TEXT CHECK (note_tag IN ('Catatan', 'Kutipan', 'Momen', 'Ulasan')),
+    moderation_status TEXT NOT NULL DEFAULT 'approved' CHECK (moderation_status IN ('approved', 'quarantined')),
+    moderation_reason TEXT,
+    report_count INT NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 ALTER TABLE public.social_posts
     ADD COLUMN IF NOT EXISTS media_urls JSONB NOT NULL DEFAULT '[]'::jsonb,
-    ADD COLUMN IF NOT EXISTS music_track JSONB;
+    ADD COLUMN IF NOT EXISTS youtube_video_id TEXT,
+    ADD COLUMN IF NOT EXISTS music_track JSONB,
+    ADD COLUMN IF NOT EXISTS moderation_status TEXT NOT NULL DEFAULT 'approved',
+    ADD COLUMN IF NOT EXISTS moderation_reason TEXT,
+    ADD COLUMN IF NOT EXISTS report_count INT NOT NULL DEFAULT 0;
 
 CREATE TABLE IF NOT EXISTS public.social_likes (
     post_id UUID NOT NULL REFERENCES public.social_posts(id) ON DELETE CASCADE,
@@ -594,12 +602,23 @@ CREATE TABLE IF NOT EXISTS public.notomedia_notifications (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS public.notomedia_reports (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    post_id UUID NOT NULL REFERENCES public.social_posts(id) ON DELETE CASCADE,
+    reporter_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid(),
+    reason TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT unique_notomedia_report_per_user UNIQUE (post_id, reporter_id)
+);
+
 CREATE INDEX IF NOT EXISTS idx_social_profiles_username ON public.social_profiles(username);
 CREATE INDEX IF NOT EXISTS idx_social_posts_created_at ON public.social_posts(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_social_posts_user_created ON public.social_posts(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_social_posts_moderation ON public.social_posts(moderation_status, report_count DESC);
 CREATE INDEX IF NOT EXISTS idx_social_comments_post_created ON public.social_comments(post_id, created_at ASC);
 CREATE INDEX IF NOT EXISTS idx_social_follows_following ON public.social_follows(following_id);
 CREATE INDEX IF NOT EXISTS idx_notomedia_notifications_recipient ON public.notomedia_notifications(recipient_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_notomedia_reports_post ON public.notomedia_reports(post_id, created_at DESC);
 
 ALTER TABLE public.social_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.social_posts ENABLE ROW LEVEL SECURITY;
@@ -607,6 +626,7 @@ ALTER TABLE public.social_likes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.social_comments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.social_follows ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notomedia_notifications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.notomedia_reports ENABLE ROW LEVEL SECURITY;
 
 -- Policies for social_profiles
 DROP POLICY IF EXISTS "Active members can view social profiles" ON public.social_profiles;
@@ -625,7 +645,15 @@ CREATE POLICY "Users can update own social profile" ON public.social_profiles
 -- Policies for social_posts
 DROP POLICY IF EXISTS "Active members can view social posts" ON public.social_posts;
 CREATE POLICY "Active members can view social posts" ON public.social_posts
-    FOR SELECT USING (public.is_active_member());
+    FOR SELECT USING (
+        public.is_active_member()
+        AND (
+            moderation_status = 'approved'
+            OR moderation_status IS NULL
+            OR auth.uid() = user_id
+            OR public.is_primary_admin()
+        )
+    );
 
 DROP POLICY IF EXISTS "Active members can create own social posts" ON public.social_posts;
 CREATE POLICY "Active members can create own social posts" ON public.social_posts
@@ -634,6 +662,71 @@ CREATE POLICY "Active members can create own social posts" ON public.social_post
 DROP POLICY IF EXISTS "Owners can delete own social posts" ON public.social_posts;
 CREATE POLICY "Owners can delete own social posts" ON public.social_posts
     FOR DELETE USING (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Primary Admin can update any social post" ON public.social_posts;
+CREATE POLICY "Primary Admin can update any social post" ON public.social_posts
+    FOR UPDATE USING (public.is_primary_admin())
+    WITH CHECK (public.is_primary_admin());
+
+DROP POLICY IF EXISTS "Primary Admin can delete any social post" ON public.social_posts;
+CREATE POLICY "Primary Admin can delete any social post" ON public.social_posts
+    FOR DELETE USING (public.is_primary_admin());
+
+-- Policies for notomedia_reports + Automatic Report Tally / Auto-Quarantine Trigger
+DROP POLICY IF EXISTS "Reporters and Primary Admin can view reports" ON public.notomedia_reports;
+CREATE POLICY "Reporters and Primary Admin can view reports" ON public.notomedia_reports
+    FOR SELECT USING (
+        (auth.uid() = reporter_id AND public.is_active_member())
+        OR public.is_primary_admin()
+    );
+
+DROP POLICY IF EXISTS "Active members can report posts" ON public.notomedia_reports;
+CREATE POLICY "Active members can report posts" ON public.notomedia_reports
+    FOR INSERT WITH CHECK (auth.uid() = reporter_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Primary Admin can delete reports" ON public.notomedia_reports;
+CREATE POLICY "Primary Admin can delete reports" ON public.notomedia_reports
+    FOR DELETE USING (public.is_primary_admin());
+
+CREATE OR REPLACE FUNCTION public.sync_notomedia_post_report_count()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    target_post_id UUID;
+    total_reports INT;
+BEGIN
+    target_post_id := COALESCE(NEW.post_id, OLD.post_id);
+    SELECT COUNT(*)::INT INTO total_reports
+    FROM public.notomedia_reports
+    WHERE post_id = target_post_id;
+
+    UPDATE public.social_posts
+    SET
+        report_count = total_reports,
+        moderation_status = CASE
+            WHEN TG_OP = 'INSERT' AND total_reports >= 3 THEN 'quarantined'
+            ELSE moderation_status
+        END,
+        moderation_reason = CASE
+            WHEN TG_OP = 'INSERT' AND total_reports >= 3 AND COALESCE(TRIM(moderation_reason), '') = ''
+                THEN 'Ditahan sementara setelah menerima beberapa laporan komunitas untuk ditinjau admin.'
+            ELSE moderation_reason
+        END,
+        updated_at = NOW()
+    WHERE id = target_post_id;
+
+    RETURN NULL;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_sync_notomedia_post_report_count ON public.notomedia_reports;
+CREATE TRIGGER trg_sync_notomedia_post_report_count
+    AFTER INSERT OR DELETE ON public.notomedia_reports
+    FOR EACH ROW
+    EXECUTE FUNCTION public.sync_notomedia_post_report_count();
 
 -- Policies for social_likes
 DROP POLICY IF EXISTS "Active members can view social likes" ON public.social_likes;
@@ -719,6 +812,13 @@ CREATE POLICY "Owners can delete own social files" ON storage.objects
         bucket_id = 'social-uploads'
         AND auth.uid()::text = (storage.foldername(name))[1]
         AND public.is_active_member()
+    );
+
+DROP POLICY IF EXISTS "Primary Admin can delete any social files" ON storage.objects;
+CREATE POLICY "Primary Admin can delete any social files" ON storage.objects
+    FOR DELETE USING (
+        bucket_id = 'social-uploads'
+        AND public.is_primary_admin()
     );
 
 -- =========================================================================

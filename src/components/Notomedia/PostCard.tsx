@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Heart,
   MessageSquare,
@@ -16,8 +16,18 @@ import {
   Volume2,
   VolumeX,
   ExternalLink,
+  MoreVertical,
+  Flag,
+  ShieldAlert,
+  Loader2,
 } from 'lucide-react';
-import { SocialNoteTag, SocialPost, SocialProfile, ThemeMode } from '../../types';
+import {
+  NotomediaReportReason,
+  SocialNoteTag,
+  SocialPost,
+  SocialProfile,
+  ThemeMode,
+} from '../../types';
 import { formatRelativeTimeId } from '../../hooks/useNotomedia';
 import { isSafeImageUrl } from '../../lib/imageCompression';
 import {
@@ -25,11 +35,20 @@ import {
   parseNotomediaContent,
   stripNotomediaHtmlToPlainText,
 } from '../../lib/notomediaContent';
+import { buildYoutubeNoCookieEmbedUrl } from '../../lib/notomediaModeration';
 import { useNotomediaPostAudio } from '../../lib/notomediaAudioManager';
 import { ConfirmDeleteModal } from '../Common/ConfirmDeleteModal';
+import { AdaptiveModalShell } from '../Common/AdaptiveModalShell';
 import { NoteRichTextRenderer } from './NoteRichTextRenderer';
 import { PostMediaCarousel } from './PostMediaCarousel';
 import { MentionText } from './MentionText';
+
+const REPORT_REASONS: NotomediaReportReason[] = [
+  'Konten Tidak Senonoh',
+  'Spam / Penipuan',
+  'Perundungan / Ujaran Kebencian',
+  'Video Bermasalah',
+];
 
 interface PostCardProps {
   post: SocialPost;
@@ -49,6 +68,11 @@ interface PostCardProps {
   onSelectTag?: (tag: SocialNoteTag) => void;
   showModerationAction?: boolean;
   onModeratePost?: (post: SocialPost) => void;
+  onReportPost?: (
+    postId: string,
+    reason: string
+  ) => Promise<{ success: boolean; alreadyReported?: boolean; error?: string }>;
+  onShowToast?: (type: 'success' | 'error' | 'info', message: string) => void;
 }
 
 export const PostCard: React.FC<PostCardProps> = ({
@@ -69,12 +93,59 @@ export const PostCard: React.FC<PostCardProps> = ({
   onSelectTag,
   showModerationAction = false,
   onModeratePost,
+  onReportPost,
+  onShowToast,
 }) => {
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [savedJustNow, setSavedJustNow] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [selectedReportReason, setSelectedReportReason] = useState<NotomediaReportReason>(
+    REPORT_REASONS[0]
+  );
+  const [submittingReport, setSubmittingReport] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   const isOwner = Boolean(currentUserId && post.userId === currentUserId);
   const canModerate = Boolean(showModerationAction && onModeratePost && !isOwner);
+  const canReport = Boolean(!isOwner && onReportPost);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [menuOpen]);
+
+  const handleSubmitReport = async () => {
+    if (!onReportPost || submittingReport) return;
+    setSubmittingReport(true);
+    setReportError(null);
+    const res = await onReportPost(post.id, selectedReportReason);
+    setSubmittingReport(false);
+    if (res.success) {
+      setReportModalOpen(false);
+      onShowToast?.('success', 'Laporan dikirim. Terima kasih telah menjaga keamanan komunitas.');
+    } else {
+      const msg = res.error || 'Gagal mengirim laporan.';
+      setReportError(msg);
+      if (res.alreadyReported) {
+        onShowToast?.('info', msg);
+      }
+    }
+  };
 
   const handleSaveClick = () => {
     onSaveToNotes(post);
@@ -90,6 +161,16 @@ export const PostCard: React.FC<PostCardProps> = ({
   const moreText = parsedContent.moreText;
   const poll = post.poll || parsedContent.poll;
   const musicTrack = post.musicTrack || parsedContent.embeddedMusicTrack || null;
+  const youtubeVideoId = post.youtubeVideoId || parsedContent.embeddedYoutubeVideoId || null;
+  const youtubeEmbedUrl = buildYoutubeNoCookieEmbedUrl(youtubeVideoId);
+  const resolvedMediaUrls =
+    post.mediaUrls && post.mediaUrls.length > 0
+      ? post.mediaUrls
+      : parsedContent.embeddedMediaUrls.length > 0
+      ? parsedContent.embeddedMediaUrls
+      : post.imageUrl
+      ? [post.imageUrl]
+      : [];
   const noteBgOption =
     post.postType === 'note' ? getNoteBackgroundOption(parsedContent.noteBackground) : null;
 
@@ -112,7 +193,20 @@ export const PostCard: React.FC<PostCardProps> = ({
   const cleanSnippetForDelete =
     stripNotomediaHtmlToPlainText(post.content).slice(0, 60) ||
     poll?.question.slice(0, 60) ||
-    `Postingan ${post.postType === 'photo' ? 'Foto' : 'Catatan'}`;
+    (youtubeEmbedUrl
+      ? 'Postingan Video YouTube'
+      : `Postingan ${post.postType === 'photo' ? 'Foto' : 'Catatan'}`);
+
+  const quarantineBannerPalette =
+    appTheme === 'christmas'
+      ? isDark
+        ? 'border-[#7F1D1D] bg-[#241010] text-[#FECACA]'
+        : 'border-[#DC2626]/40 bg-[#FEF2F2] text-[#991B1B]'
+      : appTheme === 'dark-coffee' || isDark
+      ? isDark
+        ? 'border-amber-800/70 bg-[#1F150C] text-amber-200'
+        : 'border-amber-600/40 bg-[#FBF2E4] text-amber-900'
+      : 'border-amber-400 bg-amber-50 text-amber-900';
 
   const musicBarPalette =
     appTheme === 'christmas'
@@ -265,34 +359,117 @@ export const PostCard: React.FC<PostCardProps> = ({
               <Trash2 className="w-4 h-4" />
             </button>
           )}
+
+          {canReport && (
+            <div ref={menuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setMenuOpen((prev) => !prev)}
+                aria-label="Opsi postingan"
+                aria-expanded={menuOpen}
+                title="Opsi postingan"
+                className={`min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[2px] border border-transparent transition-colors cursor-pointer touch-manipulation ${
+                  menuOpen
+                    ? isDark
+                      ? 'border-[#262626] bg-[#141414] text-[#F5F5F5]'
+                      : 'border-[#D9CEBF] bg-[#F2ECE3] text-[#2B241E]'
+                    : isDark
+                    ? 'text-[#A8A8A8] hover:text-[#F5F5F5] hover:bg-[#141414]'
+                    : 'text-[#8F8275] hover:text-[#2B241E] hover:bg-[#F2ECE3]'
+                }`}
+              >
+                <MoreVertical className="w-4 h-4" />
+              </button>
+
+              {menuOpen && (
+                <div
+                  role="menu"
+                  className={`absolute right-0 top-full mt-1 w-48 rounded-[2px] border shadow-lg z-20 overflow-hidden ${
+                    isDark
+                      ? 'border-[#262626] bg-[#0A0A0A] text-[#F5F5F5]'
+                      : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E]'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setReportError(null);
+                      setSelectedReportReason(REPORT_REASONS[0]);
+                      setReportModalOpen(true);
+                    }}
+                    className={`w-full min-h-[42px] px-3.5 py-2 text-xs font-semibold flex items-center gap-2 text-left transition-colors cursor-pointer ${
+                      isDark
+                        ? 'text-rose-300 hover:bg-rose-950/40'
+                        : 'text-rose-700 hover:bg-rose-50'
+                    }`}
+                  >
+                    <Flag className="w-3.5 h-3.5 shrink-0" />
+                    <span>Laporkan Postingan</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Photo Carousel (1-3 Photos with Touch Swipe, Desktop Arrows, Indicator & Fullscreen Preview) */}
-      {post.postType === 'photo' && (
+      {/* Layer 2: Owner Quarantine Status Banner (Only visible to post owner) */}
+      {isOwner && post.moderationStatus === 'quarantined' && (
         <div
-          className={`border-y ${
-            isDark ? 'border-[#262626] bg-[#000000]' : 'border-[#EAE2D8] bg-[#F4ECE3]/70'
-          }`}
+          role="status"
+          className={`mx-4 sm:mx-5 mb-3 px-3.5 py-2.5 rounded-[2px] border flex items-start gap-2.5 text-xs ${quarantineBannerPalette}`}
         >
-          <PostMediaCarousel
-            mediaUrls={
-              post.mediaUrls && post.mediaUrls.length > 0
-                ? post.mediaUrls
-                : parsedContent.embeddedMediaUrls.length > 0
-                ? parsedContent.embeddedMediaUrls
-                : post.imageUrl
-                ? [post.imageUrl]
-                : []
-            }
-            altBase={
-              bodyContent
-                ? stripNotomediaHtmlToPlainText(bodyContent).slice(0, 80)
-                : `Foto oleh @${username}`
-            }
-            isDark={isDark}
-          />
+          <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-[#C85A32]" />
+          <div className="min-w-0 space-y-0.5">
+            <p className="font-bold">Postingan Ditahan Sistem (Karantina)</p>
+            <p className="leading-relaxed opacity-90">
+              {post.moderationReason ||
+                'Postingan ini sementara hanya tampil untuk Anda karena sedang ditinjau oleh Admin.'}
+            </p>
+          </div>
         </div>
+      )}
+
+      {/* Privacy-Friendly 16:9 YouTube Public Embed OR 1-3 Photo Carousel */}
+      {youtubeEmbedUrl ? (
+        <div className="px-4 sm:px-5 pb-3">
+          <div
+            className={`w-full aspect-video rounded-[2px] overflow-hidden border ${
+              isDark ? 'border-[#262626] bg-[#0A0A0A]' : 'border-[#D9CEBF] bg-black'
+            }`}
+          >
+            <iframe
+              src={youtubeEmbedUrl}
+              title={`Video YouTube oleh @${username}`}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+              loading="lazy"
+              referrerPolicy="strict-origin-when-cross-origin"
+              className="w-full h-full border-0"
+            />
+          </div>
+        </div>
+      ) : (
+        post.postType === 'photo' &&
+        resolvedMediaUrls.length > 0 && (
+          <div
+            className={`border-y ${
+              isDark ? 'border-[#262626] bg-[#000000]' : 'border-[#EAE2D8] bg-[#F4ECE3]/70'
+            }`}
+          >
+            <PostMediaCarousel
+              mediaUrls={resolvedMediaUrls}
+              altBase={
+                bodyContent
+                  ? stripNotomediaHtmlToPlainText(bodyContent).slice(0, 80)
+                  : `Foto oleh @${username}`
+              }
+              isDark={isDark}
+            />
+          </div>
+        )
       )}
 
       {/* Editorial Body Copy + Optional MORE Note (1:1 minimum square for colored Notes, vertically centered) */}
@@ -618,9 +795,90 @@ export const PostCard: React.FC<PostCardProps> = ({
         }}
         title="Hapus Postingan Notomedia"
         itemName={cleanSnippetForDelete}
-        description="Postingan ini beserta foto dan komentar di dalamnya akan dihapus permanen."
+        description="Postingan ini beserta media dan komentar di dalamnya akan dihapus permanen."
         forceDark={isDark}
       />
+
+      {/* Community Report Reason Dialog */}
+      <AdaptiveModalShell
+        isOpen={reportModalOpen}
+        onClose={() => !submittingReport && setReportModalOpen(false)}
+        title="Laporkan Postingan"
+        subtitle={`Karya @${username}`}
+        icon={<Flag className="w-5 h-5 text-[#C85A32]" />}
+        maxWidthClass="md:max-w-md"
+        forceDark={isDark}
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setReportModalOpen(false)}
+              disabled={submittingReport}
+              className={`min-h-[44px] px-4 py-2 rounded-[2px] border text-sm font-medium transition-colors cursor-pointer ${
+                isDark
+                  ? 'border-[#262626] text-[#A8A8A8] hover:text-[#F5F5F5] hover:bg-[#1E1E1E]'
+                  : 'border-[#D8CEC1] text-[#7B6F63] hover:text-[#2B241E] hover:bg-[#F4ECE3]'
+              }`}
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSubmitReport()}
+              disabled={submittingReport}
+              className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] disabled:opacity-50 text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              {submittingReport && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>{submittingReport ? 'Mengirim...' : 'Kirim Laporan'}</span>
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <p className={`text-xs leading-relaxed ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
+            Pilih alasan pelanggaran yang paling sesuai. Laporan Anda bersifat rahasia dan akan ditinjau oleh Admin.
+          </p>
+
+          <div className="space-y-2">
+            {REPORT_REASONS.map((reason) => {
+              const active = selectedReportReason === reason;
+              return (
+                <button
+                  key={reason}
+                  type="button"
+                  onClick={() => {
+                    setSelectedReportReason(reason);
+                    setReportError(null);
+                  }}
+                  aria-pressed={active}
+                  className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-[2px] border text-sm font-semibold flex items-center justify-between gap-2 text-left transition-colors cursor-pointer ${
+                    active
+                      ? 'border-[#C85A32] bg-[#C85A32]/12 text-[#C85A32]'
+                      : isDark
+                      ? 'border-[#262626] bg-[#0A0A0A] text-[#F5F5F5] hover:border-[#C85A32]/50'
+                      : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E] hover:border-[#C85A32]/50'
+                  }`}
+                >
+                  <span>{reason}</span>
+                  {active && <Check className="w-4 h-4 shrink-0 text-[#C85A32]" />}
+                </button>
+              );
+            })}
+          </div>
+
+          {reportError && (
+            <div
+              className={`p-3 rounded-[2px] border text-xs font-medium ${
+                isDark
+                  ? 'border-amber-800/70 bg-amber-950/40 text-amber-200'
+                  : 'border-amber-300 bg-amber-50 text-amber-800'
+              }`}
+            >
+              {reportError}
+            </div>
+          )}
+        </div>
+      </AdaptiveModalShell>
     </article>
   );
 };

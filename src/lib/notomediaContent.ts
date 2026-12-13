@@ -15,6 +15,7 @@ const MORE_BLOCK_REGEX = /\[\[more:([^\]]+)\]\]/g;
 const BG_BLOCK_REGEX = /\[\[bg:([^\]]+)\]\]/g;
 const MEDIA_BLOCK_REGEX = /\[\[media:([^\]]+)\]\]/g;
 const MUSIC_BLOCK_REGEX = /\[\[music:([^\]]+)\]\]/g;
+const YOUTUBE_BLOCK_REGEX = /\[\[yt:([A-Za-z0-9_-]{11})\]\]/g;
 const POLL_VOTE_REGEX = /^\[\[pollvote:(\d+)\]\]$/;
 
 export interface NoteBackgroundOption {
@@ -297,6 +298,12 @@ export function encodeMusicTrackMarker(track: SocialMusicTrack | null | undefine
   return `[[music:${encodeUtf8Base64(JSON.stringify(normalized))}]]`;
 }
 
+export function encodeYoutubeMarker(videoId: string | null | undefined): string {
+  const clean = typeof videoId === 'string' ? videoId.trim() : '';
+  if (!/^[A-Za-z0-9_-]{11}$/.test(clean)) return '';
+  return `[[yt:${clean}]]`;
+}
+
 export function parseNotomediaContent(
   rawContent: string,
   postType: SocialPostType
@@ -307,6 +314,7 @@ export function parseNotomediaContent(
   noteBackground: NoteBackgroundId;
   embeddedMediaUrls: string[];
   embeddedMusicTrack: SocialMusicTrack | null;
+  embeddedYoutubeVideoId: string | null;
 } {
   let working = rawContent || '';
   let poll: SocialPollData | undefined;
@@ -314,6 +322,7 @@ export function parseNotomediaContent(
   let noteBackground: NoteBackgroundId = 'default';
   let embeddedMediaUrls: string[] = [];
   let embeddedMusicTrack: SocialMusicTrack | null = null;
+  let embeddedYoutubeVideoId: string | null = null;
 
   working = working.replace(POLL_BLOCK_REGEX, (_full, payload: string) => {
     const parsed = decodePollPayload(payload);
@@ -369,6 +378,13 @@ export function parseNotomediaContent(
     return '';
   });
 
+  working = working.replace(YOUTUBE_BLOCK_REGEX, (_full, videoId: string) => {
+    if (!embeddedYoutubeVideoId && /^[A-Za-z0-9_-]{11}$/.test(videoId)) {
+      embeddedYoutubeVideoId = videoId;
+    }
+    return '';
+  });
+
   const bodyContent = working.trim();
   if (postType === 'photo') {
     return {
@@ -378,6 +394,7 @@ export function parseNotomediaContent(
       noteBackground: 'default',
       embeddedMediaUrls,
       embeddedMusicTrack,
+      embeddedYoutubeVideoId,
     };
   }
 
@@ -388,6 +405,7 @@ export function parseNotomediaContent(
     noteBackground,
     embeddedMediaUrls,
     embeddedMusicTrack,
+    embeddedYoutubeVideoId,
   };
 }
 
@@ -460,12 +478,13 @@ export function sanitizeNotomediaRichHtml(rawHtml: string): string {
 export function stripNotomediaHtmlToPlainText(rawOrHtml: string): string {
   if (!rawOrHtml) return '';
 
-  // Strip any poll/more/background/media/music metadata markers first
+  // Strip any poll/more/background/media/music/youtube metadata markers first
   const withoutMarkers = rawOrHtml
     .replace(POLL_BLOCK_REGEX, '')
     .replace(BG_BLOCK_REGEX, '')
     .replace(MEDIA_BLOCK_REGEX, '')
     .replace(MUSIC_BLOCK_REGEX, '')
+    .replace(YOUTUBE_BLOCK_REGEX, '')
     .replace(MORE_BLOCK_REGEX, (_full, payload: string) => {
       const decoded = decodeUtf8Base64(payload);
       return decoded ? `\n${decoded}` : '';

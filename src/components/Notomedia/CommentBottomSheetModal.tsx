@@ -8,6 +8,7 @@ import { X, Send, Trash2, MessageSquare } from 'lucide-react';
 import { SocialComment, SocialPost, SocialProfile } from '../../types';
 import { formatRelativeTimeId, parseReplyMarker } from '../../hooks/useNotomedia';
 import { isSafeImageUrl } from '../../lib/imageCompression';
+import { checkTextModeration } from '../../lib/notomediaModeration';
 import {
   MentionAutocompleteDropdown,
   MentionMatchCandidate,
@@ -162,6 +163,14 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
     e.preventDefault();
     const trimmed = commentText.trim();
     if (!trimmed || submittingComment) return;
+
+    const textCheck = checkTextModeration(trimmed);
+    if (!textCheck.allowed) {
+      setCommentError(
+        textCheck.reason || 'Komentar mengandung bahasa atau tautan yang tidak diizinkan.'
+      );
+      return;
+    }
 
     const payload = replyTarget
       ? `[[reply:${replyTarget.rootCommentId}:@${replyTarget.targetUsername}]] ${trimmed}`

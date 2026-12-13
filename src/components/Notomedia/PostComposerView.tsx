@@ -20,6 +20,8 @@ import {
   Play,
   Pause,
   Search,
+  Youtube,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   NoteBackgroundId,
@@ -41,6 +43,12 @@ import {
   hasRichContentText,
   stripNotomediaHtmlToPlainText,
 } from '../../lib/notomediaContent';
+import {
+  buildYoutubeNoCookieEmbedUrl,
+  checkImageWithNsfwJs,
+  checkTextModeration,
+  extractYoutubeVideoId,
+} from '../../lib/notomediaModeration';
 import { NoteRichEditor } from './NoteRichEditor';
 import {
   MentionAutocompleteDropdown,
@@ -70,6 +78,7 @@ interface PostComposerViewProps {
     noteTag?: SocialNoteTag;
     imageFile?: File | null;
     imageFiles?: File[];
+    youtubeVideoId?: string | null;
     musicTrack?: SocialMusicTrack | null;
   }) => Promise<{ success: boolean; error?: string }>;
 }
@@ -93,6 +102,11 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
 
   const [selectedPhotos, setSelectedPhotos] = useState<SelectedComposerPhoto[]>([]);
   const [compressingPreview, setCompressingPreview] = useState(false);
+  const [checkingImageSafety, setCheckingImageSafety] = useState(false);
+
+  // Mutually exclusive YouTube Video Embed state (Media tab)
+  const [youtubeModeOpen, setYoutubeModeOpen] = useState(false);
+  const [youtubeUrlInput, setYoutubeUrlInput] = useState('');
 
   // @username mention autocomplete state for MORE textarea
   const [moreMentionCandidate, setMoreMentionCandidate] =
@@ -183,7 +197,35 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
     });
   };
 
+  const extractedYoutubeId = React.useMemo(
+    () => extractYoutubeVideoId(youtubeUrlInput),
+    [youtubeUrlInput]
+  );
+  const youtubeEmbedPreviewUrl = React.useMemo(
+    () => buildYoutubeNoCookieEmbedUrl(extractedYoutubeId),
+    [extractedYoutubeId]
+  );
+  const hasActiveYoutube = youtubeModeOpen || Boolean(extractedYoutubeId);
+
+  const handleOpenYoutubeMode = () => {
+    if (selectedPhotos.length > 0 || compressingPreview) return;
+    setYoutubeModeOpen(true);
+    setError(null);
+  };
+
+  const handleClearYoutube = () => {
+    setYoutubeUrlInput('');
+    setYoutubeModeOpen(false);
+    setError(null);
+  };
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (hasActiveYoutube) {
+      setError('Tautan YouTube sedang aktif. Hapus tautan YouTube terlebih dahulu untuk memilih foto.');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
     const pickedFiles = Array.from(e.target.files || []);
     if (pickedFiles.length === 0) return;
 
@@ -211,11 +253,21 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
         ? `Maksimal ${MAX_MEDIA_PHOTOS} foto per postingan. Hanya ${remainingSlots} foto pertama yang ditambahkan.`
         : null
     );
+    setCheckingImageSafety(true);
     setCompressingPreview(true);
     try {
       const processed: SelectedComposerPhoto[] = [];
       for (let i = 0; i < candidates.length; i += 1) {
         const file = candidates[i];
+        const safetyResult = await checkImageWithNsfwJs(file);
+        if (!safetyResult.allowed) {
+          processed.forEach((p) => URL.revokeObjectURL(p.previewUrl));
+          setError(
+            safetyResult.reason ||
+              'Foto terdeteksi mengandung konten sensitif/tidak senonoh dan dibatalkan otomatis.'
+          );
+          return;
+        }
         const result = await compressFeedPhotoToWebP(file, 1080, 0.8);
         processed.push({
           id: `${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}`,
@@ -231,6 +283,7 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
     } catch (err: any) {
       setError(err?.message || 'Gagal memproses pratinjau gambar.');
     } finally {
+      setCheckingImageSafety(false);
       setCompressingPreview(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
@@ -366,11 +419,24 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting) return;
+    if (submitting || compressingPreview || checkingImageSafety) return;
 
-    if (postType === 'photo' && selectedPhotos.length === 0) {
-      setError('Pilih minimal 1 foto terlebih dahulu untuk postingan Media.');
-      return;
+    if (postType === 'photo') {
+      if (youtubeModeOpen && selectedPhotos.length === 0) {
+        if (!youtubeUrlInput.trim()) {
+          setError('Masukkan tautan YouTube terlebih dahulu atau batalkan untuk memilih foto.');
+          return;
+        }
+        if (!extractedYoutubeId) {
+          setError(
+            'Tautan YouTube tidak valid. Gunakan tautan youtube.com/watch?v=..., youtu.be/..., atau youtube.com/shorts/...'
+          );
+          return;
+        }
+      } else if (selectedPhotos.length === 0 && !extractedYoutubeId) {
+        setError('Pilih minimal 1 foto atau masukkan tautan YouTube untuk postingan Media.');
+        return;
+      }
     }
 
     if (postType === 'note') {
@@ -398,6 +464,23 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
       };
     }
 
+    // Layer 1 Client Text Gatekeeper
+    const textToValidate = [
+      postType === 'note' ? stripNotomediaHtmlToPlainText(noteHtml) : moreText,
+      resolvedPoll?.question || '',
+      ...(resolvedPoll?.options || []),
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const textModeration = checkTextModeration(textToValidate);
+    if (!textModeration.allowed) {
+      setError(
+        textModeration.reason ||
+          'Teks mengandung kata-kata atau tautan yang tidak diizinkan.'
+      );
+      return;
+    }
+
     const composedContent = composeNotomediaContent({
       postType,
       body: noteHtml,
@@ -406,7 +489,10 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
       noteBackground,
     });
 
-    const uploadFiles = postType === 'photo' ? selectedPhotos.map((p) => p.file) : [];
+    const uploadFiles =
+      postType === 'photo' && !hasActiveYoutube ? selectedPhotos.map((p) => p.file) : [];
+    const submitYoutubeId =
+      postType === 'photo' && uploadFiles.length === 0 ? extractedYoutubeId : null;
 
     stopPreviewAudio();
     setSubmitting(true);
@@ -417,6 +503,7 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
       noteTag,
       imageFile: uploadFiles[0] ?? null,
       imageFiles: uploadFiles,
+      youtubeVideoId: submitYoutubeId,
       musicTrack: selectedTrack,
     });
     setSubmitting(false);
@@ -518,9 +605,9 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
           </button>
         </div>
 
-        {/* Media Uploader (1–3 Carousel Photos with Client Compression) */}
+        {/* Media Uploader: 1–3 Carousel Photos OR Mutually Exclusive Public YouTube Link */}
         {postType === 'photo' && (
-          <div className="space-y-2.5">
+          <div className="space-y-3">
             <input
               ref={fileInputRef}
               type="file"
@@ -529,6 +616,49 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
               onChange={handleFileChange}
               className="hidden"
             />
+
+            {/* Mutually Exclusive Media Source Switcher */}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={compressingPreview || checkingImageSafety || hasActiveYoutube}
+                className={`min-h-[44px] px-3 py-2 rounded-[2px] border text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors ${
+                  hasActiveYoutube
+                    ? isDark
+                      ? 'border-[#222222] bg-[#0A0A0A] text-[#555555] cursor-not-allowed opacity-60'
+                      : 'border-[#E2D8CA] bg-[#F4ECE3]/60 text-[#A19588] cursor-not-allowed opacity-60'
+                    : selectedPhotos.length > 0
+                    ? 'border-[#C85A32] bg-[#C85A32]/12 text-[#C85A32] cursor-pointer'
+                    : isDark
+                    ? 'border-[#262626] bg-[#121212] text-[#F5F5F5] hover:border-[#C85A32] cursor-pointer'
+                    : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] hover:border-[#C85A32] cursor-pointer'
+                }`}
+              >
+                <Upload className="w-4 h-4 shrink-0" />
+                <span>Unggah Foto (1–3)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleOpenYoutubeMode}
+                disabled={compressingPreview || checkingImageSafety || selectedPhotos.length > 0}
+                className={`min-h-[44px] px-3 py-2 rounded-[2px] border text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors ${
+                  selectedPhotos.length > 0
+                    ? isDark
+                      ? 'border-[#222222] bg-[#0A0A0A] text-[#555555] cursor-not-allowed opacity-60'
+                      : 'border-[#E2D8CA] bg-[#F4ECE3]/60 text-[#A19588] cursor-not-allowed opacity-60'
+                    : hasActiveYoutube
+                    ? 'border-[#C85A32] bg-[#C85A32]/12 text-[#C85A32] cursor-pointer'
+                    : isDark
+                    ? 'border-[#262626] bg-[#121212] text-[#F5F5F5] hover:border-[#C85A32] cursor-pointer'
+                    : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] hover:border-[#C85A32] cursor-pointer'
+                }`}
+              >
+                <Youtube className="w-4 h-4 shrink-0 text-[#C85A32]" />
+                <span>Tautan YouTube</span>
+              </button>
+            </div>
 
             {selectedPhotos.length > 0 ? (
               <div
@@ -590,7 +720,7 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
                   ))}
                 </div>
 
-                {compressingPreview && (
+                {(compressingPreview || checkingImageSafety) && (
                   <div
                     className={`px-3 py-2 border-t flex items-center gap-2 text-xs ${
                       isDark
@@ -599,7 +729,11 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
                     }`}
                   >
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C85A32]" />
-                    <span>Mengompresi foto tambahan...</span>
+                    <span>
+                      {checkingImageSafety
+                        ? 'Memeriksa keamanan & mengompresi foto tambahan...'
+                        : 'Mengompresi foto tambahan...'}
+                    </span>
                   </div>
                 )}
 
@@ -621,7 +755,7 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        disabled={compressingPreview}
+                        disabled={compressingPreview || checkingImageSafety}
                         className="text-[#C85A32] hover:underline font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -642,18 +776,104 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
                   </div>
                 </div>
               </div>
+            ) : hasActiveYoutube ? (
+              <div
+                className={`rounded-[2px] border p-4 space-y-3 ${
+                  isDark ? 'border-[#262626] bg-[#000000]' : 'border-[#D9CEBF] bg-[#FAF7F2]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="notomedia-youtube-url"
+                    className={`text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 ${
+                      isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'
+                    }`}
+                  >
+                    <Youtube className="w-3.5 h-3.5 text-[#C85A32]" />
+                    <span>Tautan Video YouTube Publik</span>
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={handleClearYoutube}
+                    className={`text-xs font-semibold inline-flex items-center gap-1 cursor-pointer ${
+                      isDark
+                        ? 'text-[#A8A8A8] hover:text-rose-400'
+                        : 'text-[#7B6F63] hover:text-rose-600'
+                    }`}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>Hapus YouTube</span>
+                  </button>
+                </div>
+
+                <input
+                  id="notomedia-youtube-url"
+                  type="url"
+                  value={youtubeUrlInput}
+                  onChange={(e) => {
+                    setYoutubeUrlInput(e.target.value);
+                    setError(null);
+                  }}
+                  placeholder="https://www.youtube.com/watch?v=... atau https://youtu.be/..."
+                  className={`w-full min-h-[44px] px-3.5 py-2 rounded-[2px] border text-sm focus:outline-hidden focus:border-[#C85A32] ${
+                    isDark
+                      ? 'border-[#262626] bg-[#0A0A0A] text-[#F5F5F5] placeholder-[#A8A8A8]'
+                      : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] placeholder-[#8F8275]'
+                  }`}
+                />
+
+                <p className={`text-xs ${isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'}`}>
+                  Mendukung format <code className="font-mono">youtube.com/watch?v=...</code>,{' '}
+                  <code className="font-mono">youtu.be/...</code>, maupun{' '}
+                  <code className="font-mono">youtube.com/shorts/...</code>.
+                </p>
+
+                {youtubeUrlInput.trim() && !extractedYoutubeId && (
+                  <p className={`text-xs font-medium ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>
+                    ID video YouTube 11-karakter belum terdeteksi dari tautan tersebut.
+                  </p>
+                )}
+
+                {youtubeEmbedPreviewUrl && (
+                  <div className="space-y-1.5">
+                    <div
+                      className={`w-full aspect-video rounded-[2px] overflow-hidden border ${
+                        isDark ? 'border-[#262626] bg-[#0A0A0A]' : 'border-[#D9CEBF] bg-black'
+                      }`}
+                    >
+                      <iframe
+                        src={youtubeEmbedPreviewUrl}
+                        title="Pratinjau Video YouTube"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        allowFullScreen
+                        referrerPolicy="strict-origin-when-cross-origin"
+                        className="w-full h-full border-0"
+                      />
+                    </div>
+                    <p
+                      className={`text-[11px] tabular-nums ${
+                        isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'
+                      }`}
+                    >
+                      Pratinjau aktif · ID Video:{' '}
+                      <span className="font-semibold text-[#C85A32]">{extractedYoutubeId}</span>
+                    </p>
+                  </div>
+                )}
+              </div>
             ) : (
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                disabled={compressingPreview}
+                disabled={compressingPreview || checkingImageSafety}
                 className={`w-full py-10 px-4 rounded-[2px] border border-dashed text-center flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer ${
                   isDark
                     ? 'border-[#333333] hover:border-[#C85A32] bg-[#121212] hover:bg-[#1A1A1A]'
                     : 'border-[#CBBFAE] hover:border-[#C85A32] bg-[#FFFDF9] hover:bg-[#F5EFE6]'
                 }`}
               >
-                {compressingPreview ? (
+                {compressingPreview || checkingImageSafety ? (
                   <>
                     <Loader2 className="w-6 h-6 text-[#C85A32] animate-spin" />
                     <span
@@ -661,7 +881,9 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
                         isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
                       }`}
                     >
-                      Mengompresi gambar (maks. 1080px)...
+                      {checkingImageSafety
+                        ? 'Memeriksa keamanan foto & mengompresi (maks. 1080px)...'
+                        : 'Mengompresi gambar (maks. 1080px)...'}
                     </span>
                   </>
                 ) : (
@@ -675,7 +897,15 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
                       Pilih 1–3 Foto dari Perangkat
                     </span>
                     <span className={`text-xs ${isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'}`}>
-                      Otomatis dikompresi ke WebP/JPEG (maks. 1080px, kualitas 0.8) agar ringan &amp; cepat
+                      Otomatis disaring keamanan &amp; dikompresi WebP/JPEG (maks. 1080px)
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+                        isDark ? 'text-[#8C8C8C]' : 'text-[#8F8275]'
+                      }`}
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#5B7A58]" />
+                      <span>Atau ketuk “Tautan YouTube” di atas untuk menyematkan video</span>
                     </span>
                   </>
                 )}
@@ -1306,7 +1536,7 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
           </button>
           <button
             type="submit"
-            disabled={submitting || compressingPreview}
+            disabled={submitting || compressingPreview || checkingImageSafety}
             className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] disabled:opacity-50 text-white text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer"
           >
             {submitting && <Loader2 className="w-4 h-4 animate-spin" />}

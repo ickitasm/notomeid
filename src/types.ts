@@ -384,6 +384,22 @@ export interface SocialMusicTrack {
   trackViewUrl: string;
 }
 
+export type SocialModerationStatus = 'approved' | 'quarantined';
+
+export type NotomediaReportReason =
+  | 'Konten Tidak Senonoh'
+  | 'Spam / Penipuan'
+  | 'Perundungan / Ujaran Kebencian'
+  | 'Video Bermasalah';
+
+export interface NotomediaReportRecord {
+  id: string;
+  postId: string;
+  reporterId: string;
+  reason: NotomediaReportReason | string;
+  createdAt: string;
+}
+
 export interface SocialPost {
   id: string;
   userId: string;
@@ -393,8 +409,13 @@ export interface SocialPost {
   imagePath?: string;
   mediaUrls?: string[];
   mediaPaths?: string[];
+  youtubeVideoId?: string | null;
   musicTrack?: SocialMusicTrack | null;
   noteTag?: SocialNoteTag;
+  moderationStatus?: SocialModerationStatus;
+  moderationReason?: string | null;
+  reportCount?: number;
+  reports?: NotomediaReportRecord[];
   createdAt: string;
   updatedAt: string;
   author: SocialProfile;

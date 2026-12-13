@@ -578,13 +578,18 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     noteTag?: SocialNoteTag;
     imageFile?: File | null;
     imageFiles?: File[];
+    youtubeVideoId?: string | null;
     musicTrack?: SocialMusicTrack | null;
   }) => {
     const res = await notomedia.createPost(input);
     if (res.success) {
       showToast(
         'success',
-        input.postType === 'photo' ? 'Foto berhasil diterbitkan' : 'Catatan berhasil diterbitkan'
+        input.youtubeVideoId
+          ? 'Video YouTube berhasil diterbitkan'
+          : input.postType === 'photo'
+          ? 'Foto berhasil diterbitkan'
+          : 'Catatan berhasil diterbitkan'
       );
     } else if (res.quotaReached) {
       showToast('error', res.error || formatQuotaLimitToastMessage(res.nextResetAt ?? null), {
@@ -1248,9 +1253,13 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               currentUserId={user?.id}
               currentUserEmail={user?.email}
               isDark={isDark}
+              appTheme={appTheme}
               quotaOverrides={notomedia.quotaOverrides}
               fetchMembers={notomedia.fetchAllMembersForAdmin}
               onUpdateQuota={notomedia.updateMemberQuotaLimit}
+              fetchQuarantinedPosts={notomedia.fetchQuarantinedAndReportedPosts}
+              onRestorePost={notomedia.restoreQuarantinedPost}
+              onDeletePostPermanently={notomedia.permanentlyDeleteReportedPost}
               onShowToast={(type, message) => showToast(type, message)}
             />
           ) : portalTab === 'feed' ? (
@@ -1489,6 +1498,8 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                         onSelectTag={handleTagFilterClick}
                         showModerationAction={isPrimaryAdmin}
                         onModeratePost={handleOpenModerationForPost}
+                        onReportPost={notomedia.reportPost}
+                        onShowToast={(type, message) => showToast(type, message)}
                       />
                     ))}
                   </div>
@@ -1559,6 +1570,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                   onSelectTag={handleTagFilterClick}
                   showModerationAction={isPrimaryAdmin}
                   onModeratePost={handleOpenModerationForPost}
+                  onReportPost={notomedia.reportPost}
                   profilesByUsername={notomedia.profilesByUsername}
                   isFollowing={followStats.isFollowing}
                   followersCount={followStats.followersCount}
@@ -1749,7 +1761,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               <button
                 type="button"
                 onClick={handleAdminTabClick}
-                title="Buka Panel Admin · Kuota Harian"
+                title="Buka Panel Admin · Kuota & Moderasi"
                 className={`flex flex-col items-center justify-center min-h-[48px] py-1 transition-all cursor-pointer ${
                   !composerOpen && !isModerationOpen && portalTab === 'admin'
                     ? 'text-[#C85A32] font-bold'

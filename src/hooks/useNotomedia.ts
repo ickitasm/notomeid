@@ -21,6 +21,8 @@ import {
   AdminNoticeRecord,
   AdminQuotaMember,
   InvitedUser,
+  NotomediaReportRecord,
+  SocialModerationStatus,
 } from '../types';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { AppUser, PRIMARY_ADMIN_EMAIL, checkIsAdmin } from './useAuth';
@@ -32,6 +34,7 @@ import {
 import {
   encodeMediaUrlsMarker,
   encodeMusicTrackMarker,
+  encodeYoutubeMarker,
   extractMentionUsernames,
   formatPollVoteContent,
   isPollVoteContent,
@@ -40,6 +43,10 @@ import {
   parsePollVoteIndex,
   stripNotomediaHtmlToPlainText,
 } from '../lib/notomediaContent';
+import {
+  checkTextModeration,
+  isValidYoutubeVideoId,
+} from '../lib/notomediaModeration';
 import {
   MAX_SOCIAL_BIO_CHARS,
   MAX_EQUIPPED_BADGES,
@@ -66,6 +73,7 @@ const LOCAL_ADMIN_NOTICES_KEY = 'notomedia_admin_notices_v1';
 const LOCAL_UID_EMAIL_MAP_KEY = 'notomedia_uid_email_map_v1';
 const LOCAL_SOCIAL_FOLLOWS_KEY = 'notomedia_follows_v1';
 const LOCAL_NOTOMEDIA_NOTIFICATIONS_KEY = 'notomedia_notifications_v1';
+const LOCAL_NOTOMEDIA_REPORTS_KEY = 'notomedia_reports_v1';
 const APP_SETTINGS_PRIMARY_ADMIN_KEY = 'notomedia_primary_admin_id';
 const APP_SETTINGS_QUOTA_OVERRIDES_KEY = 'notomedia_quota_overrides';
 const APP_SETTINGS_MODERATED_POSTS_KEY = 'notomedia_moderated_posts';
@@ -679,6 +687,20 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
         const resolvedMusicTrack =
           normalizeMusicTrack(row.music_track) || parsedContent.embeddedMusicTrack || null;
+        const resolvedYoutubeVideoId =
+          (isValidYoutubeVideoId(row.youtube_video_id) ? String(row.youtube_video_id).trim() : null) ||
+          parsedContent.embeddedYoutubeVideoId ||
+          null;
+        const moderationStatus: SocialModerationStatus =
+          row.moderation_status === 'quarantined' ? 'quarantined' : 'approved';
+        const moderationReason =
+          typeof row.moderation_reason === 'string' && row.moderation_reason.trim()
+            ? row.moderation_reason.trim()
+            : null;
+        const reportCount =
+          typeof row.report_count === 'number' && Number.isFinite(row.report_count)
+            ? Math.max(0, row.report_count)
+            : 0;
 
         return {
           id: pid,
@@ -689,8 +711,12 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           imagePath: row.image_path ?? mediaPaths[0] ?? undefined,
           mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
           mediaPaths: mediaPaths.length > 0 ? mediaPaths : undefined,
+          youtubeVideoId: resolvedYoutubeVideoId,
           musicTrack: resolvedMusicTrack,
           noteTag: row.note_tag ?? undefined,
+          moderationStatus,
+          moderationReason,
+          reportCount,
           createdAt: row.created_at || new Date().toISOString(),
           updatedAt: row.updated_at || row.created_at || new Date().toISOString(),
           author: profileMap.get(uid) || fallbackProfile(uid),
@@ -823,7 +849,9 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
       if (!isCloudReady || !supabase) {
         const localPosts = loadLocal<SocialPost[]>(LOCAL_SOCIAL_POSTS_KEY, []).filter(
-          (p) => !moderatedPostsRef.current[p.id]
+          (p) =>
+            !moderatedPostsRef.current[p.id] &&
+            (p.moderationStatus !== 'quarantined' || p.userId === user.id)
         );
         const localVotes = loadLocal<Record<string, Record<string, number>>>(LOCAL_POLL_VOTES_KEY, {});
         const hydratedLocal = localPosts.map((post) => {
@@ -858,24 +886,39 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         const start = reset ? 0 : offsetRef.current;
         const end = start + PAGE_SIZE - 1;
 
-        let query = supabase
-          .from('social_posts')
-          .select('*')
-          .order('created_at', { ascending: false })
-          .range(start, end);
+        const buildFeedQuery = (filterModeration: boolean) => {
+          let q = supabase!
+            .from('social_posts')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .range(start, end);
 
-        if (typeFilter !== 'all') {
-          query = query.eq('post_type', typeFilter);
-        }
-        if (tagFilter) {
-          query = query.eq('note_tag', tagFilter);
-        }
+          if (filterModeration) {
+            q = q.or(`moderation_status.eq.approved,moderation_status.is.null,user_id.eq.${user.id}`);
+          }
+          if (typeFilter !== 'all') {
+            q = q.eq('post_type', typeFilter);
+          }
+          if (tagFilter) {
+            q = q.eq('note_tag', tagFilter);
+          }
+          return q;
+        };
 
-        const { data, error: queryErr } = await query;
+        let { data, error: queryErr } = await buildFeedQuery(true);
+        if (queryErr && isMissingSchemaError(queryErr, 'moderation_status')) {
+          const fallbackRes = await buildFeedQuery(false);
+          data = fallbackRes.data;
+          queryErr = fallbackRes.error;
+        }
         if (queryErr) throw queryErr;
 
         const rows = data || [];
-        const visibleRows = rows.filter((r: any) => !moderatedPostsRef.current[String(r.id)]);
+        const visibleRows = rows.filter(
+          (r: any) =>
+            !moderatedPostsRef.current[String(r.id)] &&
+            (r.moderation_status !== 'quarantined' || String(r.user_id) === user.id)
+        );
         const hydrated = await hydratePosts(visibleRows, user.id);
 
         if (reset) {
@@ -1361,6 +1404,13 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           .maybeSingle();
 
         if (!data) return false;
+        if (
+          data.moderation_status === 'quarantined' &&
+          String(data.user_id) !== user.id &&
+          !checkIsAdmin(user.email)
+        ) {
+          return false;
+        }
         const hydrated = await hydratePosts([data], user.id);
         if (hydrated.length === 0) return false;
 
@@ -2134,10 +2184,15 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
   // Fetch another member's profile + their posts + achievement metrics
   const fetchMemberProfileAndPosts = useCallback(
     async (targetUserId: string): Promise<{ profile: SocialProfile | null; posts: SocialPost[] }> => {
+      const isViewingSelf = Boolean(user && targetUserId === user.id);
+
       if (!isCloudReady || !supabase) {
         const localProfiles = loadLocal<Record<string, SocialProfile>>(LOCAL_SOCIAL_PROFILES_KEY, {});
         const localPosts = loadLocal<SocialPost[]>(LOCAL_SOCIAL_POSTS_KEY, []).filter(
-          (p) => p.userId === targetUserId && !moderatedPostsRef.current[p.id]
+          (p) =>
+            p.userId === targetUserId &&
+            !moderatedPostsRef.current[p.id] &&
+            (isViewingSelf || p.moderationStatus !== 'quarantined')
         );
         await fetchAchievementMetrics(targetUserId);
         const rawLocal = localProfiles[targetUserId];
@@ -2171,7 +2226,9 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
       const profile = profRes.data ? mapProfileRow(profRes.data) : fallbackProfile(targetUserId);
       const visibleRows = (postsRes.data || []).filter(
-        (row: any) => !moderatedPostsRef.current[String(row.id)]
+        (row: any) =>
+          !moderatedPostsRef.current[String(row.id)] &&
+          (isViewingSelf || row.moderation_status !== 'quarantined')
       );
       const hydrated = await hydratePosts(visibleRows, user?.id);
       return { profile, posts: hydrated };
@@ -2179,7 +2236,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     [fetchAchievementMetrics, hydratePosts, isCloudReady, user?.id]
   );
 
-  // Create a new photo (1-3 carousel) or note post (with rolling 24h quota enforcement + @mention notifications + optional musicTrack)
+  // Create a new photo (1-3 carousel or YouTube video) or note post (with Layer 1 moderation, rolling 24h quota, @mentions, optional musicTrack)
   const createPost = useCallback(
     async (input: {
       postType: SocialPostType;
@@ -2187,6 +2244,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       noteTag?: SocialNoteTag;
       imageFile?: File | null;
       imageFiles?: File[];
+      youtubeVideoId?: string | null;
       musicTrack?: SocialMusicTrack | null;
     }): Promise<{
       success: boolean;
@@ -2201,6 +2259,9 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       const author = ensuredProfile || fallbackProfile(user.id);
       const trimmedContent = input.content.trim();
       const normalizedTrack = normalizeMusicTrack(input.musicTrack);
+      const normalizedYoutubeId = isValidYoutubeVideoId(input.youtubeVideoId)
+        ? input.youtubeVideoId.trim()
+        : null;
       const filesToUpload = (
         input.imageFiles && input.imageFiles.length > 0
           ? input.imageFiles
@@ -2209,11 +2270,40 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           : []
       ).slice(0, 3);
 
+      if (filesToUpload.length > 0 && normalizedYoutubeId) {
+        return {
+          success: false,
+          error: 'Pilih foto atau tautan YouTube saja (tidak dapat digabungkan bersamaan).',
+        };
+      }
+
       if (input.postType === 'note' && !trimmedContent) {
         return { success: false, error: 'Isi catatan tidak boleh kosong.' };
       }
-      if (input.postType === 'photo' && filesToUpload.length === 0) {
-        return { success: false, error: 'Pilih minimal 1 gambar untuk diunggah.' };
+      if (input.postType === 'photo' && filesToUpload.length === 0 && !normalizedYoutubeId) {
+        return {
+          success: false,
+          error: 'Pilih minimal 1 gambar atau masukkan tautan YouTube untuk postingan Media.',
+        };
+      }
+
+      // Layer 1 Text Gatekeeper (body, MORE, and optional poll text)
+      const parsedForGatekeeper = parseNotomediaContent(trimmedContent, input.postType);
+      const plainTextToCheck = [
+        stripNotomediaHtmlToPlainText(trimmedContent),
+        parsedForGatekeeper.poll?.question || '',
+        ...(parsedForGatekeeper.poll?.options || []),
+      ]
+        .filter(Boolean)
+        .join(' ');
+      const textGatekeeper = checkTextModeration(plainTextToCheck);
+      if (!textGatekeeper.allowed) {
+        return {
+          success: false,
+          error:
+            textGatekeeper.reason ||
+            'Konten teks ditolak oleh filter keamanan komunitas.',
+        };
       }
 
       const freshQuota = await refreshQuota();
@@ -2247,7 +2337,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
       if (!isCloudReady || !supabase) {
         const localUrls: string[] = [];
-        if (input.postType === 'photo' && filesToUpload.length > 0) {
+        if (input.postType === 'photo' && filesToUpload.length > 0 && !normalizedYoutubeId) {
           for (const file of filesToUpload) {
             const compressed = await compressFeedPhotoToWebP(file, 1080, 0.8);
             localUrls.push(compressed.previewUrl);
@@ -2262,8 +2352,12 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           content: trimmedContent,
           imageUrl: localUrls[0],
           mediaUrls: localUrls.length > 0 ? localUrls : undefined,
+          youtubeVideoId: normalizedYoutubeId,
           musicTrack: normalizedTrack,
           noteTag: input.noteTag || (input.postType === 'note' ? 'Catatan' : undefined),
+          moderationStatus: 'approved',
+          moderationReason: null,
+          reportCount: 0,
           createdAt: now,
           updatedAt: now,
           author,
@@ -2291,7 +2385,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       const publicUrls: string[] = [];
 
       try {
-        if (input.postType === 'photo' && filesToUpload.length > 0) {
+        if (input.postType === 'photo' && filesToUpload.length > 0 && !normalizedYoutubeId) {
           const baseTs = Date.now();
           for (let idx = 0; idx < filesToUpload.length; idx += 1) {
             const file = filesToUpload[idx];
@@ -2332,6 +2426,8 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
         let includeMediaUrls = true;
         let includeMusicTrack = Boolean(normalizedTrack);
+        let includeYoutubeVideoId = Boolean(normalizedYoutubeId);
+        let includeModerationStatus = true;
 
         const buildInsertPayload = (): Record<string, unknown> => {
           const extraMarkers: string[] = [];
@@ -2342,6 +2438,10 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           if (!includeMusicTrack && normalizedTrack) {
             const musicMarker = encodeMusicTrackMarker(normalizedTrack);
             if (musicMarker) extraMarkers.push(musicMarker);
+          }
+          if (!includeYoutubeVideoId && normalizedYoutubeId) {
+            const ytMarker = encodeYoutubeMarker(normalizedYoutubeId);
+            if (ytMarker) extraMarkers.push(ytMarker);
           }
           const finalContent = [trimmedContent, ...extraMarkers].filter(Boolean).join('\n');
           const payload: Record<string, unknown> = {
@@ -2354,6 +2454,12 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           if (includeMusicTrack && normalizedTrack) {
             payload.music_track = normalizedTrack;
           }
+          if (includeYoutubeVideoId && normalizedYoutubeId) {
+            payload.youtube_video_id = normalizedYoutubeId;
+          }
+          if (includeModerationStatus) {
+            payload.moderation_status = 'approved';
+          }
           return payload;
         };
 
@@ -2363,15 +2469,22 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           .select('*')
           .single();
 
-        // Retry gracefully if media_urls and/or music_track columns haven't been added via ALTER TABLE yet
-        for (let attempt = 0; attempt < 2 && insertRes.error; attempt += 1) {
+        // Retry gracefully if any optional/new columns haven't been migrated yet
+        for (let attempt = 0; attempt < 4 && insertRes.error; attempt += 1) {
           const missingMedia =
             includeMediaUrls && isMissingSchemaError(insertRes.error, 'media_urls');
           const missingMusic =
             includeMusicTrack && isMissingSchemaError(insertRes.error, 'music_track');
-          if (!missingMedia && !missingMusic) break;
+          const missingYoutube =
+            includeYoutubeVideoId && isMissingSchemaError(insertRes.error, 'youtube_video_id');
+          const missingModeration =
+            includeModerationStatus && isMissingSchemaError(insertRes.error, 'moderation_status');
+
+          if (!missingMedia && !missingMusic && !missingYoutube && !missingModeration) break;
           if (missingMedia) includeMediaUrls = false;
           if (missingMusic) includeMusicTrack = false;
+          if (missingYoutube) includeYoutubeVideoId = false;
+          if (missingModeration) includeModerationStatus = false;
 
           insertRes = await supabase
             .from('social_posts')
@@ -2400,6 +2513,13 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           parsedCreated.embeddedMusicTrack ||
           normalizedTrack ||
           null;
+        const resolvedYoutubeId =
+          (isValidYoutubeVideoId(inserted.youtube_video_id)
+            ? String(inserted.youtube_video_id).trim()
+            : null) ||
+          parsedCreated.embeddedYoutubeVideoId ||
+          normalizedYoutubeId ||
+          null;
 
         const newPost: SocialPost = {
           id: String(inserted.id),
@@ -2415,8 +2535,17 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
               ? publicUrls
               : undefined,
           mediaPaths: uploadedPaths.length > 0 ? uploadedPaths : undefined,
+          youtubeVideoId: resolvedYoutubeId,
           musicTrack: resolvedTrack,
           noteTag: inserted.note_tag ?? undefined,
+          moderationStatus:
+            inserted.moderation_status === 'quarantined' ? 'quarantined' : 'approved',
+          moderationReason:
+            typeof inserted.moderation_reason === 'string' && inserted.moderation_reason.trim()
+              ? inserted.moderation_reason.trim()
+              : null,
+          reportCount:
+            typeof inserted.report_count === 'number' ? Math.max(0, inserted.report_count) : 0,
           createdAt: inserted.created_at || new Date().toISOString(),
           updatedAt: inserted.updated_at || inserted.created_at || new Date().toISOString(),
           author,
@@ -2685,6 +2814,17 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       if (!user) return { success: false, error: 'Anda belum masuk.' };
       const content = rawContent.trim();
       if (!content) return { success: false, error: 'Komentar tidak boleh kosong.' };
+
+      const parsedCommentBody = parseReplyMarker(content).cleanContent || content;
+      const commentGatekeeper = checkTextModeration(parsedCommentBody);
+      if (!commentGatekeeper.allowed) {
+        return {
+          success: false,
+          error:
+            commentGatekeeper.reason ||
+            'Komentar ditolak oleh filter keamanan komunitas.',
+        };
+      }
 
       const author = myProfileRef.current || (await ensureMyProfile()) || fallbackProfile(user.id);
 
@@ -3794,6 +3934,318 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     [appendAdminNotice, fetchAchievementMetrics, isCloudReady, user]
   );
 
+  // Layer 3: Community Report a Post (inserts into public.notomedia_reports, handles 23505 duplicates)
+  const reportPost = useCallback(
+    async (
+      postId: string,
+      reason: string
+    ): Promise<{ success: boolean; alreadyReported?: boolean; error?: string }> => {
+      if (!user) return { success: false, error: 'Anda belum masuk.' };
+      const cleanReason = reason.trim();
+      if (!cleanReason) {
+        return { success: false, error: 'Pilih alasan laporan terlebih dahulu.' };
+      }
+
+      if (!isCloudReady || !supabase) {
+        const localReports = loadLocal<NotomediaReportRecord[]>(LOCAL_NOTOMEDIA_REPORTS_KEY, []);
+        const duplicate = localReports.some(
+          (r) => r.postId === postId && r.reporterId === user.id
+        );
+        if (duplicate) {
+          return {
+            success: false,
+            alreadyReported: true,
+            error: 'Laporan Anda untuk postingan ini sudah tercatat sebelumnya.',
+          };
+        }
+        const created: NotomediaReportRecord = {
+          id: `rep-${Date.now()}`,
+          postId,
+          reporterId: user.id,
+          reason: cleanReason,
+          createdAt: new Date().toISOString(),
+        };
+        const nextReports = [created, ...localReports];
+        saveLocal(LOCAL_NOTOMEDIA_REPORTS_KEY, nextReports);
+
+        const totalForPost = nextReports.filter((r) => r.postId === postId).length;
+        setPosts((prev) => {
+          const next = prev.map((p) => {
+            if (p.id !== postId) return p;
+            const shouldQuarantine = totalForPost >= 3 || p.moderationStatus === 'quarantined';
+            const nextStatus: SocialModerationStatus = shouldQuarantine
+              ? 'quarantined'
+              : 'approved';
+            return {
+              ...p,
+              reportCount: totalForPost,
+              moderationStatus: nextStatus,
+              moderationReason: shouldQuarantine
+                ? p.moderationReason ||
+                  'Ditahan sementara setelah menerima beberapa laporan komunitas untuk ditinjau admin.'
+                : p.moderationReason,
+            };
+          });
+          saveLocal(LOCAL_SOCIAL_POSTS_KEY, next);
+          return next;
+        });
+        return { success: true };
+      }
+
+      try {
+        const { error: repErr } = await supabase
+          .from('notomedia_reports')
+          .insert([{ post_id: postId, reporter_id: user.id, reason: cleanReason }]);
+
+        if (repErr) {
+          if (repErr.code === '23505') {
+            return {
+              success: false,
+              alreadyReported: true,
+              error: 'Laporan Anda untuk postingan ini sudah tercatat sebelumnya.',
+            };
+          }
+          if (isMissingSchemaError(repErr, 'notomedia_reports')) {
+            return {
+              success: false,
+              error:
+                'Tabel notomedia_reports belum tersedia di Supabase. Hubungi Admin untuk menjalankan skrip migrasi.',
+            };
+          }
+          throw repErr;
+        }
+
+        setPosts((prev) =>
+          prev.map((p) =>
+            p.id === postId ? { ...p, reportCount: (p.reportCount || 0) + 1 } : p
+          )
+        );
+        return { success: true };
+      } catch (err: any) {
+        return { success: false, error: err?.message || 'Gagal mengirim laporan postingan.' };
+      }
+    },
+    [isCloudReady, user]
+  );
+
+  // Admin: Fetch posts that are quarantined or have report_count > 0 along with report details
+  const fetchQuarantinedAndReportedPosts = useCallback(async (): Promise<SocialPost[]> => {
+    if (!user || !checkIsAdmin(user.email)) return [];
+
+    if (!isCloudReady || !supabase) {
+      const localPosts = loadLocal<SocialPost[]>(LOCAL_SOCIAL_POSTS_KEY, []);
+      const localReports = loadLocal<NotomediaReportRecord[]>(LOCAL_NOTOMEDIA_REPORTS_KEY, []);
+      return localPosts
+        .filter((p) => p.moderationStatus === 'quarantined' || (p.reportCount || 0) > 0)
+        .map((p) => {
+          const postReports = localReports.filter((r) => r.postId === p.id);
+          return {
+            ...p,
+            reportCount: Math.max(p.reportCount || 0, postReports.length),
+            reports: postReports,
+          };
+        })
+        .sort((a, b) => (b.reportCount || 0) - (a.reportCount || 0));
+    }
+
+    try {
+      const { data: postRows, error: postErr } = await supabase
+        .from('social_posts')
+        .select('*')
+        .or('moderation_status.eq.quarantined,report_count.gt.0')
+        .order('report_count', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(100);
+
+      if (postErr) {
+        if (
+          isMissingSchemaError(postErr, 'moderation_status') ||
+          isMissingSchemaError(postErr, 'report_count')
+        ) {
+          return [];
+        }
+        throw postErr;
+      }
+
+      const rows = postRows || [];
+      if (rows.length === 0) return [];
+
+      const hydrated = await hydratePosts(rows, user.id);
+      const postIds = hydrated.map((p) => p.id);
+
+      const reportsByPost = new Map<string, NotomediaReportRecord[]>();
+      const { data: reportRows, error: reportErr } = await supabase
+        .from('notomedia_reports')
+        .select('id, post_id, reporter_id, reason, created_at')
+        .in('post_id', postIds)
+        .order('created_at', { ascending: false });
+
+      if (!reportErr && Array.isArray(reportRows)) {
+        reportRows.forEach((r: any) => {
+          const pid = String(r.post_id);
+          const list = reportsByPost.get(pid) || [];
+          list.push({
+            id: String(r.id),
+            postId: pid,
+            reporterId: String(r.reporter_id),
+            reason: String(r.reason ?? ''),
+            createdAt: r.created_at || new Date().toISOString(),
+          });
+          reportsByPost.set(pid, list);
+        });
+      }
+
+      return hydrated.map((p) => {
+        const postReports = reportsByPost.get(p.id) || [];
+        return {
+          ...p,
+          reportCount: Math.max(p.reportCount || 0, postReports.length),
+          reports: postReports,
+        };
+      });
+    } catch (err) {
+      console.warn('Failed to load quarantined/reported posts:', err);
+      return [];
+    }
+  }, [hydratePosts, isCloudReady, user]);
+
+  // Admin: Restore a quarantined/reported post ("Pulihkan")
+  const restoreQuarantinedPost = useCallback(
+    async (postId: string): Promise<{ success: boolean; error?: string }> => {
+      if (!user || !checkIsAdmin(user.email)) {
+        return { success: false, error: 'Akses ditolak: hanya Primary Admin.' };
+      }
+
+      if (!isCloudReady || !supabase) {
+        const localReports = loadLocal<NotomediaReportRecord[]>(LOCAL_NOTOMEDIA_REPORTS_KEY, []);
+        saveLocal(
+          LOCAL_NOTOMEDIA_REPORTS_KEY,
+          localReports.filter((r) => r.postId !== postId)
+        );
+        setPosts((prev) => {
+          const next = prev.map((p) =>
+            p.id === postId
+              ? {
+                  ...p,
+                  moderationStatus: 'approved' as const,
+                  moderationReason: null,
+                  reportCount: 0,
+                  reports: [],
+                }
+              : p
+          );
+          saveLocal(LOCAL_SOCIAL_POSTS_KEY, next);
+          return next;
+        });
+        return { success: true };
+      }
+
+      try {
+        const { error: repDelErr } = await supabase
+          .from('notomedia_reports')
+          .delete()
+          .eq('post_id', postId);
+
+        if (repDelErr && !isMissingSchemaError(repDelErr, 'notomedia_reports')) {
+          throw repDelErr;
+        }
+
+        const { error: upErr } = await supabase
+          .from('social_posts')
+          .update({
+            moderation_status: 'approved',
+            moderation_reason: null,
+            report_count: 0,
+          })
+          .eq('id', postId);
+
+        if (upErr) throw upErr;
+
+        setPosts((prev) =>
+          prev.map((p) =>
+            p.id === postId
+              ? {
+                  ...p,
+                  moderationStatus: 'approved',
+                  moderationReason: null,
+                  reportCount: 0,
+                  reports: [],
+                }
+              : p
+          )
+        );
+        return { success: true };
+      } catch (err: any) {
+        return { success: false, error: err?.message || 'Gagal memulihkan postingan.' };
+      }
+    },
+    [isCloudReady, user]
+  );
+
+  // Admin: Permanently delete a reported/quarantined post + its report rows + storage files ("Hapus Permanen")
+  const permanentlyDeleteReportedPost = useCallback(
+    async (post: SocialPost): Promise<{ success: boolean; error?: string }> => {
+      if (!user || !checkIsAdmin(user.email)) {
+        return { success: false, error: 'Akses ditolak: hanya Primary Admin.' };
+      }
+
+      if (!isCloudReady || !supabase) {
+        const localReports = loadLocal<NotomediaReportRecord[]>(LOCAL_NOTOMEDIA_REPORTS_KEY, []);
+        saveLocal(
+          LOCAL_NOTOMEDIA_REPORTS_KEY,
+          localReports.filter((r) => r.postId !== post.id)
+        );
+        setPosts((prev) => {
+          const next = prev.filter((p) => p.id !== post.id);
+          saveLocal(LOCAL_SOCIAL_POSTS_KEY, next);
+          return next;
+        });
+        return { success: true };
+      }
+
+      try {
+        const { error: repDelErr } = await supabase
+          .from('notomedia_reports')
+          .delete()
+          .eq('post_id', post.id);
+        if (repDelErr && !isMissingSchemaError(repDelErr, 'notomedia_reports')) {
+          throw repDelErr;
+        }
+
+        const { error: postDelErr } = await supabase
+          .from('social_posts')
+          .delete()
+          .eq('id', post.id);
+        if (postDelErr) throw postDelErr;
+
+        const pathsToDelete = new Set<string>();
+        if (post.imagePath) pathsToDelete.add(post.imagePath);
+        (post.mediaPaths || []).forEach((p) => {
+          if (p) pathsToDelete.add(p);
+        });
+        (post.mediaUrls || []).forEach((url) => {
+          const extracted = extractStoragePathFromPublicUrl(url);
+          if (extracted) pathsToDelete.add(extracted);
+        });
+        if (post.imageUrl) {
+          const extracted = extractStoragePathFromPublicUrl(post.imageUrl);
+          if (extracted) pathsToDelete.add(extracted);
+        }
+
+        if (pathsToDelete.size > 0) {
+          await supabase.storage.from('social-uploads').remove(Array.from(pathsToDelete));
+        }
+
+        setPosts((prev) => prev.filter((p) => p.id !== post.id));
+        void fetchAchievementMetrics(post.userId);
+        return { success: true };
+      } catch (err: any) {
+        return { success: false, error: err?.message || 'Gagal menghapus permanen postingan.' };
+      }
+    },
+    [fetchAchievementMetrics, isCloudReady, user]
+  );
+
   // Unified chronological Inbox list (social interactions + admin/moderation notices + personal logs)
   const inboxItems: NotomediaInboxItem[] = useMemo(() => {
     const readSet = new Set(readInboxIds);
@@ -3932,6 +4384,10 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     updateMemberQuotaLimit,
     warnPostOwner,
     moderateDeletePost,
+    reportPost,
+    fetchQuarantinedAndReportedPosts,
+    restoreQuarantinedPost,
+    permanentlyDeleteReportedPost,
     isAuthorAdmin,
     inboxItems,
     unreadInboxCount,

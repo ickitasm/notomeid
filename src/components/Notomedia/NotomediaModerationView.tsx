@@ -20,6 +20,7 @@ import {
   parseNotomediaContent,
   stripNotomediaHtmlToPlainText,
 } from '../../lib/notomediaContent';
+import { buildYoutubeNoCookieEmbedUrl } from '../../lib/notomediaModeration';
 import { NoteRichTextRenderer } from './NoteRichTextRenderer';
 import { AdaptiveModalShell } from '../Common/AdaptiveModalShell';
 
@@ -67,6 +68,9 @@ export const NotomediaModerationView: React.FC<NotomediaModerationViewProps> = (
     post.postType === 'note' ? getNoteBackgroundOption(parsedContent.noteBackground) : null;
   const poll = post.poll || parsedContent.poll;
   const username = post.author.username || 'anggota';
+  const youtubeEmbedUrl = buildYoutubeNoCookieEmbedUrl(
+    post.youtubeVideoId || parsedContent.embeddedYoutubeVideoId
+  );
   const hasSafePhoto = post.postType === 'photo' && isSafeImageUrl(post.imageUrl);
 
   const validateInputs = (): boolean => {
@@ -158,34 +162,58 @@ export const NotomediaModerationView: React.FC<NotomediaModerationViewProps> = (
             Pratinjau Konten
           </span>
           <span className={isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'}>
-            {post.postType === 'photo' ? 'Media Foto' : 'Kartu Note'}
+            {youtubeEmbedUrl
+              ? 'Video YouTube'
+              : post.postType === 'photo'
+              ? 'Media Foto'
+              : 'Kartu Note'}
           </span>
         </div>
 
-        {post.postType === 'photo' && (
-          <div
-            className={`border-y ${
-              isDark ? 'border-[#262626] bg-[#000000]' : 'border-[#EAE2D8] bg-[#F4ECE3]/60'
-            }`}
-          >
-            {hasSafePhoto ? (
-              <img
-                src={post.imageUrl}
-                alt={`Foto oleh @${username}`}
-                referrerPolicy="no-referrer"
-                className="w-full max-h-64 object-contain mx-auto block"
+        {youtubeEmbedUrl ? (
+          <div className="px-4 sm:px-5 pb-3">
+            <div
+              className={`w-full aspect-video rounded-[2px] overflow-hidden border ${
+                isDark ? 'border-[#262626] bg-[#0A0A0A]' : 'border-[#D9CEBF] bg-black'
+              }`}
+            >
+              <iframe
+                src={youtubeEmbedUrl}
+                title={`Pratinjau Video YouTube @${username}`}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+                loading="lazy"
+                referrerPolicy="strict-origin-when-cross-origin"
+                className="w-full h-full border-0"
               />
-            ) : (
-              <div
-                className={`py-8 px-4 flex items-center justify-center gap-2 text-xs ${
-                  isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'
-                }`}
-              >
-                <ImageIcon className="w-4 h-4" />
-                <span>Pratinjau foto tidak tersedia</span>
-              </div>
-            )}
+            </div>
           </div>
+        ) : (
+          post.postType === 'photo' && (
+            <div
+              className={`border-y ${
+                isDark ? 'border-[#262626] bg-[#000000]' : 'border-[#EAE2D8] bg-[#F4ECE3]/60'
+              }`}
+            >
+              {hasSafePhoto ? (
+                <img
+                  src={post.imageUrl}
+                  alt={`Foto oleh @${username}`}
+                  referrerPolicy="no-referrer"
+                  className="w-full max-h-64 object-contain mx-auto block"
+                />
+              ) : (
+                <div
+                  className={`py-8 px-4 flex items-center justify-center gap-2 text-xs ${
+                    isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'
+                  }`}
+                >
+                  <ImageIcon className="w-4 h-4" />
+                  <span>Pratinjau foto tidak tersedia</span>
+                </div>
+              )}
+            </div>
+          )
         )}
 
         {(parsedContent.bodyContent || parsedContent.moreText) && (
