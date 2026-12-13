@@ -111,8 +111,9 @@ async function triggerBrowserPopup(
   const options: NotificationOptions = {
     body,
     icon: '/notomee-n-icon.png',
-    badge: '/notomee-n-icon.png',
+    badge: '/badge-n.png',
     tag,
+    data: { url: '/?tab=calendar' },
   };
 
   try {
@@ -141,6 +142,7 @@ async function triggerBrowserPopup(
     const notification = new Notification(title, options);
     notification.onclick = () => {
       window.focus();
+      window.dispatchEvent(new CustomEvent('notomee:open-calendar'));
       notification.close();
     };
     return true;

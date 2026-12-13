@@ -220,40 +220,50 @@ export default function App() {
     }
   }, []);
 
-  // Handle navigation messages from Service Worker notification clicks
+  // Handle navigation messages from Service Worker and fallback notification clicks
   useEffect(() => {
-    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    if (typeof window === 'undefined') return;
+
+    const openCalendarFromNotification = () => {
+      launchedWithCalendarTabRef.current = true;
+      setActiveDimension('notomee');
+      setIsEnteringNotomedia(false);
+      setIsTransitioningDimension(false);
+      setIsClosingToCenter(false);
+      setIsSettingsOpen(false);
+      setIsAdminOpen(false);
+      setIsToCenterOpen(false);
+      setIsEventInboxOpen(false);
+      setIsTutorialProfileOpen(false);
+      setActiveTab('calendar');
+      setTabNavSeq((prev) => prev + 1);
+      window.scrollTo({ top: 0, behavior: 'instant' });
+
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('tab')) {
+        url.searchParams.delete('tab');
+        const cleanUrl = `${url.pathname}${url.search}${url.hash}`;
+        window.history.replaceState(window.history.state, '', cleanUrl || '/');
+      }
+    };
 
     const handleServiceWorkerMessage = (event: MessageEvent) => {
       const data = event.data;
       if (!data || typeof data !== 'object') return;
       if (data.type === 'NOTOMEE_NAVIGATE_TAB' && data.tab === 'calendar') {
-        launchedWithCalendarTabRef.current = true;
-        setActiveDimension('notomee');
-        setIsEnteringNotomedia(false);
-        setIsTransitioningDimension(false);
-        setIsClosingToCenter(false);
-        setIsSettingsOpen(false);
-        setIsAdminOpen(false);
-        setIsToCenterOpen(false);
-        setIsEventInboxOpen(false);
-        setIsTutorialProfileOpen(false);
-        setActiveTab('calendar');
-        setTabNavSeq((prev) => prev + 1);
-        window.scrollTo({ top: 0, behavior: 'instant' });
-
-        const url = new URL(window.location.href);
-        if (url.searchParams.has('tab')) {
-          url.searchParams.delete('tab');
-          const cleanUrl = `${url.pathname}${url.search}${url.hash}`;
-          window.history.replaceState(window.history.state, '', cleanUrl || '/');
-        }
+        openCalendarFromNotification();
       }
     };
 
-    navigator.serviceWorker.addEventListener('message', handleServiceWorkerMessage);
+    window.addEventListener('notomee:open-calendar', openCalendarFromNotification);
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', handleServiceWorkerMessage);
+    }
     return () => {
-      navigator.serviceWorker.removeEventListener('message', handleServiceWorkerMessage);
+      window.removeEventListener('notomee:open-calendar', openCalendarFromNotification);
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', handleServiceWorkerMessage);
+      }
     };
   }, []);
 

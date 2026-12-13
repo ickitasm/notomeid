@@ -7,6 +7,7 @@ import { supabase, isSupabaseConfigured } from './supabase';
 
 export type RemindMinutesBefore = 15 | 30 | 60;
 export type AllDayRemindHour = 6 | 7 | 8 | 9;
+export const DEFAULT_PUSH_CLICK_URL = '/?tab=calendar';
 
 export interface PushSubscriptionRecord {
   id?: string;
@@ -432,7 +433,7 @@ export async function sendTestWebPush(endpoint: string): Promise<WebPushActionRe
 
   try {
     const { data, error } = await supabase.functions.invoke('send-web-push', {
-      body: { test: true, endpoint },
+      body: { test: true, endpoint, url: DEFAULT_PUSH_CLICK_URL },
     });
 
     if (error) {
