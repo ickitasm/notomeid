@@ -22,9 +22,9 @@ function createEndpointIcon(kind: 'start' | 'finish' | 'live', accentHex: string
   if (kind === 'start') {
     return L.divIcon({
       className: 'notomee-map-marker-start',
-      html: `<div style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;background:#15803D;color:#FFFFFF;border:2px solid #FFFDF9;border-radius:2px;font-size:11px;font-weight:700;font-family:JetBrains Mono,monospace;box-shadow:0 2px 6px rgba(0,0,0,0.35);">S</div>`,
-      iconSize: [22, 22],
-      iconAnchor: [11, 11],
+      html: `<div style="display:flex;align-items:center;justify-content:center;width:24px;height:24px;background:#15803D;color:#FFFFFF;border:2px solid #FFFDF9;border-radius:2px;font-size:12px;font-weight:700;font-family:'DM Sans',sans-serif;box-shadow:0 2px 6px rgba(0,0,0,0.35);">S</div>`,
+      iconSize: [24, 24],
+      iconAnchor: [12, 12],
     });
   }
 
@@ -39,9 +39,9 @@ function createEndpointIcon(kind: 'start' | 'finish' | 'live', accentHex: string
 
   return L.divIcon({
     className: 'notomee-map-marker-finish',
-    html: `<div style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;background:#1F1914;color:#FFFFFF;border:2px solid #FFFDF9;border-radius:2px;font-size:11px;font-weight:700;font-family:JetBrains Mono,monospace;box-shadow:0 2px 6px rgba(0,0,0,0.35);">F</div>`,
-    iconSize: [22, 22],
-    iconAnchor: [11, 11],
+    html: `<div style="display:flex;align-items:center;justify-content:center;width:24px;height:24px;background:#1F1914;color:#FFFFFF;border:2px solid #FFFDF9;border-radius:2px;font-size:12px;font-weight:700;font-family:'DM Sans',sans-serif;box-shadow:0 2px 6px rgba(0,0,0,0.35);">F</div>`,
+    iconSize: [24, 24],
+    iconAnchor: [12, 12],
   });
 }
 
@@ -170,11 +170,11 @@ export const SportRouteMap: React.FC<SportRouteMapProps> = ({
         aria-label="Peta rute olahraga OpenStreetMap"
       />
       {!interactive && points.length >= 2 && (
-        <div className="pointer-events-none absolute top-2 left-2 z-[5] flex items-center gap-1.5 px-2 py-1 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9]/90 dark:bg-[#1C1815]/90 text-[11px] font-mono text-[#594E44] dark:text-[#C5B8AA]">
-          <span className="inline-block w-2 h-2 rounded-[1px] bg-[#15803D]" />
+        <div className="pointer-events-none absolute top-2.5 left-2.5 z-[5] flex items-center gap-2 px-2.5 py-1 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9]/92 dark:bg-[#1C1815]/92 text-xs font-sans font-medium text-[#594E44] dark:text-[#C5B8AA]">
+          <span className="inline-block w-2.5 h-2.5 rounded-[1px] bg-[#15803D]" />
           <span>Start</span>
           <span>·</span>
-          <span className="inline-block w-2 h-2 rounded-[1px] bg-[#1F1914] dark:bg-[#EFE9E2]" />
+          <span className="inline-block w-2.5 h-2.5 rounded-[1px] bg-[#1F1914] dark:bg-[#EFE9E2]" />
           <span>Finish</span>
         </div>
       )}

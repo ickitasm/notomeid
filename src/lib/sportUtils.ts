@@ -257,172 +257,18 @@ export function estimateSportCalories(
   return Math.max(0, Math.round(met * safeWeight * hours));
 }
 
-export interface ParsedGpxResult {
-  title: string;
-  activityDate: string;
-  startTime: string;
-  durationSeconds: number;
-  distanceKm: number;
-  routePoints: RoutePoint[];
-  rawPointCount: number;
-}
-
-function pad2(n: number): string {
-  return String(n).padStart(2, '0');
-}
-
-function formatLocalDate(d: Date): string {
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-}
-
-function formatLocalTime(d: Date): string {
-  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
-}
-
-/**
- * Parse a .GPX XML file on the client: reads <trkpt lat="..." lon="..."> (or <rtept>) and <time>,
- * filters points at >= 5 meters spacing, and computes total distance, duration, date, and start time.
- */
-export function parseGpxContent(xmlText: string, fileName?: string): ParsedGpxResult {
-  const trimmed = xmlText.trim();
-  if (!trimmed) {
-    throw new Error('File GPX kosong.');
-  }
-
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(trimmed, 'application/xml');
-  const parserError = doc.querySelector('parsererror');
-  if (parserError) {
-    throw new Error('Format XML file .gpx tidak valid atau rusak.');
-  }
-
-  let ptElements = Array.from(doc.getElementsByTagName('trkpt'));
-  if (ptElements.length === 0) {
-    ptElements = Array.from(doc.getElementsByTagName('rtept'));
-  }
-
-  const rawPoints: RoutePoint[] = [];
-  const timestampsMs: number[] = [];
-
-  for (const el of ptElements) {
-    const lat = Number.parseFloat(el.getAttribute('lat') || '');
-    const lon = Number.parseFloat(el.getAttribute('lon') || '');
-    if (!isValidRoutePoint([lat, lon])) continue;
-    rawPoints.push([lat, lon]);
-
-    const timeEl = el.getElementsByTagName('time')[0];
-    const timeText = timeEl?.textContent?.trim();
-    if (timeText) {
-      const parsedMs = Date.parse(timeText);
-      if (Number.isFinite(parsedMs)) {
-        timestampsMs.push(parsedMs);
-      }
-    }
-  }
-
-  if (rawPoints.length === 0) {
-    throw new Error('Tidak ditemukan titik koordinat <trkpt> yang valid di dalam file .gpx.');
-  }
-
-  const filteredPoints = filterRoutePoints(rawPoints, MIN_ROUTE_POINT_SPACING_METERS);
-  const distanceKm = computeRouteDistanceKm(filteredPoints);
-
-  let durationSeconds = 0;
-  if (timestampsMs.length >= 2) {
-    const minMs = Math.min(...timestampsMs);
-    const maxMs = Math.max(...timestampsMs);
-    durationSeconds = Math.max(0, Math.round((maxMs - minMs) / 1000));
-  }
-
-  const firstDate = timestampsMs.length > 0 ? new Date(timestampsMs[0]) : new Date();
-  const trkName = doc.querySelector('trk > name')?.textContent?.trim();
-  const metaName = doc.querySelector('metadata > name')?.textContent?.trim();
-  const cleanedFileName = fileName
-    ? fileName.replace(/\.gpx$/i, '').replace(/[_-]+/g, ' ').trim()
-    : '';
-  const title = trkName || metaName || cleanedFileName || 'Rute Impor GPX';
-
-  return {
-    title,
-    activityDate: formatLocalDate(firstDate),
-    startTime: formatLocalTime(firstDate),
-    durationSeconds,
-    distanceKm,
-    routePoints: filteredPoints,
-    rawPointCount: rawPoints.length,
-  };
-}
-
-export function getCurrentWeekBounds(referenceDate = new Date()): {
-  startDate: string;
-  endDate: string;
-} {
-  const local = new Date(
-    referenceDate.getFullYear(),
-    referenceDate.getMonth(),
-    referenceDate.getDate()
-  );
-  const day = local.getDay(); // 0=Sun, 1=Mon, ...
-  const diffToMonday = day === 0 ? -6 : 1 - day;
-  const monday = new Date(local);
-  monday.setDate(local.getDate() + diffToMonday);
-  const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() + 6);
-
-  return {
-    startDate: formatLocalDate(monday),
-    endDate: formatLocalDate(sunday),
-  };
-}
-
-export interface WeeklySportSummary {
-  startDate: string;
-  endDate: string;
-  sessionCount: number;
-  totalDistanceKm: number;
-  totalDurationSeconds: number;
-  totalCalories: number;
-}
-
-export function computeWeeklySportSummary(
-  activities: SportActivity[],
-  referenceDate = new Date()
-): WeeklySportSummary {
-  const { startDate, endDate } = getCurrentWeekBounds(referenceDate);
-  const weekly = activities.filter(
-    (act) => act.activityDate >= startDate && act.activityDate <= endDate
-  );
-
-  let totalDistanceKm = 0;
-  let totalDurationSeconds = 0;
-  let totalCalories = 0;
-
-  for (const act of weekly) {
-    totalDistanceKm += Number(act.distanceKm) || 0;
-    totalDurationSeconds += Number(act.durationSeconds) || 0;
-    totalCalories += Number(act.caloriesBurned) || 0;
-  }
-
-  return {
-    startDate,
-    endDate,
-    sessionCount: weekly.length,
-    totalDistanceKm: Math.round(totalDistanceKm * 100) / 100,
-    totalDurationSeconds,
-    totalCalories: Math.round(totalCalories),
-  };
-}
-
 export interface SportPersonalBests {
   longestDistance: SportActivity | null;
   fastestPace: SportActivity | null;
   longestDuration: SportActivity | null;
+  mostCalories: SportActivity | null;
 }
 
 export function computeSportPersonalBests(activities: SportActivity[]): SportPersonalBests {
   let longestDistance: SportActivity | null = null;
   let fastestPace: SportActivity | null = null;
   let longestDuration: SportActivity | null = null;
+  let mostCalories: SportActivity | null = null;
 
   for (const act of activities) {
     if (act.distanceKm > 0) {
@@ -447,12 +293,19 @@ export function computeSportPersonalBests(activities: SportActivity[]): SportPer
         longestDuration = act;
       }
     }
+
+    if (act.caloriesBurned > 0) {
+      if (!mostCalories || act.caloriesBurned > mostCalories.caloriesBurned) {
+        mostCalories = act;
+      }
+    }
   }
 
   return {
     longestDistance,
     fastestPace,
     longestDuration,
+    mostCalories,
   };
 }
 

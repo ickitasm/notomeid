@@ -54,7 +54,7 @@ export const translations = {
       musicCard: 'Music Vault',
       musicDesc: 'Arsip playlist Exportify, pemutar Spotify, lirik favorit & catatan memori.',
       sportsCard: 'Pelacak Olahraga',
-      sportsDesc: 'Rekam GPS langsung, impor rute .GPX, peta interaktif & rekor pribadi.',
+      sportsDesc: 'Rekam GPS langsung, input manual, peta rute interaktif & rekor pribadi.',
       freeGuarantee: 'Akses Privat Terjamin: Autentikasi Google Identity dengan enkripsi menyeluruh untuk melindungi data Anda.',
       signInTitle: 'Masuk ke Notome',
       inviteOnlyBadge: 'Sistem Privat Berbasis Undangan',

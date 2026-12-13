@@ -680,7 +680,7 @@ CREATE TABLE IF NOT EXISTS public.sport_activities (
     calories_burned INTEGER NOT NULL DEFAULT 0,
     notes TEXT,
     route_points JSONB NOT NULL DEFAULT '[]'::jsonb,
-    source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('gps', 'manual', 'gpx')),
+    source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('gps', 'manual')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

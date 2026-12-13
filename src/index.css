@@ -57,6 +57,13 @@
     font-family: var(--font-sans) !important;
     font-variant-numeric: tabular-nums;
   }
+
+  .sport-module,
+  .sport-module .tabular-nums,
+  .sport-module .font-mono {
+    font-family: var(--font-sans) !important;
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 /* Custom sharp subtle scrollbar */

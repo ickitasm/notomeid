@@ -539,8 +539,8 @@ function mapMusicRow(row: any): MusicTrack {
   };
 }
 
-function normalizeSportSource(val: unknown): 'gps' | 'manual' | 'gpx' {
-  if (val === 'gps' || val === 'gpx' || val === 'manual') return val;
+function normalizeSportSource(val: unknown): 'gps' | 'manual' {
+  if (val === 'gps') return 'gps';
   return 'manual';
 }
 

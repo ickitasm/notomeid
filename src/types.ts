@@ -147,7 +147,7 @@ export interface UserPreferences {
 
 // --- OLAHRAGA (SPORT TRACKER) MODULE TYPES ---
 export type SportType = 'run' | 'walk' | 'ride' | 'workout';
-export type SportActivitySource = 'gps' | 'manual' | 'gpx';
+export type SportActivitySource = 'gps' | 'manual';
 export type RoutePoint = [number, number]; // [lat, lng]
 
 export interface SportActivity {
