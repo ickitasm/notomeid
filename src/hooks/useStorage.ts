@@ -995,7 +995,8 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
   const executeCloudWrite = useCallback(
     async (
       label: string,
-      op: (ctx: { client: NonNullable<typeof supabase>; uid: string }) => PromiseLike<{ error: any }>
+      op: (ctx: { client: NonNullable<typeof supabase>; uid: string }) => PromiseLike<{ error: any }>,
+      options?: { silentSuccessToast?: boolean }
     ): Promise<CloudSyncResult> => {
       const ctx = await resolveCloudSession();
       if (!ctx) {
@@ -1009,7 +1010,9 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           showCloudToast('error', 'Gagal menyimpan ke cloud', formatted);
           return { success: false, error: formatted, code };
         }
-        showCloudToast('success', 'Tersimpan ke cloud');
+        if (!options?.silentSuccessToast) {
+          showCloudToast('success', 'Tersimpan ke cloud');
+        }
         return { success: true };
       } catch (err) {
         const { formatted, code } = formatSupabaseError(err);
@@ -1977,7 +1980,10 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
 
   // --- NOTES OPERATIONS ---
   const addNote = useCallback(
-    async (note: Omit<NoteItem, 'id' | 'createdAt' | 'updatedAt'>): Promise<CloudSyncResult<NoteItem>> => {
+    async (
+      note: Omit<NoteItem, 'id' | 'createdAt' | 'updatedAt'>,
+      options?: { silentSuccessToast?: boolean }
+    ): Promise<CloudSyncResult<NoteItem>> => {
       const now = new Date().toISOString();
       const newNote: NoteItem = normalizeLocalNoteItem({
         ...note,
@@ -1986,8 +1992,10 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
         updatedAt: now,
       });
 
-      const res = await executeCloudWrite('insert notes', ({ client, uid }) =>
-        client.from('notes').insert([toNoteDbRow(newNote, uid)])
+      const res = await executeCloudWrite(
+        'insert notes',
+        ({ client, uid }) => client.from('notes').insert([toNoteDbRow(newNote, uid)]),
+        options
       );
       if (!res.success) {
         return { success: false, error: res.error, code: res.code };

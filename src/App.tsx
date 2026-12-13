@@ -486,13 +486,16 @@ export default function App() {
       })`
     );
 
-    void storage.addNote({
-      title: titleBase,
-      content: sections.join('\n\n'),
-      category: 'personal',
-      isPinned: false,
-      footnotes: [],
-    });
+    void storage.addNote(
+      {
+        title: titleBase,
+        content: sections.join('\n\n'),
+        category: 'personal',
+        isPinned: false,
+        footnotes: [],
+      },
+      { silentSuccessToast: true }
+    );
   };
 
   const currentLanguage: Language = 'id';

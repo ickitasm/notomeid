@@ -1386,6 +1386,8 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               playCoinsByUserId={notoplay.playCoinsByUserId}
               grantingPlayCoins={notoplay.grantingCoins}
               onGrantPlayCoins={notoplay.adminGrantPlayCoins}
+              resettingNotoplayData={notoplay.resettingData}
+              onResetNotoplayData={notoplay.adminResetNotoplayData}
               onShowToast={(type, message) => showToast(type, message)}
             />
           ) : portalTab === 'notoplay' ? (

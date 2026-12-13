@@ -1012,13 +1012,13 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
                 <div className="pt-1.5 space-y-1.5">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="font-semibold text-[#C85A32]">
-                      Tema Eksklusif Notoplay
+                      Note Pallete Notoplay
                     </span>
                     <span className={isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}>
                       {unlockedExclusiveBackgrounds.length}/{EXCLUSIVE_NOTE_BACKGROUNDS.length} terbuka
                     </span>
                   </div>
-                  <div className="grid grid-cols-5 gap-2">
+                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
                     {unlockedExclusiveBackgrounds.map((opt) => {
                       const active = noteBackground === opt.id;
                       return (
@@ -1026,7 +1026,7 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
                           key={opt.id}
                           type="button"
                           onClick={() => setNoteBackground(opt.id)}
-                          aria-label={`Tema eksklusif ${opt.label}`}
+                          aria-label={`Note Pallete ${opt.label}`}
                           aria-pressed={active}
                           title={`${opt.label} (Notoplay)`}
                           className={`relative h-11 rounded-[2px] border flex items-center justify-center transition-all cursor-pointer touch-manipulation ${opt.bgClass} ${
@@ -1037,7 +1037,13 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
                               : 'border-[#D9CEBF] hover:border-[#C85A32]/70'
                           }`}
                         >
-                          {active && <Check className="w-4 h-4 stroke-[2.5] text-[#2B241E]" />}
+                          {active && (
+                            <Check
+                              className={`w-4 h-4 stroke-[2.5] ${
+                                opt.isDarkSurface ? 'text-[#FAF7F2]' : 'text-[#2B241E]'
+                              }`}
+                            />
+                          )}
                         </button>
                       );
                     })}

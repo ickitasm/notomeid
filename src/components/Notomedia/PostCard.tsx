@@ -520,7 +520,8 @@ export const PostCard: React.FC<PostCardProps> = ({
               <NoteRichTextRenderer
                 content={bodyContent}
                 isDark={isDark}
-                forceLightSurface={Boolean(noteBgOption)}
+                forceLightSurface={Boolean(noteBgOption && !noteBgOption.isDarkSurface)}
+                forceDarkSurface={Boolean(noteBgOption?.isDarkSurface)}
                 profilesByUsername={profilesByUsername}
                 onSelectAuthor={onSelectAuthor}
               />
@@ -541,7 +542,9 @@ export const PostCard: React.FC<PostCardProps> = ({
           {post.postType === 'note' && moreText && (
             <p
               className={`pt-2 border-t whitespace-pre-wrap break-words text-sm leading-relaxed ${
-                noteBgOption
+                noteBgOption?.isDarkSurface
+                  ? 'border-[#FAF7F2]/15 text-[#E5DDD2]'
+                  : noteBgOption
                   ? 'border-[#2B241E]/15 text-[#594E44]'
                   : isDark
                   ? 'border-[#262626] text-[#A8A8A8]'

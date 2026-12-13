@@ -12,6 +12,7 @@ interface NoteRichTextRendererProps {
   content: string;
   isDark?: boolean;
   forceLightSurface?: boolean;
+  forceDarkSurface?: boolean;
   profilesByUsername?: Record<string, SocialProfile>;
   onSelectAuthor?: (userId: string) => void;
 }
@@ -176,10 +177,11 @@ export const NoteRichTextRenderer: React.FC<NoteRichTextRendererProps> = ({
   content,
   isDark = false,
   forceLightSurface = false,
+  forceDarkSurface = false,
   profilesByUsername,
   onSelectAuthor,
 }) => {
-  const effectiveDark = isDark && !forceLightSurface;
+  const effectiveDark = forceDarkSurface ? true : forceLightSurface ? false : isDark;
   const isMarkup = hasHtmlTags(content);
 
   const renderedNodes = useMemo(() => {

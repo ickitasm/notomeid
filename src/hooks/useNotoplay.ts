@@ -213,6 +213,7 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
   const [spinningGacha, setSpinningGacha] = useState(false);
   const [savingConfig, setSavingConfig] = useState(false);
   const [grantingCoins, setGrantingCoins] = useState(false);
+  const [resettingData, setResettingData] = useState(false);
   const [wibDateToday, setWibDateToday] = useState<string>(() => getWibDateString());
 
   // Periodically check WIB day boundary so daily quota resets cleanly at 00:00 WIB
@@ -722,9 +723,9 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
 
       const rateSum =
         Math.round(nextInput.drop_rates.common) +
+        Math.round(nextInput.drop_rates.uncommon) +
         Math.round(nextInput.drop_rates.rare) +
-        Math.round(nextInput.drop_rates.epic) +
-        Math.round(nextInput.drop_rates.legendary);
+        Math.round(nextInput.drop_rates.very_rare);
 
       if (rateSum !== 100) {
         return { success: false, error: `Total drop rate harus tepat 100% (saat ini ${rateSum}%).` };
@@ -732,9 +733,9 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
 
       const cleanRates: NotoplayDropRates = {
         common: Math.max(0, Math.round(nextInput.drop_rates.common)),
+        uncommon: Math.max(0, Math.round(nextInput.drop_rates.uncommon)),
         rare: Math.max(0, Math.round(nextInput.drop_rates.rare)),
-        epic: Math.max(0, Math.round(nextInput.drop_rates.epic)),
-        legendary: Math.max(0, Math.round(nextInput.drop_rates.legendary)),
+        very_rare: Math.max(0, Math.round(nextInput.drop_rates.very_rare)),
       };
 
       const payload = {
@@ -944,6 +945,143 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
     [isPrimaryAdmin, persistLocalWallet, user?.id, wallet]
   );
 
+  const adminResetNotoplayData = useCallback(
+    async (
+      target: 'all' | string
+    ): Promise<{ success: boolean; error?: string }> => {
+      if (!isPrimaryAdmin) {
+        return {
+          success: false,
+          error: 'Hanya Primary Admin yang dapat mereset data Notoplay.',
+        };
+      }
+      const cleanTarget = target.trim();
+      if (!cleanTarget) {
+        return { success: false, error: 'Pilih target akun atau reset semua anggota.' };
+      }
+
+      const isResetAll = cleanTarget === 'all';
+      const defaultStats = getDefaultNotoplayGameStats();
+      const emptyPayload = {
+        play_coins: 0,
+        unlocked_items: [] as string[],
+        equipped_frame: null,
+        equipped_note_theme: null,
+        equipped_mini_badge: null,
+        equipped_pet: null,
+        game_stats: defaultStats,
+      };
+
+      setResettingData(true);
+      try {
+        if (isSupabaseConfigured && supabase) {
+          if (isResetAll) {
+            const [walletRes, sessRes] = await Promise.all([
+              supabase
+                .from('notoplay_wallets')
+                .update(emptyPayload)
+                .not('user_id', 'is', null),
+              supabase
+                .from('notoplay_sessions')
+                .delete()
+                .not('id', 'is', null),
+            ]);
+
+            if (walletRes.error || sessRes.error) {
+              const msg = walletRes.error?.message || sessRes.error?.message || '';
+              return {
+                success: false,
+                error: /row-level security|permission/i.test(msg)
+                  ? 'Izin RLS Supabase untuk Admin mereset data Notoplay belum aktif. Jalankan kebijakan Admin pada tabel notoplay_wallets & notoplay_sessions di supabase_schema.sql.'
+                  : msg,
+              };
+            }
+          } else {
+            const isSelf = Boolean(user?.id && cleanTarget === user.id);
+            const [walletRes, sessRes] = await Promise.all([
+              supabase.from('notoplay_wallets').upsert(
+                {
+                  user_id: cleanTarget,
+                  ...emptyPayload,
+                },
+                { onConflict: 'user_id' }
+              ),
+              supabase
+                .from('notoplay_sessions')
+                .delete()
+                .eq('user_id', cleanTarget),
+            ]);
+
+            if (walletRes.error || sessRes.error) {
+              const msg = walletRes.error?.message || sessRes.error?.message || '';
+              return {
+                success: false,
+                error:
+                  !isSelf && /row-level security|permission/i.test(msg)
+                    ? 'Izin RLS Supabase untuk Admin mereset data anggota lain belum aktif. Jalankan kebijakan Admin pada tabel notoplay_wallets & notoplay_sessions di supabase_schema.sql.'
+                    : msg,
+              };
+            }
+          }
+        }
+
+        // Sync local caches and active state
+        const localMap = loadLocal<Record<string, NotoplayWallet>>(
+          LOCAL_NOTOPLAY_WALLETS_KEY,
+          {}
+        );
+        const localSessions = loadLocal<NotoplaySession[]>(LOCAL_NOTOPLAY_SESSIONS_KEY, []);
+
+        if (isResetAll) {
+          const resetMap: Record<string, NotoplayWallet> = {};
+          const nextCoins: Record<string, number> = {};
+          const nextCosmetics: Record<string, NotoplayPublicCosmetics> = {};
+          Object.keys({ ...localMap, ...cosmeticsByUserId }).forEach((uid) => {
+            const blank = createEmptyWallet(uid);
+            resetMap[uid] = blank;
+            nextCoins[uid] = 0;
+            nextCosmetics[uid] = toPublicCosmetics(blank);
+          });
+          saveLocal(LOCAL_NOTOPLAY_WALLETS_KEY, resetMap);
+          saveLocal(LOCAL_NOTOPLAY_SESSIONS_KEY, []);
+          setPlayCoinsByUserId(nextCoins);
+          setCosmeticsByUserId(nextCosmetics);
+          setTodaySessions([]);
+          if (user?.id) {
+            setWallet(createEmptyWallet(user.id));
+          }
+        } else {
+          const blank = createEmptyWallet(cleanTarget);
+          localMap[cleanTarget] = blank;
+          saveLocal(LOCAL_NOTOPLAY_WALLETS_KEY, localMap);
+          saveLocal(
+            LOCAL_NOTOPLAY_SESSIONS_KEY,
+            localSessions.filter((s) => s.user_id !== cleanTarget)
+          );
+          setPlayCoinsByUserId((prev) => ({ ...prev, [cleanTarget]: 0 }));
+          setCosmeticsByUserId((prev) => ({
+            ...prev,
+            [cleanTarget]: toPublicCosmetics(blank),
+          }));
+          if (user?.id && cleanTarget === user.id) {
+            setWallet(blank);
+            setTodaySessions([]);
+          }
+        }
+
+        return { success: true };
+      } catch (err: any) {
+        return {
+          success: false,
+          error: err?.message || 'Gagal mereset data Notoplay.',
+        };
+      } finally {
+        setResettingData(false);
+      }
+    },
+    [cosmeticsByUserId, isPrimaryAdmin, user?.id]
+  );
+
   return {
     config,
     wallet,
@@ -955,11 +1093,13 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
     spinningGacha,
     savingConfig,
     grantingCoins,
+    resettingData,
     refreshNotoplay: syncNotoplayData,
     recordGameSession,
     spinGachapon,
     equipCosmetic,
     updateAdminConfig,
     adminGrantPlayCoins,
+    adminResetNotoplayData,
   };
 }

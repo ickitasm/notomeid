@@ -314,11 +314,17 @@ export type NoteBackgroundId =
   | 'sunrise'
   | 'morning'
   | 'dusk'
-  | 'matcha_cream'
-  | 'terracotta_glow'
-  | 'sakura_latte'
-  | 'honey_parchment'
-  | 'sky_porcelain';
+  | 'matcha_latte'
+  | 'toasted_almond'
+  | 'paper_kraft'
+  | 'terracotta_clay'
+  | 'blueberry_milk'
+  | 'honey_butter'
+  | 'midnight_espresso'
+  | 'sakura_parchment'
+  | 'retro_blueprint'
+  | 'aurora_silk'
+  | 'obsidian_gold_foil';
 
 export type AchievementBadgeId =
   | 'notomee'
@@ -550,14 +556,14 @@ export interface AdminQuarantinedComment {
 
 export type NotoplayGameType = 'wordie' | 'memory' | 'math';
 export type NotoplayOverrideMode = 'schedule' | 'force_open' | 'force_closed';
-export type NotoplayRarity = 'common' | 'rare' | 'epic' | 'legendary';
+export type NotoplayRarity = 'common' | 'uncommon' | 'rare' | 'very_rare';
 export type NotoplayItemCategory = 'frame' | 'note_theme' | 'mini_badge' | 'pet';
 
 export interface NotoplayDropRates {
   common: number;
+  uncommon: number;
   rare: number;
-  epic: number;
-  legendary: number;
+  very_rare: number;
 }
 
 export interface NotoplayConfig {

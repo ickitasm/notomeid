@@ -900,7 +900,7 @@ CREATE TABLE IF NOT EXISTS public.notoplay_config (
     math_override TEXT NOT NULL DEFAULT 'schedule' CHECK (math_override IN ('schedule', 'force_open', 'force_closed')),
     gacha_cost_single INTEGER NOT NULL DEFAULT 25,
     gacha_cost_multi INTEGER NOT NULL DEFAULT 100,
-    drop_rates JSONB NOT NULL DEFAULT '{"common":60,"rare":25,"epic":12,"legendary":3}'::jsonb,
+    drop_rates JSONB NOT NULL DEFAULT '{"common":45,"uncommon":30,"rare":18,"very_rare":7}'::jsonb,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -982,6 +982,12 @@ DROP POLICY IF EXISTS "Users can insert own notoplay sessions" ON public.notopla
 CREATE POLICY "Users can insert own notoplay sessions" ON public.notoplay_sessions
     FOR INSERT
     WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Primary Admin can manage any notoplay sessions" ON public.notoplay_sessions;
+CREATE POLICY "Primary Admin can manage any notoplay sessions" ON public.notoplay_sessions
+    FOR ALL
+    USING (public.is_primary_admin())
+    WITH CHECK (public.is_primary_admin());
 
 
 

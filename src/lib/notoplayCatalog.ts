@@ -20,10 +20,10 @@ export const NOTOPLAY_WIN_BONUS_PC = 5;
 export const NOTOPLAY_DUPLICATE_REFUND_PC = 10;
 
 export const DEFAULT_NOTOPLAY_DROP_RATES: NotoplayDropRates = {
-  common: 60,
-  rare: 25,
-  epic: 12,
-  legendary: 3,
+  common: 45,
+  uncommon: 30,
+  rare: 18,
+  very_rare: 7,
 };
 
 export const DEFAULT_NOTOPLAY_CONFIG: NotoplayConfig = {
@@ -67,22 +67,22 @@ export const NOTOPLAY_RARITY_META: Record<
     darkBadgeClass: 'border-[#333333] bg-[#1A1A1A] text-[#D4D4D4]',
     capsuleColor: '#94A3B8',
   },
-  rare: {
-    label: 'Rare',
+  uncommon: {
+    label: 'Uncommon',
     colorHex: '#059669',
     lightBadgeClass: 'border-emerald-300 bg-emerald-50 text-emerald-800',
     darkBadgeClass: 'border-emerald-800/80 bg-emerald-950/60 text-emerald-300',
     capsuleColor: '#10B981',
   },
-  epic: {
-    label: 'Epic',
-    colorHex: '#C85A32',
-    lightBadgeClass: 'border-[#C85A32]/50 bg-[#C85A32]/12 text-[#A84824]',
-    darkBadgeClass: 'border-[#C85A32]/60 bg-[#C85A32]/20 text-[#F4A286]',
-    capsuleColor: '#C85A32',
+  rare: {
+    label: 'Rare',
+    colorHex: '#2563EB',
+    lightBadgeClass: 'border-blue-300 bg-blue-50 text-blue-800',
+    darkBadgeClass: 'border-blue-800/80 bg-blue-950/60 text-blue-300',
+    capsuleColor: '#3B82F6',
   },
-  legendary: {
-    label: 'Legendary',
+  very_rare: {
+    label: 'Very Rare',
     colorHex: '#D97706',
     lightBadgeClass: 'border-amber-400 bg-amber-50 text-amber-800',
     darkBadgeClass: 'border-amber-700/80 bg-amber-950/60 text-amber-300',
@@ -91,152 +91,342 @@ export const NOTOPLAY_RARITY_META: Record<
 };
 
 export const NOTOPLAY_ITEM_CATALOG: NotoplayCatalogItem[] = [
-  // 1. Bingkai Avatar (4)
+  // 1. Ava Frame (7 Permata)
   {
-    id: 'frame_warm_wood',
-    name: 'Bingkai Kayu Hangat',
-    description: 'Bingkai cokelat kayu klasik di sekeliling foto profil Anda.',
+    id: 'frame_pearl',
+    name: 'Pearl',
+    description: '',
     category: 'frame',
     rarity: 'common',
-    accentColor: '#9A5B32',
+    accentColor: '#94A3B8',
   },
   {
-    id: 'frame_matcha_leaf',
-    name: 'Bingkai Daun Matcha',
-    description: 'Bingkai hijau zamrud segar dengan aksen sudut botani.',
+    id: 'frame_red_coral',
+    name: 'Red Coral',
+    description: '',
+    category: 'frame',
+    rarity: 'common',
+    accentColor: '#E11D48',
+  },
+  {
+    id: 'frame_moonstone',
+    name: 'Moonstone',
+    description: '',
+    category: 'frame',
+    rarity: 'uncommon',
+    accentColor: '#6366F1',
+  },
+  {
+    id: 'frame_yellow_sapphire',
+    name: 'Yellow Sapphire',
+    description: '',
+    category: 'frame',
+    rarity: 'uncommon',
+    accentColor: '#EAB308',
+  },
+  {
+    id: 'frame_blue_sapphire',
+    name: 'Blue Sapphire',
+    description: '',
     category: 'frame',
     rarity: 'rare',
-    accentColor: '#10B981',
+    accentColor: '#2563EB',
   },
   {
-    id: 'frame_terracotta_double',
-    name: 'Bingkai Terakota Lapis',
-    description: 'Bingkai khas Notomedia berwarna terakota dengan garis ganda elegan.',
+    id: 'frame_emerald',
+    name: 'Emerald',
+    description: '',
     category: 'frame',
-    rarity: 'epic',
-    accentColor: '#C85A32',
+    rarity: 'rare',
+    accentColor: '#059669',
   },
   {
-    id: 'frame_golden_atelier',
-    name: 'Bingkai Emas Atelier',
-    description: 'Bingkai keemasan eksklusif dengan kilau sudut berkilap.',
+    id: 'frame_ruby',
+    name: 'Ruby',
+    description: '',
     category: 'frame',
-    rarity: 'legendary',
-    accentColor: '#D97706',
+    rarity: 'very_rare',
+    accentColor: '#DC2626',
   },
 
-  // 2. Tema Latar Catatan Eksklusif (5)
+  // 2. Note Pallete (11)
   {
-    id: 'theme_matcha_cream',
-    name: 'Matcha Cream',
-    description: 'Latar catatan gradasi teh hijau lembut dan krem hangat.',
+    id: 'theme_matcha_latte',
+    name: 'Matcha Latte',
+    description: '',
     category: 'note_theme',
     rarity: 'common',
     accentColor: '#65A30D',
-    noteBackgroundId: 'matcha_cream',
+    noteBackgroundId: 'matcha_latte',
   },
   {
-    id: 'theme_sky_porcelain',
-    name: 'Sky Porcelain',
-    description: 'Latar catatan gradasi biru porselen dan lavender pagi.',
+    id: 'theme_toasted_almond',
+    name: 'Toasted Almond',
+    description: '',
     category: 'note_theme',
     rarity: 'common',
-    accentColor: '#3B82F6',
-    noteBackgroundId: 'sky_porcelain',
+    accentColor: '#B45309',
+    noteBackgroundId: 'toasted_almond',
   },
   {
-    id: 'theme_sakura_latte',
-    name: 'Sakura Latte',
-    description: 'Latar catatan bernuansa bunga sakura pastel dan susu hangat.',
+    id: 'theme_paper_kraft',
+    name: 'Paper Kraft',
+    description: '',
+    category: 'note_theme',
+    rarity: 'common',
+    accentColor: '#9A5B32',
+    noteBackgroundId: 'paper_kraft',
+  },
+  {
+    id: 'theme_terracotta_clay',
+    name: 'Terracotta Clay',
+    description: '',
+    category: 'note_theme',
+    rarity: 'uncommon',
+    accentColor: '#C85A32',
+    noteBackgroundId: 'terracotta_clay',
+  },
+  {
+    id: 'theme_blueberry_milk',
+    name: 'Blueberry Milk',
+    description: '',
+    category: 'note_theme',
+    rarity: 'uncommon',
+    accentColor: '#6366F1',
+    noteBackgroundId: 'blueberry_milk',
+  },
+  {
+    id: 'theme_honey_butter',
+    name: 'Honey Butter',
+    description: '',
+    category: 'note_theme',
+    rarity: 'uncommon',
+    accentColor: '#D97706',
+    noteBackgroundId: 'honey_butter',
+  },
+  {
+    id: 'theme_midnight_espresso',
+    name: 'Midnight Espresso',
+    description: '',
+    category: 'note_theme',
+    rarity: 'rare',
+    accentColor: '#451A03',
+    noteBackgroundId: 'midnight_espresso',
+  },
+  {
+    id: 'theme_sakura_parchment',
+    name: 'Sakura Parchment',
+    description: '',
     category: 'note_theme',
     rarity: 'rare',
     accentColor: '#EC4899',
-    noteBackgroundId: 'sakura_latte',
+    noteBackgroundId: 'sakura_parchment',
   },
   {
-    id: 'theme_terracotta_glow',
-    name: 'Terracotta Glow',
-    description: 'Latar catatan senja terakota eksklusif Notomedia.',
+    id: 'theme_retro_blueprint',
+    name: 'Retro Blueprint',
+    description: '',
     category: 'note_theme',
-    rarity: 'epic',
-    accentColor: '#C85A32',
-    noteBackgroundId: 'terracotta_glow',
+    rarity: 'rare',
+    accentColor: '#2563EB',
+    noteBackgroundId: 'retro_blueprint',
   },
   {
-    id: 'theme_honey_parchment',
-    name: 'Honey Parchment',
-    description: 'Latar catatan perkamen madu keemasan bernuansa klasik.',
+    id: 'theme_aurora_silk',
+    name: 'Aurora Silk',
+    description: '',
     category: 'note_theme',
-    rarity: 'legendary',
+    rarity: 'very_rare',
+    accentColor: '#0D9488',
+    noteBackgroundId: 'aurora_silk',
+  },
+  {
+    id: 'theme_obsidian_gold_foil',
+    name: 'Obsidian Gold Foil',
+    description: '',
+    category: 'note_theme',
+    rarity: 'very_rare',
     accentColor: '#D97706',
-    noteBackgroundId: 'honey_parchment',
+    noteBackgroundId: 'obsidian_gold_foil',
   },
 
-  // 3. Lencana Mini (4)
+  // 3. Stickon-Name (11)
   {
-    id: 'badge_espresso_cup',
-    name: 'Cangkir Espresso',
-    description: 'Lencana mini cangkir kopi hangat di sebelah @username.',
+    id: 'badge_happy_smile',
+    name: 'Happy Smile',
+    description: '',
     category: 'mini_badge',
     rarity: 'common',
-    accentColor: '#8C5327',
+    accentColor: '#F59E0B',
   },
   {
-    id: 'badge_clover_luck',
-    name: 'Semanggi Cerah',
-    description: 'Lencana mini daun semanggi pembawa keberuntungan harian.',
+    id: 'badge_cool_shades',
+    name: 'Cool Shades',
+    description: '',
     category: 'mini_badge',
-    rarity: 'rare',
+    rarity: 'common',
+    accentColor: '#3B82F6',
+  },
+  {
+    id: 'badge_sleepy_zzz',
+    name: 'Sleepy Zzz',
+    description: '',
+    category: 'mini_badge',
+    rarity: 'common',
+    accentColor: '#6366F1',
+  },
+  {
+    id: 'badge_sparkle_grin',
+    name: 'Sparkle Grin',
+    description: '',
+    category: 'mini_badge',
+    rarity: 'uncommon',
     accentColor: '#10B981',
   },
   {
-    id: 'badge_terracotta_gem',
-    name: 'Permata Terakota',
-    description: 'Lencana mini permata geometris bercahaya terakota.',
+    id: 'badge_thinking_face',
+    name: 'Thinking Face',
+    description: '',
     category: 'mini_badge',
-    rarity: 'epic',
+    rarity: 'uncommon',
+    accentColor: '#D97706',
+  },
+  {
+    id: 'badge_peace_sign',
+    name: 'Peace Sign',
+    description: '',
+    category: 'mini_badge',
+    rarity: 'uncommon',
+    accentColor: '#EC4899',
+  },
+  {
+    id: 'badge_hot_espresso',
+    name: 'Hot Espresso',
+    description: '',
+    category: 'mini_badge',
+    rarity: 'rare',
+    accentColor: '#9A5B32',
+  },
+  {
+    id: 'badge_retro_cassette',
+    name: 'Retro Cassette',
+    description: '',
+    category: 'mini_badge',
+    rarity: 'rare',
     accentColor: '#C85A32',
   },
   {
-    id: 'badge_golden_crown',
-    name: 'Mahkota Noto',
-    description: 'Lencana mini mahkota emas kebanggaan kolektor Notoplay.',
+    id: 'badge_pixel_gamepad',
+    name: 'Pixel Gamepad',
+    description: '',
     category: 'mini_badge',
-    rarity: 'legendary',
+    rarity: 'rare',
+    accentColor: '#2563EB',
+  },
+  {
+    id: 'badge_golden_crown',
+    name: 'Golden Crown',
+    description: '',
+    category: 'mini_badge',
+    rarity: 'very_rare',
     accentColor: '#D97706',
   },
-
-  // 4. Virtual Pet Kawaii (4)
   {
-    id: 'pet_cat_espresso',
-    name: 'Moka si Kucing Espresso',
-    description: 'Anak kucing krem berkuping cokelat yang tenang di dalam cangkir kafe.',
+    id: 'badge_vip_ticket',
+    name: 'VIP Ticket',
+    description: '',
+    category: 'mini_badge',
+    rarity: 'very_rare',
+    accentColor: '#EA580C',
+  },
+
+  // 4. Virtual Pet (11: Pengerat -> Ternak)
+  {
+    id: 'pet_hamster',
+    name: 'Hamster',
+    description: '',
+    category: 'pet',
+    rarity: 'common',
+    accentColor: '#D97706',
+  },
+  {
+    id: 'pet_marmut',
+    name: 'Marmut',
+    description: '',
     category: 'pet',
     rarity: 'common',
     accentColor: '#9A5B32',
   },
   {
-    id: 'pet_dog_croissant',
-    name: 'Baguette si Anjing Croissant',
-    description: 'Anak anjing roti hangat dengan pipi merona yang setia menemani profilmu.',
+    id: 'pet_tikus_putih',
+    name: 'Tikus Putih',
+    description: '',
+    category: 'pet',
+    rarity: 'common',
+    accentColor: '#94A3B8',
+  },
+  {
+    id: 'pet_tupai',
+    name: 'Tupai',
+    description: '',
+    category: 'pet',
+    rarity: 'uncommon',
+    accentColor: '#B45309',
+  },
+  {
+    id: 'pet_chinchilla',
+    name: 'Chinchilla',
+    description: '',
+    category: 'pet',
+    rarity: 'uncommon',
+    accentColor: '#64748B',
+  },
+  {
+    id: 'pet_kapibara',
+    name: 'Kapibara',
+    description: '',
+    category: 'pet',
+    rarity: 'uncommon',
+    accentColor: '#8C5327',
+  },
+  {
+    id: 'pet_ayam_betina',
+    name: 'Ayam Betina',
+    description: '',
     category: 'pet',
     rarity: 'rare',
-    accentColor: '#D97706',
+    accentColor: '#DC2626',
   },
   {
-    id: 'pet_bunny_matcha',
-    name: 'Mochi si Kelinci Matcha',
-    description: 'Kelinci bertelinga panjang dengan syal hijau matcha yang menggemaskan.',
+    id: 'pet_bebek_kuning',
+    name: 'Bebek Kuning',
+    description: '',
     category: 'pet',
-    rarity: 'epic',
-    accentColor: '#10B981',
+    rarity: 'rare',
+    accentColor: '#EAB308',
   },
   {
-    id: 'pet_bear_latte',
-    name: 'Karamel si Beruang Latte',
-    description: 'Maskot beruang susu karamel bermahkota busa latte emas.',
+    id: 'pet_domba',
+    name: 'Domba',
+    description: '',
     category: 'pet',
-    rarity: 'legendary',
+    rarity: 'rare',
+    accentColor: '#64748B',
+  },
+  {
+    id: 'pet_sapi_perah',
+    name: 'Sapi Perah',
+    description: '',
+    category: 'pet',
+    rarity: 'very_rare',
+    accentColor: '#1E293B',
+  },
+  {
+    id: 'pet_kuda_poni',
+    name: 'Kuda Poni',
+    description: '',
+    category: 'pet',
+    rarity: 'very_rare',
     accentColor: '#C85A32',
   },
 ];
@@ -418,25 +608,31 @@ export function evaluateGameAvailability(
 // =========================================================================
 
 export function normalizeDropRates(raw?: Partial<NotoplayDropRates> | null): NotoplayDropRates {
-  const common = Math.max(0, Math.round(Number(raw?.common ?? DEFAULT_NOTOPLAY_DROP_RATES.common)));
-  const rare = Math.max(0, Math.round(Number(raw?.rare ?? DEFAULT_NOTOPLAY_DROP_RATES.rare)));
-  const epic = Math.max(0, Math.round(Number(raw?.epic ?? DEFAULT_NOTOPLAY_DROP_RATES.epic)));
-  const legendary = Math.max(
-    0,
-    Math.round(Number(raw?.legendary ?? DEFAULT_NOTOPLAY_DROP_RATES.legendary))
-  );
-  const sum = common + rare + epic + legendary;
+  if (
+    !raw ||
+    typeof raw.common !== 'number' ||
+    typeof raw.uncommon !== 'number' ||
+    typeof raw.rare !== 'number' ||
+    typeof raw.very_rare !== 'number'
+  ) {
+    return { ...DEFAULT_NOTOPLAY_DROP_RATES };
+  }
+  const common = Math.max(0, Math.round(raw.common));
+  const uncommon = Math.max(0, Math.round(raw.uncommon));
+  const rare = Math.max(0, Math.round(raw.rare));
+  const very_rare = Math.max(0, Math.round(raw.very_rare));
+  const sum = common + uncommon + rare + very_rare;
   if (sum !== 100) {
     return { ...DEFAULT_NOTOPLAY_DROP_RATES };
   }
-  return { common, rare, epic, legendary };
+  return { common, uncommon, rare, very_rare };
 }
 
 function pickRarity(dropRates: NotoplayDropRates): NotoplayRarity {
   const roll = Math.random() * 100;
-  if (roll < dropRates.legendary) return 'legendary';
-  if (roll < dropRates.legendary + dropRates.epic) return 'epic';
-  if (roll < dropRates.legendary + dropRates.epic + dropRates.rare) return 'rare';
+  if (roll < dropRates.very_rare) return 'very_rare';
+  if (roll < dropRates.very_rare + dropRates.rare) return 'rare';
+  if (roll < dropRates.very_rare + dropRates.rare + dropRates.uncommon) return 'uncommon';
   return 'common';
 }
 

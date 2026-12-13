@@ -944,50 +944,100 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                 </NotoplayAvatarFrame>
 
                 <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1 min-w-0 flex-wrap">
-                        <h2
-                          className={`text-xl sm:text-2xl font-bold truncate ${
-                            isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
-                          }`}
-                        >
-                          {profile.displayName}
-                        </h2>
-                        {/* Profile-only Emblems: Up to 3 equipped Achievement badges (Notomee replaces default check) + Admin shield */}
-                        {(equippedBadges.length > 0 || profileIsPrimaryAdmin) && (
-                          <div className="inline-flex items-center gap-0.5 shrink-0">
-                            {equippedBadges.map((badgeId) => (
-                              <AchievementProfileEmblem
-                                key={badgeId}
-                                badgeId={badgeId}
-                                isDark={isDark}
-                              />
-                            ))}
-                            {profileIsPrimaryAdmin && (
-                              <StatusEmblemBadge
-                                variant="admin"
-                                size="sm"
-                                forceDark={isDark}
-                                forceWarmPaper={!isDark}
-                              />
-                            )}
-                          </div>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <p className={`text-sm ${isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'}`}>
-                          @{profile.username}
-                        </p>
-                        <NotoplayMiniBadge
-                          badgeId={profileCosmetics?.equipped_mini_badge}
-                          size="sm"
-                        />
-                      </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1 min-w-0 flex-wrap">
+                      <h2
+                        className={`text-xl sm:text-2xl font-bold truncate ${
+                          isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                        }`}
+                      >
+                        {profile.displayName}
+                      </h2>
+                      {/* Profile-only Emblems: Up to 3 equipped Achievement badges (Notomee replaces default check) + Admin shield */}
+                      {(equippedBadges.length > 0 || profileIsPrimaryAdmin) && (
+                        <div className="inline-flex items-center gap-0.5 shrink-0">
+                          {equippedBadges.map((badgeId) => (
+                            <AchievementProfileEmblem
+                              key={badgeId}
+                              badgeId={badgeId}
+                              isDark={isDark}
+                            />
+                          ))}
+                          {profileIsPrimaryAdmin && (
+                            <StatusEmblemBadge
+                              variant="admin"
+                              size="sm"
+                              forceDark={isDark}
+                              forceWarmPaper={!isDark}
+                            />
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <p className={`text-sm ${isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'}`}>
+                        @{profile.username}
+                      </p>
+                      <NotoplayMiniBadge
+                        badgeId={profileCosmetics?.equipped_mini_badge}
+                        size="sm"
+                      />
+                    </div>
+                  </div>
+
+                  {displayBio ? (
+                    <p
+                      className={`text-sm sm:text-[15px] leading-relaxed max-w-xl whitespace-pre-wrap break-words ${
+                        isDark ? 'text-[#E0E0E0]' : 'text-[#594E44]'
+                      }`}
+                    >
+                      {displayBio}
+                    </p>
+                  ) : (
+                    <p className={`text-sm italic ${isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'}`}>
+                      {isOwnProfile
+                        ? 'Tambahkan bio singkat untuk memperkenalkan dirimu di Notomedia.'
+                        : 'Anggota ini belum menambahkan bio.'}
+                    </p>
+                  )}
+
+                  <div className="pt-2 flex items-end justify-between gap-3">
+                    <div
+                      className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums ${
+                        isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'
+                      }`}
+                    >
+                      <span>
+                        <strong className={isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'}>
+                          {totalPostsCount}
+                        </strong>{' '}
+                        Postingan
+                      </span>
+                      <span>·</span>
+                      <span>
+                        <strong className={isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'}>
+                          {totalAppreciation}
+                        </strong>{' '}
+                        Apresiasi diterima
+                      </span>
+                      <span>·</span>
+                      <span>
+                        <strong className={isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'}>
+                          {followersCount}
+                        </strong>{' '}
+                        Pengikut
+                      </span>
+                      <span>·</span>
+                      <span>
+                        <strong className={isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'}>
+                          {followingCount}
+                        </strong>{' '}
+                        Mengikuti
+                      </span>
                     </div>
 
                     {profileCosmetics?.equipped_pet && (
-                      <div className="shrink-0 pt-0.5">
+                      <div className="shrink-0 pl-2">
                         <NotoplayVirtualPet
                           petId={profileCosmetics.equipped_pet}
                           size="md"
@@ -996,59 +1046,9 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                       </div>
                     )}
                   </div>
-
-              {displayBio ? (
-                <p
-                  className={`text-sm sm:text-[15px] leading-relaxed max-w-xl whitespace-pre-wrap break-words ${
-                    isDark ? 'text-[#E0E0E0]' : 'text-[#594E44]'
-                  }`}
-                >
-                  {displayBio}
-                </p>
-              ) : (
-                <p className={`text-sm italic ${isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'}`}>
-                  {isOwnProfile
-                    ? 'Tambahkan bio singkat untuk memperkenalkan dirimu di Notomedia.'
-                    : 'Anggota ini belum menambahkan bio.'}
-                </p>
-              )}
-
-              <div
-                className={`pt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums ${
-                  isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'
-                }`}
-              >
-                <span>
-                  <strong className={isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'}>
-                    {totalPostsCount}
-                  </strong>{' '}
-                  Postingan
-                </span>
-                <span>·</span>
-                <span>
-                  <strong className={isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'}>
-                    {totalAppreciation}
-                  </strong>{' '}
-                  Apresiasi diterima
-                </span>
-                <span>·</span>
-                <span>
-                  <strong className={isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'}>
-                    {followersCount}
-                  </strong>{' '}
-                  Pengikut
-                </span>
-                <span>·</span>
-                <span>
-                  <strong className={isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'}>
-                    {followingCount}
-                  </strong>{' '}
-                  Mengikuti
-                </span>
+                </div>
               </div>
             </div>
-          </div>
-        </div>
           );
         })()}
 
@@ -1310,7 +1310,9 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                       <div className="flex-1 flex items-center justify-center py-2 overflow-hidden">
                         <p
                           className={`text-xs sm:text-sm font-medium leading-relaxed text-center line-clamp-4 sm:line-clamp-5 break-words ${
-                            noteBg
+                            noteBg?.isDarkSurface
+                              ? 'text-[#FAF7F2]'
+                              : noteBg
                               ? 'text-[#2B241E]'
                               : isDark
                               ? 'text-[#F5F5F5]'
@@ -1323,7 +1325,9 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
 
                       <div
                         className={`flex items-center justify-center gap-3 text-[11px] tabular-nums opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity duration-150 ${
-                          noteBg
+                          noteBg?.isDarkSurface
+                            ? 'text-[#E5DDD2]'
+                            : noteBg
                             ? 'text-[#594E44]'
                             : isDark
                             ? 'text-[#A8A8A8]'

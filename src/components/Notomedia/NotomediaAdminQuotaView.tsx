@@ -96,6 +96,8 @@ interface NotomediaAdminQuotaViewProps {
     targetUserId: string,
     amount: number
   ) => Promise<{ success: boolean; newBalance?: number; error?: string }>;
+  resettingNotoplayData?: boolean;
+  onResetNotoplayData?: (target: 'all' | string) => Promise<{ success: boolean; error?: string }>;
   onShowToast: (type: 'success' | 'error' | 'info', message: string) => void;
 }
 
@@ -138,11 +140,18 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
   playCoinsByUserId = {},
   grantingPlayCoins = false,
   onGrantPlayCoins,
+  resettingNotoplayData = false,
+  onResetNotoplayData,
   onShowToast,
 }) => {
   const [activeTab, setActiveTab] = useState<'quota' | 'quarantine' | 'notoplay'>('quota');
   const [pcTargetUserId, setPcTargetUserId] = useState<string>(currentUserId || '');
   const [customPcAmount, setCustomPcAmount] = useState<string>('250');
+  const [resetTarget, setResetTarget] = useState<string>('all');
+  const [pendingResetConfirm, setPendingResetConfirm] = useState<{
+    target: string;
+    label: string;
+  } | null>(null);
   const [wordieOverride, setWordieOverride] = useState<NotoplayOverrideMode>(
     notoplayConfig.wordie_override
   );
@@ -173,9 +182,9 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
 
   const dropRateSum =
     Math.round(dropRatesDraft.common) +
+    Math.round(dropRatesDraft.uncommon) +
     Math.round(dropRatesDraft.rare) +
-    Math.round(dropRatesDraft.epic) +
-    Math.round(dropRatesDraft.legendary);
+    Math.round(dropRatesDraft.very_rare);
 
   useEffect(() => {
     if (!pcTargetUserId && currentUserId) {
@@ -227,6 +236,27 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
       );
     } else {
       onShowToast('error', res.error || 'Gagal menambahkan Play Coins.');
+    }
+  };
+
+  const resolveResetTargetLabel = (target: string): string => {
+    if (target === 'all') return 'Semua Anggota (Reset Total)';
+    if (target === currentUserId) return 'Akun Admin Saya';
+    const found = members.find((m) => m.userId === target);
+    return found ? `${found.displayName} (${formatMemberTargetLabel(found)})` : 'Anggota Terpilih';
+  };
+
+  const handleConfirmResetNotoplay = async () => {
+    if (!onResetNotoplayData || !pendingResetConfirm || resettingNotoplayData) return;
+    const res = await onResetNotoplayData(pendingResetConfirm.target);
+    if (res.success) {
+      onShowToast(
+        'success',
+        `Data Notoplay untuk ${pendingResetConfirm.label} berhasil direset.`
+      );
+      setPendingResetConfirm(null);
+    } else {
+      onShowToast('error', res.error || 'Gagal mereset data Notoplay.');
     }
   };
   const [members, setMembers] = useState<AdminQuotaMember[]>([]);
@@ -725,7 +755,7 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
               }`}
             >
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                {(['common', 'rare', 'epic', 'legendary'] as const).map((rarity) => {
+                {(['common', 'uncommon', 'rare', 'very_rare'] as const).map((rarity) => {
                   const meta = NOTOPLAY_RARITY_META[rarity];
                   return (
                     <div key={rarity} className="space-y-1">
@@ -954,6 +984,82 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
                       <span>Tambah PC</span>
                     </button>
                   </div>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* 4. Reset Data Notoplay (Dengan Konfirmasi) */}
+          {onResetNotoplayData && (
+            <section className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                  Reset Data Notoplay
+                </h2>
+              </div>
+
+              <div
+                className={`p-4 rounded-[2px] border space-y-4 ${
+                  isDark
+                    ? 'border-rose-900/60 bg-[#0A0A0A]'
+                    : 'border-rose-200 bg-[#FFFDF9]'
+                }`}
+              >
+                <p className={`text-xs leading-relaxed ${isDark ? 'text-[#A8A8A8]' : 'text-[#594E44]'}`}>
+                  Mereset saldo Play Coins menjadi 0 PC, mengosongkan koleksi item &amp; kosmetik terpasang, mengatur ulang statistik game, dan menghapus riwayat sesi harian Notoplay.
+                </p>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="admin-notoplay-reset-target"
+                    className={`block text-xs font-semibold ${
+                      isDark ? 'text-[#A8A8A8]' : 'text-[#594E44]'
+                    }`}
+                  >
+                    Target Reset
+                  </label>
+                  <select
+                    id="admin-notoplay-reset-target"
+                    value={resetTarget}
+                    onChange={(e) => setResetTarget(e.target.value)}
+                    className={`w-full min-h-[42px] px-3 py-2 rounded-[2px] border text-sm font-medium focus:outline-hidden focus:border-rose-500 ${
+                      isDark
+                        ? 'border-[#262626] bg-[#121212] text-[#F5F5F5]'
+                        : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E]'
+                    }`}
+                  >
+                    <option value="all">Semua Anggota (Reset Total)</option>
+                    {currentUserId && (
+                      <option value={currentUserId}>
+                        Akun Admin Saya ({(playCoinsByUserId[currentUserId] ?? 0).toLocaleString('id-ID')} PC)
+                      </option>
+                    )}
+                    {members
+                      .filter((m) => Boolean(m.userId) && m.userId !== currentUserId)
+                      .map((m) => (
+                        <option key={m.userId} value={m.userId}>
+                          {m.displayName} ({formatMemberTargetLabel(m)}) ·{' '}
+                          {(playCoinsByUserId[m.userId!] ?? 0).toLocaleString('id-ID')} PC
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={resettingNotoplayData}
+                    onClick={() =>
+                      setPendingResetConfirm({
+                        target: resetTarget,
+                        label: resolveResetTargetLabel(resetTarget),
+                      })
+                    }
+                    className="min-h-[42px] px-4 py-2 rounded-[2px] bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    <span>Reset Data Notoplay</span>
+                  </button>
                 </div>
               </div>
             </section>
@@ -1236,7 +1342,8 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
                               <NoteRichTextRenderer
                                 content={parsedContent.bodyContent}
                                 isDark={isDark}
-                                forceLightSurface={Boolean(noteBgOption)}
+                                forceLightSurface={Boolean(noteBgOption && !noteBgOption.isDarkSurface)}
+                                forceDarkSurface={Boolean(noteBgOption?.isDarkSurface)}
                               />
                             ) : (
                               <p
@@ -1251,7 +1358,9 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
                           {parsedContent.moreText && (
                             <p
                               className={`text-xs whitespace-pre-wrap break-words pt-1 ${
-                                noteBgOption
+                                noteBgOption?.isDarkSurface
+                                  ? 'text-[#E5DDD2]'
+                                  : noteBgOption
                                   ? 'text-[#473D34]'
                                   : isDark
                                   ? 'text-[#A8A8A8]'
@@ -1920,6 +2029,68 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
             >
               {pendingPermanentDeleteComment.content.slice(0, 180)}
             </div>
+          </div>
+        )}
+      </AdaptiveModalShell>
+
+      {/* Confirmation Step Before Resetting Notoplay Data */}
+      <AdaptiveModalShell
+        isOpen={Boolean(pendingResetConfirm)}
+        onClose={() => !resettingNotoplayData && setPendingResetConfirm(null)}
+        title="Konfirmasi Reset Data Notoplay"
+        subtitle={pendingResetConfirm?.label}
+        icon={<RotateCcw className="w-5 h-5 text-rose-500" />}
+        maxWidthClass="md:max-w-md"
+        forceDark={isDark}
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setPendingResetConfirm(null)}
+              disabled={resettingNotoplayData}
+              className={`min-h-[44px] px-4 py-2 rounded-[2px] border text-sm font-medium transition-colors cursor-pointer ${
+                isDark
+                  ? 'border-[#262626] text-[#A8A8A8] hover:text-[#F5F5F5] hover:bg-[#1E1E1E]'
+                  : 'border-[#D8CEC1] text-[#7B6F63] hover:text-[#2B241E] hover:bg-[#F4ECE3]'
+              }`}
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleConfirmResetNotoplay()}
+              disabled={resettingNotoplayData}
+              className="min-h-[44px] px-5 py-2 rounded-[2px] bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              {resettingNotoplayData && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>{resettingNotoplayData ? 'Mereset...' : 'Ya, Reset Sekarang'}</span>
+            </button>
+          </div>
+        }
+      >
+        {pendingResetConfirm && (
+          <div className="space-y-3 text-sm leading-relaxed">
+            <p className={isDark ? 'text-[#E0E0E0]' : 'text-[#594E44]'}>
+              Anda akan mereset seluruh data Notoplay untuk{' '}
+              <strong className={isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'}>
+                {pendingResetConfirm.label}
+              </strong>
+              :
+            </p>
+            <ul
+              className={`text-xs space-y-1 p-3 rounded-[2px] border list-disc pl-6 ${
+                isDark
+                  ? 'border-[#262626] bg-[#000000] text-[#A8A8A8]'
+                  : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#6F645A]'
+              }`}
+            >
+              <li>Saldo Play Coins dikembalikan ke 0 PC</li>
+              <li>Seluruh item koleksi &amp; kosmetik terpasang dihapus</li>
+              <li>Statistik Wordie, Memory Cards, Quick Math &amp; riwayat sesi dihapus</li>
+            </ul>
+            <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+              Tindakan ini tidak dapat dibatalkan.
+            </p>
           </div>
         )}
       </AdaptiveModalShell>

@@ -231,7 +231,8 @@ export const NotomediaModerationView: React.FC<NotomediaModerationViewProps> = (
                 <NoteRichTextRenderer
                   content={parsedContent.bodyContent}
                   isDark={isDark}
-                  forceLightSurface={Boolean(noteBgOption)}
+                  forceLightSurface={Boolean(noteBgOption && !noteBgOption.isDarkSurface)}
+                  forceDarkSurface={Boolean(noteBgOption?.isDarkSurface)}
                 />
               ) : (
                 <p

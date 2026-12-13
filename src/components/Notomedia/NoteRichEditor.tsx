@@ -100,7 +100,7 @@ export const NoteRichEditor: React.FC<NoteRichEditorProps> = ({
   const plainText = stripNotomediaHtmlToPlainText(value);
   const isEmpty = plainText.length === 0;
   const noteBgOption = getNoteBackgroundOption(noteBackground);
-  const effectiveEditorDark = isDark && !noteBgOption;
+  const effectiveEditorDark = noteBgOption ? Boolean(noteBgOption.isDarkSurface) : isDark;
 
   // Sync external reset/clear without disturbing user cursor during typing
   useEffect(() => {
@@ -477,7 +477,7 @@ export const NoteRichEditor: React.FC<NoteRichEditorProps> = ({
             aria-hidden="true"
             className={`pointer-events-none absolute top-3 left-3.5 right-3.5 text-[15px] leading-relaxed select-none ${
               effectiveEditorDark
-                ? 'text-[#A8A8A8]'
+                ? 'text-[#D6CEC2]/75'
                 : noteBgOption
                 ? 'text-[#6F645A]'
                 : 'text-[#8F8275]'
