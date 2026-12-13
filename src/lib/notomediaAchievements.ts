@@ -27,6 +27,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
   {
     id: 'notomee',
     code: 'n',
+    category: 'notomedia',
     title: 'Notomee',
     description: 'Akun aktif resmi yang terverifikasi dan bergabung di ruang komunitas Notomedia.',
     target: 1,
@@ -36,6 +37,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
   {
     id: 'first_note',
     code: 'fn',
+    category: 'notomedia',
     title: 'First Note',
     description: 'Menerbitkan postingan pertama Anda berupa foto Media atau kartu Note di Notomedia.',
     target: 1,
@@ -45,6 +47,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
   {
     id: 'socinote',
     code: 'sn',
+    category: 'notomedia',
     title: 'Socinote',
     description: 'Memberikan minimal 5 apresiasi atau komentar pada postingan anggota lain di Notomedia.',
     target: 5,
@@ -54,6 +57,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
   {
     id: 'apprenote',
     code: 'an',
+    category: 'notomedia',
     title: 'Apprenote',
     description: 'Menerima total minimal 5 apresiasi pada postingan yang Anda bagikan.',
     target: 5,
@@ -63,6 +67,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
   {
     id: 'fednote',
     code: 'fd',
+    category: 'notomedia',
     title: 'Fednote',
     description: 'Menerima total minimal 5 komentar dari anggota pada postingan Anda.',
     target: 5,
@@ -72,6 +77,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
   {
     id: 'highnote',
     code: 'hn',
+    category: 'notomedia',
     title: 'Highnote',
     description: 'Menerima total 25 apresiasi dari komunitas pada postingan yang Anda terbitkan.',
     target: 25,
@@ -81,6 +87,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
   {
     id: 'highnotees',
     code: 'hs',
+    category: 'notomedia',
     title: 'Highnotees',
     description: 'Menerima total 25 komentar diskusi pada postingan Anda di Notomedia.',
     target: 25,
@@ -90,6 +97,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
   {
     id: 'note_bucket',
     code: 'nb',
+    category: 'notomedia',
     title: 'Note Bucket',
     description: 'Mengunggah total 50 postingan jenis Media maupun Note ke linimasa Notomedia.',
     target: 50,
@@ -99,6 +107,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
   {
     id: 'note_factory',
     code: 'nf',
+    category: 'notomedia',
     title: 'Note Factory',
     description: 'Konsisten berkarya hingga mencapai total 250 postingan di ruang Notomedia.',
     target: 250,
@@ -108,11 +117,53 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
   {
     id: 'the_editor',
     code: 'ed',
+    category: 'notomedia',
     title: 'The Editor',
     description: 'Tonggak tertinggi kontributor aktif dengan 500 postingan diterbitkan di Notomedia.',
     target: 500,
     metric: 'posts_uploaded',
     accentColor: '#4F46E5',
+  },
+  // Notoplay Achievements
+  {
+    id: 'wordie_winner',
+    code: 'ww',
+    category: 'notoplay',
+    title: 'Menang Wordie Pertama',
+    description: 'Menyelesaikan tebak kata 5 huruf Bahasa Indonesia di game Wordie Notoplay.',
+    target: 1,
+    metric: 'wordie_wins',
+    accentColor: '#10B981',
+  },
+  {
+    id: 'memory_master',
+    code: 'mm',
+    category: 'notoplay',
+    title: 'Master Memory Card',
+    description: 'Menuntaskan papan Memory Card sebanyak 5 kali untuk melatih daya ingat.',
+    target: 5,
+    metric: 'memory_wins',
+    accentColor: '#C85A32',
+  },
+  {
+    id: 'math_lightning',
+    code: 'ml',
+    category: 'notoplay',
+    title: 'Kalkulator Kilat',
+    description: 'Mencapai skor tertinggi minimal 100 poin dalam satu sesi Matematika Cepat.',
+    target: 100,
+    metric: 'math_high_score',
+    accentColor: '#D97706',
+  },
+  {
+    id: 'gacha_collector',
+    code: 'gc',
+    category: 'notoplay',
+    title: 'Kolektor Gachapon',
+    description: 'Mengumpulkan minimal 5 item unik dari mesin Gachapon Notoplay.',
+    target: 5,
+    metric: 'gacha_unlocked_count',
+    accentColor: '#7C3AED',
   },
 ];
 
@@ -134,6 +185,10 @@ export function getDefaultAchievementMetrics(): SocialAchievementMetrics {
     externalInteractions: 0,
     likesReceived: 0,
     commentsReceived: 0,
+    wordieWins: 0,
+    memoryWins: 0,
+    mathHighScore: 0,
+    gachaUnlockedCount: 0,
   };
 }
 
@@ -169,6 +224,18 @@ export function getAchievementProgress(
     case 'comments_received':
       rawCurrent = Math.max(0, metrics.commentsReceived);
       break;
+    case 'wordie_wins':
+      rawCurrent = Math.max(0, metrics.wordieWins ?? 0);
+      break;
+    case 'memory_wins':
+      rawCurrent = Math.max(0, metrics.memoryWins ?? 0);
+      break;
+    case 'math_high_score':
+      rawCurrent = Math.max(0, metrics.mathHighScore ?? 0);
+      break;
+    case 'gacha_unlocked_count':
+      rawCurrent = Math.max(0, metrics.gachaUnlockedCount ?? 0);
+      break;
   }
 
   const target = Math.max(1, badge.target);
@@ -192,10 +259,26 @@ export function getAchievementProgress(
     statusText = unlocked
       ? `Tercapai — ${rawCurrent} apresiasi diterima`
       : `Sudah menerima ${rawCurrent} dari ${target} apresiasi`;
-  } else {
+  } else if (badge.metric === 'comments_received') {
     statusText = unlocked
       ? `Tercapai — ${rawCurrent} komentar diterima`
       : `Sudah menerima ${rawCurrent} dari ${target} komentar`;
+  } else if (badge.metric === 'wordie_wins') {
+    statusText = unlocked
+      ? `Tercapai — ${rawCurrent} kemenangan Wordie diraih`
+      : `Sudah menang ${rawCurrent} dari ${target} ronde Wordie`;
+  } else if (badge.metric === 'memory_wins') {
+    statusText = unlocked
+      ? `Tercapai — ${rawCurrent} papan Memory Card diselesaikan`
+      : `Sudah menuntaskan ${rawCurrent} dari ${target} papan Memory Card`;
+  } else if (badge.metric === 'math_high_score') {
+    statusText = unlocked
+      ? `Tercapai — Skor tertinggi Matematika Cepat ${rawCurrent} poin`
+      : `Skor terbaik saat ini ${rawCurrent} dari target ${target} poin`;
+  } else {
+    statusText = unlocked
+      ? `Tercapai — ${rawCurrent} item Gachapon unik terkumpul`
+      : `Sudah mengoleksi ${rawCurrent} dari ${target} item Gachapon unik`;
   }
 
   return {

@@ -313,7 +313,12 @@ export type NoteBackgroundId =
   | 'rose'
   | 'sunrise'
   | 'morning'
-  | 'dusk';
+  | 'dusk'
+  | 'matcha_cream'
+  | 'terracotta_glow'
+  | 'sakura_latte'
+  | 'honey_parchment'
+  | 'sky_porcelain';
 
 export type AchievementBadgeId =
   | 'notomee'
@@ -325,18 +330,27 @@ export type AchievementBadgeId =
   | 'highnotees'
   | 'note_bucket'
   | 'note_factory'
-  | 'the_editor';
+  | 'the_editor'
+  | 'wordie_winner'
+  | 'memory_master'
+  | 'math_lightning'
+  | 'gacha_collector';
 
 export type AchievementMetricType =
   | 'account_active'
   | 'posts_uploaded'
   | 'external_interactions'
   | 'likes_received'
-  | 'comments_received';
+  | 'comments_received'
+  | 'wordie_wins'
+  | 'memory_wins'
+  | 'math_high_score'
+  | 'gacha_unlocked_count';
 
 export interface AchievementDefinition {
   id: AchievementBadgeId;
   code: string;
+  category?: 'notomedia' | 'notoplay';
   title: string;
   description: string;
   target: number;
@@ -349,6 +363,10 @@ export interface SocialAchievementMetrics {
   externalInteractions: number;
   likesReceived: number;
   commentsReceived: number;
+  wordieWins?: number;
+  memoryWins?: number;
+  mathHighScore?: number;
+  gachaUnlockedCount?: number;
 }
 
 export interface SocialProfile {
@@ -525,6 +543,88 @@ export interface AdminQuarantinedComment {
   createdAt: string;
   postPreview: string;
 }
+
+// =========================================================================
+// Notoplay Mini-Games, Gachapon & Cosmetics Types
+// =========================================================================
+
+export type NotoplayGameType = 'wordie' | 'memory' | 'math';
+export type NotoplayOverrideMode = 'schedule' | 'force_open' | 'force_closed';
+export type NotoplayRarity = 'common' | 'rare' | 'epic' | 'legendary';
+export type NotoplayItemCategory = 'frame' | 'note_theme' | 'mini_badge' | 'pet';
+
+export interface NotoplayDropRates {
+  common: number;
+  rare: number;
+  epic: number;
+  legendary: number;
+}
+
+export interface NotoplayConfig {
+  id?: string | number;
+  wordie_override: NotoplayOverrideMode;
+  memory_override: NotoplayOverrideMode;
+  math_override: NotoplayOverrideMode;
+  gacha_cost_single: number;
+  gacha_cost_multi: number;
+  drop_rates: NotoplayDropRates;
+}
+
+export interface NotoplayGameStats {
+  wordie_played: number;
+  wordie_won: number;
+  wordie_streak: number;
+  memory_played: number;
+  memory_won: number;
+  memory_best_moves: number | null;
+  math_played: number;
+  math_won: number;
+  math_high_score: number;
+  gacha_spins: number;
+}
+
+export interface NotoplayWallet {
+  user_id: string;
+  play_coins: number;
+  unlocked_items: string[];
+  equipped_frame: string | null;
+  equipped_note_theme: string | null;
+  equipped_mini_badge: string | null;
+  equipped_pet: string | null;
+  game_stats: NotoplayGameStats;
+}
+
+export interface NotoplayPublicCosmetics {
+  user_id: string;
+  equipped_frame: string | null;
+  equipped_note_theme: string | null;
+  equipped_mini_badge: string | null;
+  equipped_pet: string | null;
+  unlocked_items: string[];
+  game_stats: NotoplayGameStats;
+}
+
+export interface NotoplaySession {
+  id?: string;
+  user_id: string;
+  game_type: NotoplayGameType;
+  score: number;
+  won: boolean;
+  coins_earned: number;
+  play_date_wib: string;
+  created_at?: string;
+}
+
+export interface NotoplayCatalogItem {
+  id: string;
+  name: string;
+  description: string;
+  category: NotoplayItemCategory;
+  rarity: NotoplayRarity;
+  accentColor: string;
+  noteBackgroundId?: NoteBackgroundId;
+}
+
 
 
 

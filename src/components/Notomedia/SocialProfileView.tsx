@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import {
   AchievementBadgeId,
+  NotoplayPublicCosmetics,
   SocialAchievementMetrics,
   SocialNoteTag,
   SocialPost,
@@ -54,6 +55,11 @@ import {
   AchievementBadgeIcon,
   AchievementProfileEmblem,
 } from './AchievementBadgeVisuals';
+import {
+  NotoplayAvatarFrame,
+  NotoplayMiniBadge,
+  NotoplayVirtualPet,
+} from './NotoplayCosmetics';
 
 export type SocialProfileSubView = 'overview' | 'edit' | 'achievement';
 
@@ -100,6 +106,7 @@ interface SocialProfileViewProps {
     reason: string
   ) => Promise<{ success: boolean; alreadyReported?: boolean; error?: string }>;
   profilesByUsername?: Record<string, SocialProfile>;
+  cosmeticsByUserId?: Record<string, NotoplayPublicCosmetics>;
   isFollowing?: boolean;
   followersCount?: number;
   followingCount?: number;
@@ -139,6 +146,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
   onModeratePost,
   onReportPost,
   profilesByUsername,
+  cosmeticsByUserId,
   isFollowing = false,
   followersCount = 0,
   followingCount = 0,
@@ -731,99 +739,123 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
           </div>
         )}
 
-        <div
-          className={`divide-y border-b ${
-            isDark
-              ? 'divide-[#262626] border-[#262626] bg-[#000000]'
-              : 'divide-[#D9CEBF] border-[#D9CEBF] bg-[#FAF7F2]'
-          }`}
-        >
-          {ACHIEVEMENT_CATALOG.map((badge) => {
-            const progress = getAchievementProgress(badge, achievementMetrics);
-            const isEquipped = equippedBadges.includes(badge.id);
+        {[
+          {
+            key: 'notomedia',
+            heading: 'Pencapaian Notomedia',
+            items: ACHIEVEMENT_CATALOG.filter((b) => b.category !== 'notoplay'),
+          },
+          {
+            key: 'notoplay',
+            heading: 'Pencapaian Notoplay',
+            items: ACHIEVEMENT_CATALOG.filter((b) => b.category === 'notoplay'),
+          },
+        ].map((group) => (
+          <div key={group.key}>
+            <div
+              className={`px-4 sm:px-5 py-2 border-b text-[11px] font-bold uppercase tracking-wider ${
+                isDark
+                  ? 'border-[#262626] bg-[#0A0A0A] text-[#C85A32]'
+                  : 'border-[#D9CEBF] bg-[#F2ECE3] text-[#C85A32]'
+              }`}
+            >
+              {group.heading}
+            </div>
+            <div
+              className={`divide-y border-b ${
+                isDark
+                  ? 'divide-[#262626] border-[#262626] bg-[#000000]'
+                  : 'divide-[#D9CEBF] border-[#D9CEBF] bg-[#FAF7F2]'
+              }`}
+            >
+              {group.items.map((badge) => {
+                const progress = getAchievementProgress(badge, achievementMetrics);
+                const isEquipped = equippedBadges.includes(badge.id);
 
-            return (
-              <button
-                key={badge.id}
-                type="button"
-                onClick={() => {
-                  onSelectBadge(badge.id);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className={`w-full min-h-[72px] px-4 sm:px-5 py-3.5 flex items-center gap-4 text-left transition-colors cursor-pointer touch-manipulation ${
-                  isDark ? 'hover:bg-[#121212]' : 'hover:bg-[#F2ECE3]'
-                }`}
-              >
-                <div
-                  className={`w-12 h-12 rounded-[2px] border flex items-center justify-center shrink-0 ${
-                    isDark ? 'bg-[#000000] border-[#262626]' : 'bg-[#FAF7F2] border-[#D9CEBF]'
-                  }`}
-                >
-                  <AchievementBadgeIcon
-                    badgeId={badge.id}
-                    size="md"
-                    locked={!progress.unlocked}
-                  />
-                </div>
-
-                <div className="flex-1 min-w-0 space-y-2">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={`text-sm sm:text-[15px] font-bold truncate ${
-                          isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
-                        }`}
-                      >
-                        {badge.title}
-                      </span>
-                      {isEquipped && (
-                        <span className="text-xs font-semibold text-[#C85A32] shrink-0">
-                          · Terpasang
-                        </span>
-                      )}
-                    </div>
-
-                    <span
-                      className={`text-xs font-semibold tabular-nums shrink-0 ${
-                        progress.unlocked
-                          ? 'text-[#C85A32]'
-                          : isDark
-                          ? 'text-[#A8A8A8]'
-                          : 'text-[#6F645A]'
-                      }`}
-                    >
-                      {progress.clampedCurrent}/{progress.target}
-                    </span>
-                  </div>
-
-                  <div
-                    role="progressbar"
-                    aria-valuenow={progress.clampedCurrent}
-                    aria-valuemin={0}
-                    aria-valuemax={progress.target}
-                    aria-label={`${badge.title} ${progress.clampedCurrent} dari ${progress.target}`}
-                    className={`h-2 w-full rounded-full overflow-hidden ${
-                      isDark ? 'bg-[#262626]' : 'bg-[#EAE2D8]'
+                return (
+                  <button
+                    key={badge.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectBadge(badge.id);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className={`w-full min-h-[72px] px-4 sm:px-5 py-3.5 flex items-center gap-4 text-left transition-colors cursor-pointer touch-manipulation ${
+                      isDark ? 'hover:bg-[#121212]' : 'hover:bg-[#F2ECE3]'
                     }`}
                   >
                     <div
-                      style={{ width: `${progress.percentage}%` }}
-                      className={`h-full rounded-full transition-all duration-300 ${
-                        badge.id === 'notomee' && progress.unlocked
-                          ? 'bg-[#10B981]'
-                          : progress.unlocked
-                          ? 'bg-[#C85A32]'
-                          : isDark
-                          ? 'bg-[#737373]'
-                          : 'bg-[#A89B8C]'
+                      className={`w-12 h-12 rounded-[2px] border flex items-center justify-center shrink-0 ${
+                        isDark ? 'bg-[#000000] border-[#262626]' : 'bg-[#FAF7F2] border-[#D9CEBF]'
                       }`}
-                    />
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+                    >
+                      <AchievementBadgeIcon
+                        badgeId={badge.id}
+                        size="md"
+                        locked={!progress.unlocked}
+                      />
+                    </div>
+
+                    <div className="flex-1 min-w-0 space-y-2">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={`text-sm sm:text-[15px] font-bold truncate ${
+                              isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                            }`}
+                          >
+                            {badge.title}
+                          </span>
+                          {isEquipped && (
+                            <span className="text-xs font-semibold text-[#C85A32] shrink-0">
+                              · Terpasang
+                            </span>
+                          )}
+                        </div>
+
+                        <span
+                          className={`text-xs font-semibold tabular-nums shrink-0 ${
+                            progress.unlocked
+                              ? 'text-[#C85A32]'
+                              : isDark
+                              ? 'text-[#A8A8A8]'
+                              : 'text-[#6F645A]'
+                          }`}
+                        >
+                          {progress.clampedCurrent}/{progress.target}
+                        </span>
+                      </div>
+
+                      <div
+                        role="progressbar"
+                        aria-valuenow={progress.clampedCurrent}
+                        aria-valuemin={0}
+                        aria-valuemax={progress.target}
+                        aria-label={`${badge.title} ${progress.clampedCurrent} dari ${progress.target}`}
+                        className={`h-2 w-full rounded-full overflow-hidden ${
+                          isDark ? 'bg-[#262626]' : 'bg-[#EAE2D8]'
+                        }`}
+                      >
+                        <div
+                          style={{ width: `${progress.percentage}%` }}
+                          className={`h-full rounded-full transition-all duration-300 ${
+                            badge.id === 'notomee' && progress.unlocked
+                              ? 'bg-[#10B981]'
+                              : progress.unlocked
+                              ? 'bg-[#C85A32]'
+                              : isDark
+                              ? 'bg-[#737373]'
+                              : 'bg-[#A89B8C]'
+                          }`}
+                        />
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </div>
     );
   }
@@ -842,6 +874,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
             enableAutoAudio={true}
             flush
             profilesByUsername={profilesByUsername}
+            cosmeticsByUserId={cosmeticsByUserId}
             onToggleLike={onToggleLike}
             onVotePoll={onVotePoll}
             onOpenComments={onOpenComments}
@@ -878,64 +911,91 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
 
       {/* Flush Editorial Profile Header + Attached Bottom Action Bar */}
       <section
-        className={`border-b ${
+        className={`relative border-b ${
           isDark ? 'bg-[#000000] border-[#262626]' : 'bg-[#FAF7F2] border-[#D9CEBF]'
         }`}
       >
-        <div className="p-5 sm:p-6">
-          <div className="flex items-start gap-4 min-w-0">
-            <div
-              className={`w-20 h-20 rounded-[2px] overflow-hidden border bg-[#C85A32] text-white flex items-center justify-center text-2xl font-bold shrink-0 ${
-                isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'
-              }`}
-            >
-              {isSafeImageUrl(profile.avatarUrl) ? (
-                <img
-                  src={profile.avatarUrl}
-                  alt={profile.displayName}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                initials
-              )}
-            </div>
-
-            <div className="min-w-0 flex-1 space-y-1.5">
-              <div>
-                <div className="flex items-center gap-1 min-w-0 flex-wrap">
-                  <h2
-                    className={`text-xl sm:text-2xl font-bold truncate ${
-                      isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+        {(() => {
+          const profileCosmetics = cosmeticsByUserId?.[profile.id];
+          return (
+            <div className="p-5 sm:p-6">
+              <div className="flex items-start gap-4 min-w-0">
+                <NotoplayAvatarFrame
+                  frameId={profileCosmetics?.equipped_frame}
+                  shape="square"
+                  size="lg"
+                >
+                  <div
+                    className={`w-20 h-20 rounded-[2px] overflow-hidden border bg-[#C85A32] text-white flex items-center justify-center text-2xl font-bold shrink-0 ${
+                      isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'
                     }`}
                   >
-                    {profile.displayName}
-                  </h2>
-                  {/* Profile-only Emblems: Up to 3 equipped Achievement badges (Notomee replaces default check) + Admin shield */}
-                  {(equippedBadges.length > 0 || profileIsPrimaryAdmin) && (
-                    <div className="inline-flex items-center gap-0.5 shrink-0">
-                      {equippedBadges.map((badgeId) => (
-                        <AchievementProfileEmblem
-                          key={badgeId}
-                          badgeId={badgeId}
+                    {isSafeImageUrl(profile.avatarUrl) ? (
+                      <img
+                        src={profile.avatarUrl}
+                        alt={profile.displayName}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      initials
+                    )}
+                  </div>
+                </NotoplayAvatarFrame>
+
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1 min-w-0 flex-wrap">
+                        <h2
+                          className={`text-xl sm:text-2xl font-bold truncate ${
+                            isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                          }`}
+                        >
+                          {profile.displayName}
+                        </h2>
+                        {/* Profile-only Emblems: Up to 3 equipped Achievement badges (Notomee replaces default check) + Admin shield */}
+                        {(equippedBadges.length > 0 || profileIsPrimaryAdmin) && (
+                          <div className="inline-flex items-center gap-0.5 shrink-0">
+                            {equippedBadges.map((badgeId) => (
+                              <AchievementProfileEmblem
+                                key={badgeId}
+                                badgeId={badgeId}
+                                isDark={isDark}
+                              />
+                            ))}
+                            {profileIsPrimaryAdmin && (
+                              <StatusEmblemBadge
+                                variant="admin"
+                                size="sm"
+                                forceDark={isDark}
+                                forceWarmPaper={!isDark}
+                              />
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <p className={`text-sm ${isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'}`}>
+                          @{profile.username}
+                        </p>
+                        <NotoplayMiniBadge
+                          badgeId={profileCosmetics?.equipped_mini_badge}
+                          size="sm"
+                        />
+                      </div>
+                    </div>
+
+                    {profileCosmetics?.equipped_pet && (
+                      <div className="shrink-0 pt-0.5">
+                        <NotoplayVirtualPet
+                          petId={profileCosmetics.equipped_pet}
+                          size="md"
                           isDark={isDark}
                         />
-                      ))}
-                      {profileIsPrimaryAdmin && (
-                        <StatusEmblemBadge
-                          variant="admin"
-                          size="sm"
-                          forceDark={isDark}
-                          forceWarmPaper={!isDark}
-                        />
-                      )}
-                    </div>
-                  )}
-                </div>
-                <p className={`text-sm ${isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'}`}>
-                  @{profile.username}
-                </p>
-              </div>
+                      </div>
+                    )}
+                  </div>
 
               {displayBio ? (
                 <p
@@ -989,6 +1049,8 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
             </div>
           </div>
         </div>
+          );
+        })()}
 
         {/* Attached Bottom Action Bar (3 Columns on Own Profile / Full-Width Row on Other Member) */}
         {isOwnProfile ? (

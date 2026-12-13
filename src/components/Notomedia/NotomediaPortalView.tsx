@@ -24,6 +24,7 @@ import {
   AtSign,
   UserPlus,
   CheckCheck,
+  Gamepad2,
 } from 'lucide-react';
 import { AppUser, checkIsAdmin } from '../../hooks/useAuth';
 import {
@@ -44,6 +45,7 @@ import {
   parseReplyMarker,
   useNotomedia,
 } from '../../hooks/useNotomedia';
+import { useNotoplay } from '../../hooks/useNotoplay';
 import { isSafeImageUrl } from '../../lib/imageCompression';
 import {
   formatQuotaInfoToastMessage,
@@ -58,6 +60,7 @@ import { NotomediaInboxView } from './NotomediaInboxView';
 import { CommentBottomSheetModal } from './CommentBottomSheetModal';
 import { NotomediaAdminQuotaView } from './NotomediaAdminQuotaView';
 import { NotomediaModerationView } from './NotomediaModerationView';
+import { NotoplayView } from './NotoplayView';
 import {
   SpotlightTutorialOverlay,
   SpotlightTutorialStep,
@@ -182,8 +185,11 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 }) => {
   const notomedia = useNotomedia(user, true);
   const isPrimaryAdmin = checkIsAdmin(user?.email);
+  const notoplay = useNotoplay(user, isPrimaryAdmin);
 
-  const [portalTab, setPortalTab] = useState<'feed' | 'inbox' | 'profile' | 'admin'>('feed');
+  const [portalTab, setPortalTab] = useState<'feed' | 'inbox' | 'notoplay' | 'profile' | 'admin'>('feed');
+  const [notoplaySplashPhase, setNotoplaySplashPhase] = useState<'idle' | 'solid' | 'fading'>('idle');
+  const notoplaySplashTimersRef = useRef<number[]>([]);
   const [profileSubView, setProfileSubView] = useState<SocialProfileSubView>('overview');
   const [selectedProfilePostId, setSelectedProfilePostId] = useState<string | null>(null);
   const [selectedBadgeId, setSelectedBadgeId] = useState<AchievementBadgeId | null>(null);
@@ -341,6 +347,11 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     };
   }, [notomedia]);
 
+  const clearNotoplaySplashTimers = useCallback(() => {
+    notoplaySplashTimersRef.current.forEach((id) => window.clearTimeout(id));
+    notoplaySplashTimersRef.current = [];
+  }, []);
+
   useEffect(() => {
     return () => {
       if (highlightTimerRef.current !== null) {
@@ -349,8 +360,9 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
       }
+      clearNotoplaySplashTimers();
     };
-  }, []);
+  }, [clearNotoplaySplashTimers]);
 
   // Auto-trigger Stage 2 Notomedia Spotlight Tutorial (1600ms after entry) for regular users
   const effectiveTutorialDisabled =
@@ -411,13 +423,15 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     [notomedia, user]
   );
 
-  // Clicking Feed tab switches to Feed, or refreshes + scrolls to top when already on Feed
+  // Clicking Feed tab switches to Feed immediately (no exit transition), or refreshes when already on Feed
   const handleFeedTabClick = useCallback(() => {
     const alreadyOnFeed =
       !composerOpen &&
       !moderatingPost &&
       portalTab === 'feed' &&
       !viewedProfile;
+    clearNotoplaySplashTimers();
+    setNotoplaySplashPhase('idle');
     setComposerOpen(false);
     setModeratingPost(null);
     setViewedProfile(null);
@@ -429,9 +443,11 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     if (alreadyOnFeed) {
       void notomedia.refreshFeed();
     }
-  }, [composerOpen, moderatingPost, notomedia, portalTab, viewedProfile]);
+  }, [clearNotoplaySplashTimers, composerOpen, moderatingPost, notomedia, portalTab, viewedProfile]);
 
   const handleInboxTabClick = useCallback(() => {
+    clearNotoplaySplashTimers();
+    setNotoplaySplashPhase('idle');
     setComposerOpen(false);
     setModeratingPost(null);
     setViewedProfile(null);
@@ -441,7 +457,34 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     setPortalTab('inbox');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     void notomedia.refreshInbox();
-  }, [notomedia]);
+  }, [clearNotoplaySplashTimers, notomedia]);
+
+  const handleNotoplayTabClick = useCallback(() => {
+    const alreadyOnNotoplay = !composerOpen && !moderatingPost && portalTab === 'notoplay';
+    setComposerOpen(false);
+    setModeratingPost(null);
+    setViewedProfile(null);
+    setProfileSubView('overview');
+    setSelectedProfilePostId(null);
+    setSelectedBadgeId(null);
+
+    if (!alreadyOnNotoplay) {
+      clearNotoplaySplashTimers();
+      setNotoplaySplashPhase('solid');
+      setPortalTab('notoplay');
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      const fadeTimer = window.setTimeout(() => {
+        setNotoplaySplashPhase('fading');
+      }, 520);
+      const endTimer = window.setTimeout(() => {
+        setNotoplaySplashPhase('idle');
+      }, 700);
+      notoplaySplashTimersRef.current = [fadeTimer, endTimer];
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    void notoplay.refreshNotoplay();
+  }, [clearNotoplaySplashTimers, composerOpen, moderatingPost, notoplay, portalTab]);
 
   // Clicking Profil Saya returns to own profile overview, or refreshes + scrolls top when already there
   const handleProfileTabClick = useCallback(() => {
@@ -452,6 +495,8 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
       !viewedProfile &&
       profileSubView === 'overview' &&
       !selectedProfilePostId;
+    clearNotoplaySplashTimers();
+    setNotoplaySplashPhase('idle');
     setComposerOpen(false);
     setModeratingPost(null);
     setViewedProfile(null);
@@ -464,6 +509,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
       void notomedia.refreshMyProfile();
     }
   }, [
+    clearNotoplaySplashTimers,
     composerOpen,
     moderatingPost,
     notomedia,
@@ -475,6 +521,8 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
   const handleAdminTabClick = useCallback(() => {
     if (!isPrimaryAdmin) return;
+    clearNotoplaySplashTimers();
+    setNotoplaySplashPhase('idle');
     setComposerOpen(false);
     setModeratingPost(null);
     setViewedProfile(null);
@@ -483,7 +531,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     setSelectedBadgeId(null);
     setPortalTab('admin');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [isPrimaryAdmin]);
+  }, [clearNotoplaySplashTimers, isPrimaryAdmin]);
 
   const handleNotomediaTutorialNext = useCallback(() => {
     setNotomediaTutorialStep((prev) => {
@@ -1283,6 +1331,8 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
             <PostComposerView
               isDark={isDark}
               profiles={notomedia.allProfiles}
+              unlockedItems={notoplay.wallet.unlocked_items}
+              equippedNoteTheme={notoplay.wallet.equipped_note_theme}
               onCancel={() => setComposerOpen(false)}
               onCreatePost={handleCreatePostWithToast}
             />
@@ -1329,6 +1379,24 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                 }
                 return res;
               }}
+              notoplayConfig={notoplay.config}
+              savingNotoplayConfig={notoplay.savingConfig}
+              onUpdateNotoplayConfig={notoplay.updateAdminConfig}
+              onRefreshNotoplay={notoplay.refreshNotoplay}
+              onShowToast={(type, message) => showToast(type, message)}
+            />
+          ) : portalTab === 'notoplay' ? (
+            <NotoplayView
+              isDark={isDark}
+              config={notoplay.config}
+              wallet={notoplay.wallet}
+              quotaByGame={notoplay.quotaByGame}
+              loading={notoplay.loading}
+              spinningGacha={notoplay.spinningGacha}
+              onRefresh={notoplay.refreshNotoplay}
+              onRecordGameSession={notoplay.recordGameSession}
+              onSpinGachapon={notoplay.spinGachapon}
+              onEquipCosmetic={notoplay.equipCosmetic}
               onShowToast={(type, message) => showToast(type, message)}
             />
           ) : portalTab === 'feed' ? (
@@ -1577,6 +1645,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                         enableAutoAudio={!composerOpen && !isModerationOpen && !activeCommentPostId}
                         flush
                         profilesByUsername={notomedia.profilesByUsername}
+                        cosmeticsByUserId={notoplay.cosmeticsByUserId}
                         onToggleLike={notomedia.toggleLike}
                         onVotePoll={handleVotePoll}
                         onOpenComments={(target) => setActiveCommentPostId(target.id)}
@@ -1623,6 +1692,19 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
           ) : activeProfileData ? (
             (() => {
               const followStats = notomedia.getFollowStats(activeProfileData.id);
+              const baseMetrics =
+                notomedia.achievementMetricsByUser[activeProfileData.id] ||
+                getDefaultAchievementMetrics();
+              const profileCosmetics =
+                notoplay.cosmeticsByUserId[activeProfileData.id] ||
+                (isViewingOwnProfile && notoplay.wallet ? notoplay.wallet : undefined);
+              const mergedMetrics = {
+                ...baseMetrics,
+                wordieWins: profileCosmetics?.game_stats?.wordie_won ?? 0,
+                memoryWins: profileCosmetics?.game_stats?.memory_won ?? 0,
+                mathHighScore: profileCosmetics?.game_stats?.math_high_score ?? 0,
+                gachaUnlockedCount: profileCosmetics?.unlocked_items?.length ?? 0,
+              };
               return (
                 <SocialProfileView
                   profile={activeProfileData}
@@ -1637,10 +1719,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                   onSelectPost={setSelectedProfilePostId}
                   selectedBadgeId={selectedBadgeId}
                   onSelectBadge={setSelectedBadgeId}
-                  achievementMetrics={
-                    notomedia.achievementMetricsByUser[activeProfileData.id] ||
-                    getDefaultAchievementMetrics()
-                  }
+                  achievementMetrics={mergedMetrics}
                   loadingAchievements={notomedia.loadingAchievementsForUser === activeProfileData.id}
                   isDark={isDark}
                   appTheme={appTheme}
@@ -1660,6 +1739,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                   onModeratePost={handleOpenModerationForPost}
                   onReportPost={notomedia.reportPost}
                   profilesByUsername={notomedia.profilesByUsername}
+                  cosmeticsByUserId={notoplay.cosmeticsByUserId}
                   isFollowing={followStats.isFollowing}
                   followersCount={followStats.followersCount}
                   followingCount={followStats.followingCount}
@@ -1687,8 +1767,8 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         </main>
       </div>
 
-      {/* Floating Right Controls inside 680px column at bottom-24: Square Back (above + when in sub-view) + Square Create Post (+) */}
-      {!composerOpen && (
+      {/* Floating Right Controls inside 680px column at bottom-24 */}
+      {!composerOpen && portalTab !== 'notoplay' && (
         <div className="fixed bottom-24 left-0 right-0 z-30 pointer-events-none">
           <div className="max-w-[680px] w-full mx-auto px-4 sm:px-5 flex flex-col items-end gap-3">
             {hasBackContext && (
@@ -1749,7 +1829,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         </div>
       )}
 
-      {/* Persistent Bottom Navigation inside 680px column: 4 Tabs for Primary Admin, 3 Tabs for regular members */}
+      {/* Persistent Bottom Navigation inside 680px column: 5 Tabs for Primary Admin, 4 Tabs for regular members */}
       <div className="fixed bottom-0 left-0 right-0 z-40 pointer-events-none">
         <div
           className={`pointer-events-auto max-w-[680px] w-full mx-auto backdrop-blur-xl border-t md:border-x safe-area-pb select-none transition-colors duration-200 ${
@@ -1760,8 +1840,8 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         >
           <nav
             aria-label="Navigasi Portal Notomedia"
-            className={`grid items-center h-16 px-2 ${
-              isPrimaryAdmin ? 'grid-cols-4' : 'grid-cols-3'
+            className={`grid items-center h-16 px-1 sm:px-2 ${
+              isPrimaryAdmin ? 'grid-cols-5' : 'grid-cols-4'
             }`}
           >
             <button
@@ -1819,6 +1899,22 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
             <button
               type="button"
+              onClick={handleNotoplayTabClick}
+              title="Buka Notoplay · Mini-Game & Gachapon"
+              className={`flex flex-col items-center justify-center min-h-[48px] py-1 transition-all cursor-pointer ${
+                !composerOpen && !isModerationOpen && portalTab === 'notoplay'
+                  ? 'text-[#C85A32] font-bold'
+                  : isDark
+                  ? 'text-[#A8A8A8] hover:text-[#F5F5F5] font-semibold'
+                  : 'text-[#594E44] hover:text-[#2B241E] font-semibold'
+              }`}
+            >
+              <Gamepad2 className="w-5 h-5" />
+              <span className="text-[11px] mt-1">Notoplay</span>
+            </button>
+
+            <button
+              type="button"
               data-tutorial-target="notomedia-nav-profile"
               onClick={handleProfileTabClick}
               title={
@@ -1866,6 +1962,20 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         </div>
       </div>
 
+      {/* One-way Full-Screen White Entry Transition Overlay into Notoplay (~650ms) */}
+      {notoplaySplashPhase !== 'idle' && (
+        <div
+          aria-hidden="true"
+          className={`fixed inset-0 z-[70] bg-[#FFFFFF] flex items-center justify-center pointer-events-none transition-opacity duration-200 ${
+            notoplaySplashPhase === 'fading' ? 'opacity-0' : 'opacity-100'
+          }`}
+        >
+          <span className="font-sans text-4xl sm:text-5xl font-bold tracking-tight text-[#2B241E] select-none">
+            Notoplay
+          </span>
+        </div>
+      )}
+
       {/* Instagram-style Comment Bottom Sheet / Centered Modal */}
       <CommentBottomSheetModal
         post={activeCommentPost}
@@ -1874,6 +1984,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         isDark={isDark}
         profiles={notomedia.allProfiles}
         profilesByUsername={notomedia.profilesByUsername}
+        cosmeticsByUserId={notoplay.cosmeticsByUserId}
         onClose={() => setActiveCommentPostId(null)}
         onAddComment={handleAddComment}
         onRefreshComment={handleRefreshCommentStatus}

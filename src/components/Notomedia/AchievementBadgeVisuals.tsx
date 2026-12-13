@@ -242,6 +242,48 @@ export const AchievementBadgeIcon: React.FC<AchievementBadgeIconProps> = ({
           <path d="M10 26.2H22" stroke="#3730A3" strokeWidth="2" strokeLinecap="round" />
         </svg>
       );
+
+    // 11. Menang Wordie Pertama — Ikon kotak huruf hijau
+    case 'wordie_winner':
+      return (
+        <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
+          <rect x="4.5" y="4.5" width="10.5" height="10.5" rx="1.8" fill="#10B981" stroke="#047857" strokeWidth="1.4" />
+          <rect x="17" y="4.5" width="10.5" height="10.5" rx="1.8" fill="#F59E0B" stroke="#B45309" strokeWidth="1.4" />
+          <rect x="4.5" y="17" width="10.5" height="10.5" rx="1.8" fill="#10B981" stroke="#047857" strokeWidth="1.4" />
+          <rect x="17" y="17" width="10.5" height="10.5" rx="1.8" fill="#10B981" stroke="#047857" strokeWidth="1.4" />
+          <path d="M7.5 8L8.8 11.8L9.8 9.2L10.8 11.8L12 8" stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+
+    // 12. Master Memory Card — Ikon pasang kartu
+    case 'memory_master':
+      return (
+        <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
+          <rect x="5" y="7" width="13" height="17" rx="2" transform="rotate(-8 5 7)" fill="#F4ECE1" stroke="#C85A32" strokeWidth="1.6" />
+          <rect x="14" y="8" width="13" height="17" rx="2" transform="rotate(6 14 8)" fill="#FFFDF9" stroke="#C85A32" strokeWidth="1.6" />
+          <path d="M20.5 13.5L21.7 16L24.4 16.4L22.4 18.2L22.9 20.9L20.5 19.6L18.1 20.9L18.6 18.2L16.6 16.4L19.3 16L20.5 13.5Z" fill="#C85A32" />
+        </svg>
+      );
+
+    // 13. Kalkulator Kilat — Ikon petir hitung cepat
+    case 'math_lightning':
+      return (
+        <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
+          <circle cx="16" cy="16" r="12" fill="#FEF3C7" stroke="#D97706" strokeWidth="1.8" />
+          <path d="M17.5 6.5L10.5 17H16L14.5 25.5L21.5 15H16L17.5 6.5Z" fill="#F59E0B" stroke="#B45309" strokeWidth="1.3" strokeLinejoin="round" />
+        </svg>
+      );
+
+    // 14. Kolektor Gachapon — Ikon kapsul Gachapon
+    case 'gacha_collector':
+      return (
+        <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
+          <circle cx="16" cy="16" r="11.5" fill="#EDE9FE" stroke="#6D28D9" strokeWidth="1.8" />
+          <path d="M4.8 16C4.8 9.8 9.8 4.8 16 4.8C22.2 4.8 27.2 9.8 27.2 16H4.8Z" fill="#7C3AED" />
+          <path d="M4.8 16H27.2" stroke="#4C1D95" strokeWidth="1.8" />
+          <circle cx="16" cy="16" r="2.8" fill="#FFFDF9" stroke="#4C1D95" strokeWidth="1.6" />
+        </svg>
+      );
   }
 };
 

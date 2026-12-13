@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import {
   NotomediaReportReason,
+  NotoplayPublicCosmetics,
   SocialNoteTag,
   SocialPost,
   SocialProfile,
@@ -42,6 +43,7 @@ import { AdaptiveModalShell } from '../Common/AdaptiveModalShell';
 import { NoteRichTextRenderer } from './NoteRichTextRenderer';
 import { PostMediaCarousel } from './PostMediaCarousel';
 import { MentionText } from './MentionText';
+import { NotoplayAvatarFrame, NotoplayMiniBadge } from './NotoplayCosmetics';
 
 const REPORT_REASONS: NotomediaReportReason[] = [
   'Konten Tidak Senonoh',
@@ -59,6 +61,7 @@ interface PostCardProps {
   enableAutoAudio?: boolean;
   flush?: boolean;
   profilesByUsername?: Record<string, SocialProfile>;
+  cosmeticsByUserId?: Record<string, NotoplayPublicCosmetics>;
   onToggleLike: (postId: string) => void;
   onVotePoll?: (postId: string, optionIndex: number) => void;
   onOpenComments: (post: SocialPost) => void;
@@ -84,6 +87,7 @@ export const PostCard: React.FC<PostCardProps> = ({
   enableAutoAudio = true,
   flush = false,
   profilesByUsername,
+  cosmeticsByUserId,
   onToggleLike,
   onVotePoll,
   onOpenComments,
@@ -285,52 +289,64 @@ export const PostCard: React.FC<PostCardProps> = ({
     >
       {/* Header: Avatar + @username & Time Only (DM Sans) */}
       <div className="px-4 sm:px-5 pt-4 pb-3 flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={() => onSelectAuthor(post.userId)}
-            aria-label={`Lihat profil @${username}`}
-            className={`w-10 h-10 rounded-[2px] overflow-hidden border bg-[#C85A32] text-white flex items-center justify-center font-bold text-sm shrink-0 cursor-pointer touch-manipulation ${
-              isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'
-            }`}
-          >
-            {isSafeImageUrl(post.author.avatarUrl) ? (
-              <img
-                src={post.author.avatarUrl}
-                alt={`@${username}`}
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
-                loading="lazy"
-                decoding="async"
-              />
-            ) : (
-              initials
-            )}
-          </button>
+        {(() => {
+          const authorCosmetics = cosmeticsByUserId?.[post.userId];
+          return (
+            <div className="flex items-center gap-3 min-w-0">
+              <NotoplayAvatarFrame
+                frameId={authorCosmetics?.equipped_frame}
+                shape="square"
+                size="sm"
+              >
+                <button
+                  type="button"
+                  onClick={() => onSelectAuthor(post.userId)}
+                  aria-label={`Lihat profil @${username}`}
+                  className={`w-10 h-10 rounded-[2px] overflow-hidden border bg-[#C85A32] text-white flex items-center justify-center font-bold text-sm shrink-0 cursor-pointer touch-manipulation ${
+                    isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'
+                  }`}
+                >
+                  {isSafeImageUrl(post.author.avatarUrl) ? (
+                    <img
+                      src={post.author.avatarUrl}
+                      alt={`@${username}`}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  ) : (
+                    initials
+                  )}
+                </button>
+              </NotoplayAvatarFrame>
 
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm">
-              <button
-                type="button"
-                onClick={() => onSelectAuthor(post.userId)}
-                className={`font-bold hover:text-[#C85A32] transition-colors truncate cursor-pointer text-left ${
-                  isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
-                }`}
-              >
-                @{username}
-              </button>
-              <span className={isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'}>·</span>
-              <time
-                dateTime={post.createdAt}
-                className={`text-xs tabular-nums ${
-                  isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'
-                }`}
-              >
-                {formatRelativeTimeId(post.createdAt)}
-              </time>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm">
+                  <button
+                    type="button"
+                    onClick={() => onSelectAuthor(post.userId)}
+                    className={`font-bold hover:text-[#C85A32] transition-colors truncate cursor-pointer text-left ${
+                      isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                    }`}
+                  >
+                    @{username}
+                  </button>
+                  <NotoplayMiniBadge badgeId={authorCosmetics?.equipped_mini_badge} size="xs" />
+                  <span className={isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'}>·</span>
+                  <time
+                    dateTime={post.createdAt}
+                    className={`text-xs tabular-nums ${
+                      isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'
+                    }`}
+                  >
+                    {formatRelativeTimeId(post.createdAt)}
+                  </time>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
+          );
+        })()}
 
         <div className="flex items-center gap-1.5 shrink-0">
           {post.noteTag && (

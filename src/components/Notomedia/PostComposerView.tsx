@@ -37,12 +37,14 @@ import {
   validateImageFile,
 } from '../../lib/imageCompression';
 import {
-  NOTE_BACKGROUNDS,
+  EXCLUSIVE_NOTE_BACKGROUNDS,
+  STANDARD_NOTE_BACKGROUNDS,
   composeNotomediaContent,
   getNoteBackgroundOption,
   hasRichContentText,
   stripNotomediaHtmlToPlainText,
 } from '../../lib/notomediaContent';
+import { getNotoplayItemById } from '../../lib/notoplayCatalog';
 import {
   buildYoutubeNoCookieEmbedUrl,
   checkImageWithNsfwJs,
@@ -71,6 +73,8 @@ interface SelectedComposerPhoto {
 interface PostComposerViewProps {
   isDark?: boolean;
   profiles?: SocialProfile[];
+  unlockedItems?: string[];
+  equippedNoteTheme?: string | null;
   onCancel: () => void;
   onCreatePost: (input: {
     postType: SocialPostType;
@@ -92,14 +96,32 @@ const MAX_MEDIA_PHOTOS = 3;
 export const PostComposerView: React.FC<PostComposerViewProps> = ({
   isDark = false,
   profiles = [],
+  unlockedItems = [],
+  equippedNoteTheme = null,
   onCancel,
   onCreatePost,
 }) => {
+  const defaultNoteBg = React.useMemo<NoteBackgroundId>(() => {
+    if (equippedNoteTheme && unlockedItems.includes(equippedNoteTheme)) {
+      const catItem = getNotoplayItemById(equippedNoteTheme);
+      if (catItem?.noteBackgroundId) return catItem.noteBackgroundId;
+    }
+    return 'default';
+  }, [equippedNoteTheme, unlockedItems]);
+
+  const unlockedExclusiveBackgrounds = React.useMemo(
+    () =>
+      EXCLUSIVE_NOTE_BACKGROUNDS.filter(
+        (opt) => opt.exclusiveItemId && unlockedItems.includes(opt.exclusiveItemId)
+      ),
+    [unlockedItems]
+  );
+
   const [postType, setPostType] = useState<SocialPostType>('photo');
   const [noteHtml, setNoteHtml] = useState('');
   const [moreText, setMoreText] = useState('');
   const [noteTag, setNoteTag] = useState<SocialNoteTag>('Catatan');
-  const [noteBackground, setNoteBackground] = useState<NoteBackgroundId>('default');
+  const [noteBackground, setNoteBackground] = useState<NoteBackgroundId>(defaultNoteBg);
 
   const [selectedPhotos, setSelectedPhotos] = useState<SelectedComposerPhoto[]>([]);
   const [compressingPreview, setCompressingPreview] = useState(false);
@@ -941,7 +963,7 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
               </div>
 
               <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
-                {NOTE_BACKGROUNDS.map((opt) => {
+                {STANDARD_NOTE_BACKGROUNDS.map((opt) => {
                   const active = noteBackground === opt.id;
                   const swatchBgClass =
                     opt.id === 'default'
@@ -985,6 +1007,43 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
                   );
                 })}
               </div>
+
+              {unlockedExclusiveBackgrounds.length > 0 && (
+                <div className="pt-1.5 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-semibold text-[#C85A32]">
+                      Tema Eksklusif Notoplay
+                    </span>
+                    <span className={isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}>
+                      {unlockedExclusiveBackgrounds.length}/{EXCLUSIVE_NOTE_BACKGROUNDS.length} terbuka
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-5 gap-2">
+                    {unlockedExclusiveBackgrounds.map((opt) => {
+                      const active = noteBackground === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setNoteBackground(opt.id)}
+                          aria-label={`Tema eksklusif ${opt.label}`}
+                          aria-pressed={active}
+                          title={`${opt.label} (Notoplay)`}
+                          className={`relative h-11 rounded-[2px] border flex items-center justify-center transition-all cursor-pointer touch-manipulation ${opt.bgClass} ${
+                            active
+                              ? 'border-[#C85A32] ring-2 ring-[#C85A32]/40'
+                              : isDark
+                              ? 'border-[#262626] hover:border-[#C85A32]/70'
+                              : 'border-[#D9CEBF] hover:border-[#C85A32]/70'
+                          }`}
+                        >
+                          {active && <Check className="w-4 h-4 stroke-[2.5] text-[#2B241E]" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="space-y-1.5">

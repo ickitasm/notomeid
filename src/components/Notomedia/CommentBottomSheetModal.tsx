@@ -5,7 +5,7 @@
 
 import React, { useState, useRef, useMemo, useEffect } from 'react';
 import { X, Send, Trash2, MessageSquare, ShieldAlert } from 'lucide-react';
-import { SocialComment, SocialPost, SocialProfile } from '../../types';
+import { NotoplayPublicCosmetics, SocialComment, SocialPost, SocialProfile } from '../../types';
 import { formatRelativeTimeId, parseReplyMarker } from '../../hooks/useNotomedia';
 import { isSafeImageUrl } from '../../lib/imageCompression';
 import { checkTextModeration } from '../../lib/notomediaModeration';
@@ -17,6 +17,7 @@ import {
   filterMentionProfiles,
 } from './MentionAutocompleteDropdown';
 import { MentionText } from './MentionText';
+import { NotoplayAvatarFrame, NotoplayMiniBadge } from './NotoplayCosmetics';
 
 interface CommentBottomSheetModalProps {
   post: SocialPost | null;
@@ -25,6 +26,7 @@ interface CommentBottomSheetModalProps {
   isDark?: boolean;
   profiles?: SocialProfile[];
   profilesByUsername?: Record<string, SocialProfile>;
+  cosmeticsByUserId?: Record<string, NotoplayPublicCosmetics>;
   onClose: () => void;
   onAddComment: (
     postId: string,
@@ -54,6 +56,7 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
   isDark = false,
   profiles = [],
   profilesByUsername,
+  cosmeticsByUserId,
   onClose,
   onAddComment,
   onRefreshComment,
@@ -273,6 +276,7 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
     const authorUsername = comment.author?.username || 'anggota';
     const avatarInitial = authorUsername.charAt(0).toUpperCase() || 'A';
     const hasSafeAvatar = isSafeImageUrl(comment.author?.avatarUrl);
+    const authorCosmetics = cosmeticsByUserId?.[comment.userId];
 
     return (
       <div
@@ -280,27 +284,33 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
         className={`flex items-start gap-2.5 text-sm py-2 ${isNested ? 'pl-0.5' : ''}`}
       >
         {/* 28x28px Circular Avatar (Instagram-style, clickable to member profile) */}
-        <button
-          type="button"
-          onClick={() => handleNavigateToProfile(comment.userId)}
-          aria-label={`Lihat profil @${authorUsername}`}
-          className={`w-7 h-7 rounded-full overflow-hidden border bg-[#C85A32] text-white flex items-center justify-center text-xs font-bold shrink-0 cursor-pointer hover:opacity-90 active:scale-95 transition-transform touch-manipulation mt-0.5 ${
-            isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'
-          }`}
+        <NotoplayAvatarFrame
+          frameId={authorCosmetics?.equipped_frame}
+          shape="circle"
+          size="xs"
         >
-          {hasSafeAvatar ? (
-            <img
-              src={comment.author?.avatarUrl}
-              alt={`@${authorUsername}`}
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover"
-              loading="lazy"
-              decoding="async"
-            />
-          ) : (
-            avatarInitial
-          )}
-        </button>
+          <button
+            type="button"
+            onClick={() => handleNavigateToProfile(comment.userId)}
+            aria-label={`Lihat profil @${authorUsername}`}
+            className={`w-7 h-7 rounded-full overflow-hidden border bg-[#C85A32] text-white flex items-center justify-center text-xs font-bold shrink-0 cursor-pointer hover:opacity-90 active:scale-95 transition-transform touch-manipulation ${
+              isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'
+            }`}
+          >
+            {hasSafeAvatar ? (
+              <img
+                src={comment.author?.avatarUrl}
+                alt={`@${authorUsername}`}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+                loading="lazy"
+                decoding="async"
+              />
+            ) : (
+              avatarInitial
+            )}
+          </button>
+        </NotoplayAvatarFrame>
 
         {/* Comment Identity (@username only) + CSS Elbow Connector + Body */}
         <div className="min-w-0 flex-1">
@@ -314,6 +324,7 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
             >
               @{authorUsername}
             </button>
+            <NotoplayMiniBadge badgeId={authorCosmetics?.equipped_mini_badge} size="xs" />
             <span className={isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'}>·</span>
             <span className={`tabular-nums ${isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'}`}>
               {formatRelativeTimeId(comment.createdAt)}

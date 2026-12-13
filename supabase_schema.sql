@@ -890,5 +890,93 @@ CREATE POLICY "Users access own sport activities" ON public.sport_activities
     USING (auth.uid() = user_id AND public.is_active_member())
     WITH CHECK (auth.uid() = user_id AND public.is_active_member());
 
+-- =========================================================================
+-- 17. Notoplay Tables (Config, Wallets & Cosmetics, Daily WIB Sessions)
+-- =========================================================================
+CREATE TABLE IF NOT EXISTS public.notoplay_config (
+    id TEXT PRIMARY KEY DEFAULT 'global',
+    wordie_override TEXT NOT NULL DEFAULT 'schedule' CHECK (wordie_override IN ('schedule', 'force_open', 'force_closed')),
+    memory_override TEXT NOT NULL DEFAULT 'schedule' CHECK (memory_override IN ('schedule', 'force_open', 'force_closed')),
+    math_override TEXT NOT NULL DEFAULT 'schedule' CHECK (math_override IN ('schedule', 'force_open', 'force_closed')),
+    gacha_cost_single INTEGER NOT NULL DEFAULT 25,
+    gacha_cost_multi INTEGER NOT NULL DEFAULT 100,
+    drop_rates JSONB NOT NULL DEFAULT '{"common":60,"rare":25,"epic":12,"legendary":3}'::jsonb,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO public.notoplay_config (id)
+VALUES ('global')
+ON CONFLICT (id) DO NOTHING;
+
+ALTER TABLE public.notoplay_config ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Active members can read notoplay config" ON public.notoplay_config;
+CREATE POLICY "Active members can read notoplay config" ON public.notoplay_config
+    FOR SELECT
+    USING (public.is_active_member());
+
+DROP POLICY IF EXISTS "Primary Admin can manage notoplay config" ON public.notoplay_config;
+CREATE POLICY "Primary Admin can manage notoplay config" ON public.notoplay_config
+    FOR ALL
+    USING (public.is_primary_admin())
+    WITH CHECK (public.is_primary_admin());
+
+CREATE TABLE IF NOT EXISTS public.notoplay_wallets (
+    user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid(),
+    play_coins INTEGER NOT NULL DEFAULT 0,
+    unlocked_items JSONB NOT NULL DEFAULT '[]'::jsonb,
+    equipped_frame TEXT,
+    equipped_note_theme TEXT,
+    equipped_mini_badge TEXT,
+    equipped_pet TEXT,
+    game_stats JSONB NOT NULL DEFAULT '{}'::jsonb,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.notoplay_wallets ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Active members can view notoplay wallets cosmetics" ON public.notoplay_wallets;
+CREATE POLICY "Active members can view notoplay wallets cosmetics" ON public.notoplay_wallets
+    FOR SELECT
+    USING (public.is_active_member());
+
+DROP POLICY IF EXISTS "Users can insert own notoplay wallet" ON public.notoplay_wallets;
+CREATE POLICY "Users can insert own notoplay wallet" ON public.notoplay_wallets
+    FOR INSERT
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Users can update own notoplay wallet" ON public.notoplay_wallets;
+CREATE POLICY "Users can update own notoplay wallet" ON public.notoplay_wallets
+    FOR UPDATE
+    USING (auth.uid() = user_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+CREATE TABLE IF NOT EXISTS public.notoplay_sessions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid(),
+    game_type TEXT NOT NULL CHECK (game_type IN ('wordie', 'memory', 'math')),
+    score INTEGER NOT NULL DEFAULT 0,
+    won BOOLEAN NOT NULL DEFAULT FALSE,
+    coins_earned INTEGER NOT NULL DEFAULT 0,
+    play_date_wib TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_notoplay_sessions_user_date
+    ON public.notoplay_sessions(user_id, play_date_wib, game_type);
+
+ALTER TABLE public.notoplay_sessions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users can read own notoplay sessions" ON public.notoplay_sessions;
+CREATE POLICY "Users can read own notoplay sessions" ON public.notoplay_sessions
+    FOR SELECT
+    USING (auth.uid() = user_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Users can insert own notoplay sessions" ON public.notoplay_sessions;
+CREATE POLICY "Users can insert own notoplay sessions" ON public.notoplay_sessions
+    FOR INSERT
+    WITH CHECK (auth.uid() = user_id AND public.is_active_member());
+
+
 
 

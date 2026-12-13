@@ -21,10 +21,14 @@ import {
   Flag,
   BarChart2,
   MessageSquare,
+  Gamepad2,
 } from 'lucide-react';
 import {
   AdminQuarantinedComment,
   AdminQuotaMember,
+  NotoplayConfig,
+  NotoplayDropRates,
+  NotoplayOverrideMode,
   QuotaOverrideRecord,
   SocialPost,
   ThemeMode,
@@ -36,6 +40,12 @@ import {
   clampUploadQuotaLimit,
   formatQuotaCountdownId,
 } from '../../lib/notomediaAchievements';
+import {
+  DEFAULT_NOTOPLAY_CONFIG,
+  NOTOPLAY_GAMES,
+  NOTOPLAY_RARITY_META,
+  evaluateGameAvailability,
+} from '../../lib/notoplayCatalog';
 import { isSafeImageUrl } from '../../lib/imageCompression';
 import {
   getNoteBackgroundOption,
@@ -68,6 +78,17 @@ interface NotomediaAdminQuotaViewProps {
   fetchQuarantinedComments?: () => Promise<AdminQuarantinedComment[]>;
   onRestoreComment?: (commentId: string) => Promise<{ success: boolean; error?: string }>;
   onDeleteCommentPermanently?: (commentId: string) => Promise<{ success: boolean; error?: string }>;
+  notoplayConfig?: NotoplayConfig;
+  savingNotoplayConfig?: boolean;
+  onUpdateNotoplayConfig?: (input: {
+    wordie_override: NotoplayOverrideMode;
+    memory_override: NotoplayOverrideMode;
+    math_override: NotoplayOverrideMode;
+    gacha_cost_single: number;
+    gacha_cost_multi: number;
+    drop_rates: NotoplayDropRates;
+  }) => Promise<{ success: boolean; error?: string }>;
+  onRefreshNotoplay?: () => Promise<void>;
   onShowToast: (type: 'success' | 'error' | 'info', message: string) => void;
 }
 
@@ -103,9 +124,63 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
   fetchQuarantinedComments,
   onRestoreComment,
   onDeleteCommentPermanently,
+  notoplayConfig = DEFAULT_NOTOPLAY_CONFIG,
+  savingNotoplayConfig = false,
+  onUpdateNotoplayConfig,
+  onRefreshNotoplay,
   onShowToast,
 }) => {
-  const [activeTab, setActiveTab] = useState<'quota' | 'quarantine'>('quota');
+  const [activeTab, setActiveTab] = useState<'quota' | 'quarantine' | 'notoplay'>('quota');
+  const [wordieOverride, setWordieOverride] = useState<NotoplayOverrideMode>(
+    notoplayConfig.wordie_override
+  );
+  const [memoryOverride, setMemoryOverride] = useState<NotoplayOverrideMode>(
+    notoplayConfig.memory_override
+  );
+  const [mathOverride, setMathOverride] = useState<NotoplayOverrideMode>(
+    notoplayConfig.math_override
+  );
+  const [gachaCostSingle, setGachaCostSingle] = useState<number>(
+    notoplayConfig.gacha_cost_single
+  );
+  const [gachaCostMulti, setGachaCostMulti] = useState<number>(
+    notoplayConfig.gacha_cost_multi
+  );
+  const [dropRatesDraft, setDropRatesDraft] = useState<NotoplayDropRates>(
+    notoplayConfig.drop_rates
+  );
+
+  useEffect(() => {
+    setWordieOverride(notoplayConfig.wordie_override);
+    setMemoryOverride(notoplayConfig.memory_override);
+    setMathOverride(notoplayConfig.math_override);
+    setGachaCostSingle(notoplayConfig.gacha_cost_single);
+    setGachaCostMulti(notoplayConfig.gacha_cost_multi);
+    setDropRatesDraft(notoplayConfig.drop_rates);
+  }, [notoplayConfig]);
+
+  const dropRateSum =
+    Math.round(dropRatesDraft.common) +
+    Math.round(dropRatesDraft.rare) +
+    Math.round(dropRatesDraft.epic) +
+    Math.round(dropRatesDraft.legendary);
+
+  const handleSaveNotoplayAdmin = async () => {
+    if (!onUpdateNotoplayConfig || dropRateSum !== 100 || savingNotoplayConfig) return;
+    const res = await onUpdateNotoplayConfig({
+      wordie_override: wordieOverride,
+      memory_override: memoryOverride,
+      math_override: mathOverride,
+      gacha_cost_single: gachaCostSingle,
+      gacha_cost_multi: gachaCostMulti,
+      drop_rates: dropRatesDraft,
+    });
+    if (res.success) {
+      onShowToast('success', 'Pengaturan Notoplay & drop rate Gachapon berhasil disimpan.');
+    } else {
+      onShowToast('error', res.error || 'Gagal menyimpan pengaturan Notoplay.');
+    }
+  };
   const [members, setMembers] = useState<AdminQuotaMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -293,7 +368,8 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
       : 'border-amber-400 bg-amber-50 text-amber-900';
 
   const totalQuarantineCount = quarantinedPosts.length + quarantinedComments.length;
-  const isRefreshLoading = activeTab === 'quota' ? loading : loadingQuarantine;
+  const isRefreshLoading =
+    activeTab === 'quota' ? loading : activeTab === 'quarantine' ? loadingQuarantine : savingNotoplayConfig;
 
   return (
     <div className="font-sans pb-16">
@@ -314,6 +390,8 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
             >
               {activeTab === 'quota' ? (
                 <Shield className="w-4 h-4" />
+              ) : activeTab === 'notoplay' ? (
+                <Gamepad2 className="w-4 h-4" />
               ) : (
                 <ShieldAlert className="w-4 h-4" />
               )}
@@ -326,11 +404,15 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
               >
                 {activeTab === 'quota'
                   ? 'Panel Admin · Kuota Harian'
+                  : activeTab === 'notoplay'
+                  ? 'Panel Admin · Notoplay & Gachapon'
                   : 'Panel Admin · Karantina & Laporan'}
               </h1>
               <p className={`text-xs leading-relaxed ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
                 {activeTab === 'quota'
                   ? `Atur batas postingan ${DAILY_UPLOAD_QUOTA}–${MAX_ADMIN_UPLOAD_QUOTA}x per 24 jam untuk seluruh anggota aktif maupun akun terdaftar yang belum aktif di Notomedia.`
+                  : activeTab === 'notoplay'
+                  ? 'Kendalikan status buka/tutup setiap game Notoplay (Override jadwal WIB) serta atur persentase drop rate Gachapon.'
                   : 'Tinjau postingan maupun komentar yang dikarantina otomatis atau dilaporkan komunitas. Pulihkan ke feed atau hapus permanen.'}
               </p>
             </div>
@@ -339,19 +421,21 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
           <button
             type="button"
             onClick={() =>
-              void (activeTab === 'quota' ? loadMembers() : loadQuarantinedData())
+              void (activeTab === 'quota'
+                ? loadMembers()
+                : activeTab === 'notoplay'
+                ? onRefreshNotoplay?.()
+                : loadQuarantinedData())
             }
             disabled={isRefreshLoading}
             aria-label={
               activeTab === 'quota'
                 ? 'Muat ulang daftar anggota'
+                : activeTab === 'notoplay'
+                ? 'Muat ulang konfigurasi Notoplay'
                 : 'Muat ulang daftar karantina dan laporan'
             }
-            title={
-              activeTab === 'quota'
-                ? 'Muat ulang daftar anggota'
-                : 'Muat ulang daftar karantina & laporan'
-            }
+            title="Muat ulang data"
             className={`min-w-[40px] min-h-[40px] rounded-[2px] border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
               isDark
                 ? 'border-[#262626] bg-[#0A0A0A] text-[#A8A8A8] hover:text-[#F5F5F5] hover:border-[#C85A32]'
@@ -362,11 +446,11 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
           </button>
         </div>
 
-        {/* Crisp 2-Column Top Tab Switcher */}
+        {/* Crisp 3-Column Top Tab Switcher */}
         <div
           role="tablist"
           aria-label="Menu Panel Admin"
-          className={`grid grid-cols-2 rounded-[2px] border overflow-hidden ${
+          className={`grid grid-cols-3 rounded-[2px] border overflow-hidden ${
             isDark ? 'border-[#262626] bg-[#0A0A0A]' : 'border-[#D9CEBF] bg-[#F2ECE3]'
           }`}
         >
@@ -375,7 +459,7 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
             role="tab"
             aria-selected={activeTab === 'quota'}
             onClick={() => setActiveTab('quota')}
-            className={`min-h-[42px] px-3 py-2 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 border-r transition-colors cursor-pointer ${
+            className={`min-h-[42px] px-2 py-2 text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 border-r transition-colors cursor-pointer ${
               isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'
             } ${
               activeTab === 'quota'
@@ -386,7 +470,7 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
             }`}
           >
             <Shield className="w-3.5 h-3.5 shrink-0" />
-            <span>Kuota Harian</span>
+            <span className="truncate">Kuota Harian</span>
           </button>
 
           <button
@@ -394,7 +478,9 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
             role="tab"
             aria-selected={activeTab === 'quarantine'}
             onClick={() => setActiveTab('quarantine')}
-            className={`min-h-[42px] px-3 py-2 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+            className={`min-h-[42px] px-2 py-2 text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 border-r transition-colors cursor-pointer ${
+              isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'
+            } ${
               activeTab === 'quarantine'
                 ? 'bg-[#C85A32] text-white'
                 : isDark
@@ -403,7 +489,7 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
             }`}
           >
             <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-            <span>Karantina & Laporan</span>
+            <span className="truncate">Karantina</span>
             {totalQuarantineCount > 0 && (
               <span
                 className={`px-1.5 py-0.5 rounded-[2px] text-[10px] font-bold tabular-nums leading-none ${
@@ -415,6 +501,23 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
                 {totalQuarantineCount}
               </span>
             )}
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'notoplay'}
+            onClick={() => setActiveTab('notoplay')}
+            className={`min-h-[42px] px-2 py-2 text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+              activeTab === 'notoplay'
+                ? 'bg-[#C85A32] text-white'
+                : isDark
+                ? 'text-[#A8A8A8] hover:text-[#F5F5F5]'
+                : 'text-[#6F645A] hover:text-[#2B241E]'
+            }`}
+          >
+            <Gamepad2 className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Notoplay</span>
           </button>
         </div>
 
@@ -453,7 +556,237 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
         )}
       </section>
 
-      {activeTab === 'quarantine' ? (
+      {activeTab === 'notoplay' ? (
+        <div className="px-4 sm:px-5 py-5 pb-32 space-y-6">
+          {/* 1. Game Schedule Overrides */}
+          <section className="space-y-3">
+            <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider">
+              Status &amp; Override 3 Game Utama
+            </h2>
+
+            <div className="space-y-2.5">
+              {NOTOPLAY_GAMES.map((game) => {
+                const value: NotoplayOverrideMode =
+                  game.id === 'wordie'
+                    ? wordieOverride
+                    : game.id === 'memory'
+                    ? memoryOverride
+                    : mathOverride;
+                const setValue =
+                  game.id === 'wordie'
+                    ? setWordieOverride
+                    : game.id === 'memory'
+                    ? setMemoryOverride
+                    : setMathOverride;
+
+                const previewEval = evaluateGameAvailability(game.id, {
+                  ...notoplayConfig,
+                  wordie_override: wordieOverride,
+                  memory_override: memoryOverride,
+                  math_override: mathOverride,
+                });
+
+                return (
+                  <div
+                    key={game.id}
+                    className={`p-3.5 rounded-[2px] border space-y-2.5 ${
+                      isDark
+                        ? 'border-[#262626] bg-[#0A0A0A]'
+                        : 'border-[#D9CEBF] bg-[#FFFDF9]'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-bold">{game.title}</p>
+                        <p className={`text-[11px] ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
+                          Jadwal WIB: {game.scheduleLabel}
+                        </p>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded-[2px] border text-[10px] font-bold ${
+                          previewEval.isOpen
+                            ? isDark
+                              ? 'border-emerald-800 bg-emerald-950/60 text-emerald-300'
+                              : 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                            : isDark
+                            ? 'border-[#333333] bg-[#171717] text-[#A8A8A8]'
+                            : 'border-[#D9CEBF] bg-[#F2ECE3] text-[#7B6F63]'
+                        }`}
+                      >
+                        {previewEval.statusLabel}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          { id: 'schedule', label: 'Ikuti Jadwal' },
+                          { id: 'force_open', label: 'Paksa Buka' },
+                          { id: 'force_closed', label: 'Paksa Tutup' },
+                        ] as const
+                      ).map((opt) => {
+                        const active = value === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setValue(opt.id)}
+                            className={`min-h-[38px] px-2 py-1.5 rounded-[2px] border text-xs font-semibold transition-colors cursor-pointer ${
+                              active
+                                ? 'border-[#C85A32] bg-[#C85A32] text-white'
+                                : isDark
+                                ? 'border-[#262626] bg-[#121212] text-[#A8A8A8] hover:text-[#F5F5F5]'
+                                : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#594E44] hover:text-[#2B241E]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 2. Gachapon Drop Rate & Cost Editor */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider">
+                Drop Rate Gachapon (%)
+              </h2>
+              <span
+                className={`px-2 py-0.5 rounded-[2px] border text-xs font-bold tabular-nums ${
+                  dropRateSum === 100
+                    ? isDark
+                      ? 'border-emerald-800 bg-emerald-950/60 text-emerald-300'
+                      : 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                    : isDark
+                    ? 'border-rose-900 bg-rose-950/60 text-rose-300'
+                    : 'border-rose-300 bg-rose-50 text-rose-700'
+                }`}
+              >
+                Total: {dropRateSum}% {dropRateSum === 100 ? '· Sah' : '· Harus 100%'}
+              </span>
+            </div>
+
+            <div
+              className={`p-4 rounded-[2px] border space-y-4 ${
+                isDark ? 'border-[#262626] bg-[#0A0A0A]' : 'border-[#D9CEBF] bg-[#FFFDF9]'
+              }`}
+            >
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {(['common', 'rare', 'epic', 'legendary'] as const).map((rarity) => {
+                  const meta = NOTOPLAY_RARITY_META[rarity];
+                  return (
+                    <div key={rarity} className="space-y-1">
+                      <label
+                        htmlFor={`admin-drop-rate-${rarity}`}
+                        className="block text-xs font-bold"
+                        style={{ color: meta.colorHex }}
+                      >
+                        {meta.label} (%)
+                      </label>
+                      <input
+                        id={`admin-drop-rate-${rarity}`}
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={dropRatesDraft[rarity]}
+                        onChange={(e) => {
+                          const val = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                          setDropRatesDraft((prev) => ({ ...prev, [rarity]: val }));
+                        }}
+                        className={`w-full min-h-[42px] px-3 py-1.5 rounded-[2px] border text-sm font-bold tabular-nums focus:outline-hidden focus:border-[#C85A32] ${
+                          isDark
+                            ? 'border-[#262626] bg-[#121212] text-[#F5F5F5]'
+                            : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E]'
+                        }`}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 pt-1 border-t border-dashed border-[#D9CEBF]/40">
+                <div className="space-y-1">
+                  <label
+                    htmlFor="admin-gacha-cost-single"
+                    className={`block text-xs font-semibold ${
+                      isDark ? 'text-[#A8A8A8]' : 'text-[#594E44]'
+                    }`}
+                  >
+                    Biaya Putar 1× (PC)
+                  </label>
+                  <input
+                    id="admin-gacha-cost-single"
+                    type="number"
+                    min={1}
+                    max={500}
+                    value={gachaCostSingle}
+                    onChange={(e) =>
+                      setGachaCostSingle(Math.max(1, Math.round(Number(e.target.value) || 25)))
+                    }
+                    className={`w-full min-h-[42px] px-3 py-1.5 rounded-[2px] border text-sm font-bold tabular-nums focus:outline-hidden focus:border-[#C85A32] ${
+                      isDark
+                        ? 'border-[#262626] bg-[#121212] text-[#F5F5F5]'
+                        : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E]'
+                    }`}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="admin-gacha-cost-multi"
+                    className={`block text-xs font-semibold ${
+                      isDark ? 'text-[#A8A8A8]' : 'text-[#594E44]'
+                    }`}
+                  >
+                    Biaya Putar 5× (PC)
+                  </label>
+                  <input
+                    id="admin-gacha-cost-multi"
+                    type="number"
+                    min={1}
+                    max={2500}
+                    value={gachaCostMulti}
+                    onChange={(e) =>
+                      setGachaCostMulti(Math.max(1, Math.round(Number(e.target.value) || 100)))
+                    }
+                    className={`w-full min-h-[42px] px-3 py-1.5 rounded-[2px] border text-sm font-bold tabular-nums focus:outline-hidden focus:border-[#C85A32] ${
+                      isDark
+                        ? 'border-[#262626] bg-[#121212] text-[#F5F5F5]'
+                        : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E]'
+                    }`}
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <p className={`text-xs ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
+                  {dropRateSum === 100
+                    ? 'Semua probabilitas siap disimpan ke notoplay_config.'
+                    : 'Sesuaikan persentase hingga total bernilai tepat 100%.'}
+                </p>
+                <button
+                  type="button"
+                  disabled={dropRateSum !== 100 || savingNotoplayConfig}
+                  onClick={() => void handleSaveNotoplayAdmin()}
+                  className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] disabled:opacity-45 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer shrink-0"
+                >
+                  {savingNotoplayConfig ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Check className="w-4 h-4" />
+                  )}
+                  <span>{savingNotoplayConfig ? 'Menyimpan...' : 'Simpan Pengaturan'}</span>
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      ) : activeTab === 'quarantine' ? (
         loadingQuarantine && totalQuarantineCount === 0 ? (
           <div
             className={`border-b p-10 text-center text-sm ${

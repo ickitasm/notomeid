@@ -24,6 +24,7 @@ export interface NoteBackgroundOption {
   kind: 'default' | 'solid' | 'gradient';
   backgroundCss: string;
   bgClass: string;
+  exclusiveItemId?: string;
 }
 
 export const NOTE_BACKGROUNDS: NoteBackgroundOption[] = [
@@ -83,7 +84,56 @@ export const NOTE_BACKGROUNDS: NoteBackgroundOption[] = [
     backgroundCss: 'linear-gradient(135deg, #EFEAF8 0%, #F8E8EE 100%)',
     bgClass: 'bg-[linear-gradient(135deg,#EFEAF8_0%,#F8E8EE_100%)]',
   },
+  // Exclusive Notoplay Gachapon Note Themes
+  {
+    id: 'matcha_cream',
+    label: 'Matcha Cream',
+    kind: 'gradient',
+    backgroundCss: 'linear-gradient(135deg, #E6F2DF 0%, #F7F4E4 100%)',
+    bgClass: 'bg-[linear-gradient(135deg,#E6F2DF_0%,#F7F4E4_100%)]',
+    exclusiveItemId: 'theme_matcha_cream',
+  },
+  {
+    id: 'terracotta_glow',
+    label: 'Terracotta Glow',
+    kind: 'gradient',
+    backgroundCss: 'linear-gradient(135deg, #FCE3D2 0%, #F6D0BA 100%)',
+    bgClass: 'bg-[linear-gradient(135deg,#FCE3D2_0%,#F6D0BA_100%)]',
+    exclusiveItemId: 'theme_terracotta_glow',
+  },
+  {
+    id: 'sakura_latte',
+    label: 'Sakura Latte',
+    kind: 'gradient',
+    backgroundCss: 'linear-gradient(135deg, #FCEAF0 0%, #F7DFCF 100%)',
+    bgClass: 'bg-[linear-gradient(135deg,#FCEAF0_0%,#F7DFCF_100%)]',
+    exclusiveItemId: 'theme_sakura_latte',
+  },
+  {
+    id: 'honey_parchment',
+    label: 'Honey Parchment',
+    kind: 'gradient',
+    backgroundCss: 'linear-gradient(135deg, #FDF2D0 0%, #F5DFB0 100%)',
+    bgClass: 'bg-[linear-gradient(135deg,#FDF2D0_0%,#F5DFB0_100%)]',
+    exclusiveItemId: 'theme_honey_parchment',
+  },
+  {
+    id: 'sky_porcelain',
+    label: 'Sky Porcelain',
+    kind: 'gradient',
+    backgroundCss: 'linear-gradient(135deg, #DFEFFA 0%, #ECE8FA 100%)',
+    bgClass: 'bg-[linear-gradient(135deg,#DFEFFA_0%,#ECE8FA_100%)]',
+    exclusiveItemId: 'theme_sky_porcelain',
+  },
 ];
+
+export const STANDARD_NOTE_BACKGROUNDS: NoteBackgroundOption[] = NOTE_BACKGROUNDS.filter(
+  (opt) => !opt.exclusiveItemId
+);
+
+export const EXCLUSIVE_NOTE_BACKGROUNDS: NoteBackgroundOption[] = NOTE_BACKGROUNDS.filter(
+  (opt) => Boolean(opt.exclusiveItemId)
+);
 
 const NOTE_BACKGROUND_MAP = new Map<NoteBackgroundId, NoteBackgroundOption>(
   NOTE_BACKGROUNDS.map((opt) => [opt.id, opt])
