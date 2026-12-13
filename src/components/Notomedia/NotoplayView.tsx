@@ -52,6 +52,7 @@ import {
   NotoplayMiniBadge,
   NotoplayVirtualPet,
 } from './NotoplayCosmetics';
+import { InfoHint } from '../Common/InfoHint';
 
 export type NotoplayPageId = 'account' | 'gachapon' | 'wordie' | 'memory' | 'math';
 
@@ -842,200 +843,503 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
            =============================================================== */}
         {activePage === 'gachapon' && (
           <div className="space-y-4">
-            {/* Compact Status Bar */}
-            <div className={`p-3.5 rounded-[2px] border flex flex-wrap items-center justify-between gap-2 ${surfaceCardClass}`}>
-              <div className="space-y-0.5">
-                <p className="text-sm font-bold">Mesin Gachapon Notoplay</p>
-                <p className={`text-xs ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
-                  Buka setiap hari tanpa batas putaran · Item duplikat otomatis jadi +10 PC
-                </p>
+            {/* Compact Top Control Bar: InfoHint (Left) + Full-Width Play Collection Button (Right) */}
+            <div className="relative flex items-center gap-2.5">
+              <div className="shrink-0">
+                <InfoHint
+                  accentColor="#C85A32"
+                  title="Tentang Gachapon"
+                  ariaLabel="Tentang Gachapon"
+                  fullWidthMobile
+                  text="Gunakan Play Coins (PC) dari bermain game harian untuk memutar kapsul Gachapon. Dapatkan Ava Frame, Note Pallete, Stickon-Name, dan Virtual Pet—item duplikat otomatis ditukar menjadi +10 PC."
+                />
               </div>
               <button
                 type="button"
                 onClick={() => navigateToPage('account', 'left')}
-                className={`min-h-[38px] px-3 py-1.5 rounded-[2px] border text-xs font-semibold cursor-pointer ${
+                className={`flex-1 min-h-[42px] px-3.5 py-2 rounded-[2px] border text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer touch-manipulation ${
                   isDark
                     ? 'border-[#262626] bg-[#121212] text-[#F5F5F5] hover:border-[#C85A32]'
-                    : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E] hover:border-[#C85A32]'
+                    : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] hover:border-[#C85A32]'
                 }`}
               >
-                Koleksi ({unlockedCount}/{totalCatalogCount})
+                <Package className="w-4 h-4 text-[#C85A32] shrink-0" />
+                <span>
+                  Play Collection ({unlockedCount}/{totalCatalogCount})
+                </span>
               </button>
             </div>
 
-            {/* 2D Warm Editorial Gachapon Machine */}
-            <div className={`p-4 sm:p-5 rounded-[2px] border space-y-5 ${surfaceCardClass}`}>
-              <div className="flex flex-col sm:flex-row items-center gap-5">
-                {/* Machine Illustration */}
-                <div className="relative w-44 shrink-0 flex flex-col items-center select-none">
+            {/* Main Gachapon Machine Showcase & Controls */}
+            <div className={`p-4 sm:p-6 rounded-[2px] border space-y-6 ${surfaceCardClass}`}>
+              {/* Centered 2D Realistic Gachapon Machine */}
+              <div className="flex flex-col items-center justify-center">
+                <div className="relative w-64 sm:w-72 flex flex-col items-center select-none">
                   <svg
-                    viewBox="0 0 180 210"
+                    viewBox="0 0 260 310"
                     fill="none"
-                    className={`w-44 h-52 ${gachaAnimating ? 'motion-safe:animate-pulse' : ''}`}
+                    className={`w-64 sm:w-72 h-auto ${
+                      gachaAnimating ? 'gacha-machine-shake' : ''
+                    }`}
                     aria-hidden="true"
                   >
+                    <defs>
+                      <linearGradient id="gachaBodyGrad" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stopColor="#A84824" />
+                        <stop offset="22%" stopColor="#D6673E" />
+                        <stop offset="65%" stopColor="#C85A32" />
+                        <stop offset="100%" stopColor="#943B1B" />
+                      </linearGradient>
+                      <linearGradient id="gachaMetalGrad" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stopColor="#9C7A54" />
+                        <stop offset="30%" stopColor="#E6CEAE" />
+                        <stop offset="65%" stopColor="#C6A278" />
+                        <stop offset="100%" stopColor="#7C5E3E" />
+                      </linearGradient>
+                      <linearGradient id="gachaGlassGrad" x1="0" y1="0" x2="1" y2="1">
+                        <stop
+                          offset="0%"
+                          stopColor={isDark ? '#242A33' : '#FFFFFF'}
+                          stopOpacity={isDark ? '0.85' : '0.95'}
+                        />
+                        <stop
+                          offset="60%"
+                          stopColor={isDark ? '#15181E' : '#F4ECE3'}
+                          stopOpacity={isDark ? '0.92' : '0.9'}
+                        />
+                        <stop
+                          offset="100%"
+                          stopColor={isDark ? '#0D1015' : '#E7DACB'}
+                          stopOpacity="0.96"
+                        />
+                      </linearGradient>
+                    </defs>
+
+                    {/* Soft Floor Shadow */}
+                    <ellipse
+                      cx="130"
+                      cy="298"
+                      rx="86"
+                      ry="8"
+                      fill={isDark ? '#000000' : '#4E4339'}
+                      opacity={isDark ? '0.55' : '0.16'}
+                    />
+
+                    {/* Machine Feet */}
+                    <rect x="62" y="283" width="26" height="11" rx="3" fill="#4A2D1F" />
+                    <rect x="172" y="283" width="26" height="11" rx="3" fill="#4A2D1F" />
+
+                    {/* Top Metallic Finial Knob */}
+                    <rect x="116" y="13" width="28" height="8" rx="3" fill="url(#gachaMetalGrad)" stroke="#5C3A24" strokeWidth="1.5" />
+                    <circle cx="130" cy="11" r="6" fill="url(#gachaMetalGrad)" stroke="#5C3A24" strokeWidth="1.5" />
+
+                    {/* Terracotta Curved Lid */}
                     <path
-                      d="M36 42C36 24 56 14 90 14C124 14 144 24 144 42H36Z"
-                      fill="#C85A32"
-                      stroke="#78350F"
-                      strokeWidth="2.5"
+                      d="M54 44 C60 22 92 17 130 17 C168 17 200 22 206 44 Z"
+                      fill="url(#gachaBodyGrad)"
+                      stroke="#5C2612"
+                      strokeWidth="2.2"
                     />
-                    <rect
-                      x="30"
-                      y="38"
-                      width="120"
-                      height="10"
-                      rx="2"
-                      fill="#A84824"
-                      stroke="#78350F"
-                      strokeWidth="2"
-                    />
-                    <rect
-                      x="34"
-                      y="48"
-                      width="112"
-                      height="86"
-                      rx="8"
-                      fill={isDark ? '#1A1A1A' : '#FFFDF9'}
-                      stroke="#78350F"
-                      strokeWidth="2.5"
-                    />
-                    <g className={gachaAnimating ? 'motion-safe:animate-bounce' : ''}>
-                      <circle cx="62" cy="112" r="14" fill="#F59E0B" stroke="#78350F" strokeWidth="2" />
-                      <path d="M48 112H76" stroke="#FFFDF9" strokeWidth="2" />
-                      <circle cx="92" cy="110" r="15" fill="#10B981" stroke="#065F46" strokeWidth="2" />
-                      <path d="M77 110H107" stroke="#FFFDF9" strokeWidth="2" />
-                      <circle cx="120" cy="114" r="13" fill="#C85A32" stroke="#78350F" strokeWidth="2" />
-                      <path d="M107 114H133" stroke="#FFFDF9" strokeWidth="2" />
-                      <circle cx="76" cy="88" r="13" fill="#60A5FA" stroke="#1E3A8A" strokeWidth="2" />
-                      <path d="M63 88H89" stroke="#FFFDF9" strokeWidth="2" />
-                      <circle cx="106" cy="86" r="14" fill="#FBBF24" stroke="#92400E" strokeWidth="2" />
-                      <path d="M92 86H120" stroke="#FFFDF9" strokeWidth="2" />
-                    </g>
+                    {/* Lid Highlight */}
                     <path
-                      d="M44 58V122"
+                      d="M72 34 C86 24 108 22 126 22"
                       stroke="#FFFFFF"
-                      strokeWidth="3"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      opacity="0.35"
+                    />
+
+                    {/* Upper Metallic Collar */}
+                    <rect
+                      x="48"
+                      y="43"
+                      width="164"
+                      height="11"
+                      rx="3"
+                      fill="url(#gachaMetalGrad)"
+                      stroke="#5C3A24"
+                      strokeWidth="1.8"
+                    />
+                    <circle cx="58" cy="48.5" r="1.8" fill="#5C3A24" />
+                    <circle cx="202" cy="48.5" r="1.8" fill="#5C3A24" />
+
+                    {/* Curved Glass Dome Container */}
+                    <path
+                      d="M46 164 L44 96 C44 62 76 54 130 54 C184 54 216 62 216 96 L214 164 Z"
+                      fill="url(#gachaGlassGrad)"
+                      stroke="#5C3A24"
+                      strokeWidth="2.2"
+                    />
+                    {/* Subtle Inner Glass Floor */}
+                    <path
+                      d="M48 156 Q130 163 212 156 L214 164 L46 164 Z"
+                      fill={isDark ? '#0B0D11' : '#DFD2C3'}
+                      opacity="0.65"
+                    />
+
+                    {/* 6 Two-Tone Capsules Inside Dome with Category Icons */}
+                    {/* 1. Capsule Bottom-Left: Ava Frame (Gem Icon) */}
+                    <g
+                      className={gachaAnimating ? 'gacha-capsule-hop-1' : ''}
+                      style={{ transformOrigin: '82px 136px' }}
+                    >
+                      <circle cx="82" cy="136" r="19" fill="#FFFDF9" fillOpacity="0.92" stroke="#78350F" strokeWidth="1.8" />
+                      <path d="M63 136 A19 19 0 0 0 101 136 Z" fill="#F59E0B" />
+                      <line x1="63" y1="136" x2="101" y2="136" stroke="#78350F" strokeWidth="1.8" />
+                      {/* Mini Gem Icon in transparent top half */}
+                      <polygon
+                        points="82,121 89,126 86,133 78,133 75,126"
+                        fill="#38BDF8"
+                        stroke="#0369A1"
+                        strokeWidth="1.2"
+                        strokeLinejoin="round"
+                      />
+                      <path d="M75 126 H89" stroke="#E0F2FE" strokeWidth="1" />
+                      <path d="M72 124 A12 12 0 0 1 82 119" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
+                    </g>
+
+                    {/* 2. Capsule Bottom-Right: Stickon-Name (Crown/Smile Icon) */}
+                    <g
+                      className={gachaAnimating ? 'gacha-capsule-hop-3' : ''}
+                      style={{ transformOrigin: '178px 135px' }}
+                    >
+                      <circle cx="178" cy="135" r="19" fill="#FFFDF9" fillOpacity="0.92" stroke="#78350F" strokeWidth="1.8" />
+                      <path d="M159 135 A19 19 0 0 0 197 135 Z" fill="#E05A38" />
+                      <line x1="159" y1="135" x2="197" y2="135" stroke="#78350F" strokeWidth="1.8" />
+                      {/* Mini Crown Icon in transparent top half */}
+                      <path
+                        d="M170 132 L171 122 L175 127 L178 120 L181 127 L185 122 L186 132 Z"
+                        fill="#FBBF24"
+                        stroke="#92400E"
+                        strokeWidth="1.1"
+                        strokeLinejoin="round"
+                      />
+                      <path d="M168 123 A12 12 0 0 1 178 118" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
+                    </g>
+
+                    {/* 3. Capsule Bottom-Center: Virtual Pet (Cute Animal Silhouette) */}
+                    <g
+                      className={gachaAnimating ? 'gacha-capsule-hop-2' : ''}
+                      style={{ transformOrigin: '130px 139px' }}
+                    >
+                      <circle cx="130" cy="139" r="20" fill="#FFFDF9" fillOpacity="0.94" stroke="#065F46" strokeWidth="1.8" />
+                      <path d="M110 139 A20 20 0 0 0 150 139 Z" fill="#10B981" />
+                      <line x1="110" y1="139" x2="150" y2="139" stroke="#065F46" strokeWidth="1.8" />
+                      {/* Mini Cute Animal (Cat/Bear) Silhouette in transparent top half */}
+                      <path
+                        d="M123 136 C123 130 126 126 130 126 C134 126 137 130 137 136 Z"
+                        fill="#8C5A3C"
+                      />
+                      <circle cx="125" cy="126" r="2.3" fill="#8C5A3C" />
+                      <circle cx="135" cy="126" r="2.3" fill="#8C5A3C" />
+                      <circle cx="128" cy="131" r="0.9" fill="#FFFDF9" />
+                      <circle cx="132" cy="131" r="0.9" fill="#FFFDF9" />
+                      <path d="M119 126 A13 13 0 0 1 130 121" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
+                    </g>
+
+                    {/* 4. Capsule Mid-Left: Note Pallete (Color Swatch Palette Icon) */}
+                    <g
+                      className={gachaAnimating ? 'gacha-capsule-hop-2' : ''}
+                      style={{ transformOrigin: '101px 103px' }}
+                    >
+                      <circle cx="101" cy="103" r="18.5" fill="#FFFDF9" fillOpacity="0.92" stroke="#1E3A8A" strokeWidth="1.8" />
+                      <path d="M82.5 103 A18.5 18.5 0 0 0 119.5 103 Z" fill="#3B82F6" />
+                      <line x1="82.5" y1="103" x2="119.5" y2="103" stroke="#1E3A8A" strokeWidth="1.8" />
+                      {/* Mini Color Swatch Palette Icon in transparent top half */}
+                      <rect x="93" y="90" width="16" height="10" rx="2" fill="#FDE68A" stroke="#78350F" strokeWidth="1" />
+                      <circle cx="96.5" cy="95" r="1.6" fill="#EF4444" />
+                      <circle cx="101" cy="95" r="1.6" fill="#10B981" />
+                      <circle cx="105.5" cy="95" r="1.6" fill="#6366F1" />
+                      <path d="M91 91 A11 11 0 0 1 101 86" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
+                    </g>
+
+                    {/* 5. Capsule Mid-Right: Batu (Stone Icon) */}
+                    <g
+                      className={gachaAnimating ? 'gacha-capsule-hop-1' : ''}
+                      style={{ transformOrigin: '158px 104px' }}
+                    >
+                      <circle cx="158" cy="104" r="18.5" fill="#FFFDF9" fillOpacity="0.92" stroke="#334155" strokeWidth="1.8" />
+                      <path d="M139.5 104 A18.5 18.5 0 0 0 176.5 104 Z" fill="#64748B" />
+                      <line x1="139.5" y1="104" x2="176.5" y2="104" stroke="#334155" strokeWidth="1.8" />
+                      {/* Mini Rock / Stone Icon in transparent top half */}
+                      <path
+                        d="M150 101 L149 96 L154 91 L161 90 L166 94 L167 101 Z"
+                        fill="#9CA3AF"
+                        stroke="#4B5563"
+                        strokeWidth="1.2"
+                        strokeLinejoin="round"
+                      />
+                      <path d="M154 91 L157 95 L162 94" stroke="#E5E7EB" strokeWidth="1" strokeLinecap="round" />
+                      <path d="M148 92 A11 11 0 0 1 158 87" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
+                    </g>
+
+                    {/* 6. Capsule Top-Center: Rare Sparkle / Emoticon Capsule */}
+                    <g
+                      className={gachaAnimating ? 'gacha-capsule-hop-3' : ''}
+                      style={{ transformOrigin: '130px 76px' }}
+                    >
+                      <circle cx="130" cy="76" r="17.5" fill="#FFFDF9" fillOpacity="0.92" stroke="#831843" strokeWidth="1.8" />
+                      <path d="M112.5 76 A17.5 17.5 0 0 0 147.5 76 Z" fill="#EC4899" />
+                      <line x1="112.5" y1="76" x2="147.5" y2="76" stroke="#831843" strokeWidth="1.8" />
+                      {/* Mini Star / Emoticon Face in transparent top half */}
+                      <circle cx="130" cy="67.5" r="5.5" fill="#FDE047" stroke="#92400E" strokeWidth="1.1" />
+                      <circle cx="128.2" cy="66.8" r="0.8" fill="#78350F" />
+                      <circle cx="131.8" cy="66.8" r="0.8" fill="#78350F" />
+                      <path d="M128 69.2 Q130 71 132 69.2" stroke="#78350F" strokeWidth="1" strokeLinecap="round" />
+                      <path d="M120 65 A10 10 0 0 1 130 60" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" opacity="0.85" />
+                    </g>
+
+                    {/* Glass Specular Reflections */}
+                    <path
+                      d="M57 74 C53 96 53 125 56 150"
+                      stroke="#FFFFFF"
+                      strokeWidth="4.5"
+                      strokeLinecap="round"
+                      opacity="0.52"
+                    />
+                    <path
+                      d="M64 66 C74 60 88 58 102 58"
+                      stroke="#FFFFFF"
+                      strokeWidth="2.5"
                       strokeLinecap="round"
                       opacity="0.45"
                     />
-                    <rect
-                      x="30"
-                      y="134"
-                      width="120"
-                      height="64"
-                      rx="4"
-                      fill="#C85A32"
-                      stroke="#78350F"
-                      strokeWidth="2.5"
+                    <path
+                      d="M202 82 C205 102 205 126 202 146"
+                      stroke="#FFFFFF"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      opacity="0.28"
                     />
-                    <circle cx="90" cy="156" r="15" fill="#FAF7F2" stroke="#78350F" strokeWidth="2" />
-                    <g
-                      style={{
-                        transformOrigin: '90px 156px',
-                        transform: gachaAnimating ? 'rotate(180deg)' : 'rotate(0deg)',
-                        transition: 'transform 0.55s ease-in-out',
-                      }}
-                    >
-                      <rect x="77" y="153" width="26" height="6" rx="3" fill="#78350F" />
-                      <circle cx="90" cy="156" r="3" fill="#F59E0B" />
-                    </g>
+
+                    {/* Middle Metallic Divider Band */}
                     <rect
-                      x="64"
-                      y="176"
-                      width="52"
-                      height="16"
-                      rx="2"
-                      fill="#2B241E"
-                      stroke="#78350F"
+                      x="42"
+                      y="163"
+                      width="176"
+                      height="11"
+                      rx="3"
+                      fill="url(#gachaMetalGrad)"
+                      stroke="#5C3A24"
+                      strokeWidth="1.8"
+                    />
+
+                    {/* Lower Enamel Dispenser Body */}
+                    <rect
+                      x="46"
+                      y="174"
+                      width="168"
+                      height="110"
+                      rx="7"
+                      fill="url(#gachaBodyGrad)"
+                      stroke="#5C2612"
+                      strokeWidth="2.2"
+                    />
+
+                    {/* Subtle Decorative Side Panels */}
+                    <line x1="60" y1="184" x2="60" y2="274" stroke="#7C2D12" strokeWidth="1.5" opacity="0.35" />
+                    <line x1="200" y1="184" x2="200" y2="274" stroke="#7C2D12" strokeWidth="1.5" opacity="0.35" />
+
+                    {/* Coin Slot Mechanism (Upper-Right of Cabinet) */}
+                    <rect
+                      x="169"
+                      y="186"
+                      width="24"
+                      height="32"
+                      rx="3"
+                      fill="url(#gachaMetalGrad)"
+                      stroke="#5C3A24"
+                      strokeWidth="1.6"
+                    />
+                    <rect x="179" y="193" width="4" height="14" rx="1.5" fill="#2B241E" />
+                    <circle cx="181" cy="212" r="2.2" fill="#78350F" opacity="0.7" />
+
+                    {/* Center Turn Dial Plate & Rotating Crank */}
+                    <circle
+                      cx="126"
+                      cy="210"
+                      r="27"
+                      fill="url(#gachaMetalGrad)"
+                      stroke="#5C3A24"
                       strokeWidth="2"
                     />
-                    {gachaAnimating && (
-                      <circle
-                        cx="90"
-                        cy="184"
-                        r="7"
-                        fill="#F59E0B"
-                        stroke="#FFFDF9"
-                        strokeWidth="1.5"
+                    <circle
+                      cx="126"
+                      cy="210"
+                      r="21"
+                      fill={isDark ? '#1A1613' : '#FAF7F2'}
+                      stroke="#78350F"
+                      strokeWidth="1.6"
+                    />
+                    {/* Dial Notch Marks */}
+                    <line x1="126" y1="191" x2="126" y2="195" stroke="#9C7A54" strokeWidth="1.5" />
+                    <line x1="126" y1="225" x2="126" y2="229" stroke="#9C7A54" strokeWidth="1.5" />
+                    <line x1="107" y1="210" x2="111" y2="210" stroke="#9C7A54" strokeWidth="1.5" />
+                    <line x1="141" y1="210" x2="145" y2="210" stroke="#9C7A54" strokeWidth="1.5" />
+
+                    {/* Rotating Turn Crank (Full 360° spin on gachaAnimating) */}
+                    <g
+                      className={gachaAnimating ? 'gacha-dial-spin' : ''}
+                      style={{ transformOrigin: '126px 210px' }}
+                    >
+                      <rect
+                        x="102"
+                        y="205"
+                        width="48"
+                        height="10"
+                        rx="5"
+                        fill="url(#gachaMetalGrad)"
+                        stroke="#5C3A24"
+                        strokeWidth="1.8"
                       />
+                      <circle cx="126" cy="210" r="5" fill="#C85A32" stroke="#5C2612" strokeWidth="1.4" />
+                    </g>
+
+                    {/* Capsule Exit Chute Door (Bottom Center) */}
+                    <rect
+                      x="86"
+                      y="245"
+                      width="88"
+                      height="33"
+                      rx="5"
+                      fill="url(#gachaMetalGrad)"
+                      stroke="#5C3A24"
+                      strokeWidth="1.8"
+                    />
+                    <rect
+                      x="92"
+                      y="250"
+                      width="76"
+                      height="24"
+                      rx="3"
+                      fill="#1B1612"
+                      stroke="#4A2D1F"
+                      strokeWidth="1.4"
+                    />
+
+                    {/* Dispensed Capsule Dropping Into Chute */}
+                    {gachaAnimating && (
+                      <g className="gacha-capsule-drop" style={{ transformOrigin: '130px 262px' }}>
+                        <circle cx="130" cy="262" r="10.5" fill="#FFFDF9" stroke="#78350F" strokeWidth="1.6" />
+                        <path d="M119.5 262 A10.5 10.5 0 0 0 140.5 262 Z" fill="#F59E0B" />
+                        <line x1="119.5" y1="262" x2="140.5" y2="262" stroke="#78350F" strokeWidth="1.5" />
+                      </g>
                     )}
+
+                    {/* Translucent Hinged Flap Lines Over Chute */}
+                    <rect
+                      x="93"
+                      y="251"
+                      width="74"
+                      height="11"
+                      rx="2"
+                      fill="#FFFFFF"
+                      opacity="0.12"
+                    />
                   </svg>
                 </div>
+              </div>
 
-                {/* Spin Controls & Drop Rate Table */}
-                <div className="flex-1 w-full space-y-4">
-                  <div className="space-y-1">
-                    <h2 className="text-base font-bold">Koleksi Kosmetik &amp; Virtual Pet</h2>
-                    <p
-                      className={`text-xs leading-relaxed ${
-                        isDark ? 'text-[#A8A8A8]' : 'text-[#594E44]'
-                      }`}
-                    >
-                      Dapatkan Ava Frame, Note Pallete, Stickon-Name, dan Virtual Pet untuk menghiasi profil Anda.
-                    </p>
-                  </div>
+              {/* 2 Round Knob Spin Buttons */}
+              <div className="flex items-center justify-center gap-5 sm:gap-8">
+                <button
+                  type="button"
+                  disabled={
+                    gachaAnimating ||
+                    spinningGacha ||
+                    wallet.play_coins < config.gacha_cost_single
+                  }
+                  onClick={() => void handleSpin(1)}
+                  className={`relative w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-[#C85A32] hover:bg-[#B24E29] disabled:opacity-45 text-white border-[3px] flex flex-col items-center justify-center overflow-hidden shadow-md transition-all active:scale-95 cursor-pointer touch-manipulation ${
+                    isDark
+                      ? 'border-[#FDE68A]/35 ring-4 ring-[#C85A32]/25'
+                      : 'border-[#FFFDF9]/65 ring-4 ring-[#78350F]/15'
+                  }`}
+                >
+                  {/* Subtle Gacha Turn-Knob Handle Groove */}
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-2.5 top-1/2 -translate-y-1/2 h-3 rounded-full bg-white/15 border border-white/20"
+                  />
+                  <span className="relative z-10 text-sm sm:text-base font-extrabold tracking-tight leading-tight">
+                    Putar 1×
+                  </span>
+                  <span className="relative z-10 text-xs sm:text-sm font-bold tabular-nums mt-0.5 opacity-95">
+                    {config.gacha_cost_single} PC
+                  </span>
+                </button>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      disabled={
-                        gachaAnimating ||
-                        spinningGacha ||
-                        wallet.play_coins < config.gacha_cost_single
-                      }
-                      onClick={() => void handleSpin(1)}
-                      className="min-h-[48px] px-3 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] disabled:opacity-45 text-white flex flex-col items-center justify-center transition-colors cursor-pointer touch-manipulation"
-                    >
-                      <span className="text-xs sm:text-sm font-bold">Putar 1×</span>
-                      <span className="text-[11px] font-semibold tabular-nums opacity-95">
-                        {config.gacha_cost_single} PC
-                      </span>
-                    </button>
+                <button
+                  type="button"
+                  disabled={
+                    gachaAnimating ||
+                    spinningGacha ||
+                    wallet.play_coins < config.gacha_cost_multi
+                  }
+                  onClick={() => void handleSpin(5)}
+                  className={`relative w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-[#D97706] hover:bg-[#B45309] disabled:opacity-45 text-white border-[3px] flex flex-col items-center justify-center overflow-hidden shadow-md transition-all active:scale-95 cursor-pointer touch-manipulation ${
+                    isDark
+                      ? 'border-[#FDE68A]/35 ring-4 ring-[#D97706]/25'
+                      : 'border-[#FFFDF9]/65 ring-4 ring-[#78350F]/15'
+                  }`}
+                >
+                  {/* Subtle Gacha Turn-Knob Handle Groove */}
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-2.5 top-1/2 -translate-y-1/2 h-3 rounded-full bg-white/15 border border-white/20"
+                  />
+                  <span className="relative z-10 text-sm sm:text-base font-extrabold tracking-tight leading-tight">
+                    Putar 5×
+                  </span>
+                  <span className="relative z-10 text-xs sm:text-sm font-bold tabular-nums mt-0.5 opacity-95">
+                    {config.gacha_cost_multi} PC
+                  </span>
+                </button>
+              </div>
 
-                    <button
-                      type="button"
-                      disabled={
-                        gachaAnimating ||
-                        spinningGacha ||
-                        wallet.play_coins < config.gacha_cost_multi
-                      }
-                      onClick={() => void handleSpin(5)}
-                      className="min-h-[48px] px-3 py-2 rounded-[2px] bg-[#D97706] hover:bg-[#B45309] disabled:opacity-45 text-white flex flex-col items-center justify-center transition-colors cursor-pointer touch-manipulation"
-                    >
-                      <span className="text-xs sm:text-sm font-bold">Putar 5× Hemat</span>
-                      <span className="text-[11px] font-semibold tabular-nums opacity-95">
-                        {config.gacha_cost_multi} PC
-                      </span>
-                    </button>
-                  </div>
+              {/* Drop Rate Odds (Full-Width Zonk Bar on Row 1 + 4-Item Grid on Row 2) */}
+              <div className="space-y-2 text-xs tabular-nums">
+                <div
+                  className={`relative overflow-hidden w-full px-3 py-2 rounded-[2px] border flex items-center justify-between gap-2 whitespace-nowrap ${
+                    isDark ? NOTOPLAY_ZONK_META.darkBadgeClass : NOTOPLAY_ZONK_META.lightBadgeClass
+                  }`}
+                >
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-y-0 left-0 pointer-events-none opacity-15"
+                    style={{
+                      width: `${Math.min(100, Math.max(0, config.drop_rates.zonk))}%`,
+                      backgroundColor: NOTOPLAY_ZONK_META.colorHex,
+                    }}
+                  />
+                  <span className="relative z-10 font-semibold">{NOTOPLAY_ZONK_META.label}</span>
+                  <span className="relative z-10 font-bold">{config.drop_rates.zonk}%</span>
+                </div>
 
-                  {/* Drop Rate Odds Strip (Including Zonk) */}
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-[11px] tabular-nums">
-                    <div
-                      className={`px-2 py-1.5 rounded-[2px] border flex items-center justify-between gap-1 ${
-                        isDark ? NOTOPLAY_ZONK_META.darkBadgeClass : NOTOPLAY_ZONK_META.lightBadgeClass
-                      }`}
-                    >
-                      <span className="font-semibold">{NOTOPLAY_ZONK_META.label}</span>
-                      <span className="font-bold">{config.drop_rates.zonk}%</span>
-                    </div>
-                    {(['common', 'uncommon', 'rare', 'very_rare'] as const).map((rarity) => {
-                      const meta = NOTOPLAY_RARITY_META[rarity];
-                      const pct = config.drop_rates[rarity];
-                      return (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {(['common', 'uncommon', 'rare', 'very_rare'] as const).map((rarity) => {
+                    const meta = NOTOPLAY_RARITY_META[rarity];
+                    const pct = config.drop_rates[rarity];
+                    return (
+                      <div
+                        key={rarity}
+                        className={`relative overflow-hidden px-2.5 py-2 rounded-[2px] border flex items-center justify-between gap-2 whitespace-nowrap ${
+                          isDark ? meta.darkBadgeClass : meta.lightBadgeClass
+                        }`}
+                      >
                         <div
-                          key={rarity}
-                          className={`px-2 py-1.5 rounded-[2px] border flex items-center justify-between gap-1 ${
-                            isDark ? meta.darkBadgeClass : meta.lightBadgeClass
-                          }`}
-                        >
-                          <span className="font-semibold">{meta.label}</span>
-                          <span className="font-bold">{pct}%</span>
-                        </div>
-                      );
-                    })}
-                  </div>
+                          aria-hidden="true"
+                          className="absolute inset-y-0 left-0 pointer-events-none opacity-15"
+                          style={{
+                            width: `${Math.min(100, Math.max(0, pct))}%`,
+                            backgroundColor: meta.colorHex,
+                          }}
+                        />
+                        <span className="relative z-10 font-semibold truncate">{meta.label}</span>
+                        <span className="relative z-10 font-bold shrink-0">{pct}%</span>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -1076,15 +1380,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <ZonkStonePreview isDark={isDark} />
-                            <div className="min-w-0 flex flex-col">
-                              <span className="text-sm font-bold truncate">Batu</span>
-                              <span
-                                className="text-[11px] font-bold leading-tight mt-0.5"
-                                style={{ color: NOTOPLAY_ZONK_META.colorHex }}
-                              >
-                                {NOTOPLAY_ZONK_META.label}
-                              </span>
-                            </div>
+                            <span className="text-sm font-bold truncate">Batu</span>
                           </div>
 
                           <span
@@ -1152,14 +1448,14 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                   </p>
                 )}
 
-                <div className="flex items-center justify-end gap-2 pt-1">
+                <div className="grid grid-cols-2 gap-2.5 w-full pt-1">
                   <button
                     type="button"
                     onClick={() => navigateToPage('account', 'left')}
-                    className={`min-h-[40px] px-3.5 py-1.5 rounded-[2px] border text-xs font-semibold cursor-pointer ${
+                    className={`w-full min-h-[42px] px-3 py-2 rounded-[2px] border text-xs font-semibold text-center cursor-pointer transition-colors ${
                       isDark
-                        ? 'border-[#262626] bg-[#121212] text-[#F5F5F5]'
-                        : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E]'
+                        ? 'border-[#262626] bg-[#121212] text-[#F5F5F5] hover:border-[#C85A32]'
+                        : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E] hover:border-[#C85A32]'
                     }`}
                   >
                     Kelola di Play Account
@@ -1167,7 +1463,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setGachaResults(null)}
-                    className="min-h-[40px] px-4 py-1.5 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-xs font-semibold cursor-pointer"
+                    className="w-full min-h-[42px] px-3 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-xs font-semibold text-center cursor-pointer transition-colors"
                   >
                     Selesai
                   </button>
