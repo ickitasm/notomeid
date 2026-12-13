@@ -21,7 +21,6 @@ import {
   Pause,
   Search,
   Youtube,
-  ShieldCheck,
 } from 'lucide-react';
 import {
   NoteBackgroundId,
@@ -790,20 +789,21 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
                     }`}
                   >
                     <Youtube className="w-3.5 h-3.5 text-[#C85A32]" />
-                    <span>Tautan Video YouTube Publik</span>
+                    <span>YOUTUBE LINK</span>
                   </label>
 
                   <button
                     type="button"
                     onClick={handleClearYoutube}
-                    className={`text-xs font-semibold inline-flex items-center gap-1 cursor-pointer ${
+                    aria-label="Hapus tautan YouTube"
+                    title="Hapus tautan YouTube"
+                    className={`min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[2px] transition-colors cursor-pointer ${
                       isDark
-                        ? 'text-[#A8A8A8] hover:text-rose-400'
-                        : 'text-[#7B6F63] hover:text-rose-600'
+                        ? 'text-[#A8A8A8] hover:text-rose-400 hover:bg-[#1A1A1A]'
+                        : 'text-[#7B6F63] hover:text-rose-600 hover:bg-[#EFE8DD]'
                     }`}
                   >
-                    <X className="w-3.5 h-3.5" />
-                    <span>Hapus YouTube</span>
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
 
@@ -822,12 +822,6 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
                       : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] placeholder-[#8F8275]'
                   }`}
                 />
-
-                <p className={`text-xs ${isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'}`}>
-                  Mendukung format <code className="font-mono">youtube.com/watch?v=...</code>,{' '}
-                  <code className="font-mono">youtu.be/...</code>, maupun{' '}
-                  <code className="font-mono">youtube.com/shorts/...</code>.
-                </p>
 
                 {youtubeUrlInput.trim() && !extractedYoutubeId && (
                   <p className={`text-xs font-medium ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>
@@ -898,14 +892,6 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
                     </span>
                     <span className={`text-xs ${isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'}`}>
                       Otomatis disaring keamanan &amp; dikompresi WebP/JPEG (maks. 1080px)
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-                        isDark ? 'text-[#8C8C8C]' : 'text-[#8F8275]'
-                      }`}
-                    >
-                      <ShieldCheck className="w-3.5 h-3.5 text-[#5B7A58]" />
-                      <span>Atau ketuk “Tautan YouTube” di atas untuk menyematkan video</span>
                     </span>
                   </>
                 )}

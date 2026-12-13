@@ -126,7 +126,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
   ];
 
   return (
-    <div className="space-y-6 pb-36 md:pb-24 animate-fade-in">
+    <div className="notes-module font-sans space-y-6 pb-36 md:pb-24 animate-fade-in">
       {isModalOpen ? (
         <NoteModal
           key={editingNote ? `${editingNote.id}-${modalMode}` : 'new-note'}
@@ -213,7 +213,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
               {/* Pinned Notes Section */}
               {pinnedNotes.length > 0 && (
                 <div>
-                  <div className="flex items-center gap-2 mb-3 text-xs font-mono font-semibold uppercase tracking-wider text-[#D97706]">
+                  <div className="flex items-center gap-2 mb-3 text-xs font-semibold uppercase tracking-wider text-[#D97706]">
                     <Pin className="w-3.5 h-3.5 fill-[#D97706]" />
                     <span>{t.pinnedSection} ({pinnedNotes.length})</span>
                   </div>
@@ -237,7 +237,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
               {regularNotes.length > 0 && (
                 <div>
                   {pinnedNotes.length > 0 && (
-                    <div className="flex items-center gap-2 mb-3 text-xs font-mono font-semibold uppercase tracking-wider text-[#8F8275]">
+                    <div className="flex items-center gap-2 mb-3 text-xs font-semibold uppercase tracking-wider text-[#8F8275]">
                       <Layers className="w-3.5 h-3.5" />
                       <span>{t.otherSection} ({regularNotes.length})</span>
                     </div>
@@ -304,7 +304,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
               <span>{t.kpiTotalNotes}</span>
               <BookOpen className="w-4 h-4 text-[#D97706]" />
             </div>
-            <div className="mt-1.5 text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
+            <div className="mt-1.5 text-2xl sm:text-3xl font-bold tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
               {kpiStats.totalNotes}
             </div>
           </div>
@@ -314,7 +314,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
               <span>{t.kpiPinnedNotes}</span>
               <Pin className="w-4 h-4 text-[#D97706]" />
             </div>
-            <div className="mt-1.5 text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#D97706]">
+            <div className="mt-1.5 text-2xl sm:text-3xl font-bold tabular-nums text-[#D97706]">
               {kpiStats.pinnedCount}
             </div>
           </div>
@@ -324,7 +324,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
               <span>{t.kpiTotalFootnotes}</span>
               <Layers className="w-4 h-4 text-[#5B7A58]" />
             </div>
-            <div className="mt-1.5 text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#5B7A58]">
+            <div className="mt-1.5 text-2xl sm:text-3xl font-bold tabular-nums text-[#5B7A58]">
               {kpiStats.totalFootnotes}
             </div>
           </div>
@@ -334,7 +334,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
               <span>{t.kpiTotalWords}</span>
               <FileText className="w-4 h-4 text-[#8C6D4F]" />
             </div>
-            <div className="mt-1.5 text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
+            <div className="mt-1.5 text-2xl sm:text-3xl font-bold tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
               {kpiStats.totalWords.toLocaleString('id-ID')}
             </div>
           </div>

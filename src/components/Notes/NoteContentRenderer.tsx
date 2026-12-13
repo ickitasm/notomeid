@@ -225,7 +225,7 @@ export const NoteContentRenderer: React.FC<NoteContentRendererProps> = ({
           return (
             <sup
               key={index}
-              className="mx-0.5 font-mono font-bold text-xs text-[#D97706]"
+              className="mx-0.5 font-bold text-xs text-[#D97706]"
             >
               [{fnIndex}]
             </sup>
@@ -240,7 +240,7 @@ export const NoteContentRenderer: React.FC<NoteContentRendererProps> = ({
             onClick={(e) => handleToggleFootnote(e, fnIndex)}
             aria-label={`${t.footnoteLabelPrefix || 'Catatan kaki'} ${fnIndex}`}
             aria-expanded={isSelected}
-            className={`inline-flex items-center justify-center align-baseline mx-0.5 px-1.5 py-0.5 rounded-[2px] font-mono font-bold text-xs leading-none transition-colors cursor-pointer touch-manipulation ${
+            className={`inline-flex items-center justify-center align-baseline mx-0.5 px-1.5 py-0.5 rounded-[2px] font-bold text-xs leading-none transition-colors cursor-pointer touch-manipulation ${
               isSelected
                 ? 'bg-[#D97706] text-white shadow-xs'
                 : 'bg-[#D97706]/15 text-[#D97706] hover:bg-[#D97706]/25'
@@ -406,7 +406,7 @@ export const NoteContentRenderer: React.FC<NoteContentRendererProps> = ({
         >
           <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#EAE2D8] dark:border-[#2E2823]">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="px-1.5 py-0.5 rounded-[2px] bg-[#D97706]/15 text-[#D97706] font-mono font-bold text-xs shrink-0">
+              <span className="px-1.5 py-0.5 rounded-[2px] bg-[#D97706]/15 text-[#D97706] font-bold text-xs shrink-0">
                 [{activePopover.index}]
               </span>
               <span className="text-xs sm:text-sm font-bold text-[#2B241E] dark:text-[#EFE9E2] truncate">

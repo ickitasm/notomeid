@@ -86,9 +86,9 @@ const NOTOMEE_TUTORIAL_STEPS: Record<NotomeeTutorialStepId, SpotlightTutorialSte
     id: '1',
     targetId: 'notomee-fab-add',
     stepNumberLabel: '1/5',
-    title: 'Buat Catatan Pertama',
+    title: 'Buat Entri Pertama',
     description:
-      'Ketuk tombol + kapan saja untuk membuat catatan, tugas, atau entri baru dengan cepat.',
+      'Ketuk tombol + kapan saja untuk membuat catatan, jadwal, atau entri baru. Di halaman baca atau formulir penuh, gunakan tombol bulat Kembali di pojok kanan bawah.',
     padding: 8,
     borderRadius: 6,
   },
@@ -98,7 +98,7 @@ const NOTOMEE_TUTORIAL_STEPS: Record<NotomeeTutorialStepId, SpotlightTutorialSte
     stepNumberLabel: '2/5',
     title: 'Navigasi Modul Notomee',
     description:
-      'Gunakan bilah navigasi ini untuk berpindah antar modul aktif Anda, dan atur modul lainnya kapan saja di Pengaturan.',
+      'Gunakan bilah ini untuk berpindah di antara 5 modul inti (Catatan, Kalender, Film, Nutrisi, Hewan) serta 3 modul tambahan (Mimpi, Musik, Olahraga) yang bisa diaktifkan di Pengaturan.',
     padding: 6,
     borderRadius: 6,
   },
@@ -132,15 +132,15 @@ const NOTOMEE_TUTORIAL_STEPS: Record<NotomeeTutorialStepId, SpotlightTutorialSte
     bullets: [
       {
         label: 'Kotak Masuk',
-        text: 'Pantau pengingat jadwal dan notifikasi kalender terbaru.',
+        text: 'Pantau pengingat jadwal Kalender, notifikasi layar bawaan (Web Push), dan pembaruan terbaru.',
       },
       {
         label: 'Pengaturan',
-        text: 'Atur tema tampilan, modul aktif, target harian, serta cadangan data JSON.',
+        text: 'Atur tema, aktifkan modul opsional (Mimpi, Musik, Olahraga), notifikasi layar, dan cadangan JSON.',
       },
       {
         label: 'to Center',
-        text: 'Akses log pembaruan, kebijakan privasi, panduan, dan kirim masukan.',
+        text: 'Akses panduan pengguna lengkap, QnA, kebijakan privasi, log rilis, dan kirim masukan.',
       },
     ],
     padding: 6,
@@ -152,7 +152,7 @@ const NOTOMEE_TUTORIAL_STEPS: Record<NotomeeTutorialStepId, SpotlightTutorialSte
     stepNumberLabel: '5/5',
     title: 'Masuk ke Portal Notomedia',
     description:
-      'Ketuk logo Notomee di pojok kiri atas untuk masuk ke portal sosial Notomedia bersama anggota lain!',
+      'Ketuk logo Notomee di pojok kiri atas untuk masuk ke portal sosial Notomedia dan berbagi foto, video YouTube, catatan, lagu, maupun polling!',
     allowTargetClick: true,
     isLastStep: true,
     padding: 6,

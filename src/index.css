@@ -64,6 +64,17 @@
     font-family: var(--font-sans) !important;
     font-variant-numeric: tabular-nums;
   }
+
+  .notes-module,
+  .notes-module .tabular-nums {
+    font-family: var(--font-sans) !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .notes-module code,
+  .notes-module pre {
+    font-family: var(--font-mono) !important;
+  }
 }
 
 /* Custom sharp subtle scrollbar */

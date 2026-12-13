@@ -20,6 +20,18 @@ const LOCAL_APP_FEEDBACK_KEY = 'notomee_tocenter_app_feedback_v1';
 
 const SEED_APP_LOGS: AppLog[] = [
   {
+    id: 'seed-log-notomee-4',
+    portal: 'notomee',
+    version: 'v2.5.0',
+    category: 'Fitur Baru',
+    releaseDate: '2026-12-13',
+    title: '5 Modul Inti, Olahraga GPS, Notifikasi Web Push & Font Catatan Baru',
+    description:
+      '• Menyederhanakan navigasi awal menjadi 5 modul utama bawaan (Catatan, Kalender, Film, Nutrisi, Hewan) dengan 3 modul tambahan (Mimpi, Musik, Olahraga) yang dapat diaktifkan di Pengaturan.\n• Menambahkan spotlight panduan pengaturan modul serta tombol kembali bundar seragam di pojok kanan bawah.\n• Meluncurkan modul Olahraga baru dengan pencatatan manual maupun pelacakan rute GPS secara langsung.\n• Menghadirkan notifikasi layar bawaan browser (Web Push) untuk pengingat jadwal Kalender.\n• Memperbarui tipografi modul Catatan menggunakan font-sans agar lebih nyaman dan seragam dibaca.',
+    createdBy: PRIMARY_ADMIN_EMAIL,
+    createdAt: '2026-12-13T04:00:00.000Z',
+  },
+  {
     id: 'seed-log-notomee-3',
     portal: 'notomee',
     version: 'v2.4.0',
@@ -39,7 +51,7 @@ const SEED_APP_LOGS: AppLog[] = [
     releaseDate: '2026-12-08',
     title: 'Form Halaman Penuh & Cadangan JSON Terstruktur',
     description:
-      '• Mengubah seluruh form tambah dan edit di 7 modul utama menjadi halaman penuh dengan tombol Kembali.\n• Memperbaiki unduh dan pulihkan cadangan JSON agar sinkron aman dengan cloud Supabase di desktop maupun mobile PWA.\n• Input rating Film & Serial kini otomatis membagi angka dengan 10 secara langsung (contoh: 85 menjadi 8.5).',
+      '• Mengubah seluruh form tambah dan edit di modul utama menjadi halaman penuh dengan tombol Kembali.\n• Memperbaiki unduh dan pulihkan cadangan JSON agar sinkron aman dengan cloud Supabase di desktop maupun mobile PWA.\n• Input rating Film & Serial kini otomatis membagi angka dengan 10 secara langsung (contoh: 85 menjadi 8.5).',
     createdBy: PRIMARY_ADMIN_EMAIL,
     createdAt: '2026-12-08T10:00:00.000Z',
   },
@@ -54,6 +66,18 @@ const SEED_APP_LOGS: AppLog[] = [
       '• Menjaga isolasi data pribadi tiap akun menggunakan kebijakan Row Level Security (RLS) di Supabase.\n• Menambahkan layar pemeliharaan otomatis serta pengelolaan daftar anggota oleh Primary Admin.',
     createdBy: PRIMARY_ADMIN_EMAIL,
     createdAt: '2026-12-01T09:00:00.000Z',
+  },
+  {
+    id: 'seed-log-notomedia-3',
+    portal: 'notomedia',
+    version: 'v1.5.0',
+    category: 'Fitur Baru',
+    releaseDate: '2026-12-13',
+    title: 'Carousel 1–3 Foto, YOUTUBE LINK, Lagu Eksternal, Mention & Moderasi Berlapis',
+    description:
+      '• Mendukung unggah Carousel 1–3 foto (otomatis diperiksa keamanannya dan dikompresi) serta penyematan video YouTube Publik melalui YOUTUBE LINK.\n• Menambahkan filter feed khusus YOUTUBE dalam satu baris filter horizontal.\n• Menambahkan lampiran lagu eksternal pada postingan dan fitur mention @username beserta lonceng & notifikasi Web Push interaksi.\n• Menghadirkan sistem moderasi 3 lapis serta tombol Laporkan konten melalui menu titik tiga postingan.',
+    createdBy: PRIMARY_ADMIN_EMAIL,
+    createdAt: '2026-12-13T04:00:00.000Z',
   },
   {
     id: 'seed-log-notomedia-2',
@@ -229,7 +253,20 @@ function loadLocalAppLogs(): AppLog[] {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed.map(mapAppLogRow);
+        const mapped = parsed.map(mapAppLogRow);
+        const customLogs = mapped.filter((item) => !item.id.startsWith('seed-'));
+        if (customLogs.length === 0) {
+          return SEED_APP_LOGS;
+        }
+        const existingKeys = new Set(
+          customLogs.map((item) => `${item.portal}:${item.version}`)
+        );
+        const missingSeeds = SEED_APP_LOGS.filter(
+          (seed) => !existingKeys.has(`${seed.portal}:${seed.version}`)
+        );
+        return [...missingSeeds, ...customLogs].sort((a, b) =>
+          b.releaseDate.localeCompare(a.releaseDate)
+        );
       }
     }
   } catch {

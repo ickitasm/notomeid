@@ -742,7 +742,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
           <div className="max-w-[70ch] mx-auto space-y-6 py-2">
             {/* Editorial Metadata Header */}
             <div className="space-y-3 pb-5 border-b border-[#EAE2D8] dark:border-[#2E2823]">
-              <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-mono">
+              <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
                 <span className={`uppercase tracking-wider font-semibold ${accentClass}`}>
                   {categoryLabel}
                 </span>
@@ -783,7 +783,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                   <h4 className="text-sm sm:text-base font-bold text-[#2B241E] dark:text-[#EFE9E2]">
                     {t.modalFootnotesTitle}
                   </h4>
-                  <span className="text-xs font-mono text-[#8F8275] tabular-nums">
+                  <span className="text-xs text-[#8F8275] tabular-nums">
                     {readableFootnotes.length} {t.footnotesCount}
                   </span>
                 </div>
@@ -809,7 +809,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                         }`}
                       >
                         <div className="flex items-start gap-2.5 text-sm text-[#594E44] dark:text-[#C5B8AA]">
-                          <span className="px-1.5 py-0.5 rounded-[2px] bg-[#D97706]/15 text-[#D97706] font-mono font-bold text-xs shrink-0 mt-0.5 tabular-nums">
+                          <span className="px-1.5 py-0.5 rounded-[2px] bg-[#D97706]/15 text-[#D97706] font-bold text-xs shrink-0 mt-0.5 tabular-nums">
                             [{fn.index}]
                           </span>
                           <div className="space-y-0.5 leading-relaxed">
@@ -848,7 +848,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
           }
           footer={
             <div className="w-full flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <span className="text-xs font-mono text-[#8F8275] tabular-nums">
+              <span className="text-xs text-[#8F8275] tabular-nums">
                 {wordCountDisplay}
               </span>
               <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5">
@@ -922,7 +922,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#7B6F63] dark:text-[#9F9184]">
                   {t.writeTab || 'Tulis Catatan'}
                 </span>
-                <span className="text-xs font-mono text-[#8F8275] tabular-nums">
+                <span className="text-xs text-[#8F8275] tabular-nums">
                   {wordCountDisplay}
                 </span>
               </div>
@@ -950,7 +950,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                   <span className="text-xs sm:text-sm font-bold text-[#2B241E] dark:text-[#EFE9E2]">
                     {t.modalFootnotesTitle}
                   </span>
-                  <span className="text-xs font-mono text-[#8F8275] tabular-nums">
+                  <span className="text-xs text-[#8F8275] tabular-nums">
                     ({footnotes.length})
                   </span>
                 </div>
@@ -977,7 +977,7 @@ export const NoteModal: React.FC<NoteModalProps> = ({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 flex-1">
-                          <span className="w-6 h-6 rounded-[2px] bg-[#D97706]/15 text-[#D97706] font-mono font-bold text-xs flex items-center justify-center shrink-0 tabular-nums">
+                          <span className="w-6 h-6 rounded-[2px] bg-[#D97706]/15 text-[#D97706] font-bold text-xs flex items-center justify-center shrink-0 tabular-nums">
                             [{fn.index}]
                           </span>
                           <input

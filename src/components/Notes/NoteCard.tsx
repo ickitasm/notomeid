@@ -101,13 +101,13 @@ export const NoteCard: React.FC<NoteCardProps> = ({
         {/* Top Header Strip: Unboxed Category & Date + Action Buttons */}
         <div className="flex items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold min-w-0">
-            <span className={`tracking-wider uppercase text-xs font-mono shrink-0 ${accentClass}`}>
+            <span className={`tracking-wider uppercase text-xs shrink-0 ${accentClass}`}>
               {categoryLabel}
             </span>
             <span className="text-[#8F8275] font-normal shrink-0" aria-hidden="true">
               ·
             </span>
-            <span className="text-[#8F8275] text-xs font-mono tabular-nums truncate">
+            <span className="text-[#8F8275] text-xs tabular-nums truncate">
               {formattedDate}
             </span>
           </div>
@@ -220,7 +220,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({
                   key={fn.id}
                   className="flex items-start gap-2 text-[#594E44] dark:text-[#C5B8AA]"
                 >
-                  <span className="font-mono font-bold text-xs text-[#D97706] shrink-0 mt-0.5 tabular-nums">
+                  <span className="font-bold text-xs text-[#D97706] shrink-0 mt-0.5 tabular-nums">
                     [{fn.index}]
                   </span>
                   <div>

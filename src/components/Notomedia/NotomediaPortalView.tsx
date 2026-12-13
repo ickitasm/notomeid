@@ -77,7 +77,7 @@ const NOTOMEDIA_TUTORIAL_STEPS: Record<NotomediaTutorialStepNum, SpotlightTutori
     stepNumberLabel: '1/3',
     title: 'Feed Notomedia',
     description:
-      'Jelajahi kiriman foto, catatan, dan polling terbaru dari seluruh anggota. Ketuk tombol + di kanan bawah untuk membuat kiriman Anda sendiri.',
+      'Jelajahi Carousel foto, video YouTube (filter YOUTUBE), catatan berwarna, lagu eksternal, mention @username, dan polling. Ketuk + untuk membuat kiriman baru.',
     padding: 6,
     borderRadius: 6,
   },
@@ -85,9 +85,9 @@ const NOTOMEDIA_TUTORIAL_STEPS: Record<NotomediaTutorialStepNum, SpotlightTutori
     id: 'notomedia-2',
     targetId: 'notomedia-nav-inbox',
     stepNumberLabel: '2/3',
-    title: 'Inbox Sosial',
+    title: 'Inbox Sosial & Notifikasi',
     description:
-      'Pantau seluruh komentar, balasan, dan apresiasi (like) terbaru dari anggota lain terhadap kiriman Anda.',
+      'Pantau komentar, balasan, mention @username, dan suka (like) terbaru di Inbox atau lonceng notifikasi, termasuk notifikasi layar Web Push bila diaktifkan.',
     padding: 6,
     borderRadius: 6,
   },
@@ -97,7 +97,7 @@ const NOTOMEDIA_TUTORIAL_STEPS: Record<NotomediaTutorialStepNum, SpotlightTutori
     stepNumberLabel: '3/3',
     title: 'Profil & Pencapaian',
     description:
-      'Kelola biodata, foto profil, emblem lencana yang dipasang, serta pantau progres seluruh Achievement Anda di sini.',
+      'Kelola biodata, @username, foto profil, emblem lencana yang dipasang, serta progres 10 Achievement Anda. Gunakan tombol bulat Kembali di pojok kanan bawah saat membuka sub-halaman.',
     isLastStep: true,
     padding: 6,
     borderRadius: 6,
@@ -560,7 +560,22 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   };
 
   const handleTagFilterClick = (tag: SocialNoteTag) => {
+    notomedia.setYoutubeFilter(false);
     notomedia.setTagFilter((prev) => (prev === tag ? null : tag));
+    if (portalTab !== 'feed' || composerOpen || moderatingPost) {
+      setComposerOpen(false);
+      setModeratingPost(null);
+      setViewedProfile(null);
+      setProfileSubView('overview');
+      setSelectedProfilePostId(null);
+      setSelectedBadgeId(null);
+      setPortalTab('feed');
+    }
+  };
+
+  const handleYoutubeFilterClick = () => {
+    notomedia.setTagFilter(null);
+    notomedia.setYoutubeFilter((prev) => !prev);
     if (portalTab !== 'feed' || composerOpen || moderatingPost) {
       setComposerOpen(false);
       setModeratingPost(null);
@@ -611,6 +626,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
       notomedia.setSearchQuery('');
       notomedia.setTagFilter(null);
+      notomedia.setYoutubeFilter(false);
 
       const loadedPost = await notomedia.ensurePostLoaded(item.postId);
       if (!loadedPost) {
@@ -659,6 +675,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
       notomedia.setSearchQuery('');
       notomedia.setTagFilter(null);
+      notomedia.setYoutubeFilter(false);
 
       const loaded = await notomedia.ensurePostLoaded(notif.postId);
       if (!loaded) {
@@ -1303,7 +1320,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap whitespace-nowrap scrollbar-none pb-0.5">
                   {EDITORIAL_TAGS.map((tag) => {
                     const active = notomedia.tagFilter === tag;
                     return (
@@ -1311,7 +1328,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                         key={tag}
                         type="button"
                         onClick={() => handleTagFilterClick(tag)}
-                        className={`px-2.5 py-1 rounded-[2px] border text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                        className={`shrink-0 whitespace-nowrap px-2.5 py-1 rounded-[2px] border text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
                           active
                             ? 'border-[#C85A32] bg-[#C85A32] text-white'
                             : isDark
@@ -1324,11 +1341,29 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                     );
                   })}
 
-                  {notomedia.tagFilter && (
+                  <button
+                    type="button"
+                    onClick={handleYoutubeFilterClick}
+                    aria-pressed={notomedia.youtubeFilter}
+                    className={`shrink-0 whitespace-nowrap px-2.5 py-1 rounded-[2px] border text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                      notomedia.youtubeFilter
+                        ? 'border-[#C85A32] bg-[#C85A32] text-white'
+                        : isDark
+                        ? 'border-[#262626] bg-[#000000] text-[#A8A8A8] hover:border-[#C85A32]/60 hover:text-[#F5F5F5]'
+                        : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#6F645A] hover:border-[#C85A32]/60 hover:text-[#2B241E]'
+                    }`}
+                  >
+                    YOUTUBE
+                  </button>
+
+                  {(notomedia.tagFilter || notomedia.youtubeFilter) && (
                     <button
                       type="button"
-                      onClick={() => notomedia.setTagFilter(null)}
-                      className="px-2 py-1 text-xs font-medium text-[#C85A32] hover:underline cursor-pointer"
+                      onClick={() => {
+                        notomedia.setTagFilter(null);
+                        notomedia.setYoutubeFilter(false);
+                      }}
+                      className="shrink-0 whitespace-nowrap px-2 py-1 text-xs font-medium text-[#C85A32] hover:underline cursor-pointer"
                     >
                       Reset
                     </button>
@@ -1438,17 +1473,18 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                       isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'
                     }`}
                   >
-                    {notomedia.searchQuery || notomedia.tagFilter
+                    {notomedia.searchQuery || notomedia.tagFilter || notomedia.youtubeFilter
                       ? 'Ubah filter atau kata kunci pencarian untuk melihat postingan lain.'
                       : 'Jadilah yang pertama membagikan momen foto atau kartu catatan di ruang Notomedia.'}
                   </p>
                   <div className="pt-1 flex items-center justify-center gap-2">
-                    {(notomedia.searchQuery || notomedia.tagFilter) && (
+                    {(notomedia.searchQuery || notomedia.tagFilter || notomedia.youtubeFilter) && (
                       <button
                         type="button"
                         onClick={() => {
                           notomedia.setSearchQuery('');
                           notomedia.setTagFilter(null);
+                          notomedia.setYoutubeFilter(false);
                         }}
                         className={`min-h-[44px] px-4 py-2 rounded-[2px] border text-sm font-medium cursor-pointer ${
                           isDark

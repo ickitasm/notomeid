@@ -405,6 +405,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
   const [typeFilter, setTypeFilter] = useState<'all' | SocialPostType>('all');
   const [tagFilter, setTagFilter] = useState<SocialNoteTag | null>(null);
+  const [youtubeFilter, setYoutubeFilter] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState('');
 
   const [primaryAdminUserId, setPrimaryAdminUserId] = useState<string | null>(() => {
@@ -886,7 +887,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         const start = reset ? 0 : offsetRef.current;
         const end = start + PAGE_SIZE - 1;
 
-        const buildFeedQuery = (filterModeration: boolean) => {
+        const buildFeedQuery = (filterModeration: boolean, filterYoutubeCol: boolean) => {
           let q = supabase!
             .from('social_posts')
             .select('*')
@@ -902,14 +903,38 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           if (tagFilter) {
             q = q.eq('note_tag', tagFilter);
           }
+          if (youtubeFilter && filterYoutubeCol) {
+            q = q.not('youtube_video_id', 'is', null);
+          }
           return q;
         };
 
-        let { data, error: queryErr } = await buildFeedQuery(true);
-        if (queryErr && isMissingSchemaError(queryErr, 'moderation_status')) {
-          const fallbackRes = await buildFeedQuery(false);
+        let useModFilter = true;
+        let useYtColFilter = youtubeFilter;
+        let { data, error: queryErr } = await buildFeedQuery(useModFilter, useYtColFilter);
+        if (
+          queryErr &&
+          ((useModFilter && isMissingSchemaError(queryErr, 'moderation_status')) ||
+            (useYtColFilter && isMissingSchemaError(queryErr, 'youtube_video_id')))
+        ) {
+          if (isMissingSchemaError(queryErr, 'moderation_status')) {
+            useModFilter = false;
+          }
+          if (isMissingSchemaError(queryErr, 'youtube_video_id')) {
+            useYtColFilter = false;
+          }
+          const fallbackRes = await buildFeedQuery(useModFilter, useYtColFilter);
           data = fallbackRes.data;
           queryErr = fallbackRes.error;
+          if (
+            queryErr &&
+            ((useModFilter && isMissingSchemaError(queryErr, 'moderation_status')) ||
+              (useYtColFilter && isMissingSchemaError(queryErr, 'youtube_video_id')))
+          ) {
+            const secondFallback = await buildFeedQuery(false, false);
+            data = secondFallback.data;
+            queryErr = secondFallback.error;
+          }
         }
         if (queryErr) throw queryErr;
 
@@ -946,7 +971,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         setLoadingMore(false);
       }
     },
-    [hydratePosts, isCloudReady, tagFilter, typeFilter, user]
+    [hydratePosts, isCloudReady, tagFilter, typeFilter, user, youtubeFilter]
   );
 
   // Record personal action log (upload or delete post) locally per user
@@ -3183,6 +3208,12 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     if (moderatedPostsMap[post.id]) return false;
     if (typeFilter !== 'all' && post.postType !== typeFilter) return false;
     if (tagFilter && post.noteTag !== tagFilter) return false;
+    if (youtubeFilter) {
+      const hasYt = Boolean(
+        post.youtubeVideoId || parseNotomediaContent(post.content, post.postType).embeddedYoutubeVideoId
+      );
+      if (!hasYt) return false;
+    }
     const q = searchQuery.toLowerCase().trim();
     if (!q) return true;
     const plainBody = stripNotomediaHtmlToPlainText(post.content).toLowerCase();
@@ -4336,6 +4367,8 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     setTypeFilter,
     tagFilter,
     setTagFilter,
+    youtubeFilter,
+    setYoutubeFilter,
     searchQuery,
     setSearchQuery,
     loadMore: () => loadFeed(false),
