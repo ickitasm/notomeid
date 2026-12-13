@@ -88,9 +88,10 @@ self.addEventListener('notificationclick', (event) => {
             return client.focus().then((focusedClient) => {
               const activeClient = focusedClient || client;
               if (activeClient && 'postMessage' in activeClient) {
+                const targetTab = targetUrlObj.searchParams.get('tab') || 'calendar';
                 activeClient.postMessage({
                   type: 'NOTOMEE_NAVIGATE_TAB',
-                  tab: 'calendar',
+                  tab: targetTab,
                   url: targetUrl,
                 });
               }

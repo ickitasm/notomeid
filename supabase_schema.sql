@@ -548,10 +548,14 @@ CREATE TABLE IF NOT EXISTS public.social_posts (
     content TEXT NOT NULL DEFAULT '',
     image_url TEXT,
     image_path TEXT,
+    media_urls JSONB NOT NULL DEFAULT '[]'::jsonb,
     note_tag TEXT CHECK (note_tag IN ('Catatan', 'Kutipan', 'Momen', 'Ulasan')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.social_posts
+    ADD COLUMN IF NOT EXISTS media_urls JSONB NOT NULL DEFAULT '[]'::jsonb;
 
 CREATE TABLE IF NOT EXISTS public.social_likes (
     post_id UUID NOT NULL REFERENCES public.social_posts(id) ON DELETE CASCADE,
@@ -568,15 +572,39 @@ CREATE TABLE IF NOT EXISTS public.social_comments (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS public.social_follows (
+    follower_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid(),
+    following_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (follower_id, following_id),
+    CHECK (follower_id <> following_id)
+);
+
+CREATE TABLE IF NOT EXISTS public.notomedia_notifications (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    recipient_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    actor_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    actor_name TEXT NOT NULL DEFAULT '',
+    type TEXT NOT NULL CHECK (type IN ('like', 'comment', 'mention', 'follow')),
+    post_id UUID REFERENCES public.social_posts(id) ON DELETE CASCADE,
+    content_preview TEXT DEFAULT '',
+    is_read BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS idx_social_profiles_username ON public.social_profiles(username);
 CREATE INDEX IF NOT EXISTS idx_social_posts_created_at ON public.social_posts(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_social_posts_user_created ON public.social_posts(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_social_comments_post_created ON public.social_comments(post_id, created_at ASC);
+CREATE INDEX IF NOT EXISTS idx_social_follows_following ON public.social_follows(following_id);
+CREATE INDEX IF NOT EXISTS idx_notomedia_notifications_recipient ON public.notomedia_notifications(recipient_id, created_at DESC);
 
 ALTER TABLE public.social_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.social_posts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.social_likes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.social_comments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.social_follows ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.notomedia_notifications ENABLE ROW LEVEL SECURITY;
 
 -- Policies for social_profiles
 DROP POLICY IF EXISTS "Active members can view social profiles" ON public.social_profiles;
@@ -630,6 +658,33 @@ CREATE POLICY "Active members can add own social comments" ON public.social_comm
 DROP POLICY IF EXISTS "Owners can delete own social comments" ON public.social_comments;
 CREATE POLICY "Owners can delete own social comments" ON public.social_comments
     FOR DELETE USING (auth.uid() = user_id AND public.is_active_member());
+
+-- Policies for social_follows
+DROP POLICY IF EXISTS "Active members can view social follows" ON public.social_follows;
+CREATE POLICY "Active members can view social follows" ON public.social_follows
+    FOR SELECT USING (public.is_active_member());
+
+DROP POLICY IF EXISTS "Users can follow other active members" ON public.social_follows;
+CREATE POLICY "Users can follow other active members" ON public.social_follows
+    FOR INSERT WITH CHECK (auth.uid() = follower_id AND follower_id <> following_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Users can unfollow own social follows" ON public.social_follows;
+CREATE POLICY "Users can unfollow own social follows" ON public.social_follows
+    FOR DELETE USING (auth.uid() = follower_id AND public.is_active_member());
+
+-- Policies for notomedia_notifications
+DROP POLICY IF EXISTS "Users can view own notomedia notifications" ON public.notomedia_notifications;
+CREATE POLICY "Users can view own notomedia notifications" ON public.notomedia_notifications
+    FOR SELECT USING (auth.uid() = recipient_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Active members can send notomedia notifications" ON public.notomedia_notifications;
+CREATE POLICY "Active members can send notomedia notifications" ON public.notomedia_notifications
+    FOR INSERT WITH CHECK (auth.uid() = actor_id AND actor_id <> recipient_id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Recipients can mark own notifications read" ON public.notomedia_notifications;
+CREATE POLICY "Recipients can mark own notifications read" ON public.notomedia_notifications
+    FOR UPDATE USING (auth.uid() = recipient_id AND public.is_active_member())
+    WITH CHECK (auth.uid() = recipient_id AND public.is_active_member());
 
 -- Storage Bucket for Notomedia WebP Photos & Avatars
 INSERT INTO storage.buckets (id, name, public)

@@ -100,13 +100,13 @@ function canvasToBlob(canvas: HTMLCanvasElement, mimeType: string, quality: numb
 }
 
 /**
- * Compress a feed photo client-side using HTML5 Canvas to WebP (quality 0.75),
+ * Compress a feed photo client-side using HTML5 Canvas to WebP (quality 0.8, JPEG fallback),
  * preserving natural aspect ratio with longest edge capped at 1080px.
  */
 export async function compressFeedPhotoToWebP(
   file: File,
   maxDimension = 1080,
-  quality = 0.75
+  quality = 0.8
 ): Promise<CompressedImageResult> {
   const validationError = validateImageFile(file);
   if (validationError) {

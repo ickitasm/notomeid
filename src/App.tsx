@@ -161,12 +161,17 @@ const NOTOMEE_TUTORIAL_STEPS: Record<NotomeeTutorialStepId, SpotlightTutorialSte
 };
 
 export default function App() {
-  const launchedWithCalendarTabRef = useRef<boolean>(
-    typeof window !== 'undefined' &&
-      new URLSearchParams(window.location.search).get('tab') === 'calendar'
+  const initialRequestedTabRef = useRef<string | null>(
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('tab')
+      : null
+  );
+  const launchedWithDeepLinkRef = useRef<boolean>(
+    initialRequestedTabRef.current === 'calendar' ||
+      initialRequestedTabRef.current === 'notomedia'
   );
   const [activeTab, setActiveTab] = useState<ActiveTab>(() =>
-    launchedWithCalendarTabRef.current ? 'calendar' : 'notes'
+    initialRequestedTabRef.current === 'calendar' ? 'calendar' : 'notes'
   );
   const [tabNavSeq, setTabNavSeq] = useState(0);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -174,7 +179,9 @@ export default function App() {
   const [isToCenterOpen, setIsToCenterOpen] = useState(false);
   const [isEventInboxOpen, setIsEventInboxOpen] = useState(false);
 
-  const [activeDimension, setActiveDimension] = useState<AppDimension>('notomee');
+  const [activeDimension, setActiveDimension] = useState<AppDimension>(() =>
+    initialRequestedTabRef.current === 'notomedia' ? 'notomedia' : 'notomee'
+  );
   const [isTransitioningDimension, setIsTransitioningDimension] = useState(false);
   const [isClosingToCenter, setIsClosingToCenter] = useState(false);
   const [isEnteringNotomedia, setIsEnteringNotomedia] = useState(false);
@@ -202,13 +209,13 @@ export default function App() {
     document.title = 'Notomee';
   }, [activeDimension]);
 
-  // Handle ?tab=calendar deep link on load and clean the query parameter from URL
+  // Handle ?tab=calendar or ?tab=notomedia deep link on load and clean the query parameter from URL
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);
     const requestedTab = url.searchParams.get('tab');
     if (requestedTab === 'calendar') {
-      launchedWithCalendarTabRef.current = true;
+      launchedWithDeepLinkRef.current = true;
       setActiveDimension('notomee');
       setIsSettingsOpen(false);
       setIsAdminOpen(false);
@@ -216,6 +223,15 @@ export default function App() {
       setIsEventInboxOpen(false);
       setActiveTab('calendar');
       setTabNavSeq((prev) => prev + 1);
+    } else if (requestedTab === 'notomedia') {
+      launchedWithDeepLinkRef.current = true;
+      setIsSettingsOpen(false);
+      setIsAdminOpen(false);
+      setIsToCenterOpen(false);
+      setIsEventInboxOpen(false);
+      setIsEnteringNotomedia(false);
+      setIsTransitioningDimension(false);
+      setActiveDimension('notomedia');
     }
     if (url.searchParams.has('tab')) {
       url.searchParams.delete('tab');
@@ -228,8 +244,17 @@ export default function App() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
+    const cleanTabSearchParam = () => {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('tab')) {
+        url.searchParams.delete('tab');
+        const cleanUrl = `${url.pathname}${url.search}${url.hash}`;
+        window.history.replaceState(window.history.state, '', cleanUrl || '/');
+      }
+    };
+
     const openCalendarFromNotification = () => {
-      launchedWithCalendarTabRef.current = true;
+      launchedWithDeepLinkRef.current = true;
       setActiveDimension('notomee');
       setIsEnteringNotomedia(false);
       setIsTransitioningDimension(false);
@@ -242,29 +267,49 @@ export default function App() {
       setActiveTab('calendar');
       setTabNavSeq((prev) => prev + 1);
       window.scrollTo({ top: 0, behavior: 'instant' });
+      cleanTabSearchParam();
+    };
 
-      const url = new URL(window.location.href);
-      if (url.searchParams.has('tab')) {
-        url.searchParams.delete('tab');
-        const cleanUrl = `${url.pathname}${url.search}${url.hash}`;
-        window.history.replaceState(window.history.state, '', cleanUrl || '/');
-      }
+    const openNotomediaFromNotification = () => {
+      launchedWithDeepLinkRef.current = true;
+      setIsEnteringNotomedia(false);
+      setIsTransitioningDimension(false);
+      setIsClosingToCenter(false);
+      setIsSettingsOpen(false);
+      setIsAdminOpen(false);
+      setIsToCenterOpen(false);
+      setIsEventInboxOpen(false);
+      setIsTutorialProfileOpen(false);
+      setActiveDimension('notomedia');
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      cleanTabSearchParam();
     };
 
     const handleServiceWorkerMessage = (event: MessageEvent) => {
       const data = event.data;
       if (!data || typeof data !== 'object') return;
-      if (data.type === 'NOTOMEE_NAVIGATE_TAB' && data.tab === 'calendar') {
-        openCalendarFromNotification();
+      if (data.type === 'NOTOMEE_NAVIGATE_TAB') {
+        const targetTab =
+          data.tab ||
+          (typeof data.url === 'string'
+            ? new URL(data.url, window.location.origin).searchParams.get('tab')
+            : null);
+        if (targetTab === 'notomedia') {
+          openNotomediaFromNotification();
+        } else if (targetTab === 'calendar') {
+          openCalendarFromNotification();
+        }
       }
     };
 
     window.addEventListener('notomee:open-calendar', openCalendarFromNotification);
+    window.addEventListener('notomee:open-notomedia', openNotomediaFromNotification);
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       navigator.serviceWorker.addEventListener('message', handleServiceWorkerMessage);
     }
     return () => {
       window.removeEventListener('notomee:open-calendar', openCalendarFromNotification);
+      window.removeEventListener('notomee:open-notomedia', openNotomediaFromNotification);
       if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
         navigator.serviceWorker.removeEventListener('message', handleServiceWorkerMessage);
       }
@@ -420,8 +465,20 @@ export default function App() {
       ];
       sections.push(pollLines.join('\n'));
     }
-    if (post.imageUrl) {
-      sections.push(`Lampiran Foto Notomedia: ${post.imageUrl}`);
+    const photoList =
+      post.mediaUrls && post.mediaUrls.length > 0
+        ? post.mediaUrls
+        : post.imageUrl
+        ? [post.imageUrl]
+        : [];
+    if (photoList.length === 1) {
+      sections.push(`Lampiran Foto Notomedia: ${photoList[0]}`);
+    } else if (photoList.length > 1) {
+      sections.push(
+        `Lampiran Foto Notomedia (${photoList.length}):\n${photoList
+          .map((u, idx) => `${idx + 1}. ${u}`)
+          .join('\n')}`
+      );
     }
     sections.push(
       `— Disimpan dari Notomedia (@${post.author.username} · ${post.author.displayName}${
@@ -472,7 +529,7 @@ export default function App() {
       !auth.isPrimaryAdmin &&
       !(maintenance.isMaintenance && !auth.isPrimaryAdmin);
 
-    if (!canAutoStart || !auth.user?.id || launchedWithCalendarTabRef.current) return;
+    if (!canAutoStart || !auth.user?.id || launchedWithDeepLinkRef.current) return;
 
     const disabled = isTutorialPermanentlyDisabled(auth.user.id, auth.user.tutorialDisabled);
     const shouldStart = evaluateAndConsumeLoginTutorialTrigger({

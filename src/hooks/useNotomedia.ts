@@ -11,6 +11,8 @@ import {
   SocialPostType,
   SocialNoteTag,
   NotomediaInboxItem,
+  NotomediaNotification,
+  NotomediaNotificationType,
   AchievementBadgeId,
   SocialAchievementMetrics,
   QuotaOverrideRecord,
@@ -24,8 +26,11 @@ import { AppUser, PRIMARY_ADMIN_EMAIL, checkIsAdmin } from './useAuth';
 import {
   compressFeedPhotoToWebP,
   compressAvatarToWebP,
+  isSafeImageUrl,
 } from '../lib/imageCompression';
 import {
+  encodeMediaUrlsMarker,
+  extractMentionUsernames,
   formatPollVoteContent,
   isPollVoteContent,
   parseNotomediaContent,
@@ -56,10 +61,13 @@ const LOCAL_QUOTA_OVERRIDES_KEY = 'notomedia_quota_overrides_v1';
 const LOCAL_MODERATED_POSTS_KEY = 'notomedia_moderated_posts_v1';
 const LOCAL_ADMIN_NOTICES_KEY = 'notomedia_admin_notices_v1';
 const LOCAL_UID_EMAIL_MAP_KEY = 'notomedia_uid_email_map_v1';
+const LOCAL_SOCIAL_FOLLOWS_KEY = 'notomedia_follows_v1';
+const LOCAL_NOTOMEDIA_NOTIFICATIONS_KEY = 'notomedia_notifications_v1';
 const APP_SETTINGS_PRIMARY_ADMIN_KEY = 'notomedia_primary_admin_id';
 const APP_SETTINGS_QUOTA_OVERRIDES_KEY = 'notomedia_quota_overrides';
 const APP_SETTINGS_MODERATED_POSTS_KEY = 'notomedia_moderated_posts';
 const APP_SETTINGS_ADMIN_NOTICES_KEY = 'notomedia_admin_notices';
+const APP_SETTINGS_FOLLOWS_KEY = 'notomedia_follows';
 const MAX_ACTION_LOGS = 80;
 const MAX_ADMIN_NOTICES = 200;
 
@@ -263,6 +271,81 @@ function fallbackProfile(userId: string): SocialProfile {
   };
 }
 
+interface FollowEdge {
+  followerId: string;
+  followingId: string;
+  createdAt: string;
+}
+
+function extractStoragePathFromPublicUrl(url?: string | null): string | null {
+  if (!url || typeof url !== 'string') return null;
+  const marker = '/storage/v1/object/public/social-uploads/';
+  const idx = url.indexOf(marker);
+  if (idx === -1) return null;
+  const rawPath = url.slice(idx + marker.length).split('?')[0];
+  try {
+    return decodeURIComponent(rawPath);
+  } catch {
+    return rawPath || null;
+  }
+}
+
+function resolveRowMediaUrls(row: any, embeddedMediaUrls: string[]): string[] {
+  const candidates: string[] = [];
+  const rawMedia = row?.media_urls;
+  if (Array.isArray(rawMedia)) {
+    rawMedia.forEach((item) => {
+      if (typeof item === 'string') candidates.push(item.trim());
+    });
+  } else if (typeof rawMedia === 'string' && rawMedia.trim().startsWith('[')) {
+    try {
+      const parsed = JSON.parse(rawMedia);
+      if (Array.isArray(parsed)) {
+        parsed.forEach((item) => {
+          if (typeof item === 'string') candidates.push(item.trim());
+        });
+      }
+    } catch {
+      // ignore invalid json string
+    }
+  }
+
+  embeddedMediaUrls.forEach((u) => {
+    if (typeof u === 'string') candidates.push(u.trim());
+  });
+
+  if (typeof row?.image_url === 'string' && row.image_url.trim()) {
+    candidates.push(row.image_url.trim());
+  }
+
+  const deduped: string[] = [];
+  const seen = new Set<string>();
+  candidates.forEach((url) => {
+    if (!url || seen.has(url) || !isSafeImageUrl(url)) return;
+    seen.add(url);
+    deduped.push(url);
+  });
+
+  return deduped.slice(0, 3);
+}
+
+function isMissingSchemaError(err: any, targetName?: string): boolean {
+  if (!err) return false;
+  const code = String(err.code || '');
+  const msg = String(err.message || '').toLowerCase();
+  if (code === '42P01' || code === '42703' || code === 'PGRST204' || code === 'PGRST205') {
+    return targetName ? msg.includes(targetName.toLowerCase()) || true : true;
+  }
+  if (targetName && msg.includes(targetName.toLowerCase())) {
+    return (
+      msg.includes('does not exist') ||
+      msg.includes('could not find') ||
+      msg.includes('schema cache')
+    );
+  }
+  return false;
+}
+
 export function formatRelativeTimeId(isoDate: string): string {
   const ts = new Date(isoDate).getTime();
   if (Number.isNaN(ts)) return '';
@@ -354,9 +437,18 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     loadLocal<AdminNoticeRecord[]>(LOCAL_ADMIN_NOTICES_KEY, [])
   );
 
+  const [allProfiles, setAllProfiles] = useState<SocialProfile[]>([]);
+  const [followEdges, setFollowEdges] = useState<FollowEdge[]>(() =>
+    loadLocal<FollowEdge[]>(LOCAL_SOCIAL_FOLLOWS_KEY, [])
+  );
+  const [notifications, setNotifications] = useState<NotomediaNotification[]>([]);
+  const [loadingNotifications, setLoadingNotifications] = useState(false);
+
   const offsetRef = useRef(0);
   const myProfileRef = useRef<SocialProfile | null>(null);
   myProfileRef.current = myProfile;
+  const postsRef = useRef<SocialPost[]>([]);
+  postsRef.current = posts;
   const achievementMetricsRef = useRef<Record<string, SocialAchievementMetrics>>({});
   achievementMetricsRef.current = achievementMetricsByUser;
   const quotaOverridesRef = useRef<Record<string, QuotaOverrideRecord>>(quotaOverrides);
@@ -367,6 +459,59 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
   const isCloudReady = Boolean(isSupabaseConfigured && supabase && user && user.provider !== 'guest');
 
+  const profilesById = useMemo(() => {
+    const map: Record<string, SocialProfile> = {};
+    allProfiles.forEach((p) => {
+      map[p.id] = p;
+    });
+    if (myProfile) {
+      map[myProfile.id] = myProfile;
+    }
+    return map;
+  }, [allProfiles, myProfile]);
+
+  const profilesByUsername = useMemo(() => {
+    const map: Record<string, SocialProfile> = {};
+    Object.values(profilesById).forEach((p) => {
+      const uname = (p.username || '').toLowerCase().trim();
+      if (uname) {
+        map[uname] = p;
+      }
+    });
+    return map;
+  }, [profilesById]);
+
+  const allProfilesRef = useRef<SocialProfile[]>(allProfiles);
+  allProfilesRef.current = allProfiles;
+  const profilesByIdRef = useRef<Record<string, SocialProfile>>(profilesById);
+  profilesByIdRef.current = profilesById;
+  const profilesByUsernameRef = useRef<Record<string, SocialProfile>>(profilesByUsername);
+  profilesByUsernameRef.current = profilesByUsername;
+
+  const mergeKnownProfiles = useCallback((incoming: SocialProfile[]) => {
+    if (!incoming || incoming.length === 0) return;
+    setAllProfiles((prev) => {
+      const nextMap = new Map<string, SocialProfile>();
+      prev.forEach((p) => nextMap.set(p.id, p));
+      let changed = false;
+      incoming.forEach((p) => {
+        if (!p || !p.id) return;
+        const existing = nextMap.get(p.id);
+        if (
+          !existing ||
+          existing.username !== p.username ||
+          existing.displayName !== p.displayName ||
+          existing.avatarUrl !== p.avatarUrl ||
+          existing.updatedAt !== p.updatedAt
+        ) {
+          nextMap.set(p.id, p);
+          changed = true;
+        }
+      });
+      return changed ? Array.from(nextMap.values()) : prev;
+    });
+  }, []);
+
   // Re-sync local action logs, read IDs, and quota entries when user switches
   useEffect(() => {
     setMyProfile((prev) => (prev && user && prev.id === user.id ? prev : null));
@@ -376,6 +521,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       quotaLogKey ? pruneQuotaEntries(loadLocal<QuotaLogEntry[]>(quotaLogKey, []), Date.now()) : []
     );
     setAchievementMetricsByUser({});
+    setNotifications([]);
   }, [actionLogsKey, quotaLogKey, readInboxKey, user]);
 
   // Periodically refresh rolling 24h window clock while Notomedia is active
@@ -452,10 +598,15 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         .in('id', Array.from(authorIds));
 
       const profileMap = new Map<string, SocialProfile>();
+      const hydratedProfileList: SocialProfile[] = [];
       (profilesData || []).forEach((p: any) => {
         const mapped = mapProfileRow(p);
         profileMap.set(mapped.id, mapped);
+        hydratedProfileList.push(mapped);
       });
+      if (hydratedProfileList.length > 0) {
+        mergeKnownProfiles(hydratedProfileList);
+      }
 
       const likesCountMap = new Map<string, number>();
       const likedByMeSet = new Set<string>();
@@ -505,6 +656,15 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         const postType: SocialPostType = row.post_type === 'photo' ? 'photo' : 'note';
         const rawContent = String(row.content ?? '');
         const parsedContent = parseNotomediaContent(rawContent, postType);
+        const mediaUrls =
+          postType === 'photo' ? resolveRowMediaUrls(row, parsedContent.embeddedMediaUrls) : [];
+        const mediaPaths = mediaUrls
+          .map((u) => extractStoragePathFromPublicUrl(u))
+          .filter((p): p is string => Boolean(p));
+        if (row.image_path && !mediaPaths.includes(String(row.image_path))) {
+          mediaPaths.unshift(String(row.image_path));
+        }
+
         const poll = parsedContent.poll;
         const tallies = poll
           ? computePollTallies(
@@ -519,8 +679,10 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           userId: uid,
           postType,
           content: rawContent,
-          imageUrl: row.image_url ?? undefined,
-          imagePath: row.image_path ?? undefined,
+          imageUrl: mediaUrls[0] ?? (row.image_url ?? undefined),
+          imagePath: row.image_path ?? mediaPaths[0] ?? undefined,
+          mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
+          mediaPaths: mediaPaths.length > 0 ? mediaPaths : undefined,
           noteTag: row.note_tag ?? undefined,
           createdAt: row.created_at || new Date().toISOString(),
           updatedAt: row.updated_at || row.created_at || new Date().toISOString(),
@@ -535,7 +697,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         };
       });
     },
-    [computePollTallies]
+    [computePollTallies, mergeKnownProfiles]
   );
 
   // Ensure current user's social_profiles row exists automatically
@@ -552,6 +714,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           equippedBadges: localProfiles[user.id].equippedBadges ?? parsed.equippedBadges,
         };
         setMyProfile(normalized);
+        mergeKnownProfiles([normalized]);
         return normalized;
       }
       const now = new Date().toISOString();
@@ -569,6 +732,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       localProfiles[user.id] = created;
       saveLocal(LOCAL_SOCIAL_PROFILES_KEY, localProfiles);
       setMyProfile(created);
+      mergeKnownProfiles([created]);
       return created;
     }
 
@@ -587,6 +751,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       if (existing) {
         const mapped = mapProfileRow(existing);
         setMyProfile(mapped);
+        mergeKnownProfiles([mapped]);
         return mapped;
       }
 
@@ -633,6 +798,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
       const mapped = mapProfileRow(insertRes.data);
       setMyProfile(mapped);
+      mergeKnownProfiles([mapped]);
       return mapped;
     } catch (err: any) {
       console.error('Failed to ensure social profile:', err);
@@ -641,7 +807,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     } finally {
       setInitializingProfile(false);
     }
-  }, [isCloudReady, user]);
+  }, [isCloudReady, mergeKnownProfiles, user]);
 
   // Load initial feed (or reset pagination)
   const loadFeed = useCallback(
@@ -1458,6 +1624,384 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     [myQuotaOverride, quotaEntries, quotaNowTick]
   );
 
+  // Load directory of Notomedia member profiles (used for @mention autocomplete & clickable profile links)
+  const loadProfilesDirectory = useCallback(async () => {
+    if (!user) return;
+    if (!isCloudReady || !supabase) {
+      const localProfiles = loadLocal<Record<string, SocialProfile>>(LOCAL_SOCIAL_PROFILES_KEY, {});
+      const list = Object.values(localProfiles).map((p) => ({
+        ...p,
+        bio: parseProfileBioAndBadges(p.bio).cleanBio,
+      }));
+      mergeKnownProfiles(list);
+      return;
+    }
+
+    try {
+      const { data } = await supabase
+        .from('social_profiles')
+        .select('*')
+        .order('updated_at', { ascending: false })
+        .limit(300);
+
+      if (data && data.length > 0) {
+        mergeKnownProfiles(data.map(mapProfileRow));
+      }
+    } catch (err) {
+      console.warn('Failed to load Notomedia profiles directory:', err);
+    }
+  }, [isCloudReady, mergeKnownProfiles, user]);
+
+  // Load follow edges from public.social_follows (with app_settings + localStorage fallback)
+  const loadFollows = useCallback(async () => {
+    if (!user) return;
+    if (!isCloudReady || !supabase) {
+      setFollowEdges(loadLocal<FollowEdge[]>(LOCAL_SOCIAL_FOLLOWS_KEY, []));
+      return;
+    }
+
+    try {
+      const { data, error: followErr } = await supabase
+        .from('social_follows')
+        .select('follower_id, following_id, created_at')
+        .limit(2000);
+
+      if (followErr) {
+        if (isMissingSchemaError(followErr, 'social_follows')) {
+          const { data: settingsRow } = await supabase
+            .from('app_settings')
+            .select('value')
+            .eq('key', APP_SETTINGS_FOLLOWS_KEY)
+            .maybeSingle();
+          const items = Array.isArray((settingsRow?.value as { edges?: FollowEdge[] } | null)?.edges)
+            ? ((settingsRow?.value as { edges: FollowEdge[] }).edges)
+            : [];
+          setFollowEdges(items);
+          saveLocal(LOCAL_SOCIAL_FOLLOWS_KEY, items);
+          return;
+        }
+        throw followErr;
+      }
+
+      const mapped: FollowEdge[] = (data || []).map((row: any) => ({
+        followerId: String(row.follower_id),
+        followingId: String(row.following_id),
+        createdAt: String(row.created_at || new Date().toISOString()),
+      }));
+      setFollowEdges(mapped);
+      saveLocal(LOCAL_SOCIAL_FOLLOWS_KEY, mapped);
+    } catch (err) {
+      console.warn('Note loading social_follows:', err);
+    }
+  }, [isCloudReady, user]);
+
+  // Load incoming Notomedia notifications from public.notomedia_notifications
+  const loadNotifications = useCallback(async () => {
+    if (!user) return;
+    if (!isCloudReady || !supabase) {
+      const localList = loadLocal<NotomediaNotification[]>(LOCAL_NOTOMEDIA_NOTIFICATIONS_KEY, [])
+        .filter((n) => n.recipientId === user.id && n.actorId !== user.id)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      setNotifications(localList);
+      return;
+    }
+
+    setLoadingNotifications(true);
+    try {
+      const { data, error: notifErr } = await supabase
+        .from('notomedia_notifications')
+        .select('*')
+        .eq('recipient_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(80);
+
+      if (notifErr) {
+        if (!isMissingSchemaError(notifErr, 'notomedia_notifications')) {
+          console.warn('Failed to fetch notomedia_notifications:', notifErr.message);
+        }
+        return;
+      }
+
+      const rows = (data || []).filter(
+        (r: any) => String(r.recipient_id) === user.id && String(r.actor_id) !== user.id
+      );
+
+      const missingActorIds = new Set<string>();
+      rows.forEach((r: any) => {
+        const aid = String(r.actor_id || '');
+        if (aid && !profilesByIdRef.current[aid]) {
+          missingActorIds.add(aid);
+        }
+      });
+
+      const fetchedActors = new Map<string, SocialProfile>();
+      if (missingActorIds.size > 0) {
+        const { data: actorProfiles } = await supabase
+          .from('social_profiles')
+          .select('*')
+          .in('id', Array.from(missingActorIds));
+        if (actorProfiles && actorProfiles.length > 0) {
+          const mappedActors = actorProfiles.map(mapProfileRow);
+          mappedActors.forEach((prof) => fetchedActors.set(prof.id, prof));
+          mergeKnownProfiles(mappedActors);
+        }
+      }
+
+      const mapped: NotomediaNotification[] = rows.map((r: any) => {
+        const actorId = String(r.actor_id);
+        const actorProfile = profilesByIdRef.current[actorId] || fetchedActors.get(actorId);
+        const notifType: NotomediaNotificationType =
+          r.type === 'like' || r.type === 'comment' || r.type === 'mention' || r.type === 'follow'
+            ? r.type
+            : 'comment';
+        return {
+          id: String(r.id),
+          recipientId: String(r.recipient_id),
+          actorId,
+          actorName: String(r.actor_name || actorProfile?.displayName || 'Anggota'),
+          actorProfile,
+          type: notifType,
+          postId: r.post_id ? String(r.post_id) : null,
+          contentPreview: String(r.content_preview ?? ''),
+          isRead: Boolean(r.is_read),
+          createdAt: String(r.created_at || new Date().toISOString()),
+        };
+      });
+
+      setNotifications(mapped);
+    } catch (err) {
+      console.warn('Note loading notomedia_notifications:', err);
+    } finally {
+      setLoadingNotifications(false);
+    }
+  }, [isCloudReady, mergeKnownProfiles, user]);
+
+  // Insert 1 notification row into public.notomedia_notifications (never notify self)
+  const sendNotomediaNotification = useCallback(
+    async (input: {
+      recipientId: string;
+      type: NotomediaNotificationType;
+      postId?: string | null;
+      contentPreview?: string;
+    }) => {
+      if (!user || !input.recipientId || input.recipientId === user.id) return;
+
+      const actorProf = myProfileRef.current;
+      const actorName =
+        actorProf?.displayName?.trim() ||
+        (actorProf?.username ? `@${actorProf.username}` : '') ||
+        user.fullName?.trim() ||
+        user.email?.split('@')[0] ||
+        'Anggota';
+      const cleanPreview = (input.contentPreview || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+
+      if (!isCloudReady || !supabase) {
+        const existing = loadLocal<NotomediaNotification[]>(LOCAL_NOTOMEDIA_NOTIFICATIONS_KEY, []);
+        const localItem: NotomediaNotification = {
+          id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          recipientId: input.recipientId,
+          actorId: user.id,
+          actorName,
+          actorProfile: actorProf || undefined,
+          type: input.type,
+          postId: input.postId ?? null,
+          contentPreview: cleanPreview,
+          isRead: false,
+          createdAt: new Date().toISOString(),
+        };
+        saveLocal(LOCAL_NOTOMEDIA_NOTIFICATIONS_KEY, [localItem, ...existing].slice(0, 200));
+        return;
+      }
+
+      try {
+        const { error: insErr } = await supabase.from('notomedia_notifications').insert([
+          {
+            recipient_id: input.recipientId,
+            actor_id: user.id,
+            actor_name: actorName,
+            type: input.type,
+            post_id: input.postId ?? null,
+            content_preview: cleanPreview,
+            is_read: false,
+          },
+        ]);
+        if (insErr && !isMissingSchemaError(insErr, 'notomedia_notifications')) {
+          console.warn('Note inserting notomedia_notifications:', insErr.message);
+        }
+      } catch (err) {
+        console.warn('Note sending notomedia notification:', err);
+      }
+    },
+    [isCloudReady, user]
+  );
+
+  const markNotificationRead = useCallback(
+    async (notificationId: string) => {
+      if (!user || !notificationId) return;
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === notificationId ? { ...n, isRead: true } : n))
+      );
+
+      if (!isCloudReady || !supabase) {
+        const existing = loadLocal<NotomediaNotification[]>(LOCAL_NOTOMEDIA_NOTIFICATIONS_KEY, []);
+        saveLocal(
+          LOCAL_NOTOMEDIA_NOTIFICATIONS_KEY,
+          existing.map((n) => (n.id === notificationId ? { ...n, isRead: true } : n))
+        );
+        return;
+      }
+
+      try {
+        await supabase
+          .from('notomedia_notifications')
+          .update({ is_read: true })
+          .eq('id', notificationId)
+          .eq('recipient_id', user.id);
+      } catch (err) {
+        console.warn('Note marking notomedia notification read:', err);
+      }
+    },
+    [isCloudReady, user]
+  );
+
+  const markAllNotificationsRead = useCallback(async () => {
+    if (!user) return;
+    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+
+    if (!isCloudReady || !supabase) {
+      const existing = loadLocal<NotomediaNotification[]>(LOCAL_NOTOMEDIA_NOTIFICATIONS_KEY, []);
+      saveLocal(
+        LOCAL_NOTOMEDIA_NOTIFICATIONS_KEY,
+        existing.map((n) => (n.recipientId === user.id ? { ...n, isRead: true } : n))
+      );
+      return;
+    }
+
+    try {
+      await supabase
+        .from('notomedia_notifications')
+        .update({ is_read: true })
+        .eq('recipient_id', user.id)
+        .eq('is_read', false);
+    } catch (err) {
+      console.warn('Note marking all notomedia notifications read:', err);
+    }
+  }, [isCloudReady, user]);
+
+  const unreadNotificationCount = useMemo(
+    () => notifications.filter((n) => !n.isRead).length,
+    [notifications]
+  );
+
+  const followingIds = useMemo(() => {
+    const set = new Set<string>();
+    if (!user) return set;
+    followEdges.forEach((edge) => {
+      if (edge.followerId === user.id) {
+        set.add(edge.followingId);
+      }
+    });
+    return set;
+  }, [followEdges, user]);
+
+  const getFollowStats = useCallback(
+    (targetUserId: string) => {
+      let followersCount = 0;
+      let followingCount = 0;
+      let isFollowing = false;
+      followEdges.forEach((edge) => {
+        if (edge.followingId === targetUserId) followersCount += 1;
+        if (edge.followerId === targetUserId) followingCount += 1;
+        if (user && edge.followerId === user.id && edge.followingId === targetUserId) {
+          isFollowing = true;
+        }
+      });
+      return { followersCount, followingCount, isFollowing };
+    },
+    [followEdges, user]
+  );
+
+  const toggleFollow = useCallback(
+    async (targetUserId: string): Promise<{ success: boolean; isFollowing?: boolean }> => {
+      if (!user || !targetUserId || targetUserId === user.id) {
+        return { success: false };
+      }
+
+      const currentlyFollowing = followEdges.some(
+        (e) => e.followerId === user.id && e.followingId === targetUserId
+      );
+      const nextFollowing = !currentlyFollowing;
+      const nowIso = new Date().toISOString();
+
+      const applyFollowEdge = (edges: FollowEdge[], follow: boolean): FollowEdge[] => {
+        const filtered = edges.filter(
+          (e) => !(e.followerId === user.id && e.followingId === targetUserId)
+        );
+        return follow
+          ? [{ followerId: user.id, followingId: targetUserId, createdAt: nowIso }, ...filtered]
+          : filtered;
+      };
+
+      const optimisticEdges = applyFollowEdge(followEdges, nextFollowing);
+      setFollowEdges(optimisticEdges);
+      saveLocal(LOCAL_SOCIAL_FOLLOWS_KEY, optimisticEdges);
+
+      if (isCloudReady && supabase) {
+        try {
+          let useSettingsFallback = false;
+          if (currentlyFollowing) {
+            const { error: delErr } = await supabase
+              .from('social_follows')
+              .delete()
+              .eq('follower_id', user.id)
+              .eq('following_id', targetUserId);
+            if (delErr) {
+              if (isMissingSchemaError(delErr, 'social_follows')) useSettingsFallback = true;
+              else throw delErr;
+            }
+          } else {
+            const { error: insErr } = await supabase
+              .from('social_follows')
+              .insert([{ follower_id: user.id, following_id: targetUserId }]);
+            if (insErr && insErr.code !== '23505') {
+              if (isMissingSchemaError(insErr, 'social_follows')) useSettingsFallback = true;
+              else throw insErr;
+            }
+          }
+
+          if (useSettingsFallback) {
+            await supabase.from('app_settings').upsert(
+              {
+                key: APP_SETTINGS_FOLLOWS_KEY,
+                value: { edges: optimisticEdges },
+                updated_at: nowIso,
+                updated_by: user.email,
+              },
+              { onConflict: 'key' }
+            );
+          }
+        } catch (err) {
+          console.warn('Failed to sync follow edge:', err);
+          setFollowEdges(followEdges);
+          saveLocal(LOCAL_SOCIAL_FOLLOWS_KEY, followEdges);
+          return { success: false };
+        }
+      }
+
+      if (nextFollowing) {
+        void sendNotomediaNotification({
+          recipientId: targetUserId,
+          type: 'follow',
+          postId: null,
+          contentPreview: 'Mulai mengikuti Anda di Notomedia',
+        });
+      }
+
+      return { success: true, isFollowing: nextFollowing };
+    },
+    [followEdges, isCloudReady, sendNotomediaNotification, user]
+  );
+
   useEffect(() => {
     if (!enabled || !user) return;
     let cancelled = false;
@@ -1465,6 +2009,9 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       rememberUidEmailMapping(user.id, user.email);
     }
     void syncPrimaryAdminIdentity();
+    void loadProfilesDirectory();
+    void loadFollows();
+    void loadNotifications();
     void syncGovernanceSettings().then(() => {
       if (!cancelled) {
         void loadFeed(true);
@@ -1484,6 +2031,9 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     enabled,
     user,
     syncPrimaryAdminIdentity,
+    loadProfilesDirectory,
+    loadFollows,
+    loadNotifications,
     syncGovernanceSettings,
     ensureMyProfile,
     loadFeed,
@@ -1492,19 +2042,21 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     fetchAchievementMetrics,
   ]);
 
-  // Realtime + polling sync on app_settings for quota overrides, moderated posts, and admin Inbox notices
+  // Realtime + polling sync on app_settings & notomedia_notifications
   useEffect(() => {
     if (!enabled || !user) return;
 
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState === 'hidden') return;
       void syncGovernanceSettings();
+      void loadNotifications();
     };
 
     window.addEventListener('focus', handleVisibilityOrFocus);
     document.addEventListener('visibilitychange', handleVisibilityOrFocus);
     const pollInterval = window.setInterval(() => {
       void syncGovernanceSettings();
+      void loadNotifications();
     }, 20000);
 
     const channel =
@@ -1525,6 +2077,18 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
                 }
               }
             )
+            .on(
+              'postgres_changes',
+              {
+                event: 'INSERT',
+                schema: 'public',
+                table: 'notomedia_notifications',
+                filter: `recipient_id=eq.${user.id}`,
+              },
+              () => {
+                void loadNotifications();
+              }
+            )
             .subscribe()
         : null;
 
@@ -1536,7 +2100,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         void supabase.removeChannel(channel);
       }
     };
-  }, [applyGovernanceRow, enabled, isCloudReady, syncGovernanceSettings, user]);
+  }, [applyGovernanceRow, enabled, isCloudReady, loadNotifications, syncGovernanceSettings, user]);
 
   // Background cleanup when the current user's own post was moderated-deleted by admin
   useEffect(() => {
@@ -1608,13 +2172,14 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     [fetchAchievementMetrics, hydratePosts, isCloudReady, user?.id]
   );
 
-  // Create a new photo or note post (with rolling 24h quota enforcement)
+  // Create a new photo (1-3 carousel) or note post (with rolling 24h quota enforcement + @mention notifications)
   const createPost = useCallback(
     async (input: {
       postType: SocialPostType;
       content: string;
       noteTag?: SocialNoteTag;
       imageFile?: File | null;
+      imageFiles?: File[];
     }): Promise<{
       success: boolean;
       post?: SocialPost;
@@ -1627,12 +2192,19 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       const ensuredProfile = myProfileRef.current || (await ensureMyProfile());
       const author = ensuredProfile || fallbackProfile(user.id);
       const trimmedContent = input.content.trim();
+      const filesToUpload = (
+        input.imageFiles && input.imageFiles.length > 0
+          ? input.imageFiles
+          : input.imageFile
+          ? [input.imageFile]
+          : []
+      ).slice(0, 3);
 
       if (input.postType === 'note' && !trimmedContent) {
         return { success: false, error: 'Isi catatan tidak boleh kosong.' };
       }
-      if (input.postType === 'photo' && !input.imageFile) {
-        return { success: false, error: 'Pilih gambar untuk diunggah.' };
+      if (input.postType === 'photo' && filesToUpload.length === 0) {
+        return { success: false, error: 'Pilih minimal 1 gambar untuk diunggah.' };
       }
 
       const freshQuota = await refreshQuota();
@@ -1645,11 +2217,32 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         };
       }
 
+      const notifyMentionedUsers = async (postId: string, rawBody: string) => {
+        const plain = stripNotomediaHtmlToPlainText(rawBody);
+        const mentionedUsernames = extractMentionUsernames(plain);
+        if (mentionedUsernames.length === 0) return;
+
+        const notifiedIds = new Set<string>();
+        for (const uname of mentionedUsernames) {
+          const targetProf = profilesByUsernameRef.current[uname.toLowerCase()];
+          if (!targetProf || targetProf.id === user.id || notifiedIds.has(targetProf.id)) continue;
+          notifiedIds.add(targetProf.id);
+          await sendNotomediaNotification({
+            recipientId: targetProf.id,
+            type: 'mention',
+            postId,
+            contentPreview: plain.slice(0, 140) || 'Menyebut Anda dalam sebuah postingan',
+          });
+        }
+      };
+
       if (!isCloudReady || !supabase) {
-        let localPreview: string | undefined;
-        if (input.postType === 'photo' && input.imageFile) {
-          const compressed = await compressFeedPhotoToWebP(input.imageFile);
-          localPreview = compressed.previewUrl;
+        const localUrls: string[] = [];
+        if (input.postType === 'photo' && filesToUpload.length > 0) {
+          for (const file of filesToUpload) {
+            const compressed = await compressFeedPhotoToWebP(file, 1080, 0.8);
+            localUrls.push(compressed.previewUrl);
+          }
         }
         const now = new Date().toISOString();
         const parsedCreated = parseNotomediaContent(trimmedContent, input.postType);
@@ -1658,7 +2251,8 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           userId: user.id,
           postType: input.postType,
           content: trimmedContent,
-          imageUrl: localPreview,
+          imageUrl: localUrls[0],
+          mediaUrls: localUrls.length > 0 ? localUrls : undefined,
           noteTag: input.noteTag || (input.postType === 'note' ? 'Catatan' : undefined),
           createdAt: now,
           updatedAt: now,
@@ -1678,69 +2272,111 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         });
         recordActionLog('log_post_created', input.postType, trimmedContent, newPost.id);
         recordQuotaUpload(newPost.id, newPost.createdAt);
+        void notifyMentionedUsers(newPost.id, trimmedContent);
         void fetchAchievementMetrics(user.id);
         return { success: true, post: newPost };
       }
 
-      let uploadedPath: string | undefined;
-      let publicUrl: string | undefined;
+      const uploadedPaths: string[] = [];
+      const publicUrls: string[] = [];
 
       try {
-        if (input.postType === 'photo' && input.imageFile) {
-          const compressed = await compressFeedPhotoToWebP(input.imageFile);
-          const ext = compressed.mimeType === 'image/jpeg' ? 'jpg' : 'webp';
-          uploadedPath = `${user.id}/${Date.now()}.${ext}`;
+        if (input.postType === 'photo' && filesToUpload.length > 0) {
+          const baseTs = Date.now();
+          for (let idx = 0; idx < filesToUpload.length; idx += 1) {
+            const file = filesToUpload[idx];
+            const compressed = await compressFeedPhotoToWebP(file, 1080, 0.8);
+            const ext = compressed.mimeType === 'image/jpeg' ? 'jpg' : 'webp';
+            const path = `${user.id}/${baseTs}-${idx}.${ext}`;
 
-          const { error: uploadErr } = await supabase.storage
-            .from('social-uploads')
-            .upload(uploadedPath, compressed.blob, {
-              contentType: compressed.mimeType,
-              upsert: false,
-            });
+            const { error: uploadErr } = await supabase.storage
+              .from('social-uploads')
+              .upload(path, compressed.blob, {
+                contentType: compressed.mimeType,
+                upsert: false,
+              });
 
-          URL.revokeObjectURL(compressed.previewUrl);
+            URL.revokeObjectURL(compressed.previewUrl);
 
-          if (uploadErr) {
-            throw new Error(`Gagal mengunggah foto: ${uploadErr.message}`);
+            if (uploadErr) {
+              if (uploadedPaths.length > 0) {
+                await supabase.storage.from('social-uploads').remove(uploadedPaths);
+              }
+              throw new Error(`Gagal mengunggah foto ke-${idx + 1}: ${uploadErr.message}`);
+            }
+
+            uploadedPaths.push(path);
+            const urlRes = supabase.storage.from('social-uploads').getPublicUrl(path);
+            publicUrls.push(urlRes.data.publicUrl);
           }
-
-          const urlRes = supabase.storage.from('social-uploads').getPublicUrl(uploadedPath);
-          publicUrl = urlRes.data.publicUrl;
         }
 
-        const { data: inserted, error: insertErr } = await supabase
+        const basePayload = {
+          user_id: user.id,
+          post_type: input.postType,
+          content: trimmedContent,
+          image_url: publicUrls[0] || null,
+          image_path: uploadedPaths[0] || null,
+          note_tag: input.noteTag || (input.postType === 'note' ? 'Catatan' : null),
+        };
+
+        let insertRes = await supabase
           .from('social_posts')
           .insert([
             {
-              user_id: user.id,
-              post_type: input.postType,
-              content: trimmedContent,
-              image_url: publicUrl || null,
-              image_path: uploadedPath || null,
-              note_tag: input.noteTag || (input.postType === 'note' ? 'Catatan' : null),
+              ...basePayload,
+              media_urls: publicUrls,
             },
           ])
           .select('*')
           .single();
 
-        if (insertErr) {
-          // Clean up orphan upload if DB insert failed
-          if (uploadedPath) {
-            await supabase.storage.from('social-uploads').remove([uploadedPath]);
-          }
-          throw insertErr;
+        // Fallback if media_urls column hasn't been added via ALTER TABLE yet
+        if (insertRes.error && isMissingSchemaError(insertRes.error, 'media_urls')) {
+          const mediaMarker = publicUrls.length > 0 ? encodeMediaUrlsMarker(publicUrls) : '';
+          const fallbackContent = [trimmedContent, mediaMarker].filter(Boolean).join('\n');
+          insertRes = await supabase
+            .from('social_posts')
+            .insert([
+              {
+                ...basePayload,
+                content: fallbackContent,
+              },
+            ])
+            .select('*')
+            .single();
         }
 
+        if (insertRes.error) {
+          if (uploadedPaths.length > 0) {
+            await supabase.storage.from('social-uploads').remove(uploadedPaths);
+          }
+          throw insertRes.error;
+        }
+
+        const inserted = insertRes.data;
         const pType: SocialPostType = inserted.post_type === 'photo' ? 'photo' : 'note';
         const storedContent = String(inserted.content ?? '');
         const parsedCreated = parseNotomediaContent(storedContent, pType);
+        const resolvedMedia =
+          pType === 'photo'
+            ? resolveRowMediaUrls(inserted, parsedCreated.embeddedMediaUrls)
+            : [];
+
         const newPost: SocialPost = {
           id: String(inserted.id),
           userId: String(inserted.user_id),
           postType: pType,
           content: storedContent,
-          imageUrl: inserted.image_url ?? undefined,
-          imagePath: inserted.image_path ?? undefined,
+          imageUrl: resolvedMedia[0] ?? (inserted.image_url ?? undefined),
+          imagePath: inserted.image_path ?? uploadedPaths[0] ?? undefined,
+          mediaUrls:
+            resolvedMedia.length > 0
+              ? resolvedMedia
+              : publicUrls.length > 0
+              ? publicUrls
+              : undefined,
+          mediaPaths: uploadedPaths.length > 0 ? uploadedPaths : undefined,
           noteTag: inserted.note_tag ?? undefined,
           createdAt: inserted.created_at || new Date().toISOString(),
           updatedAt: inserted.updated_at || inserted.created_at || new Date().toISOString(),
@@ -1757,6 +2393,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         setPosts((prev) => [newPost, ...prev]);
         recordActionLog('log_post_created', newPost.postType, trimmedContent, newPost.id);
         recordQuotaUpload(newPost.id, newPost.createdAt);
+        void notifyMentionedUsers(newPost.id, trimmedContent);
         void fetchAchievementMetrics(user.id);
         return { success: true, post: newPost };
       } catch (err: any) {
@@ -1770,11 +2407,12 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       recordActionLog,
       recordQuotaUpload,
       refreshQuota,
+      sendNotomediaNotification,
       user,
     ]
   );
 
-  // Delete own post (and clean up uploaded WebP from Storage; does NOT restore 24h upload quota)
+  // Delete own post (and clean up all uploaded WebP/JPEG objects from Storage)
   const deletePost = useCallback(
     async (post: SocialPost): Promise<{ success: boolean; error?: string }> => {
       if (!user || post.userId !== user.id) {
@@ -1801,8 +2439,18 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
         if (delErr) throw delErr;
 
-        if (post.imagePath) {
-          await supabase.storage.from('social-uploads').remove([post.imagePath]);
+        const pathsToDelete = new Set<string>();
+        if (post.imagePath) pathsToDelete.add(post.imagePath);
+        (post.mediaPaths || []).forEach((p) => {
+          if (p) pathsToDelete.add(p);
+        });
+        (post.mediaUrls || []).forEach((url) => {
+          const extracted = extractStoragePathFromPublicUrl(url);
+          if (extracted) pathsToDelete.add(extracted);
+        });
+
+        if (pathsToDelete.size > 0) {
+          await supabase.storage.from('social-uploads').remove(Array.from(pathsToDelete));
         }
 
         setPosts((prev) => prev.filter((p) => p.id !== post.id));
@@ -1816,7 +2464,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     [fetchAchievementMetrics, isCloudReady, recordActionLog, user]
   );
 
-  // Toggle Apresiasi (Like) with optimistic update
+  // Toggle Apresiasi (Like) with optimistic update + 'like' notification trigger
   const toggleLike = useCallback(
     async (postId: string, currentlyLikedOverride?: boolean) => {
       if (!user) return;
@@ -1844,7 +2492,25 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         return next;
       });
 
+      const resolvePostPreview = (p?: SocialPost): string => {
+        if (!p) return 'Menyukai postingan Anda';
+        const plain = stripNotomediaHtmlToPlainText(p.content).trim();
+        return (
+          plain.slice(0, 90) ||
+          p.poll?.question.slice(0, 90) ||
+          (p.postType === 'photo' ? 'Postingan foto Anda' : 'Catatan Anda')
+        );
+      };
+
       if (!isCloudReady || !supabase) {
+        if (!currentlyLiked && target && target.userId !== user.id) {
+          void sendNotomediaNotification({
+            recipientId: target.userId,
+            type: 'like',
+            postId,
+            contentPreview: resolvePostPreview(target),
+          });
+        }
         void fetchAchievementMetrics(user.id);
         return;
       }
@@ -1862,6 +2528,31 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
             .from('social_likes')
             .insert([{ post_id: postId, user_id: user.id }]);
           if (insErr && insErr.code !== '23505') throw insErr;
+
+          let recipientId = target?.userId;
+          let preview = resolvePostPreview(target);
+          if (!recipientId) {
+            const { data: postRow } = await supabase
+              .from('social_posts')
+              .select('user_id, post_type, content')
+              .eq('id', postId)
+              .maybeSingle();
+            if (postRow?.user_id) {
+              recipientId = String(postRow.user_id);
+              const plain = stripNotomediaHtmlToPlainText(String(postRow.content ?? '')).trim();
+              preview =
+                plain.slice(0, 90) ||
+                (postRow.post_type === 'photo' ? 'Postingan foto Anda' : 'Catatan Anda');
+            }
+          }
+          if (recipientId && recipientId !== user.id) {
+            void sendNotomediaNotification({
+              recipientId,
+              type: 'like',
+              postId,
+              contentPreview: preview,
+            });
+          }
         }
         void fetchAchievementMetrics(user.id);
       } catch (err) {
@@ -1870,7 +2561,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         setPosts((prev) => applyToggle(prev));
       }
     },
-    [fetchAchievementMetrics, isCloudReady, posts, user]
+    [fetchAchievementMetrics, isCloudReady, posts, sendNotomediaNotification, user]
   );
 
   // Vote or switch vote on a post's optional poll (zero SQL migration via [[pollvote:...]] marker)
@@ -1946,7 +2637,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     [isCloudReady, posts, user]
   );
 
-  // Add comment
+  // Add comment + trigger 'mention' / 'comment' notifications
   const addComment = useCallback(
     async (
       postId: string,
@@ -1957,6 +2648,51 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       if (!content) return { success: false, error: 'Komentar tidak boleh kosong.' };
 
       const author = myProfileRef.current || (await ensureMyProfile()) || fallbackProfile(user.id);
+
+      const dispatchCommentNotifications = async () => {
+        const parsedReply = parseReplyMarker(content);
+        const cleanCommentBody = parsedReply.cleanContent || content;
+        const mentionedSet = new Set<string>(extractMentionUsernames(cleanCommentBody));
+        if (parsedReply.replyToUsername) {
+          mentionedSet.add(parsedReply.replyToUsername.toLowerCase());
+        }
+
+        const notifiedRecipients = new Set<string>();
+        for (const uname of mentionedSet) {
+          const targetProf = profilesByUsernameRef.current[uname];
+          if (!targetProf || targetProf.id === user.id || notifiedRecipients.has(targetProf.id)) {
+            continue;
+          }
+          notifiedRecipients.add(targetProf.id);
+          await sendNotomediaNotification({
+            recipientId: targetProf.id,
+            type: 'mention',
+            postId,
+            contentPreview: cleanCommentBody.slice(0, 120),
+          });
+        }
+
+        let postOwnerId = postsRef.current.find((p) => p.id === postId)?.userId;
+        if (!postOwnerId && isCloudReady && supabase) {
+          const { data: postRow } = await supabase
+            .from('social_posts')
+            .select('user_id')
+            .eq('id', postId)
+            .maybeSingle();
+          if (postRow?.user_id) {
+            postOwnerId = String(postRow.user_id);
+          }
+        }
+
+        if (postOwnerId && postOwnerId !== user.id && !notifiedRecipients.has(postOwnerId)) {
+          await sendNotomediaNotification({
+            recipientId: postOwnerId,
+            type: 'comment',
+            postId,
+            contentPreview: cleanCommentBody.slice(0, 120),
+          });
+        }
+      };
 
       if (!isCloudReady || !supabase) {
         const newComment: SocialComment = {
@@ -1974,6 +2710,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           saveLocal(LOCAL_SOCIAL_POSTS_KEY, next);
           return next;
         });
+        void dispatchCommentNotifications();
         void fetchAchievementMetrics(user.id);
         return { success: true, comment: newComment };
       }
@@ -1999,13 +2736,14 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         setPosts((prev) =>
           prev.map((p) => (p.id === postId ? { ...p, comments: [...p.comments, newComment] } : p))
         );
+        void dispatchCommentNotifications();
         void fetchAchievementMetrics(user.id);
         return { success: true, comment: newComment };
       } catch (err: any) {
         return { success: false, error: err?.message || 'Gagal mengirim komentar.' };
       }
     },
-    [ensureMyProfile, fetchAchievementMetrics, isCloudReady, user]
+    [ensureMyProfile, fetchAchievementMetrics, isCloudReady, sendNotomediaNotification, user]
   );
 
   // Delete own comment
@@ -2098,6 +2836,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         localProfiles[user.id] = updated;
         saveLocal(LOCAL_SOCIAL_PROFILES_KEY, localProfiles);
         setMyProfile(updated);
+        mergeKnownProfiles([updated]);
         setPosts((prev) =>
           prev.map((p) => (p.userId === user.id ? { ...p, author: updated } : p))
         );
@@ -2158,6 +2897,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
         const updated = mapProfileRow(data);
         setMyProfile(updated);
+        mergeKnownProfiles([updated]);
         setPosts((prev) =>
           prev.map((p) =>
             p.userId === user.id
@@ -2181,7 +2921,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         return { success: false, error: err?.message || 'Gagal memperbarui profil.' };
       }
     },
-    [isCloudReady, user]
+    [isCloudReady, mergeKnownProfiles, user]
   );
 
   // Equip or unequip up to 3 unlocked Achievement emblems synced inside social_profiles.bio
@@ -3163,5 +3903,17 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     },
     markInboxItemRead,
     markAllInboxRead,
+    allProfiles,
+    profilesByUsername,
+    profilesById,
+    notifications,
+    unreadNotificationCount,
+    loadingNotifications,
+    refreshNotifications: loadNotifications,
+    markNotificationRead,
+    markAllNotificationsRead,
+    followingIds,
+    toggleFollow,
+    getFollowStats,
   };
 }

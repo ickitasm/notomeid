@@ -15,8 +15,15 @@ import {
   Plus,
   Trash2,
   Check,
+  Layers,
 } from 'lucide-react';
-import { NoteBackgroundId, SocialNoteTag, SocialPollData, SocialPostType } from '../../types';
+import {
+  NoteBackgroundId,
+  SocialNoteTag,
+  SocialPollData,
+  SocialPostType,
+  SocialProfile,
+} from '../../types';
 import {
   compressFeedPhotoToWebP,
   formatBytesCompact,
@@ -30,24 +37,45 @@ import {
   stripNotomediaHtmlToPlainText,
 } from '../../lib/notomediaContent';
 import { NoteRichEditor } from './NoteRichEditor';
+import {
+  MentionAutocompleteDropdown,
+  MentionMatchCandidate,
+  applyMentionSelection,
+  detectMentionAtCaret,
+  filterMentionProfiles,
+} from './MentionAutocompleteDropdown';
+
+interface SelectedComposerPhoto {
+  id: string;
+  file: File;
+  previewUrl: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+  mimeType: string;
+}
 
 interface PostComposerViewProps {
   isDark?: boolean;
+  profiles?: SocialProfile[];
   onCancel: () => void;
   onCreatePost: (input: {
     postType: SocialPostType;
     content: string;
     noteTag?: SocialNoteTag;
     imageFile?: File | null;
+    imageFiles?: File[];
   }) => Promise<{ success: boolean; error?: string }>;
 }
 
 const NOTE_TAGS: SocialNoteTag[] = ['Catatan', 'Kutipan', 'Momen', 'Ulasan'];
 const MAX_NOTE_PLAIN_CHARS = 1500;
 const MAX_MORE_CHARS = 800;
+const MAX_MEDIA_PHOTOS = 3;
 
 export const PostComposerView: React.FC<PostComposerViewProps> = ({
   isDark = false,
+  profiles = [],
   onCancel,
   onCreatePost,
 }) => {
@@ -57,14 +85,14 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
   const [noteTag, setNoteTag] = useState<SocialNoteTag>('Catatan');
   const [noteBackground, setNoteBackground] = useState<NoteBackgroundId>('default');
 
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [compressedInfo, setCompressedInfo] = useState<{
-    width: number;
-    height: number;
-    sizeBytes: number;
-  } | null>(null);
+  const [selectedPhotos, setSelectedPhotos] = useState<SelectedComposerPhoto[]>([]);
   const [compressingPreview, setCompressingPreview] = useState(false);
+
+  // @username mention autocomplete state for MORE textarea
+  const [moreMentionCandidate, setMoreMentionCandidate] =
+    useState<MentionMatchCandidate | null>(null);
+  const [moreMentionIndex, setMoreMentionIndex] = useState(0);
+  const moreTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Optional Poll state (off by default for both Media & Note)
   const [pollEnabled, setPollEnabled] = useState(false);
@@ -74,37 +102,101 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const selectedPhotosRef = useRef<SelectedComposerPhoto[]>([]);
+
+  useEffect(() => {
+    selectedPhotosRef.current = selectedPhotos;
+  }, [selectedPhotos]);
 
   useEffect(() => {
     return () => {
-      if (previewUrl) {
-        URL.revokeObjectURL(previewUrl);
-      }
+      selectedPhotosRef.current.forEach((p) => {
+        URL.revokeObjectURL(p.previewUrl);
+      });
     };
-  }, [previewUrl]);
+  }, []);
+
+  const moreMentionMatches = React.useMemo(() => {
+    if (!moreMentionCandidate || profiles.length === 0) return [];
+    return filterMentionProfiles(profiles, moreMentionCandidate.query, 5);
+  }, [moreMentionCandidate, profiles]);
+
+  useEffect(() => {
+    setMoreMentionIndex(0);
+  }, [moreMentionCandidate?.query]);
+
+  const updateMoreMentionFromCaret = (textValue: string, caretPos: number | null) => {
+    if (caretPos === null || caretPos === undefined) {
+      setMoreMentionCandidate(null);
+      return;
+    }
+    setMoreMentionCandidate(detectMentionAtCaret(textValue, caretPos));
+  };
+
+  const handleSelectMoreMention = (profile: SocialProfile) => {
+    if (!moreMentionCandidate) return;
+    const { nextText, nextCaretIndex } = applyMentionSelection(
+      moreText,
+      moreMentionCandidate,
+      profile.username
+    );
+    const bounded = nextText.slice(0, MAX_MORE_CHARS);
+    setMoreText(bounded);
+    setMoreMentionCandidate(null);
+    window.requestAnimationFrame(() => {
+      const el = moreTextareaRef.current;
+      if (!el) return;
+      el.focus();
+      const safeCaret = Math.min(nextCaretIndex, bounded.length);
+      el.setSelectionRange(safeCaret, safeCaret);
+    });
+  };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const pickedFiles = Array.from(e.target.files || []);
+    if (pickedFiles.length === 0) return;
 
-    const validationError = validateImageFile(file);
-    if (validationError) {
-      setError(validationError);
+    const remainingSlots = MAX_MEDIA_PHOTOS - selectedPhotos.length;
+    if (remainingSlots <= 0) {
+      setError(`Maksimal ${MAX_MEDIA_PHOTOS} foto per postingan.`);
+      if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
 
-    setError(null);
+    const overflowed = pickedFiles.length > remainingSlots;
+    const candidates = pickedFiles.slice(0, remainingSlots);
+
+    for (const file of candidates) {
+      const validationError = validateImageFile(file);
+      if (validationError) {
+        setError(validationError);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        return;
+      }
+    }
+
+    setError(
+      overflowed
+        ? `Maksimal ${MAX_MEDIA_PHOTOS} foto per postingan. Hanya ${remainingSlots} foto pertama yang ditambahkan.`
+        : null
+    );
     setCompressingPreview(true);
     try {
-      const result = await compressFeedPhotoToWebP(file);
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      setSelectedFile(file);
-      setPreviewUrl(result.previewUrl);
-      setCompressedInfo({
-        width: result.width,
-        height: result.height,
-        sizeBytes: result.sizeBytes,
-      });
+      const processed: SelectedComposerPhoto[] = [];
+      for (let i = 0; i < candidates.length; i += 1) {
+        const file = candidates[i];
+        const result = await compressFeedPhotoToWebP(file, 1080, 0.8);
+        processed.push({
+          id: `${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}`,
+          file,
+          previewUrl: result.previewUrl,
+          width: result.width,
+          height: result.height,
+          sizeBytes: result.sizeBytes,
+          mimeType: result.mimeType,
+        });
+      }
+      setSelectedPhotos((prev) => [...prev, ...processed].slice(0, MAX_MEDIA_PHOTOS));
     } catch (err: any) {
       setError(err?.message || 'Gagal memproses pratinjau gambar.');
     } finally {
@@ -113,11 +205,21 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
     }
   };
 
-  const handleClearImage = () => {
-    setSelectedFile(null);
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    setPreviewUrl(null);
-    setCompressedInfo(null);
+  const handleRemovePhoto = (photoId: string) => {
+    setSelectedPhotos((prev) => {
+      const target = prev.find((p) => p.id === photoId);
+      if (target) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((p) => p.id !== photoId);
+    });
+    setError(null);
+  };
+
+  const handleClearImages = () => {
+    setSelectedPhotos((prev) => {
+      prev.forEach((p) => URL.revokeObjectURL(p.previewUrl));
+      return [];
+    });
+    setError(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -139,8 +241,8 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
     e.preventDefault();
     if (submitting) return;
 
-    if (postType === 'photo' && !selectedFile) {
-      setError('Pilih foto terlebih dahulu untuk postingan Media.');
+    if (postType === 'photo' && selectedPhotos.length === 0) {
+      setError('Pilih minimal 1 foto terlebih dahulu untuk postingan Media.');
       return;
     }
 
@@ -177,18 +279,21 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
       noteBackground,
     });
 
+    const uploadFiles = postType === 'photo' ? selectedPhotos.map((p) => p.file) : [];
+
     setSubmitting(true);
     setError(null);
     const res = await onCreatePost({
       postType,
       content: composedContent,
       noteTag,
-      imageFile: postType === 'photo' ? selectedFile : null,
+      imageFile: uploadFiles[0] ?? null,
+      imageFiles: uploadFiles,
     });
     setSubmitting(false);
 
     if (res.success) {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      selectedPhotos.forEach((p) => URL.revokeObjectURL(p.previewUrl));
       onCancel();
     } else {
       setError(res.error || 'Gagal menerbitkan postingan.');
@@ -280,59 +385,126 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
           </button>
         </div>
 
-        {/* Media Uploader */}
+        {/* Media Uploader (1–3 Carousel Photos with Client Compression) */}
         {postType === 'photo' && (
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <input
               ref={fileInputRef}
               type="file"
+              multiple
               accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
               onChange={handleFileChange}
               className="hidden"
             />
 
-            {previewUrl ? (
+            {selectedPhotos.length > 0 ? (
               <div
-                className={`relative rounded-[2px] border overflow-hidden ${
+                className={`rounded-[2px] border overflow-hidden ${
                   isDark ? 'border-[#262626] bg-[#000000]' : 'border-[#D9CEBF] bg-[#FAF7F2]'
                 }`}
               >
-                <img
-                  src={previewUrl}
-                  alt="Pratinjau foto unggahan"
-                  className="w-full max-h-80 object-contain mx-auto block"
-                />
                 <div
-                  className={`px-3 py-2 border-t flex items-center justify-between gap-2 text-xs ${
+                  className={`p-2.5 grid gap-2.5 ${
+                    selectedPhotos.length === 1
+                      ? 'grid-cols-1'
+                      : selectedPhotos.length === 2
+                      ? 'grid-cols-2'
+                      : 'grid-cols-2 sm:grid-cols-3'
+                  }`}
+                >
+                  {selectedPhotos.map((photo, idx) => (
+                    <div
+                      key={photo.id}
+                      className={`relative rounded-[2px] border overflow-hidden ${
+                        isDark ? 'border-[#262626] bg-[#0A0A0A]' : 'border-[#D9CEBF] bg-[#FFFDF9]'
+                      }`}
+                    >
+                      <img
+                        src={photo.previewUrl}
+                        alt={`Pratinjau foto ${idx + 1}`}
+                        className={`w-full block ${
+                          selectedPhotos.length === 1
+                            ? 'max-h-80 object-contain mx-auto'
+                            : 'aspect-square object-cover'
+                        }`}
+                      />
+
+                      <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-[2px] bg-black/75 text-white text-[10px] font-bold tabular-nums">
+                        {idx + 1}/{selectedPhotos.length}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePhoto(photo.id)}
+                        aria-label={`Hapus foto ${idx + 1}`}
+                        title={`Hapus foto ${idx + 1}`}
+                        className="absolute top-2 right-2 w-8 h-8 rounded-[2px] bg-black/75 hover:bg-rose-600 text-white flex items-center justify-center transition-colors cursor-pointer touch-manipulation"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+
+                      <div
+                        className={`px-2 py-1 border-t text-[10px] tabular-nums truncate ${
+                          isDark
+                            ? 'border-[#262626] bg-[#121212] text-[#A8A8A8]'
+                            : 'border-[#EAE2D8] bg-[#FFFDF9] text-[#6F645A]'
+                        }`}
+                      >
+                        {photo.mimeType === 'image/jpeg' ? 'JPEG' : 'WebP'} {photo.width}×{photo.height} ·{' '}
+                        {formatBytesCompact(photo.sizeBytes)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {compressingPreview && (
+                  <div
+                    className={`px-3 py-2 border-t flex items-center gap-2 text-xs ${
+                      isDark
+                        ? 'border-[#262626] bg-[#0A0A0A] text-[#A8A8A8]'
+                        : 'border-[#EAE2D8] bg-[#FAF7F2] text-[#6F645A]'
+                    }`}
+                  >
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C85A32]" />
+                    <span>Mengompresi foto tambahan...</span>
+                  </div>
+                )}
+
+                <div
+                  className={`px-3 py-2 border-t flex flex-wrap items-center justify-between gap-2 text-xs ${
                     isDark
                       ? 'border-[#262626] bg-[#121212] text-[#A8A8A8]'
                       : 'border-[#EAE2D8] bg-[#FFFDF9] text-[#6F645A]'
                   }`}
                 >
-                  <span className="tabular-nums">
-                    {compressedInfo
-                      ? `WebP ${compressedInfo.width}×${compressedInfo.height} · ${formatBytesCompact(compressedInfo.sizeBytes)}`
-                      : 'Siap diunggah'}
+                  <span className="inline-flex items-center gap-1.5 font-medium tabular-nums">
+                    <Layers className="w-3.5 h-3.5 text-[#C85A32]" />
+                    <span>
+                      {selectedPhotos.length}/{MAX_MEDIA_PHOTOS} foto siap diunggah
+                    </span>
                   </span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-3">
+                    {selectedPhotos.length < MAX_MEDIA_PHOTOS && (
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={compressingPreview}
+                        className="text-[#C85A32] hover:underline font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Tambah Foto</span>
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="text-[#C85A32] hover:underline font-semibold cursor-pointer"
-                    >
-                      Ganti Foto
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleClearImage}
-                      aria-label="Hapus foto pilihan"
-                      className={`p-1 cursor-pointer ${
+                      onClick={handleClearImages}
+                      className={`font-medium cursor-pointer ${
                         isDark
                           ? 'text-[#A8A8A8] hover:text-rose-400'
                           : 'text-[#7B6F63] hover:text-rose-600'
                       }`}
                     >
-                      <X className="w-4 h-4" />
+                      Hapus Semua
                     </button>
                   </div>
                 </div>
@@ -356,7 +528,7 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
                         isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
                       }`}
                     >
-                      Mengompresi gambar ke WebP...
+                      Mengompresi gambar (maks. 1080px)...
                     </span>
                   </>
                 ) : (
@@ -367,10 +539,10 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
                         isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
                       }`}
                     >
-                      Pilih Foto dari Perangkat
+                      Pilih 1–3 Foto dari Perangkat
                     </span>
                     <span className={`text-xs ${isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'}`}>
-                      Otomatis diubah ke WebP (maks. 1080px) agar ringan dan tetap tajam
+                      Otomatis dikompresi ke WebP/JPEG (maks. 1080px, kualitas 0.8) agar ringan &amp; cepat
                     </span>
                   </>
                 )}
@@ -473,12 +645,13 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
                 isDark={isDark}
                 noteBackground={noteBackground}
                 maxPlainLength={MAX_NOTE_PLAIN_CHARS}
+                profiles={profiles}
               />
             </div>
           </>
         )}
 
-        {/* MORE Input (Media Mode Only — Hidden in Note Mode) */}
+        {/* MORE Input (Media Mode Only — Hidden in Note Mode, supports @username mentions) */}
         {postType === 'photo' && (
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs">
@@ -489,19 +662,64 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
                 {moreText.length}/{MAX_MORE_CHARS}
               </span>
             </div>
-            <textarea
-              id="notomedia-post-more"
-              value={moreText}
-              onChange={(e) => setMoreText(e.target.value.slice(0, MAX_MORE_CHARS))}
-              maxLength={MAX_MORE_CHARS}
-              rows={3}
-              placeholder="Ceritakan konteks singkat di balik foto ini (opsional)..."
-              className={`w-full px-3.5 py-3 rounded-[2px] border text-[15px] leading-relaxed focus:outline-hidden focus:border-[#C85A32] resize-y ${
-                isDark
-                  ? 'border-[#262626] bg-[#0A0A0A] text-[#F5F5F5] placeholder-[#A8A8A8]'
-                  : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] placeholder-[#8F8275]'
-              }`}
-            />
+            <div className="relative">
+              <textarea
+                ref={moreTextareaRef}
+                id="notomedia-post-more"
+                value={moreText}
+                onChange={(e) => {
+                  const nextVal = e.target.value.slice(0, MAX_MORE_CHARS);
+                  setMoreText(nextVal);
+                  updateMoreMentionFromCaret(nextVal, e.target.selectionStart);
+                }}
+                onClick={(e) =>
+                  updateMoreMentionFromCaret(moreText, e.currentTarget.selectionStart)
+                }
+                onKeyUp={(e) => {
+                  if (['ArrowUp', 'ArrowDown', 'Enter', 'Tab', 'Escape'].includes(e.key)) {
+                    return;
+                  }
+                  updateMoreMentionFromCaret(moreText, e.currentTarget.selectionStart);
+                }}
+                onKeyDown={(e) => {
+                  if (moreMentionMatches.length === 0) return;
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    setMoreMentionIndex((prev) => (prev + 1) % moreMentionMatches.length);
+                  } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    setMoreMentionIndex((prev) =>
+                      prev - 1 < 0 ? moreMentionMatches.length - 1 : prev - 1
+                    );
+                  } else if (e.key === 'Enter' || e.key === 'Tab') {
+                    e.preventDefault();
+                    const picked = moreMentionMatches[moreMentionIndex] || moreMentionMatches[0];
+                    if (picked) handleSelectMoreMention(picked);
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    setMoreMentionCandidate(null);
+                  }
+                }}
+                onBlur={() => {
+                  window.setTimeout(() => setMoreMentionCandidate(null), 150);
+                }}
+                maxLength={MAX_MORE_CHARS}
+                rows={3}
+                placeholder="Ceritakan konteks singkat di balik foto ini (ketik @ untuk mention pengguna)..."
+                className={`w-full px-3.5 py-3 rounded-[2px] border text-[15px] leading-relaxed focus:outline-hidden focus:border-[#C85A32] resize-y ${
+                  isDark
+                    ? 'border-[#262626] bg-[#0A0A0A] text-[#F5F5F5] placeholder-[#A8A8A8]'
+                    : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] placeholder-[#8F8275]'
+                }`}
+              />
+              <MentionAutocompleteDropdown
+                profiles={moreMentionMatches}
+                activeIndex={moreMentionIndex}
+                isDark={isDark}
+                placement="below"
+                onSelect={handleSelectMoreMention}
+              />
+            </div>
           </div>
         )}
 

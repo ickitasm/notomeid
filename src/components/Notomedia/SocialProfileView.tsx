@@ -17,6 +17,9 @@ import {
   Image as ImageIcon,
   Lock,
   Check,
+  Layers,
+  UserPlus,
+  UserCheck,
 } from 'lucide-react';
 import {
   AchievementBadgeId,
@@ -89,6 +92,11 @@ interface SocialProfileViewProps {
   onSelectTag?: (tag: SocialNoteTag) => void;
   showModerationAction?: boolean;
   onModeratePost?: (post: SocialPost) => void;
+  profilesByUsername?: Record<string, SocialProfile>;
+  isFollowing?: boolean;
+  followersCount?: number;
+  followingCount?: number;
+  onToggleFollow?: () => void;
 }
 
 export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
@@ -121,6 +129,11 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
   onSelectTag,
   showModerationAction = false,
   onModeratePost,
+  profilesByUsername,
+  isFollowing = false,
+  followersCount = 0,
+  followingCount = 0,
+  onToggleFollow,
 }) => {
   const cleanInitialBio = parseProfileBioAndBadges(profile.bio)
     .cleanBio.slice(0, MAX_SOCIAL_BIO_CHARS);
@@ -817,6 +830,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
             currentUserId={currentUserId}
             isDark={isDark}
             flush
+            profilesByUsername={profilesByUsername}
             onToggleLike={onToggleLike}
             onVotePoll={onVotePoll}
             onOpenComments={onOpenComments}
@@ -927,7 +941,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
               )}
 
               <div
-                className={`pt-1 flex flex-wrap items-center gap-x-2 text-xs tabular-nums ${
+                className={`pt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums ${
                   isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'
                 }`}
               >
@@ -943,6 +957,20 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                     {totalAppreciation}
                   </strong>{' '}
                   Apresiasi diterima
+                </span>
+                <span>·</span>
+                <span>
+                  <strong className={isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'}>
+                    {followersCount}
+                  </strong>{' '}
+                  Pengikut
+                </span>
+                <span>·</span>
+                <span>
+                  <strong className={isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'}>
+                    {followingCount}
+                  </strong>{' '}
+                  Mengikuti
                 </span>
               </div>
             </div>
@@ -1006,7 +1034,40 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
             </button>
           </div>
         ) : (
-          <div className={`border-t ${isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'}`}>
+          <div
+            className={`grid ${onToggleFollow ? 'grid-cols-2 divide-x' : 'grid-cols-1'} border-t ${
+              isDark ? 'border-[#262626] divide-[#262626]' : 'border-[#D9CEBF] divide-[#D9CEBF]'
+            }`}
+          >
+            {onToggleFollow && (
+              <button
+                type="button"
+                onClick={onToggleFollow}
+                aria-pressed={isFollowing}
+                className={`w-full min-h-[46px] px-4 flex items-center justify-center gap-2 text-xs font-semibold transition-colors cursor-pointer touch-manipulation ${
+                  isFollowing
+                    ? isDark
+                      ? 'bg-[#121212] text-[#C85A32] hover:bg-[#1A1A1A]'
+                      : 'bg-[#F4ECE3] text-[#C85A32] hover:bg-[#EAE0D3]'
+                    : isDark
+                    ? 'text-[#F5F5F5] hover:bg-[#1A1A1A] hover:text-[#C85A32]'
+                    : 'text-[#2B241E] hover:bg-[#FAF7F2] hover:text-[#C85A32]'
+                }`}
+              >
+                {isFollowing ? (
+                  <>
+                    <UserCheck className="w-4 h-4 text-[#C85A32] shrink-0" />
+                    <span>Mengikuti</span>
+                  </>
+                ) : (
+                  <>
+                    <UserPlus className="w-4 h-4 text-[#C85A32] shrink-0" />
+                    <span>Ikuti</span>
+                  </>
+                )}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={openAchievementSubView}
@@ -1051,8 +1112,15 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
           <div className="grid grid-cols-2">
             {posts.map((post, idx) => {
               const isPhoto = post.postType === 'photo';
+              const mediaList =
+                post.mediaUrls && post.mediaUrls.length > 0
+                  ? post.mediaUrls
+                  : post.imageUrl
+                  ? [post.imageUrl]
+                  : [];
+              const thumbUrl = mediaList[0];
               const hasPhoto =
-                isPhoto && isSafeImageUrl(post.imageUrl) && !brokenGridImages[post.id];
+                isPhoto && isSafeImageUrl(thumbUrl) && !brokenGridImages[post.id];
               const parsedNote = !isPhoto
                 ? parseNotomediaContent(post.content, post.postType)
                 : null;
@@ -1093,7 +1161,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                     hasPhoto ? (
                       <>
                         <img
-                          src={post.imageUrl}
+                          src={thumbUrl}
                           alt={
                             post.content
                               ? stripNotomediaHtmlToPlainText(post.content).slice(0, 60)
@@ -1107,6 +1175,12 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                           }
                           className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
                         />
+                        {mediaList.length > 1 && (
+                          <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-[2px] bg-black/75 text-white text-[10px] font-bold tabular-nums inline-flex items-center gap-1 pointer-events-none">
+                            <Layers className="w-3 h-3" />
+                            <span>{mediaList.length}</span>
+                          </span>
+                        )}
                         <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity duration-150 flex items-center justify-center gap-4 text-white text-xs sm:text-sm font-semibold tabular-nums">
                           <span className="inline-flex items-center gap-1.5">
                             <Heart className="w-4 h-4 fill-white" />

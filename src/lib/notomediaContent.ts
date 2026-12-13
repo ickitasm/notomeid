@@ -8,6 +8,7 @@ import { NoteBackgroundId, SocialPollData, SocialPostType } from '../types';
 const POLL_BLOCK_REGEX = /\[\[poll:([^\]]+)\]\]/g;
 const MORE_BLOCK_REGEX = /\[\[more:([^\]]+)\]\]/g;
 const BG_BLOCK_REGEX = /\[\[bg:([^\]]+)\]\]/g;
+const MEDIA_BLOCK_REGEX = /\[\[media:([^\]]+)\]\]/g;
 const POLL_VOTE_REGEX = /^\[\[pollvote:(\d+)\]\]$/;
 
 export interface NoteBackgroundOption {
@@ -240,6 +241,12 @@ export function composeNotomediaContent(input: {
   return parts.join('\n');
 }
 
+export function encodeMediaUrlsMarker(urls: string[]): string {
+  const clean = urls.map((u) => u.trim()).filter(Boolean).slice(0, 3);
+  if (clean.length === 0) return '';
+  return `[[media:${encodeUtf8Base64(JSON.stringify(clean))}]]`;
+}
+
 export function parseNotomediaContent(
   rawContent: string,
   postType: SocialPostType
@@ -248,11 +255,13 @@ export function parseNotomediaContent(
   moreText: string;
   poll?: SocialPollData;
   noteBackground: NoteBackgroundId;
+  embeddedMediaUrls: string[];
 } {
   let working = rawContent || '';
   let poll: SocialPollData | undefined;
   let moreText = '';
   let noteBackground: NoteBackgroundId = 'default';
+  let embeddedMediaUrls: string[] = [];
 
   working = working.replace(POLL_BLOCK_REGEX, (_full, payload: string) => {
     const parsed = decodePollPayload(payload);
@@ -279,6 +288,23 @@ export function parseNotomediaContent(
     return '';
   });
 
+  working = working.replace(MEDIA_BLOCK_REGEX, (_full, payload: string) => {
+    const decoded = decodeUtf8Base64(payload);
+    if (decoded) {
+      try {
+        const parsed = JSON.parse(decoded);
+        if (Array.isArray(parsed)) {
+          embeddedMediaUrls = parsed
+            .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+            .slice(0, 3);
+        }
+      } catch {
+        // ignore invalid media payload
+      }
+    }
+    return '';
+  });
+
   const bodyContent = working.trim();
   if (postType === 'photo') {
     return {
@@ -286,6 +312,7 @@ export function parseNotomediaContent(
       moreText: '',
       poll,
       noteBackground: 'default',
+      embeddedMediaUrls,
     };
   }
 
@@ -294,6 +321,7 @@ export function parseNotomediaContent(
     moreText,
     poll,
     noteBackground,
+    embeddedMediaUrls,
   };
 }
 
@@ -366,10 +394,11 @@ export function sanitizeNotomediaRichHtml(rawHtml: string): string {
 export function stripNotomediaHtmlToPlainText(rawOrHtml: string): string {
   if (!rawOrHtml) return '';
 
-  // Strip any poll/more/background metadata markers first
+  // Strip any poll/more/background/media metadata markers first
   const withoutMarkers = rawOrHtml
     .replace(POLL_BLOCK_REGEX, '')
     .replace(BG_BLOCK_REGEX, '')
+    .replace(MEDIA_BLOCK_REGEX, '')
     .replace(MORE_BLOCK_REGEX, (_full, payload: string) => {
       const decoded = decodeUtf8Base64(payload);
       return decoded ? `\n${decoded}` : '';
@@ -429,4 +458,55 @@ export function hasRichContentText(html: string): boolean {
 
 export function hasHtmlTags(value: string): boolean {
   return /<[a-z][\s\S]*>/i.test(value);
+}
+
+const MENTION_TOKEN_REGEX = /(^|[^a-zA-Z0-9_])@([a-zA-Z0-9_]{3,24})(?![a-zA-Z0-9_])/g;
+
+export type MentionTextPart =
+  | { type: 'text'; value: string }
+  | { type: 'mention'; username: string; raw: string };
+
+export function extractMentionUsernames(text: string): string[] {
+  if (!text) return [];
+  const found = new Set<string>();
+  const regex = new RegExp(MENTION_TOKEN_REGEX.source, 'g');
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(text)) !== null) {
+    const uname = (match[2] || '').toLowerCase().trim();
+    if (uname) found.add(uname);
+  }
+  return Array.from(found);
+}
+
+export function splitTextWithMentions(text: string): MentionTextPart[] {
+  if (!text) return [];
+  const parts: MentionTextPart[] = [];
+  const regex = new RegExp(MENTION_TOKEN_REGEX.source, 'g');
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = regex.exec(text)) !== null) {
+    const prefix = match[1] || '';
+    const rawUsername = match[2] || '';
+    const matchStart = match.index;
+    const mentionStart = matchStart + prefix.length;
+
+    if (mentionStart > lastIndex) {
+      parts.push({ type: 'text', value: text.slice(lastIndex, mentionStart) });
+    }
+
+    parts.push({
+      type: 'mention',
+      username: rawUsername.toLowerCase(),
+      raw: `@${rawUsername}`,
+    });
+
+    lastIndex = matchStart + match[0].length;
+  }
+
+  if (lastIndex < text.length) {
+    parts.push({ type: 'text', value: text.slice(lastIndex) });
+  }
+
+  return parts;
 }

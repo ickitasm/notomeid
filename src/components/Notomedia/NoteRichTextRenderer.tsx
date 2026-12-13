@@ -4,12 +4,16 @@
  */
 
 import React, { useMemo } from 'react';
+import { SocialProfile } from '../../types';
 import { hasHtmlTags } from '../../lib/notomediaContent';
+import { MentionText } from './MentionText';
 
 interface NoteRichTextRendererProps {
   content: string;
   isDark?: boolean;
   forceLightSurface?: boolean;
+  profilesByUsername?: Record<string, SocialProfile>;
+  onSelectAuthor?: (userId: string) => void;
 }
 
 const DROP_WITH_CONTENT = new Set([
@@ -36,10 +40,23 @@ function getAlignClass(el: HTMLElement): string {
 function renderDomNode(
   node: Node,
   key: string,
-  isDark: boolean
+  isDark: boolean,
+  profilesByUsername?: Record<string, SocialProfile>,
+  onSelectAuthor?: (userId: string) => void
 ): React.ReactNode {
   if (node.nodeType === Node.TEXT_NODE) {
-    return node.textContent;
+    const text = node.textContent || '';
+    if (profilesByUsername && onSelectAuthor && text.includes('@')) {
+      return (
+        <MentionText
+          key={key}
+          text={text}
+          profilesByUsername={profilesByUsername}
+          onSelectAuthor={onSelectAuthor}
+        />
+      );
+    }
+    return text;
   }
 
   if (node.nodeType !== Node.ELEMENT_NODE) {
@@ -58,7 +75,7 @@ function renderDomNode(
   }
 
   const children = Array.from(el.childNodes).map((child, idx) =>
-    renderDomNode(child, `${key}-${idx}`, isDark)
+    renderDomNode(child, `${key}-${idx}`, isDark, profilesByUsername, onSelectAuthor)
   );
 
   const alignClass = getAlignClass(el);
@@ -159,6 +176,8 @@ export const NoteRichTextRenderer: React.FC<NoteRichTextRendererProps> = ({
   content,
   isDark = false,
   forceLightSurface = false,
+  profilesByUsername,
+  onSelectAuthor,
 }) => {
   const effectiveDark = isDark && !forceLightSurface;
   const isMarkup = hasHtmlTags(content);
@@ -168,9 +187,9 @@ export const NoteRichTextRenderer: React.FC<NoteRichTextRendererProps> = ({
     const parser = new DOMParser();
     const doc = parser.parseFromString(content, 'text/html');
     return Array.from(doc.body.childNodes).map((node, idx) =>
-      renderDomNode(node, `rich-${idx}`, effectiveDark)
+      renderDomNode(node, `rich-${idx}`, effectiveDark, profilesByUsername, onSelectAuthor)
     );
-  }, [content, effectiveDark, isMarkup]);
+  }, [content, effectiveDark, isMarkup, onSelectAuthor, profilesByUsername]);
 
   if (!content.trim()) return null;
 
@@ -181,7 +200,11 @@ export const NoteRichTextRenderer: React.FC<NoteRichTextRendererProps> = ({
           effectiveDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
         }`}
       >
-        {content}
+        <MentionText
+          text={content}
+          profilesByUsername={profilesByUsername}
+          onSelectAuthor={onSelectAuthor}
+        />
       </p>
     );
   }

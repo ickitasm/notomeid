@@ -383,6 +383,8 @@ export interface SocialPost {
   content: string;
   imageUrl?: string;
   imagePath?: string;
+  mediaUrls?: string[];
+  mediaPaths?: string[];
   noteTag?: SocialNoteTag;
   createdAt: string;
   updatedAt: string;
@@ -394,6 +396,21 @@ export interface SocialPost {
   pollVotes?: Record<number, number>;
   totalPollVotes?: number;
   myPollVote?: number | null;
+}
+
+export type NotomediaNotificationType = 'like' | 'comment' | 'mention' | 'follow';
+
+export interface NotomediaNotification {
+  id: string;
+  recipientId: string;
+  actorId: string;
+  actorName: string;
+  actorProfile?: SocialProfile;
+  type: NotomediaNotificationType;
+  postId?: string | null;
+  contentPreview: string;
+  isRead: boolean;
+  createdAt: string;
 }
 
 export type NotomediaInboxKind =

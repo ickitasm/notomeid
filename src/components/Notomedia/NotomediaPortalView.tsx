@@ -19,18 +19,29 @@ import {
   ArrowLeft,
   Clock,
   Shield,
+  Heart,
+  MessageSquare,
+  AtSign,
+  UserPlus,
+  CheckCheck,
 } from 'lucide-react';
 import { AppUser, checkIsAdmin } from '../../hooks/useAuth';
 import {
   AchievementBadgeId,
   NotomediaInboxItem,
+  NotomediaNotification,
   SocialNoteTag,
   SocialPost,
   SocialPostType,
   SocialProfile,
 } from '../../types';
 import { BrandLogo } from '../Brand/BrandLogo';
-import { parseReplyMarker, useNotomedia } from '../../hooks/useNotomedia';
+import {
+  formatRelativeTimeId,
+  parseReplyMarker,
+  useNotomedia,
+} from '../../hooks/useNotomedia';
+import { isSafeImageUrl } from '../../lib/imageCompression';
 import {
   formatQuotaInfoToastMessage,
   formatQuotaLimitToastMessage,
@@ -193,6 +204,30 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   const toastTimerRef = useRef<number | null>(null);
   const notifiedInboxIdsRef = useRef<Set<string>>(new Set());
   const lastFocusSyncRef = useRef<number>(0);
+
+  // Header Notification Bell popover state
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const notifPanelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!notificationsOpen) return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (notifPanelRef.current && !notifPanelRef.current.contains(e.target as Node)) {
+        setNotificationsOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setNotificationsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [notificationsOpen]);
 
   const handleToggleNotomediaTheme = useCallback(() => {
     setIsDark((prev) => {
@@ -537,6 +572,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     content: string;
     noteTag?: SocialNoteTag;
     imageFile?: File | null;
+    imageFiles?: File[];
   }) => {
     const res = await notomedia.createPost(input);
     if (res.success) {
@@ -594,6 +630,73 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         const el = document.getElementById(`notomedia-post-${targetId}`);
         el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 100);
+    },
+    [notomedia, showToast]
+  );
+
+  const handleSelectNotification = useCallback(
+    async (notif: NotomediaNotification) => {
+      void notomedia.markNotificationRead(notif.id);
+      setNotificationsOpen(false);
+
+      if (notif.type === 'follow' || !notif.postId) {
+        if (notif.actorId) {
+          await handleSelectAuthor(notif.actorId);
+        }
+        return;
+      }
+
+      notomedia.setSearchQuery('');
+      notomedia.setTagFilter(null);
+
+      const loaded = await notomedia.ensurePostLoaded(notif.postId);
+      if (!loaded) {
+        showToast('error', 'Postingan tersebut sudah dihapus atau tidak tersedia.');
+        return;
+      }
+
+      setComposerOpen(false);
+      setModeratingPost(null);
+      setViewedProfile(null);
+      setProfileSubView('overview');
+      setSelectedProfilePostId(null);
+      setSelectedBadgeId(null);
+      setPortalTab('feed');
+      setHighlightedPostId(notif.postId);
+
+      if (notif.type === 'comment') {
+        setActiveCommentPostId(notif.postId);
+      }
+
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+      highlightTimerRef.current = window.setTimeout(() => {
+        setHighlightedPostId(null);
+      }, 2400);
+
+      const targetId = notif.postId;
+      window.setTimeout(() => {
+        const el = document.getElementById(`notomedia-post-${targetId}`);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 100);
+    },
+    [handleSelectAuthor, notomedia, showToast]
+  );
+
+  const handleToggleFollowMember = useCallback(
+    async (targetProfile: SocialProfile) => {
+      const res = await notomedia.toggleFollow(targetProfile.id);
+      if (res.success) {
+        showToast(
+          'success',
+          res.isFollowing
+            ? `Mulai mengikuti @${targetProfile.username}`
+            : `Berhenti mengikuti @${targetProfile.username}`
+        );
+      } else {
+        showToast('error', 'Gagal memperbarui status ikuti.');
+      }
     },
     [notomedia, showToast]
   );
@@ -828,23 +931,249 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
             <BrandLogo size="sm" brandName="Notomedia" darkMode={isDark} />
           </button>
 
-          <button
-            type="button"
-            onClick={() => void handleQuotaIndicatorClick()}
-            aria-label={`Kuota unggahan 24 jam: ${notomedia.quotaUsed} dari ${notomedia.quotaLimit}`}
-            title="Ketuk untuk melihat info kuota unggah 24 jam"
-            className={`font-sans text-xs sm:text-sm font-semibold tabular-nums cursor-pointer transition-colors px-1 py-1 shrink-0 ${
-              notomedia.isQuotaReached
-                ? isDark
-                  ? 'text-amber-400 hover:text-amber-300'
-                  : 'text-amber-500 hover:text-amber-600'
-                : isDark
-                ? 'text-[#A8A8A8] hover:text-[#F5F5F5]'
-                : 'text-[#6F645A] hover:text-[#2B241E]'
-            }`}
-          >
-            {notomedia.quotaUsed}/{notomedia.quotaLimit}
-          </button>
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {/* Notification Bell + Dropdown Panel */}
+            <div ref={notifPanelRef} className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setNotificationsOpen((prev) => {
+                    const next = !prev;
+                    if (next) void notomedia.refreshNotifications();
+                    return next;
+                  });
+                }}
+                aria-label={`Notifikasi interaksi${
+                  notomedia.unreadNotificationCount > 0
+                    ? ` (${notomedia.unreadNotificationCount} belum dibaca)`
+                    : ''
+                }`}
+                aria-expanded={notificationsOpen}
+                title="Notifikasi interaksi"
+                className={`relative min-w-[40px] min-h-[40px] rounded-[2px] flex items-center justify-center transition-colors cursor-pointer touch-manipulation ${
+                  notificationsOpen
+                    ? isDark
+                      ? 'bg-[#1A1A1A] text-[#C85A32]'
+                      : 'bg-[#EFE6DA] text-[#C85A32]'
+                    : isDark
+                    ? 'text-[#F5F5F5] hover:bg-[#1A1A1A]'
+                    : 'text-[#2B241E] hover:bg-[#EFE6DA]'
+                }`}
+              >
+                <Bell className="w-5 h-5" />
+                {notomedia.unreadNotificationCount > 0 && (
+                  <span
+                    className={`absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-[2px] bg-[#C85A32] text-white text-[9px] font-bold tabular-nums flex items-center justify-center leading-none border ${
+                      isDark ? 'border-[#000000]' : 'border-[#FAF7F2]'
+                    }`}
+                  >
+                    {notomedia.unreadNotificationCount > 99
+                      ? '99+'
+                      : notomedia.unreadNotificationCount}
+                  </span>
+                )}
+              </button>
+
+              {notificationsOpen && (
+                <div
+                  role="dialog"
+                  aria-label="Daftar Notifikasi Notomedia"
+                  className={`fixed inset-x-3 top-[4.25rem] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 max-h-[72vh] flex flex-col rounded-[2px] border shadow-xl z-50 overflow-hidden ${
+                    isDark
+                      ? 'bg-[#0A0A0A] border-[#262626] text-[#F5F5F5]'
+                      : 'bg-[#FFFDF9] border-[#D9CEBF] text-[#2B241E]'
+                  }`}
+                >
+                  <div
+                    className={`px-3.5 py-2.5 border-b flex items-center justify-between gap-2 ${
+                      isDark ? 'border-[#262626] bg-[#121212]' : 'border-[#EAE2D8] bg-[#FAF7F2]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-xs font-bold uppercase tracking-wider truncate">
+                        Notifikasi
+                      </span>
+                      {notomedia.unreadNotificationCount > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-[2px] bg-[#C85A32] text-white text-[10px] font-bold tabular-nums">
+                          {notomedia.unreadNotificationCount}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => void notomedia.refreshNotifications()}
+                        aria-label="Segarkan notifikasi"
+                        title="Segarkan notifikasi"
+                        className={`p-1.5 rounded-[2px] cursor-pointer transition-colors ${
+                          isDark
+                            ? 'text-[#A8A8A8] hover:text-[#F5F5F5] hover:bg-[#1F1F1F]'
+                            : 'text-[#6F645A] hover:text-[#2B241E] hover:bg-[#EFE6DA]'
+                        }`}
+                      >
+                        <RefreshCw
+                          className={`w-3.5 h-3.5 ${
+                            notomedia.loadingNotifications ? 'animate-spin text-[#C85A32]' : ''
+                          }`}
+                        />
+                      </button>
+
+                      {notomedia.unreadNotificationCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => void notomedia.markAllNotificationsRead()}
+                          className="text-[11px] font-semibold text-[#C85A32] hover:underline inline-flex items-center gap-1 px-1.5 py-1 cursor-pointer"
+                        >
+                          <CheckCheck className="w-3.5 h-3.5" />
+                          <span>Tandai dibaca</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div
+                    className={`flex-1 overflow-y-auto divide-y ${
+                      isDark ? 'divide-[#262626]' : 'divide-[#EAE2D8]'
+                    }`}
+                  >
+                    {notomedia.notifications.length === 0 ? (
+                      <div className="p-6 text-center space-y-1">
+                        <Bell
+                          className={`w-6 h-6 mx-auto opacity-50 ${
+                            isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'
+                          }`}
+                        />
+                        <p className="text-xs font-semibold">Belum ada notifikasi interaksi</p>
+                        <p className={`text-[11px] ${isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'}`}>
+                          Like, komentar, mention @username, dan pengikut baru akan tampil di sini.
+                        </p>
+                      </div>
+                    ) : (
+                      notomedia.notifications.map((notif) => {
+                        const actorInitial = (notif.actorName || 'A').charAt(0).toUpperCase();
+                        const actionLabel =
+                          notif.type === 'like'
+                            ? 'menyukai postingan Anda'
+                            : notif.type === 'comment'
+                            ? 'mengomentari postingan Anda'
+                            : notif.type === 'mention'
+                            ? 'menyebut Anda'
+                            : 'mulai mengikuti Anda';
+
+                        return (
+                          <button
+                            key={notif.id}
+                            type="button"
+                            onClick={() => void handleSelectNotification(notif)}
+                            className={`w-full px-3.5 py-3 flex items-start gap-3 text-left transition-colors cursor-pointer touch-manipulation ${
+                              !notif.isRead
+                                ? isDark
+                                  ? 'bg-[#C85A32]/10 hover:bg-[#181818]'
+                                  : 'bg-[#C85A32]/8 hover:bg-[#F5EFE6]'
+                                : isDark
+                                ? 'hover:bg-[#141414]'
+                                : 'hover:bg-[#FAF7F2]'
+                            }`}
+                          >
+                            <div className="relative shrink-0">
+                              <div
+                                className={`w-9 h-9 rounded-[2px] overflow-hidden border bg-[#C85A32] text-white flex items-center justify-center text-xs font-bold ${
+                                  isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'
+                                }`}
+                              >
+                                {isSafeImageUrl(notif.actorProfile?.avatarUrl) ? (
+                                  <img
+                                    src={notif.actorProfile?.avatarUrl}
+                                    alt={notif.actorName}
+                                    referrerPolicy="no-referrer"
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  actorInitial
+                                )}
+                              </div>
+                              <span
+                                className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-[2px] border flex items-center justify-center text-white ${
+                                  notif.type === 'like'
+                                    ? 'bg-rose-600'
+                                    : notif.type === 'comment'
+                                    ? 'bg-[#C85A32]'
+                                    : notif.type === 'mention'
+                                    ? 'bg-amber-600'
+                                    : 'bg-emerald-600'
+                                } ${isDark ? 'border-[#0A0A0A]' : 'border-[#FFFDF9]'}`}
+                              >
+                                {notif.type === 'like' ? (
+                                  <Heart className="w-2.5 h-2.5 fill-white" />
+                                ) : notif.type === 'comment' ? (
+                                  <MessageSquare className="w-2.5 h-2.5" />
+                                ) : notif.type === 'mention' ? (
+                                  <AtSign className="w-2.5 h-2.5" />
+                                ) : (
+                                  <UserPlus className="w-2.5 h-2.5" />
+                                )}
+                              </span>
+                            </div>
+
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <p className="text-xs leading-snug">
+                                <strong className="font-bold">{notif.actorName}</strong>{' '}
+                                <span className={isDark ? 'text-[#D4D4D4]' : 'text-[#594E44]'}>
+                                  {actionLabel}
+                                </span>
+                              </p>
+                              {notif.contentPreview && (
+                                <p
+                                  className={`text-[11px] line-clamp-2 ${
+                                    isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'
+                                  }`}
+                                >
+                                  {notif.contentPreview}
+                                </p>
+                              )}
+                              <p
+                                className={`text-[10px] tabular-nums ${
+                                  isDark ? 'text-[#8C8C8C]' : 'text-[#8F8275]'
+                                }`}
+                              >
+                                {formatRelativeTimeId(notif.createdAt)}
+                              </p>
+                            </div>
+
+                            {!notif.isRead && (
+                              <span
+                                aria-label="Belum dibaca"
+                                className="w-2 h-2 rounded-full bg-[#C85A32] shrink-0 mt-1.5"
+                              />
+                            )}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void handleQuotaIndicatorClick()}
+              aria-label={`Kuota unggahan 24 jam: ${notomedia.quotaUsed} dari ${notomedia.quotaLimit}`}
+              title="Ketuk untuk melihat info kuota unggah 24 jam"
+              className={`font-sans text-xs sm:text-sm font-semibold tabular-nums cursor-pointer transition-colors px-1 py-1 shrink-0 ${
+                notomedia.isQuotaReached
+                  ? isDark
+                    ? 'text-amber-400 hover:text-amber-300'
+                    : 'text-amber-500 hover:text-amber-600'
+                  : isDark
+                  ? 'text-[#A8A8A8] hover:text-[#F5F5F5]'
+                  : 'text-[#6F645A] hover:text-[#2B241E]'
+              }`}
+            >
+              {notomedia.quotaUsed}/{notomedia.quotaLimit}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -860,6 +1189,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
           {composerOpen ? (
             <PostComposerView
               isDark={isDark}
+              profiles={notomedia.allProfiles}
               onCancel={() => setComposerOpen(false)}
               onCreatePost={handleCreatePostWithToast}
             />
@@ -1114,6 +1444,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                         isHighlighted={highlightedPostId === post.id}
                         isDark={isDark}
                         flush
+                        profilesByUsername={notomedia.profilesByUsername}
                         onToggleLike={notomedia.toggleLike}
                         onVotePoll={handleVotePoll}
                         onOpenComments={(target) => setActiveCommentPostId(target.id)}
@@ -1156,40 +1487,54 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               onSelectItem={(item) => void handleSelectInboxItem(item)}
             />
           ) : activeProfileData ? (
-            <SocialProfileView
-              profile={activeProfileData}
-              posts={activeProfilePosts}
-              isOwnProfile={Boolean(isViewingOwnProfile)}
-              currentUserId={user?.id}
-              loading={loadingMemberProfile}
-              refreshing={Boolean(isViewingOwnProfile && notomedia.refreshingProfile)}
-              subView={profileSubView}
-              onChangeSubView={handleChangeProfileSubView}
-              selectedPostId={selectedProfilePostId}
-              onSelectPost={setSelectedProfilePostId}
-              selectedBadgeId={selectedBadgeId}
-              onSelectBadge={setSelectedBadgeId}
-              achievementMetrics={
-                notomedia.achievementMetricsByUser[activeProfileData.id] ||
-                getDefaultAchievementMetrics()
-              }
-              loadingAchievements={notomedia.loadingAchievementsForUser === activeProfileData.id}
-              isDark={isDark}
-              onToggleTheme={handleToggleNotomediaTheme}
-              isAuthorAdmin={notomedia.isAuthorAdmin}
-              onUpdateProfile={handleUpdateProfileWithToast}
-              onUpdateEquippedBadges={notomedia.updateEquippedBadges}
-              onShowToast={(type, message) => showToast(type, message)}
-              onToggleLike={handleToggleLike}
-              onVotePoll={handleVotePoll}
-              onOpenComments={(target) => setActiveCommentPostId(target.id)}
-              onDeletePost={handleDeletePostWithToast}
-              onSaveToNotes={handleSaveToNotes}
-              onSelectAuthor={handleSelectAuthor}
-              onSelectTag={handleTagFilterClick}
-              showModerationAction={isPrimaryAdmin}
-              onModeratePost={handleOpenModerationForPost}
-            />
+            (() => {
+              const followStats = notomedia.getFollowStats(activeProfileData.id);
+              return (
+                <SocialProfileView
+                  profile={activeProfileData}
+                  posts={activeProfilePosts}
+                  isOwnProfile={Boolean(isViewingOwnProfile)}
+                  currentUserId={user?.id}
+                  loading={loadingMemberProfile}
+                  refreshing={Boolean(isViewingOwnProfile && notomedia.refreshingProfile)}
+                  subView={profileSubView}
+                  onChangeSubView={handleChangeProfileSubView}
+                  selectedPostId={selectedProfilePostId}
+                  onSelectPost={setSelectedProfilePostId}
+                  selectedBadgeId={selectedBadgeId}
+                  onSelectBadge={setSelectedBadgeId}
+                  achievementMetrics={
+                    notomedia.achievementMetricsByUser[activeProfileData.id] ||
+                    getDefaultAchievementMetrics()
+                  }
+                  loadingAchievements={notomedia.loadingAchievementsForUser === activeProfileData.id}
+                  isDark={isDark}
+                  onToggleTheme={handleToggleNotomediaTheme}
+                  isAuthorAdmin={notomedia.isAuthorAdmin}
+                  onUpdateProfile={handleUpdateProfileWithToast}
+                  onUpdateEquippedBadges={notomedia.updateEquippedBadges}
+                  onShowToast={(type, message) => showToast(type, message)}
+                  onToggleLike={handleToggleLike}
+                  onVotePoll={handleVotePoll}
+                  onOpenComments={(target) => setActiveCommentPostId(target.id)}
+                  onDeletePost={handleDeletePostWithToast}
+                  onSaveToNotes={handleSaveToNotes}
+                  onSelectAuthor={handleSelectAuthor}
+                  onSelectTag={handleTagFilterClick}
+                  showModerationAction={isPrimaryAdmin}
+                  onModeratePost={handleOpenModerationForPost}
+                  profilesByUsername={notomedia.profilesByUsername}
+                  isFollowing={followStats.isFollowing}
+                  followersCount={followStats.followersCount}
+                  followingCount={followStats.followingCount}
+                  onToggleFollow={
+                    !isViewingOwnProfile
+                      ? () => void handleToggleFollowMember(activeProfileData)
+                      : undefined
+                  }
+                />
+              );
+            })()
           ) : (
             <div
               className={`border-b p-10 text-center text-sm ${
@@ -1391,6 +1736,8 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         isOpen={Boolean(activeCommentPost)}
         currentUserId={user?.id}
         isDark={isDark}
+        profiles={notomedia.allProfiles}
+        profilesByUsername={notomedia.profilesByUsername}
         onClose={() => setActiveCommentPostId(null)}
         onAddComment={handleAddComment}
         onDeleteComment={handleDeleteComment}

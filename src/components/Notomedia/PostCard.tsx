@@ -10,11 +10,10 @@ import {
   Bookmark,
   Trash2,
   Check,
-  Image as ImageIcon,
   BarChart2,
   Settings,
 } from 'lucide-react';
-import { SocialNoteTag, SocialPost } from '../../types';
+import { SocialNoteTag, SocialPost, SocialProfile } from '../../types';
 import { formatRelativeTimeId } from '../../hooks/useNotomedia';
 import { isSafeImageUrl } from '../../lib/imageCompression';
 import {
@@ -24,6 +23,8 @@ import {
 } from '../../lib/notomediaContent';
 import { ConfirmDeleteModal } from '../Common/ConfirmDeleteModal';
 import { NoteRichTextRenderer } from './NoteRichTextRenderer';
+import { PostMediaCarousel } from './PostMediaCarousel';
+import { MentionText } from './MentionText';
 
 interface PostCardProps {
   post: SocialPost;
@@ -31,6 +32,7 @@ interface PostCardProps {
   isHighlighted?: boolean;
   isDark?: boolean;
   flush?: boolean;
+  profilesByUsername?: Record<string, SocialProfile>;
   onToggleLike: (postId: string) => void;
   onVotePoll?: (postId: string, optionIndex: number) => void;
   onOpenComments: (post: SocialPost) => void;
@@ -48,6 +50,7 @@ export const PostCard: React.FC<PostCardProps> = ({
   isHighlighted = false,
   isDark = false,
   flush = false,
+  profilesByUsername,
   onToggleLike,
   onVotePoll,
   onOpenComments,
@@ -60,11 +63,9 @@ export const PostCard: React.FC<PostCardProps> = ({
 }) => {
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [savedJustNow, setSavedJustNow] = useState(false);
-  const [imageBroken, setImageBroken] = useState(false);
 
   const isOwner = Boolean(currentUserId && post.userId === currentUserId);
   const canModerate = Boolean(showModerationAction && onModeratePost && !isOwner);
-  const hasSafePhoto = post.postType === 'photo' && isSafeImageUrl(post.imageUrl) && !imageBroken;
 
   const handleSaveClick = () => {
     onSaveToNotes(post);
@@ -194,37 +195,30 @@ export const PostCard: React.FC<PostCardProps> = ({
         </div>
       </div>
 
-      {/* Photo Media (Natural Aspect Ratio, Lazy Loaded) */}
+      {/* Photo Carousel (1-3 Photos with Touch Swipe, Desktop Arrows, Indicator & Fullscreen Preview) */}
       {post.postType === 'photo' && (
         <div
           className={`border-y ${
             isDark ? 'border-[#262626] bg-[#000000]' : 'border-[#EAE2D8] bg-[#F4ECE3]/70'
           }`}
         >
-          {hasSafePhoto ? (
-            <img
-              src={post.imageUrl}
-              alt={
-                bodyContent
-                  ? stripNotomediaHtmlToPlainText(bodyContent).slice(0, 80)
-                  : `Foto oleh @${username}`
-              }
-              referrerPolicy="no-referrer"
-              className="w-full max-h-[72vh] object-contain mx-auto block"
-              loading="lazy"
-              decoding="async"
-              onError={() => setImageBroken(true)}
-            />
-          ) : (
-            <div
-              className={`py-12 px-4 flex flex-col items-center justify-center gap-2 text-sm ${
-                isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'
-              }`}
-            >
-              <ImageIcon className="w-6 h-6 opacity-60" />
-              <span>Gambar tidak dapat dimuat</span>
-            </div>
-          )}
+          <PostMediaCarousel
+            mediaUrls={
+              post.mediaUrls && post.mediaUrls.length > 0
+                ? post.mediaUrls
+                : parsedContent.embeddedMediaUrls.length > 0
+                ? parsedContent.embeddedMediaUrls
+                : post.imageUrl
+                ? [post.imageUrl]
+                : []
+            }
+            altBase={
+              bodyContent
+                ? stripNotomediaHtmlToPlainText(bodyContent).slice(0, 80)
+                : `Foto oleh @${username}`
+            }
+            isDark={isDark}
+          />
         </div>
       )}
 
@@ -245,6 +239,8 @@ export const PostCard: React.FC<PostCardProps> = ({
                 content={bodyContent}
                 isDark={isDark}
                 forceLightSurface={Boolean(noteBgOption)}
+                profilesByUsername={profilesByUsername}
+                onSelectAuthor={onSelectAuthor}
               />
             ) : (
               <p
@@ -252,7 +248,11 @@ export const PostCard: React.FC<PostCardProps> = ({
                   isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
                 }`}
               >
-                {bodyContent}
+                <MentionText
+                  text={bodyContent}
+                  profilesByUsername={profilesByUsername}
+                  onSelectAuthor={onSelectAuthor}
+                />
               </p>
             ))}
 
@@ -266,7 +266,11 @@ export const PostCard: React.FC<PostCardProps> = ({
                   : 'border-[#EAE2D8] text-[#594E44]'
               }`}
             >
-              {moreText}
+              <MentionText
+                text={moreText}
+                profilesByUsername={profilesByUsername}
+                onSelectAuthor={onSelectAuthor}
+              />
             </p>
           )}
         </div>

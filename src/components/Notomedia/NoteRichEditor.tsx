@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useRef, useEffect, useState, useCallback } from 'react';
+import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import {
   Bold,
   Italic,
@@ -19,12 +19,19 @@ import {
   AlignRight,
   RemoveFormatting,
 } from 'lucide-react';
-import { NoteBackgroundId } from '../../types';
+import { NoteBackgroundId, SocialProfile } from '../../types';
 import {
   getNoteBackgroundOption,
   sanitizeNotomediaRichHtml,
   stripNotomediaHtmlToPlainText,
 } from '../../lib/notomediaContent';
+import {
+  MentionAutocompleteDropdown,
+  MentionMatchCandidate,
+  applyMentionSelection,
+  detectMentionAtCaret,
+  filterMentionProfiles,
+} from './MentionAutocompleteDropdown';
 
 interface NoteRichEditorProps {
   value: string;
@@ -33,6 +40,7 @@ interface NoteRichEditorProps {
   noteBackground?: NoteBackgroundId;
   maxPlainLength?: number;
   placeholder?: string;
+  profiles?: SocialProfile[];
 }
 
 interface ActiveFormats {
@@ -72,10 +80,22 @@ export const NoteRichEditor: React.FC<NoteRichEditorProps> = ({
   noteBackground = 'default',
   maxPlainLength = 1500,
   placeholder = 'Tulis gagasan, kutipan, atau ulasan ringkas untuk dibagikan...',
+  profiles = [],
 }) => {
   const editorRef = useRef<HTMLDivElement>(null);
+  const mentionTargetNodeRef = useRef<Text | null>(null);
   const [formats, setFormats] = useState<ActiveFormats>(DEFAULT_FORMATS);
   const [isFocused, setIsFocused] = useState(false);
+  const [mentionCandidate, setMentionCandidate] = useState<MentionMatchCandidate | null>(null);
+  const [mentionActiveIdx, setMentionActiveIdx] = useState(0);
+
+  const mentionMatches = useMemo(
+    () =>
+      mentionCandidate
+        ? filterMentionProfiles(profiles, mentionCandidate.query, 5)
+        : [],
+    [mentionCandidate, profiles]
+  );
 
   const plainText = stripNotomediaHtmlToPlainText(value);
   const isEmpty = plainText.length === 0;
@@ -122,11 +142,39 @@ export const NoteRichEditor: React.FC<NoteRichEditorProps> = ({
     }
   }, []);
 
+  const refreshMentionTrigger = useCallback(() => {
+    const el = editorRef.current;
+    const sel = typeof window !== 'undefined' ? window.getSelection() : null;
+    if (!el || !sel || sel.rangeCount === 0 || !el.contains(sel.anchorNode)) {
+      mentionTargetNodeRef.current = null;
+      setMentionCandidate(null);
+      return;
+    }
+
+    const anchorNode = sel.anchorNode;
+    if (anchorNode && anchorNode.nodeType === Node.TEXT_NODE) {
+      const textNode = anchorNode as Text;
+      const detected = detectMentionAtCaret(textNode.textContent || '', sel.anchorOffset);
+      if (detected) {
+        mentionTargetNodeRef.current = textNode;
+        setMentionCandidate(detected);
+        setMentionActiveIdx(0);
+        return;
+      }
+    }
+
+    mentionTargetNodeRef.current = null;
+    setMentionCandidate(null);
+  }, []);
+
   useEffect(() => {
-    const onSelectionChange = () => refreshActiveFormats();
+    const onSelectionChange = () => {
+      refreshActiveFormats();
+      refreshMentionTrigger();
+    };
     document.addEventListener('selectionchange', onSelectionChange);
     return () => document.removeEventListener('selectionchange', onSelectionChange);
-  }, [refreshActiveFormats]);
+  }, [refreshActiveFormats, refreshMentionTrigger]);
 
   const emitSanitizedHtml = useCallback(() => {
     const el = editorRef.current;
@@ -134,7 +182,58 @@ export const NoteRichEditor: React.FC<NoteRichEditorProps> = ({
     const sanitized = sanitizeNotomediaRichHtml(el.innerHTML);
     onChange(sanitized);
     refreshActiveFormats();
-  }, [onChange, refreshActiveFormats]);
+    refreshMentionTrigger();
+  }, [onChange, refreshActiveFormats, refreshMentionTrigger]);
+
+  const handleSelectMention = useCallback(
+    (profile: SocialProfile) => {
+      const el = editorRef.current;
+      const textNode = mentionTargetNodeRef.current;
+      if (!el || !textNode || !mentionCandidate || !el.contains(textNode)) return;
+
+      const currentText = textNode.textContent || '';
+      const { nextText, nextCaretIndex } = applyMentionSelection(
+        currentText,
+        mentionCandidate,
+        profile.username
+      );
+      textNode.textContent = nextText;
+
+      const sel = window.getSelection();
+      if (sel) {
+        const range = document.createRange();
+        const clampedOffset = Math.min(nextCaretIndex, nextText.length);
+        range.setStart(textNode, clampedOffset);
+        range.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+
+      el.focus();
+      setMentionCandidate(null);
+      mentionTargetNodeRef.current = null;
+      emitSanitizedHtml();
+    },
+    [emitSanitizedHtml, mentionCandidate]
+  );
+
+  const handleEditorKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (mentionMatches.length === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setMentionActiveIdx((prev) => (prev + 1) % mentionMatches.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setMentionActiveIdx((prev) => (prev - 1 + mentionMatches.length) % mentionMatches.length);
+    } else if (e.key === 'Enter' || e.key === 'Tab') {
+      e.preventDefault();
+      const target = mentionMatches[mentionActiveIdx] || mentionMatches[0];
+      if (target) handleSelectMention(target);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setMentionCandidate(null);
+    }
+  };
 
   const execFormat = (command: string, commandValue?: string) => {
     const el = editorRef.current;
@@ -189,15 +288,16 @@ export const NoteRichEditor: React.FC<NoteRichEditorProps> = ({
   }`;
 
   return (
-    <div
-      className={`rounded-[2px] border overflow-hidden transition-colors ${
-        isFocused
-          ? 'border-[#C85A32]'
-          : isDark
-          ? 'border-[#262626]'
-          : 'border-[#D9CEBF]'
-      } ${isDark ? 'bg-[#000000]' : 'bg-[#FFFDF9]'}`}
-    >
+    <div className="relative">
+      <div
+        className={`rounded-[2px] border overflow-hidden transition-colors ${
+          isFocused
+            ? 'border-[#C85A32]'
+            : isDark
+            ? 'border-[#262626]'
+            : 'border-[#D9CEBF]'
+        } ${isDark ? 'bg-[#000000]' : 'bg-[#FFFDF9]'}`}
+      >
       {/* MS Word-Style Formatting Toolbar */}
       <div
         role="toolbar"
@@ -401,11 +501,19 @@ export const NoteRichEditor: React.FC<NoteRichEditorProps> = ({
           }}
           onBlur={() => {
             setIsFocused(false);
+            window.setTimeout(() => setMentionCandidate(null), 150);
             emitSanitizedHtml();
           }}
           onInput={emitSanitizedHtml}
-          onKeyUp={refreshActiveFormats}
-          onMouseUp={refreshActiveFormats}
+          onKeyDown={handleEditorKeyDown}
+          onKeyUp={() => {
+            refreshActiveFormats();
+            refreshMentionTrigger();
+          }}
+          onMouseUp={() => {
+            refreshActiveFormats();
+            refreshMentionTrigger();
+          }}
           onPaste={handlePaste}
           className={`min-h-[200px] max-h-[420px] overflow-y-auto px-3.5 py-3 text-[15px] leading-relaxed focus:outline-hidden break-words [&_p]:my-1 [&_h1]:text-xl [&_h1]:font-bold [&_h1]:leading-snug [&_h1]:my-1.5 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:leading-snug [&_h2]:my-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:my-1.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-1.5 [&_li]:my-0.5 [&_blockquote]:border-l-2 [&_blockquote]:border-[#C85A32] [&_blockquote]:pl-3 [&_blockquote]:italic [&_blockquote]:my-2 ${
             effectiveEditorDark
@@ -429,6 +537,17 @@ export const NoteRichEditor: React.FC<NoteRichEditorProps> = ({
           {plainText.length}/{maxPlainLength}
         </span>
       </div>
+      </div>
+
+      {mentionMatches.length > 0 && (
+        <MentionAutocompleteDropdown
+          profiles={mentionMatches}
+          activeIndex={mentionActiveIdx}
+          isDark={isDark}
+          placement="below"
+          onSelect={handleSelectMention}
+        />
+      )}
     </div>
   );
 };

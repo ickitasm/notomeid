@@ -5,15 +5,25 @@
 
 import React, { useState, useRef, useMemo, useEffect } from 'react';
 import { X, Send, Trash2, MessageSquare } from 'lucide-react';
-import { SocialComment, SocialPost } from '../../types';
+import { SocialComment, SocialPost, SocialProfile } from '../../types';
 import { formatRelativeTimeId, parseReplyMarker } from '../../hooks/useNotomedia';
 import { isSafeImageUrl } from '../../lib/imageCompression';
+import {
+  MentionAutocompleteDropdown,
+  MentionMatchCandidate,
+  applyMentionSelection,
+  detectMentionAtCaret,
+  filterMentionProfiles,
+} from './MentionAutocompleteDropdown';
+import { MentionText } from './MentionText';
 
 interface CommentBottomSheetModalProps {
   post: SocialPost | null;
   isOpen: boolean;
   currentUserId?: string;
   isDark?: boolean;
+  profiles?: SocialProfile[];
+  profilesByUsername?: Record<string, SocialProfile>;
   onClose: () => void;
   onAddComment: (postId: string, content: string) => Promise<{ success: boolean; error?: string }>;
   onDeleteComment: (commentId: string, postId: string) => Promise<{ success: boolean; error?: string }>;
@@ -37,6 +47,8 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
   isOpen,
   currentUserId,
   isDark = false,
+  profiles = [],
+  profilesByUsername,
   onClose,
   onAddComment,
   onDeleteComment,
@@ -47,8 +59,18 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
   const [submittingComment, setSubmittingComment] = useState(false);
   const [commentError, setCommentError] = useState<string | null>(null);
   const [sheetHeightPx, setSheetHeightPx] = useState<number | null>(null);
+  const [mentionCandidate, setMentionCandidate] = useState<MentionMatchCandidate | null>(null);
+  const [mentionActiveIdx, setMentionActiveIdx] = useState(0);
 
   const commentInputRef = useRef<HTMLInputElement>(null);
+
+  const mentionMatches = useMemo(
+    () =>
+      mentionCandidate
+        ? filterMentionProfiles(profiles, mentionCandidate.query, 5)
+        : [],
+    [mentionCandidate, profiles]
+  );
 
   // Reset draft state when closing or switching posts
   useEffect(() => {
@@ -57,6 +79,8 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
       setReplyTarget(null);
       setCommentError(null);
       setSubmittingComment(false);
+      setMentionCandidate(null);
+      setMentionActiveIdx(0);
     }
   }, [isOpen, post?.id]);
 
@@ -151,6 +175,7 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
     if (res.success) {
       setCommentText('');
       setReplyTarget(null);
+      setMentionCandidate(null);
     } else {
       setCommentError(res.error || 'Gagal mengirim komentar.');
     }
@@ -159,6 +184,50 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
   const handleNavigateToProfile = (userId: string) => {
     onClose();
     onSelectAuthor(userId);
+  };
+
+  const syncCommentMention = (value: string, caret: number | null) => {
+    const candidate = caret !== null ? detectMentionAtCaret(value, caret) : null;
+    setMentionCandidate(candidate);
+    setMentionActiveIdx(0);
+  };
+
+  const handleSelectCommentMention = (prof: SocialProfile) => {
+    if (!mentionCandidate) return;
+    const { nextText, nextCaretIndex } = applyMentionSelection(
+      commentText,
+      mentionCandidate,
+      prof.username
+    );
+    const clamped = nextText.slice(0, 400);
+    setCommentText(clamped);
+    setMentionCandidate(null);
+    window.setTimeout(() => {
+      const el = commentInputRef.current;
+      if (el) {
+        el.focus();
+        const pos = Math.min(nextCaretIndex, clamped.length);
+        el.setSelectionRange(pos, pos);
+      }
+    }, 0);
+  };
+
+  const handleCommentKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (mentionMatches.length === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setMentionActiveIdx((prev) => (prev + 1) % mentionMatches.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setMentionActiveIdx((prev) => (prev - 1 + mentionMatches.length) % mentionMatches.length);
+    } else if (e.key === 'Enter' || e.key === 'Tab') {
+      e.preventDefault();
+      const target = mentionMatches[mentionActiveIdx] || mentionMatches[0];
+      if (target) handleSelectCommentMention(target);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setMentionCandidate(null);
+    }
   };
 
   const renderCommentItem = (item: ParsedComment, rootCommentId: string, isNested: boolean) => {
@@ -228,11 +297,28 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
               }`}
             >
               {replyToUsername && (
-                <span className="text-xs font-semibold text-[#C85A32] mr-1.5">
-                  @{replyToUsername}
-                </span>
+                (() => {
+                  const replyProf = profilesByUsername?.[replyToUsername.toLowerCase()];
+                  return replyProf ? (
+                    <button
+                      type="button"
+                      onClick={() => handleNavigateToProfile(replyProf.id)}
+                      className="text-xs font-bold text-[#C85A32] hover:underline mr-1.5 cursor-pointer"
+                    >
+                      @{replyToUsername}
+                    </button>
+                  ) : (
+                    <span className="text-xs font-semibold text-[#C85A32] mr-1.5">
+                      @{replyToUsername}
+                    </span>
+                  );
+                })()
               )}
-              {cleanContent}
+              <MentionText
+                text={cleanContent}
+                profilesByUsername={profilesByUsername}
+                onSelectAuthor={handleNavigateToProfile}
+              />
             </p>
           </div>
         </div>
@@ -383,10 +469,22 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
 
         {/* Sticky Bottom Input Area */}
         <div
-          className={`shrink-0 border-t px-4 sm:px-5 py-3 space-y-2 safe-area-pb ${
+          className={`relative shrink-0 border-t px-4 sm:px-5 py-3 space-y-2 safe-area-pb ${
             isDark ? 'border-[#262626] bg-[#121212]' : 'border-[#EAE2D8] bg-[#FAF7F2]'
           }`}
         >
+          {mentionMatches.length > 0 && (
+            <div className="relative">
+              <MentionAutocompleteDropdown
+                profiles={mentionMatches}
+                activeIndex={mentionActiveIdx}
+                isDark={isDark}
+                placement="above"
+                onSelect={handleSelectCommentMention}
+              />
+            </div>
+          )}
+
           {replyTarget && (
             <div
               className={`flex items-center justify-between gap-2 px-3 py-1.5 rounded-[2px] border text-xs ${
@@ -421,9 +519,20 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
               ref={commentInputRef}
               type="text"
               value={commentText}
-              onChange={(e) => setCommentText(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setCommentText(val);
+                syncCommentMention(val, e.target.selectionStart);
+              }}
+              onClick={(e) =>
+                syncCommentMention(e.currentTarget.value, e.currentTarget.selectionStart)
+              }
+              onKeyDown={handleCommentKeyDown}
+              onBlur={() => window.setTimeout(() => setMentionCandidate(null), 150)}
               placeholder={
-                replyTarget ? `Balas @${replyTarget.targetUsername}...` : 'Tulis komentar...'
+                replyTarget
+                  ? `Balas @${replyTarget.targetUsername}... (ketik @ untuk mention)`
+                  : 'Tulis komentar... (ketik @ untuk mention)'
               }
               maxLength={400}
               className={`flex-1 min-h-[44px] px-3.5 py-2 rounded-[2px] border text-sm focus:outline-hidden focus:border-[#C85A32] ${
