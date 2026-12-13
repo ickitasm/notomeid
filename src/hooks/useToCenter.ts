@@ -37,9 +37,9 @@ const SEED_APP_LOGS: AppLog[] = [
     version: 'v2.4.0',
     category: 'Tampilan',
     releaseDate: '2026-12-12',
-    title: 'Tema Dark Coffee Pekat & Pusat Bantuan to Center',
+    title: 'Tema Dark Coffee Pekat & Pusat Bantuan to Centre',
     description:
-      '• Menambahkan halaman terpadu to Center (QnA, Panduan Pengguna, Kebijakan Privasi, Log, dan Feedback).\n• Memperdalam palet Dark Coffee agar nyaman dipakai saat kondisi gelap total.\n• Menyatukan bilah pencarian dan filter kategori agar lebih ringkas di seluruh modul.',
+      '• Menambahkan halaman terpadu to Centre (QnA, Panduan Pengguna, Kebijakan Privasi, Log, dan Feedback).\n• Memperdalam palet Dark Coffee agar nyaman dipakai saat kondisi gelap total.\n• Menyatukan bilah pencarian dan filter kategori agar lebih ringkas di seluruh modul.',
     createdBy: PRIMARY_ADMIN_EMAIL,
     createdAt: '2026-12-12T08:00:00.000Z',
   },
@@ -85,9 +85,9 @@ const SEED_APP_LOGS: AppLog[] = [
     version: 'v1.4.0',
     category: 'Tampilan',
     releaseDate: '2026-12-12',
-    title: 'Animasi Transisi Mesin Capit & Integrasi to Center',
+    title: 'Animasi Transisi Mesin Capit & Integrasi to Centre',
     description:
-      '• Menghadirkan animasi transisi khusus berkonsep mesin capit saat berpindah dari Notomee menuju Notomedia.\n• Menyediakan panduan lengkap Notomedia, info badge, dan formulir Feedback langsung di to Center.',
+      '• Menghadirkan animasi transisi khusus berkonsep mesin capit saat berpindah dari Notomee menuju Notomedia.\n• Menyediakan panduan lengkap Notomedia, info badge, dan formulir Feedback langsung di to Centre.',
     createdBy: PRIMARY_ADMIN_EMAIL,
     createdAt: '2026-12-12T07:30:00.000Z',
   },

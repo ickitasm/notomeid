@@ -265,7 +265,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
                 className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[2px] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C] text-[#594E44] dark:text-[#C5B8AA] transition-colors cursor-pointer font-medium text-sm"
               >
                 <Compass className={`w-4.5 h-4.5 ${menuIconClass} shrink-0`} />
-                <span>to Center</span>
+                <span>{t.toCentre}</span>
               </button>
             )}
           </div>
@@ -612,7 +612,7 @@ export const Navigation: React.FC<NavigationProps> = ({
           </div>
         </header>
 
-        {/* Main Workspace & Footer */}
+        {/* Main Workspace */}
         {children}
       </div>
 

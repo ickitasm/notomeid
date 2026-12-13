@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   ArrowLeft,
   Download,
@@ -33,8 +33,15 @@ import { translations } from '../../lib/translations';
 import { ALL_MODULE_IDS, DEFAULT_ENABLED_MODULES, CloudSyncResult } from '../../hooks/useStorage';
 import { MassiveResetModal } from './MassiveResetModal';
 import { DatabaseBarnCard } from './DatabaseBarnCard';
-
-const SETTINGS_MODULES_SPOTLIGHT_KEY = 'notomee_settings_modules_spotlight_seen_v1';
+import {
+  SpotlightTutorialOverlay,
+  TutorialThemeVariant,
+} from '../Common/SpotlightTutorialOverlay';
+import {
+  isSettingsModulesSpotlightDone,
+  markSettingsModulesSpotlightDone,
+  resetSettingsModulesSpotlight,
+} from '../../lib/tutorialStorage';
 
 export interface SettingsViewProps {
   onBack: () => void;
@@ -45,7 +52,11 @@ export interface SettingsViewProps {
   onImportData: (jsonStr: string) => Promise<CloudSyncResult | boolean> | CloudSyncResult | boolean;
   onClearAllData: () => void;
   isPrimaryAdmin?: boolean;
+  userId?: string | null;
+  tutorialDisabled?: boolean;
+  onPrepareReplayTutorial?: () => void;
   onReplayTutorial?: () => void;
+  onDisableTutorialForever?: () => void;
 }
 
 interface SectionInfoButtonProps {
@@ -189,7 +200,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onImportData,
   onClearAllData,
   isPrimaryAdmin = false,
+  userId,
+  tutorialDisabled = false,
+  onPrepareReplayTutorial,
   onReplayTutorial,
+  onDisableTutorialForever,
 }) => {
   const [calorieGoal, setCalorieGoal] = useState<number>(preferences?.defaultCalorieGoal ?? 2100);
   const [sugarLimit, setSugarLimit] = useState<number>(preferences?.defaultSugarLimit ?? 36);
@@ -200,91 +215,43 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isMassiveResetOpen, setIsMassiveResetOpen] = useState(false);
   const [storageStatsRefreshSignal, setStorageStatsRefreshSignal] = useState(0);
   const [showModuleSpotlight, setShowModuleSpotlight] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      return window.localStorage.getItem(SETTINGS_MODULES_SPOTLIGHT_KEY) !== '1';
-    } catch {
-      return false;
-    }
+    if (typeof window === 'undefined' || tutorialDisabled) return false;
+    return !isSettingsModulesSpotlightDone(userId);
   });
-  const [spotlightRect, setSpotlightRect] = useState<{
-    top: number;
-    left: number;
-    width: number;
-    height: number;
-    right: number;
-    bottom: number;
-  } | null>(null);
-  const [spotlightViewport, setSpotlightViewport] = useState<{ vw: number; vh: number }>({
-    vw: typeof window !== 'undefined' ? window.innerWidth : 390,
-    vh: typeof window !== 'undefined' ? window.innerHeight : 844,
-  });
-  const [spotlightCardSize, setSpotlightCardSize] = useState<{ w: number; h: number }>({
-    w: 340,
-    h: 196,
-  });
+  const [moduleSpotlightMode, setModuleSpotlightMode] = useState<'first-visit' | 'replay'>(
+    'first-visit'
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
   const statusTimerRef = useRef<number | null>(null);
-  const modulesSectionRef = useRef<HTMLDivElement>(null);
-  const spotlightCardRef = useRef<HTMLDivElement>(null);
 
   const handleDismissModuleSpotlight = useCallback(() => {
-    try {
-      window.localStorage.setItem(SETTINGS_MODULES_SPOTLIGHT_KEY, '1');
-    } catch {
-      // Ignore storage write errors
-    }
+    markSettingsModulesSpotlightDone(userId);
     setShowModuleSpotlight(false);
-  }, []);
+  }, [userId]);
 
-  const measureModulesSection = useCallback(() => {
-    if (!showModuleSpotlight || typeof window === 'undefined') {
-      setSpotlightRect(null);
-      return;
+  const handleNextModuleSpotlight = useCallback(() => {
+    markSettingsModulesSpotlightDone(userId);
+    setShowModuleSpotlight(false);
+    if (moduleSpotlightMode === 'replay') {
+      onReplayTutorial?.();
     }
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    setSpotlightViewport((prev) => (prev.vw === vw && prev.vh === vh ? prev : { vw, vh }));
+  }, [moduleSpotlightMode, onReplayTutorial, userId]);
 
-    const el = modulesSectionRef.current;
-    if (!el) {
-      setSpotlightRect(null);
-      return;
-    }
+  const handleDisableModuleSpotlightForever = useCallback(() => {
+    markSettingsModulesSpotlightDone(userId);
+    setShowModuleSpotlight(false);
+    onDisableTutorialForever?.();
+  }, [onDisableTutorialForever, userId]);
 
-    const r = el.getBoundingClientRect();
-    if (r.width <= 0 || r.height <= 0) {
-      setSpotlightRect(null);
-      return;
-    }
-
-    const pad = 6;
-    const left = Math.max(4, r.left - pad);
-    const top = Math.max(4, r.top - pad);
-    const right = Math.min(vw - 4, r.right + pad);
-    const bottom = Math.min(vh - 4, r.bottom + pad);
-
-    setSpotlightRect({
-      top,
-      left,
-      right,
-      bottom,
-      width: Math.max(0, right - left),
-      height: Math.max(0, bottom - top),
-    });
-  }, [showModuleSpotlight]);
+  const handleClickReplayTutorial = useCallback(() => {
+    resetSettingsModulesSpotlight(userId);
+    onPrepareReplayTutorial?.();
+    setModuleSpotlightMode('replay');
+    setShowModuleSpotlight(true);
+  }, [onPrepareReplayTutorial, userId]);
 
   useEffect(() => {
     if (!showModuleSpotlight) return;
-    const el = modulesSectionRef.current;
-    if (el) {
-      const rect = el.getBoundingClientRect();
-      const vh = window.innerHeight;
-      if (rect.top < 72 || rect.bottom > vh - 72) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-    }
-
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         handleDismissModuleSpotlight();
@@ -293,48 +260,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [showModuleSpotlight, handleDismissModuleSpotlight]);
-
-  useLayoutEffect(() => {
-    if (!showModuleSpotlight) {
-      setSpotlightRect(null);
-      return;
-    }
-
-    measureModulesSection();
-    const raf1 = window.requestAnimationFrame(measureModulesSection);
-    const t1 = window.setTimeout(measureModulesSection, 120);
-    const t2 = window.setTimeout(measureModulesSection, 380);
-
-    let observer: ResizeObserver | null = null;
-    if (modulesSectionRef.current && typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(measureModulesSection);
-      observer.observe(modulesSectionRef.current);
-    }
-
-    window.addEventListener('resize', measureModulesSection, { passive: true });
-    window.addEventListener('scroll', measureModulesSection, { passive: true, capture: true });
-
-    return () => {
-      window.cancelAnimationFrame(raf1);
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-      observer?.disconnect();
-      window.removeEventListener('resize', measureModulesSection);
-      window.removeEventListener('scroll', measureModulesSection, { capture: true });
-    };
-  }, [showModuleSpotlight, measureModulesSection]);
-
-  useLayoutEffect(() => {
-    if (!showModuleSpotlight || !spotlightCardRef.current) return;
-    const rect = spotlightCardRef.current.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) {
-      setSpotlightCardSize((prev) =>
-        Math.abs(prev.w - rect.width) < 2 && Math.abs(prev.h - rect.height) < 2
-          ? prev
-          : { w: rect.width, h: rect.height }
-      );
-    }
-  }, [showModuleSpotlight, spotlightRect, spotlightViewport.vw, spotlightViewport.vh]);
 
   const showInlineStatus = useCallback((type: 'success' | 'error', msg: string, durationMs = 3500) => {
     if (statusTimerRef.current !== null) {
@@ -563,8 +488,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="lg:col-span-7 space-y-5">
           {/* Pengaturan Modul */}
           <div
-            ref={modulesSectionRef}
-            className="p-4 sm:p-5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] space-y-3.5"
+            id="settings-modules"
+            data-spotlight="settings-modules"
+            data-tutorial-target="settings-modules"
+            className="scroll-mt-20 p-4 sm:p-5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] space-y-3.5"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-bold text-base text-[#2B241E] dark:text-[#EFE9E2]">
@@ -764,7 +691,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </p>
               <button
                 type="button"
-                onClick={onReplayTutorial}
+                onClick={handleClickReplayTutorial}
                 className="min-h-[44px] w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-[2px] border border-[#A84824] bg-[#C85A32] hover:bg-[#B24E29] text-white text-sm font-semibold transition-all active:scale-[0.98] touch-manipulation cursor-pointer"
               >
                 <PlayCircle className="w-4 h-4 shrink-0" />
@@ -807,183 +734,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         }}
       />
 
-      {/* 1-Time Settings Modules Spotlight */}
-      {showModuleSpotlight && (() => {
-        const { vw, vh } = spotlightViewport;
-        const cardWidth = Math.min(368, Math.max(260, vw - 32));
-        const estimatedCardHeight = spotlightCardSize.h || 196;
-
-        let cardLeft = Math.round((vw - cardWidth) / 2);
-        let cardTop = Math.round((vh - estimatedCardHeight) / 2);
-
-        if (spotlightRect && spotlightRect.width > 0 && spotlightRect.height > 0) {
-          const gap = 14;
-          const safeMargin = 16;
-          const canPlaceRight =
-            vw >= 960 && vw - spotlightRect.right >= cardWidth + gap + safeMargin;
-
-          if (canPlaceRight) {
-            cardLeft = Math.round(spotlightRect.right + gap);
-            cardTop = Math.max(
-              safeMargin,
-              Math.min(Math.round(spotlightRect.top), vh - estimatedCardHeight - safeMargin)
-            );
-          } else {
-            const idealLeft = spotlightRect.left + spotlightRect.width / 2 - cardWidth / 2;
-            cardLeft = Math.round(
-              Math.max(safeMargin, Math.min(idealLeft, vw - cardWidth - safeMargin))
-            );
-            const spaceAbove = spotlightRect.top - safeMargin;
-            const spaceBelow = vh - spotlightRect.bottom - safeMargin;
-            const placeAbove = spaceAbove >= estimatedCardHeight + gap || spaceAbove > spaceBelow;
-            cardTop = placeAbove
-              ? Math.round(spotlightRect.top - gap - estimatedCardHeight)
-              : Math.round(spotlightRect.bottom + gap);
-            cardTop = Math.max(12, Math.min(cardTop, vh - estimatedCardHeight - 12));
-          }
-        }
-
-        const themeTokens = (() => {
-          switch (preferences.theme) {
-            case 'dark-coffee':
-              return {
-                ringColor: '#F97316',
-                cardCls: 'bg-[#1C1815] text-[#EFE9E2] border-[#3D352E]',
-                mutedCls: 'text-[#B4A79A]',
-                badgeCls: 'bg-[#F97316]/15 text-[#FB923C] border-[#F97316]/35',
-              };
-            case 'christmas':
-              return {
-                ringColor: '#F97316',
-                cardCls: 'bg-[#0E231B] text-[#F4FAF6] border-[#1F4A38]',
-                mutedCls: 'text-[#B5D8C7]',
-                badgeCls: 'bg-[#F97316]/20 text-[#FDBA74] border-[#F97316]/40',
-              };
-            default:
-              return {
-                ringColor: '#C85A32',
-                cardCls: 'bg-[#FFFDF9] text-[#2B241E] border-[#D8CEC1]',
-                mutedCls: 'text-[#594E44]',
-                badgeCls: 'bg-[#C85A32]/12 text-[#C85A32] border-[#C85A32]/30',
-              };
-          }
-        })();
-
-        const blockOutside = (e: React.MouseEvent | React.TouchEvent) => {
-          e.preventDefault();
-          e.stopPropagation();
-        };
-
-        return (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="settings-modules-spotlight-title"
-            className="fixed inset-0 z-[90] pointer-events-none select-none"
-          >
-            {spotlightRect && spotlightRect.width > 0 && spotlightRect.height > 0 ? (
-              <>
-                <div
-                  aria-hidden="true"
-                  onClick={blockOutside}
-                  onMouseDown={blockOutside}
-                  className="fixed left-0 right-0 top-0 pointer-events-auto bg-transparent"
-                  style={{ height: `${Math.max(0, spotlightRect.top)}px` }}
-                />
-                <div
-                  aria-hidden="true"
-                  onClick={blockOutside}
-                  onMouseDown={blockOutside}
-                  className="fixed left-0 right-0 bottom-0 pointer-events-auto bg-transparent"
-                  style={{ top: `${Math.min(vh, spotlightRect.bottom)}px` }}
-                />
-                <div
-                  aria-hidden="true"
-                  onClick={blockOutside}
-                  onMouseDown={blockOutside}
-                  className="fixed left-0 pointer-events-auto bg-transparent"
-                  style={{
-                    top: `${Math.max(0, spotlightRect.top)}px`,
-                    height: `${Math.max(0, spotlightRect.height)}px`,
-                    width: `${Math.max(0, spotlightRect.left)}px`,
-                  }}
-                />
-                <div
-                  aria-hidden="true"
-                  onClick={blockOutside}
-                  onMouseDown={blockOutside}
-                  className="fixed right-0 pointer-events-auto bg-transparent"
-                  style={{
-                    top: `${Math.max(0, spotlightRect.top)}px`,
-                    height: `${Math.max(0, spotlightRect.height)}px`,
-                    left: `${Math.min(vw, spotlightRect.right)}px`,
-                  }}
-                />
-                <div
-                  aria-hidden="true"
-                  className="fixed left-0 top-0 pointer-events-none transition-[transform,width,height] duration-150 ease-out motion-reduce:transition-none"
-                  style={{
-                    transform: `translate3d(${spotlightRect.left}px, ${spotlightRect.top}px, 0)`,
-                    width: `${spotlightRect.width}px`,
-                    height: `${spotlightRect.height}px`,
-                    borderRadius: '4px',
-                    boxShadow: '0 0 0 9999px rgba(10, 7, 5, 0.78)',
-                    border: `2px solid ${themeTokens.ringColor}`,
-                  }}
-                />
-              </>
-            ) : (
-              <div
-                aria-hidden="true"
-                onClick={blockOutside}
-                onMouseDown={blockOutside}
-                className="fixed inset-0 pointer-events-auto"
-                style={{ backgroundColor: 'rgba(10, 7, 5, 0.78)' }}
-              />
-            )}
-
-            <div
-              ref={spotlightCardRef}
-              onClick={(e) => e.stopPropagation()}
-              style={{
-                width: `${cardWidth}px`,
-                left: `${cardLeft}px`,
-                top: `${cardTop}px`,
-              }}
-              className={`fixed z-[95] pointer-events-auto max-w-[calc(100vw-2rem)] rounded-[4px] border p-4 shadow-2xl space-y-3 transition-[left,top,opacity] duration-150 ease-out motion-reduce:transition-none ${themeTokens.cardCls}`}
-            >
-              <div className="space-y-1">
-                <span
-                  className={`inline-flex items-center px-2 py-0.5 rounded-[2px] border text-[11px] font-mono font-bold ${themeTokens.badgeCls}`}
-                >
-                  Pengaturan Modul
-                </span>
-                <h3
-                  id="settings-modules-spotlight-title"
-                  className="text-base font-bold tracking-tight leading-snug"
-                >
-                  Sesuaikan Navigasi &amp; Modul Tambahan
-                </h3>
-              </div>
-
-              <p className={`text-xs sm:text-sm leading-relaxed ${themeTokens.mutedCls}`}>
-                Atur modul mana saja yang tampil di bilah navigasi. Anda juga bisa mengaktifkan modul tambahan seperti Mimpi, Musik, dan Olahraga sesuai kebutuhan di bagian ini.
-              </p>
-
-              <div className="pt-1 flex justify-end">
-                <button
-                  type="button"
-                  onClick={handleDismissModuleSpotlight}
-                  className="min-h-[42px] px-4 py-2 rounded-[2px] border border-[#A84824] bg-[#C85A32] hover:bg-[#B24E29] text-white text-sm font-bold flex items-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer touch-manipulation"
-                >
-                  <Check className="w-4 h-4 shrink-0" />
-                  <span>Mengerti</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+      {/* Settings Modules Spotlight (First Visit & Reka Ulang Tutorial) */}
+      <SpotlightTutorialOverlay
+        isOpen={showModuleSpotlight}
+        step={{
+          id: 'settings-modules',
+          targetId: 'settings-modules',
+          stepNumberLabel: 'Pengaturan Modul',
+          title: 'Sesuaikan Navigasi & Modul Tambahan',
+          description:
+            'Atur modul mana saja yang tampil di bilah navigasi. Anda juga bisa mengaktifkan modul tambahan seperti Mimpi, Musik, dan Olahraga sesuai kebutuhan di bagian ini.',
+          isLastStep: moduleSpotlightMode !== 'replay',
+          nextLabel: moduleSpotlightMode === 'replay' ? 'Lanjut' : 'Mengerti',
+          autoScroll: true,
+          padding: 6,
+          borderRadius: 4,
+        }}
+        themeVariant={preferences.theme as TutorialThemeVariant}
+        onNext={handleNextModuleSpotlight}
+        onSkip={handleDismissModuleSpotlight}
+        onDisableForever={handleDisableModuleSpotlightForever}
+      />
 
       {/* Uniform Circular Back FAB in Bottom-Right */}
       <div className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] right-4 md:bottom-6 md:right-6 z-40 pointer-events-none">

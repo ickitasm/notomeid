@@ -34,6 +34,7 @@ export const translations = {
       updates: 'Log Update',
       adminPanel: 'Panel Admin',
       settingsShort: 'Pengaturan',
+      toCentre: 'to Centre',
     },
     // Auth View
     auth: {

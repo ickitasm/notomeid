@@ -7,6 +7,7 @@ const DISABLED_KEY_PREFIX = 'notomee_tutorial_disabled_';
 const SESSION_SIG_KEY_PREFIX = 'notomee_tutorial_session_sig_';
 const NOTOMEE_DONE_KEY_PREFIX = 'notomee_tutorial_done_';
 const NOTOMEDIA_DONE_KEY_PREFIX = 'notomedia_tutorial_done_';
+export const SETTINGS_MODULES_SPOTLIGHT_KEY = 'notomee_settings_modules_spotlight_seen_v1';
 
 export function hashSessionToken(token?: string | null): string {
   if (!token) return '';
@@ -70,10 +71,52 @@ export function markTutorialPortalDone(
   }
 }
 
+export function isSettingsModulesSpotlightDone(userId?: string | null): boolean {
+  try {
+    if (userId) {
+      const userVal = localStorage.getItem(`${SETTINGS_MODULES_SPOTLIGHT_KEY}_${userId}`);
+      if (userVal === '1') return true;
+    }
+    return localStorage.getItem(SETTINGS_MODULES_SPOTLIGHT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markSettingsModulesSpotlightDone(userId?: string | null): void {
+  try {
+    localStorage.setItem(SETTINGS_MODULES_SPOTLIGHT_KEY, '1');
+    if (userId) {
+      localStorage.setItem(`${SETTINGS_MODULES_SPOTLIGHT_KEY}_${userId}`, '1');
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function resetSettingsModulesSpotlight(userId?: string | null): void {
+  try {
+    localStorage.removeItem(SETTINGS_MODULES_SPOTLIGHT_KEY);
+    if (userId) {
+      localStorage.removeItem(`${SETTINGS_MODULES_SPOTLIGHT_KEY}_${userId}`);
+    } else {
+      for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith(`${SETTINGS_MODULES_SPOTLIGHT_KEY}_`)) {
+          localStorage.removeItem(key);
+        }
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function resetTutorialSessionProgress(userId: string): void {
   try {
     sessionStorage.removeItem(`${NOTOMEE_DONE_KEY_PREFIX}${userId}`);
     sessionStorage.removeItem(`${NOTOMEDIA_DONE_KEY_PREFIX}${userId}`);
+    resetSettingsModulesSpotlight(userId);
   } catch {
     // ignore storage errors
   }
@@ -85,6 +128,7 @@ export function clearAllTutorialSessionState(userId?: string | null): void {
     sessionStorage.removeItem(`${SESSION_SIG_KEY_PREFIX}${userId}`);
     sessionStorage.removeItem(`${NOTOMEE_DONE_KEY_PREFIX}${userId}`);
     sessionStorage.removeItem(`${NOTOMEDIA_DONE_KEY_PREFIX}${userId}`);
+    resetSettingsModulesSpotlight(userId);
   } catch {
     // ignore storage errors
   }

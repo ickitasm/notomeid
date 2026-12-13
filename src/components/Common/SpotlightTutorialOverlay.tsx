@@ -20,6 +20,8 @@ export interface SpotlightTutorialStep {
   bullets?: TutorialBulletItem[];
   allowTargetClick?: boolean;
   isLastStep?: boolean;
+  nextLabel?: string;
+  autoScroll?: boolean;
   padding?: number;
   borderRadius?: number;
 }
@@ -51,14 +53,25 @@ interface BoxRect {
 
 function findVisibleTargetElement(targetId: string): HTMLElement | null {
   if (typeof document === 'undefined') return null;
-  const candidates = document.querySelectorAll(`[data-tutorial-target="${targetId}"]`);
-  for (const node of Array.from(candidates)) {
-    if (!(node instanceof HTMLElement)) continue;
-    const style = window.getComputedStyle(node);
-    if (style.display === 'none' || style.visibility === 'hidden') continue;
-    const rect = node.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) {
-      return node;
+  const escaped =
+    typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+      ? CSS.escape(targetId)
+      : targetId.replace(/["\\]/g, '\\$&');
+  const selectors = [
+    `[data-tutorial-target="${escaped}"]`,
+    `[data-spotlight="${escaped}"]`,
+    `#${escaped}`,
+  ];
+  for (const selector of selectors) {
+    const candidates = document.querySelectorAll(selector);
+    for (const node of Array.from(candidates)) {
+      if (!(node instanceof HTMLElement)) continue;
+      const style = window.getComputedStyle(node);
+      if (style.display === 'none' || style.visibility === 'hidden') continue;
+      const rect = node.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        return node;
+      }
     }
   }
   return null;
@@ -119,6 +132,16 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
       return;
     }
 
+    const el = findVisibleTargetElement(step.targetId);
+    if (el) {
+      const r = el.getBoundingClientRect();
+      const vh = window.innerHeight;
+      const needsScroll = step.autoScroll || r.top < 72 || r.bottom > vh - 72;
+      if (needsScroll) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+
     measureTarget();
 
     const raf1 = window.requestAnimationFrame(() => {
@@ -126,8 +149,9 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
     });
     const t1 = window.setTimeout(measureTarget, 70);
     const t2 = window.setTimeout(measureTarget, 200);
+    const t3 = window.setTimeout(measureTarget, 420);
+    const t4 = window.setTimeout(measureTarget, 650);
 
-    const el = findVisibleTargetElement(step.targetId);
     let observer: ResizeObserver | null = null;
     if (el && typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver(() => measureTarget());
@@ -141,6 +165,8 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
       window.cancelAnimationFrame(raf1);
       window.clearTimeout(t1);
       window.clearTimeout(t2);
+      window.clearTimeout(t3);
+      window.clearTimeout(t4);
       observer?.disconnect();
       window.removeEventListener('resize', measureTarget);
       window.removeEventListener('scroll', measureTarget, { capture: true });
@@ -184,7 +210,12 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
       targetRect.left < vw * 0.35 &&
       vw - targetRect.right >= cardWidth + gap + safeMargin;
 
-    if (isTallLeftSidebar) {
+    const canPlaceRightCard =
+      vw >= 960 &&
+      targetRect.height >= vh * 0.35 &&
+      vw - targetRect.right >= cardWidth + gap + safeMargin;
+
+    if (isTallLeftSidebar || canPlaceRightCard) {
       cardLeft = Math.round(targetRect.right + gap);
       cardTop = Math.max(
         safeMargin,
@@ -438,7 +469,7 @@ export const SpotlightTutorialOverlay: React.FC<SpotlightTutorialOverlayProps> =
             onClick={onNext}
             className={`min-h-[40px] px-4 py-2 rounded-[2px] border text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap touch-manipulation ${themeTokens.primaryBtnCls}`}
           >
-            <span>{step.isLastStep ? 'Selesai' : 'Lanjut'}</span>
+            <span>{step.nextLabel || (step.isLastStep ? 'Selesai' : 'Lanjut')}</span>
             {step.isLastStep ? (
               <Check className="w-3.5 h-3.5 shrink-0" />
             ) : (

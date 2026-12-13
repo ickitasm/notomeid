@@ -434,7 +434,7 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
               /
             </span>
             <span className="text-xs sm:text-sm font-bold tracking-tight text-[#594E44] dark:text-[#C5B8AA] truncate">
-              to Center
+              to Centre
             </span>
           </div>
 
@@ -468,7 +468,7 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
       {/* Main Content Workspace */}
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-5 sm:pt-7 pb-20 space-y-5">
         {/* Flush Colored Active Page Bar with Attached Left & Right Arrows */}
-        <section aria-label="Navigasi Halaman to Center" className="space-y-3">
+        <section aria-label="Navigasi Halaman to Centre" className="space-y-3">
           <div className="flex items-stretch gap-0">
             {/* Left Arrow Button (Double « on QnA teleports to Feedback) */}
             <button
@@ -998,7 +998,7 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
                       required
                       value={logTitle}
                       onChange={(e) => setLogTitle(e.target.value)}
-                      placeholder="Contoh: Penambahan Halaman to Center & Sinkronisasi Feedback"
+                      placeholder="Contoh: Penambahan Halaman to Centre & Sinkronisasi Feedback"
                       className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#D8CEC1] dark:border-[#38261C] bg-[#FFFDF9] dark:bg-[#25201C] text-sm focus:outline-hidden focus:border-[#C85A32]"
                     />
                   </div>

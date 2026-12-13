@@ -118,7 +118,7 @@ const NOTOMEE_TUTORIAL_STEPS: Record<NotomeeTutorialStepId, SpotlightTutorialSte
     stepNumberLabel: '4/5',
     title: 'Menu Profil & Pengaturan',
     description:
-      'Ketuk foto profil Anda atau tekan Lanjut untuk melihat Kotak Masuk, Pengaturan, dan to Center.',
+      'Ketuk foto profil Anda atau tekan Lanjut untuk melihat Kotak Masuk, Pengaturan, dan to Centre.',
     allowTargetClick: true,
     padding: 6,
     borderRadius: 8,
@@ -139,7 +139,7 @@ const NOTOMEE_TUTORIAL_STEPS: Record<NotomeeTutorialStepId, SpotlightTutorialSte
         text: 'Atur tema, aktifkan modul opsional (Mimpi, Musik, Olahraga), notifikasi layar, dan cadangan JSON.',
       },
       {
-        label: 'to Center',
+        label: 'to Centre',
         text: 'Akses panduan pengguna lengkap, QnA, kebijakan privasi, log rilis, dan kirim masukan.',
       },
     ],
@@ -642,6 +642,16 @@ export default function App() {
     [notomeeTutorialStep]
   );
 
+  const handlePrepareReplayTutorial = useCallback(() => {
+    if (!auth.user?.id || auth.isPrimaryAdmin) return;
+    if (tutorialStartTimerRef.current) {
+      window.clearTimeout(tutorialStartTimerRef.current);
+      tutorialStartTimerRef.current = null;
+    }
+    void auth.setTutorialDisabled(false);
+    resetTutorialSessionProgress(auth.user.id);
+  }, [auth]);
+
   const handleReplayTutorial = useCallback(() => {
     if (!auth.user?.id || auth.isPrimaryAdmin) return;
     if (tutorialStartTimerRef.current) {
@@ -728,7 +738,6 @@ export default function App() {
     );
   }
 
-  const tNav = translations.id.nav;
   const firstActiveTab = MODULE_TO_TAB[enabledModules[0] || 'notes'];
 
   return (
@@ -919,7 +928,14 @@ export default function App() {
               onImportData={storage.importAllData}
               onClearAllData={storage.clearAllData}
               isPrimaryAdmin={auth.isPrimaryAdmin}
+              userId={auth.user?.id}
+              tutorialDisabled={isTutorialPermanentlyDisabled(
+                auth.user?.id,
+                auth.user?.tutorialDisabled
+              )}
+              onPrepareReplayTutorial={handlePrepareReplayTutorial}
               onReplayTutorial={handleReplayTutorial}
+              onDisableTutorialForever={handleDisableTutorialForever}
             />
           ) : (
             <React.Fragment key={`${activeTab}-${tabNavSeq}`}>
@@ -1028,94 +1044,6 @@ export default function App() {
             </React.Fragment>
           )}
         </main>
-
-        {/* Quiet Footer - Hidden on mobile screens */}
-        <footer className="hidden md:block border-t border-[#E5DDD2] dark:border-[#2D2722] py-6 mt-auto text-sm text-[#8F8275] dark:text-[#7A7067]">
-          <div className="max-w-7xl mx-auto px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-[#2D2823] dark:text-[#EAE3DA]">Notome</span>
-              <span>·</span>
-              <span>
-                Ruang Pribadi Catatan, Kalender, Hiburan, Nutrisi, Hewan, Mimpi, Musik & Olahraga
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-4">
-              {enabledModules.includes('media') && (
-                <button
-                  type="button"
-                  onClick={() => handleTabSelect('media')}
-                  className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
-                >
-                  {tNav.media}
-                </button>
-              )}
-              {enabledModules.includes('nutrition') && (
-                <button
-                  type="button"
-                  onClick={() => handleTabSelect('nutrition')}
-                  className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
-                >
-                  {tNav.nutrition}
-                </button>
-              )}
-              {enabledModules.includes('pet') && (
-                <button
-                  type="button"
-                  onClick={() => handleTabSelect('pets')}
-                  className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
-                >
-                  {tNav.pets}
-                </button>
-              )}
-              {enabledModules.includes('calendar') && (
-                <button
-                  type="button"
-                  onClick={() => handleTabSelect('calendar')}
-                  className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
-                >
-                  {tNav.calendar}
-                </button>
-              )}
-              {enabledModules.includes('notes') && (
-                <button
-                  type="button"
-                  onClick={() => handleTabSelect('notes')}
-                  className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
-                >
-                  {tNav.notes}
-                </button>
-              )}
-              {enabledModules.includes('dream') && (
-                <button
-                  type="button"
-                  onClick={() => handleTabSelect('dreams')}
-                  className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
-                >
-                  {tNav.dreams}
-                </button>
-              )}
-              {enabledModules.includes('music') && (
-                <button
-                  type="button"
-                  onClick={() => handleTabSelect('music')}
-                  className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
-                >
-                  {tNav.music}
-                </button>
-              )}
-              {enabledModules.includes('sport') && (
-                <button
-                  type="button"
-                  onClick={() => handleTabSelect('sports')}
-                  className="hover:text-[#2D2823] dark:hover:text-[#EAE3DA] transition-colors cursor-pointer"
-                >
-                  {tNav.sports}
-                </button>
-              )}
-            </div>
-          </div>
-        </footer>
       </Navigation>
       )}
 
