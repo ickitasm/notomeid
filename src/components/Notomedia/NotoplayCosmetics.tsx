@@ -65,6 +65,11 @@ export const NotoplayAvatarFrame: React.FC<NotoplayAvatarFrameProps> = ({
         'bg-gradient-to-br from-[#FDA4AF] via-[#DC2626] to-[#7F1D1D] ring-1 ring-[#FECDD3] shadow-md';
       cornerDotClass = 'bg-[#FFE4E6]';
       break;
+    case 'frame_holly_wreath':
+      frameStyleClass =
+        'bg-gradient-to-br from-[#166534] via-[#B91C1C] to-[#15803D] ring-1 ring-[#FDE047] shadow-md';
+      cornerDotClass = 'bg-[#EF4444] ring-1 ring-[#FDE047]';
+      break;
     default:
       return <>{children}</>;
   }
@@ -205,6 +210,26 @@ export const NotoplayMiniBadge: React.FC<NotoplayMiniBadgeProps> = ({
             <path d="M7 10.2L8.3 13.8L9.6 10.2M12 10.2V13.8M14.5 13.8V10.2H16.2C16.9 10.2 17.3 10.6 17.3 11.2C17.3 11.8 16.9 12.2 16.2 12.2H14.5" stroke="#FEF3C7" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         );
+      case 'badge_snowflake':
+        return (
+          <svg viewBox="0 0 24 24" fill="none" className={dim} aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" fill="#E0F2FE" stroke="#38BDF8" strokeWidth="1.3" />
+            <path
+              d="M12 4.5V19.5M5.5 8.25L18.5 15.75M18.5 8.25L5.5 15.75"
+              stroke="#0284C7"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
+            <path
+              d="M10.2 6.2L12 7.8L13.8 6.2M10.2 17.8L12 16.2L13.8 17.8M6.6 10.2L8.3 9.8L8.1 7.9M17.4 13.8L15.7 14.2L15.9 16.1M15.9 7.9L15.7 9.8L17.4 10.2M8.1 16.1L8.3 14.2L6.6 13.8"
+              stroke="#0EA5E9"
+              strokeWidth="1.25"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <circle cx="12" cy="12" r="1.8" fill="#FFFFFF" stroke="#0284C7" strokeWidth="1.2" />
+          </svg>
+        );
       default:
         return null;
     }
@@ -243,6 +268,7 @@ const PET_LINES: Record<string, string[]> = {
   pet_domba: ['Mbeek~ Hangat dan nyaman!', 'Bulu lembut, pikiran jernih!', 'Semangat terus!'],
   pet_sapi_perah: ['Mooo~ Susu hangat dulu!', 'Moo! Kuat dan konsisten!', 'Ayo raih rekor baru!'],
   pet_kuda_poni: ['Hiha! Melaju cepat!', 'Langkah mantap menuju menang!', 'Kuda Poni bersamamu!'],
+  pet_snowman: ['Brrr~ Salju turun manis!', 'Syal merahku hangat sekali!', 'Selamat Natal & semangat terus!'],
 };
 
 export const NotoplayVirtualPet: React.FC<NotoplayVirtualPetProps> = ({
@@ -459,6 +485,34 @@ export const NotoplayVirtualPet: React.FC<NotoplayVirtualPetProps> = ({
             <ellipse cx="32" cy="36.5" rx="8.5" ry="5.5" fill="#FEF3C7" stroke="#92400E" strokeWidth="1.4" />
             <circle cx="29" cy="35.5" r="1.2" fill="#78350F" />
             <circle cx="35" cy="35.5" r="1.2" fill="#78350F" />
+          </svg>
+        );
+      case 'pet_snowman':
+        return (
+          <svg viewBox="0 0 64 64" fill="none" className="w-full h-full" aria-hidden="true">
+            {/* Twig arms */}
+            <path d="M18 44L9 37M12 39L9 33" stroke="#78350F" strokeWidth="2.1" strokeLinecap="round" />
+            <path d="M46 44L55 37M52 39L55 33" stroke="#78350F" strokeWidth="2.1" strokeLinecap="round" />
+            {/* Snow body */}
+            <circle cx="32" cy="47" r="14.5" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.8" />
+            <circle cx="32" cy="45.5" r="1.6" fill="#1E293B" />
+            <circle cx="32" cy="51.5" r="1.6" fill="#1E293B" />
+            {/* Snow head */}
+            <circle cx="32" cy="27.5" r="11.5" fill="#FFFFFF" stroke="#64748B" strokeWidth="1.8" />
+            {/* Red Santa Hat */}
+            <path d="M21 20C23 11 35 9 43 16L41 21H22Z" fill="#DC2626" stroke="#7F1D1D" strokeWidth="1.5" strokeLinejoin="round" />
+            <rect x="20" y="19" width="24" height="4.5" rx="2.2" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="1.2" />
+            <circle cx="44" cy="14" r="3.2" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="1.2" />
+            {/* Eyes, Carrot Nose & Rosy Cheeks */}
+            <circle cx="27.5" cy="26.5" r="1.8" fill="#0F172A" />
+            <circle cx="36.5" cy="26.5" r="1.8" fill="#0F172A" />
+            <ellipse cx="24" cy="30" rx="2.2" ry="1.2" fill="#FDA4AF" opacity="0.85" />
+            <ellipse cx="40" cy="30" rx="2.2" ry="1.2" fill="#FDA4AF" opacity="0.85" />
+            <path d="M31.5 28L38.5 30L31.5 31.4Z" fill="#F97316" stroke="#C2410C" strokeWidth="1" strokeLinejoin="round" />
+            {/* Red & Gold Scarf */}
+            <rect x="22" y="34.5" width="20" height="4.8" rx="2.2" fill="#DC2626" stroke="#7F1D1D" strokeWidth="1.3" />
+            <path d="M35.5 38.5H40.5L39.5 47H35Z" fill="#B91C1C" stroke="#7F1D1D" strokeWidth="1.2" strokeLinejoin="round" />
+            <path d="M26 36.8H38" stroke="#FDE047" strokeWidth="1.2" strokeLinecap="round" strokeDasharray="2 2" />
           </svg>
         );
       default:

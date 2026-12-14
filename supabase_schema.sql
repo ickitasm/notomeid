@@ -930,8 +930,15 @@ CREATE TABLE IF NOT EXISTS public.notoplay_wallets (
     equipped_mini_badge TEXT,
     equipped_pet TEXT,
     game_stats JSONB NOT NULL DEFAULT '{}'::jsonb,
+    daily_streak INTEGER NOT NULL DEFAULT 0,
+    last_daily_claim_wib TEXT,
+    advent_claimed_days JSONB NOT NULL DEFAULT '[]'::jsonb,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.notoplay_wallets ADD COLUMN IF NOT EXISTS daily_streak INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE public.notoplay_wallets ADD COLUMN IF NOT EXISTS last_daily_claim_wib TEXT;
+ALTER TABLE public.notoplay_wallets ADD COLUMN IF NOT EXISTS advent_claimed_days JSONB NOT NULL DEFAULT '[]'::jsonb;
 
 ALTER TABLE public.notoplay_wallets ENABLE ROW LEVEL SECURITY;
 
@@ -989,6 +996,243 @@ CREATE POLICY "Primary Admin can manage any notoplay sessions" ON public.notopla
     USING (public.is_primary_admin())
     WITH CHECK (public.is_primary_admin());
 
+-- =========================================================================
+-- 18. Notoplay Direct Trade (Member-to-Member Item & Coin Swaps)
+-- =========================================================================
+CREATE TABLE IF NOT EXISTS public.notoplay_trades (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    sender_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid(),
+    receiver_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    offered_item_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+    requested_item_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+    offered_coins INTEGER NOT NULL DEFAULT 0 CHECK (offered_coins >= 0),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'declined', 'cancelled')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    responded_at TIMESTAMPTZ,
+    CONSTRAINT chk_notoplay_trades_diff_users CHECK (sender_id <> receiver_id),
+    CONSTRAINT chk_notoplay_trades_max_items CHECK (
+        jsonb_typeof(offered_item_ids) = 'array'
+        AND jsonb_typeof(requested_item_ids) = 'array'
+        AND jsonb_array_length(offered_item_ids) <= 3
+        AND jsonb_array_length(requested_item_ids) <= 3
+    )
+);
 
+CREATE INDEX IF NOT EXISTS idx_notoplay_trades_participants
+    ON public.notoplay_trades(receiver_id, sender_id, status, created_at DESC);
 
+ALTER TABLE public.notoplay_trades ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Participants can view own notoplay trades" ON public.notoplay_trades;
+CREATE POLICY "Participants can view own notoplay trades" ON public.notoplay_trades
+    FOR SELECT
+    USING (
+        public.is_active_member()
+        AND (auth.uid() = sender_id OR auth.uid() = receiver_id)
+    );
+
+DROP POLICY IF EXISTS "Sender can create pending notoplay trade" ON public.notoplay_trades;
+CREATE POLICY "Sender can create pending notoplay trade" ON public.notoplay_trades
+    FOR INSERT
+    WITH CHECK (
+        public.is_active_member()
+        AND auth.uid() = sender_id
+        AND sender_id <> receiver_id
+        AND status = 'pending'
+        AND offered_coins >= 0
+        AND jsonb_typeof(offered_item_ids) = 'array'
+        AND jsonb_typeof(requested_item_ids) = 'array'
+        AND jsonb_array_length(offered_item_ids) <= 3
+        AND jsonb_array_length(requested_item_ids) <= 3
+    );
+
+DROP POLICY IF EXISTS "Sender can cancel pending notoplay trade" ON public.notoplay_trades;
+CREATE POLICY "Sender can cancel pending notoplay trade" ON public.notoplay_trades
+    FOR UPDATE
+    USING (
+        public.is_active_member()
+        AND auth.uid() = sender_id
+        AND status = 'pending'
+    )
+    WITH CHECK (
+        public.is_active_member()
+        AND auth.uid() = sender_id
+        AND status = 'cancelled'
+    );
+
+DROP POLICY IF EXISTS "Receiver can decline pending notoplay trade" ON public.notoplay_trades;
+CREATE POLICY "Receiver can decline pending notoplay trade" ON public.notoplay_trades
+    FOR UPDATE
+    USING (
+        public.is_active_member()
+        AND auth.uid() = receiver_id
+        AND status = 'pending'
+    )
+    WITH CHECK (
+        public.is_active_member()
+        AND auth.uid() = receiver_id
+        AND status = 'declined'
+    );
+
+DROP POLICY IF EXISTS "Primary Admin can manage any notoplay trades" ON public.notoplay_trades;
+CREATE POLICY "Primary Admin can manage any notoplay trades" ON public.notoplay_trades
+    FOR ALL
+    USING (public.is_primary_admin())
+    WITH CHECK (public.is_primary_admin());
+
+CREATE OR REPLACE FUNCTION public.accept_notoplay_trade(p_trade_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_uid UUID := auth.uid();
+    v_trade public.notoplay_trades%ROWTYPE;
+    v_sender_wallet public.notoplay_wallets%ROWTYPE;
+    v_receiver_wallet public.notoplay_wallets%ROWTYPE;
+    v_offered TEXT[];
+    v_requested TEXT[];
+    v_sender_unlocked TEXT[];
+    v_receiver_unlocked TEXT[];
+    v_sender_next TEXT[];
+    v_receiver_next TEXT[];
+    v_item TEXT;
+BEGIN
+    IF v_uid IS NULL OR NOT public.is_active_member() THEN
+        RETURN jsonb_build_object('success', false, 'error', 'Akses tidak sah atau akun belum aktif.');
+    END IF;
+
+    SELECT * INTO v_trade
+    FROM public.notoplay_trades
+    WHERE id = p_trade_id
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('success', false, 'error', 'Penawaran trade tidak ditemukan.');
+    END IF;
+
+    IF v_trade.status <> 'pending' THEN
+        RETURN jsonb_build_object('success', false, 'error', 'Penawaran trade sudah tidak berstatus menunggu.');
+    END IF;
+
+    IF v_trade.receiver_id <> v_uid THEN
+        RETURN jsonb_build_object('success', false, 'error', 'Hanya penerima penawaran yang dapat menyetujui trade ini.');
+    END IF;
+
+    IF v_trade.sender_id = v_trade.receiver_id THEN
+        RETURN jsonb_build_object('success', false, 'error', 'Tidak dapat bertukar dengan diri sendiri.');
+    END IF;
+
+    SELECT COALESCE(array_agg(DISTINCT elem), ARRAY[]::TEXT[])
+    INTO v_offered
+    FROM jsonb_array_elements_text(COALESCE(v_trade.offered_item_ids, '[]'::jsonb)) AS elem
+    WHERE length(trim(elem)) > 0;
+
+    SELECT COALESCE(array_agg(DISTINCT elem), ARRAY[]::TEXT[])
+    INTO v_requested
+    FROM jsonb_array_elements_text(COALESCE(v_trade.requested_item_ids, '[]'::jsonb)) AS elem
+    WHERE length(trim(elem)) > 0;
+
+    IF COALESCE(array_length(v_offered, 1), 0) > 3 OR COALESCE(array_length(v_requested, 1), 0) > 3 THEN
+        RETURN jsonb_build_object('success', false, 'error', 'Maksimal 3 item per sisi dalam satu trade.');
+    END IF;
+
+    IF COALESCE(array_length(v_offered, 1), 0) = 0
+       AND COALESCE(array_length(v_requested, 1), 0) = 0
+       AND COALESCE(v_trade.offered_coins, 0) <= 0 THEN
+        RETURN jsonb_build_object('success', false, 'error', 'Penawaran trade kosong.');
+    END IF;
+
+    -- Ensure wallet rows exist, then lock in deterministic user_id order to prevent deadlocks
+    INSERT INTO public.notoplay_wallets (user_id)
+    VALUES (v_trade.sender_id), (v_trade.receiver_id)
+    ON CONFLICT (user_id) DO NOTHING;
+
+    PERFORM 1
+    FROM public.notoplay_wallets
+    WHERE user_id IN (v_trade.sender_id, v_trade.receiver_id)
+    ORDER BY user_id ASC
+    FOR UPDATE;
+
+    SELECT * INTO v_sender_wallet FROM public.notoplay_wallets WHERE user_id = v_trade.sender_id;
+    SELECT * INTO v_receiver_wallet FROM public.notoplay_wallets WHERE user_id = v_trade.receiver_id;
+
+    IF COALESCE(v_trade.offered_coins, 0) < 0 OR v_sender_wallet.play_coins < COALESCE(v_trade.offered_coins, 0) THEN
+        RETURN jsonb_build_object('success', false, 'error', 'Saldo Play Coins pengirim tidak lagi mencukupi.');
+    END IF;
+
+    SELECT COALESCE(array_agg(elem), ARRAY[]::TEXT[])
+    INTO v_sender_unlocked
+    FROM jsonb_array_elements_text(COALESCE(v_sender_wallet.unlocked_items, '[]'::jsonb)) AS elem;
+
+    SELECT COALESCE(array_agg(elem), ARRAY[]::TEXT[])
+    INTO v_receiver_unlocked
+    FROM jsonb_array_elements_text(COALESCE(v_receiver_wallet.unlocked_items, '[]'::jsonb)) AS elem;
+
+    FOREACH v_item IN ARRAY v_offered LOOP
+        IF NOT (v_item = ANY(v_sender_unlocked)) THEN
+            RETURN jsonb_build_object('success', false, 'error', 'Sebagian item yang ditawarkan pengirim sudah tidak tersedia.');
+        END IF;
+        IF v_item = ANY(v_receiver_unlocked) THEN
+            RETURN jsonb_build_object('success', false, 'error', 'Anda sudah memiliki salah satu item yang ditawarkan.');
+        END IF;
+    END LOOP;
+
+    FOREACH v_item IN ARRAY v_requested LOOP
+        IF NOT (v_item = ANY(v_receiver_unlocked)) THEN
+            RETURN jsonb_build_object('success', false, 'error', 'Sebagian item yang diminta sudah tidak Anda miliki.');
+        END IF;
+        IF v_item = ANY(v_sender_unlocked) THEN
+            RETURN jsonb_build_object('success', false, 'error', 'Pengirim sudah memiliki salah satu item yang diminta.');
+        END IF;
+    END LOOP;
+
+    SELECT COALESCE(array_agg(DISTINCT x), ARRAY[]::TEXT[])
+    INTO v_sender_next
+    FROM (
+        SELECT elem AS x FROM unnest(v_sender_unlocked) AS elem WHERE NOT (elem = ANY(v_offered))
+        UNION ALL
+        SELECT elem AS x FROM unnest(v_requested) AS elem
+    ) s;
+
+    SELECT COALESCE(array_agg(DISTINCT x), ARRAY[]::TEXT[])
+    INTO v_receiver_next
+    FROM (
+        SELECT elem AS x FROM unnest(v_receiver_unlocked) AS elem WHERE NOT (elem = ANY(v_requested))
+        UNION ALL
+        SELECT elem AS x FROM unnest(v_offered) AS elem
+    ) r;
+
+    UPDATE public.notoplay_wallets
+    SET
+        play_coins = play_coins - COALESCE(v_trade.offered_coins, 0),
+        unlocked_items = to_jsonb(v_sender_next),
+        equipped_frame = CASE WHEN equipped_frame = ANY(v_offered) THEN NULL ELSE equipped_frame END,
+        equipped_note_theme = CASE WHEN equipped_note_theme = ANY(v_offered) THEN NULL ELSE equipped_note_theme END,
+        equipped_mini_badge = CASE WHEN equipped_mini_badge = ANY(v_offered) THEN NULL ELSE equipped_mini_badge END,
+        equipped_pet = CASE WHEN equipped_pet = ANY(v_offered) THEN NULL ELSE equipped_pet END,
+        updated_at = NOW()
+    WHERE user_id = v_trade.sender_id;
+
+    UPDATE public.notoplay_wallets
+    SET
+        play_coins = play_coins + COALESCE(v_trade.offered_coins, 0),
+        unlocked_items = to_jsonb(v_receiver_next),
+        equipped_frame = CASE WHEN equipped_frame = ANY(v_requested) THEN NULL ELSE equipped_frame END,
+        equipped_note_theme = CASE WHEN equipped_note_theme = ANY(v_requested) THEN NULL ELSE equipped_note_theme END,
+        equipped_mini_badge = CASE WHEN equipped_mini_badge = ANY(v_requested) THEN NULL ELSE equipped_mini_badge END,
+        equipped_pet = CASE WHEN equipped_pet = ANY(v_requested) THEN NULL ELSE equipped_pet END,
+        updated_at = NOW()
+    WHERE user_id = v_trade.receiver_id;
+
+    UPDATE public.notoplay_trades
+    SET status = 'accepted',
+        responded_at = NOW()
+    WHERE id = p_trade_id;
+
+    RETURN jsonb_build_object('success', true, 'trade_id', p_trade_id);
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.accept_notoplay_trade(UUID) TO authenticated;

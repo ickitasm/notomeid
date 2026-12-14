@@ -176,6 +176,15 @@ export const NOTE_BACKGROUNDS: NoteBackgroundOption[] = [
     exclusiveItemId: 'theme_obsidian_gold_foil',
     isDarkSurface: true,
   },
+  {
+    id: 'winter_frost',
+    label: 'Winter Frost',
+    kind: 'gradient',
+    backgroundCss: 'linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 52%, #E0F2FE 100%)',
+    bgClass: 'bg-[linear-gradient(135deg,#EFF6FF_0%,#DBEAFE_52%,#E0F2FE_100%)]',
+    exclusiveItemId: 'note_winter_frost',
+    isDarkSurface: false,
+  },
 ];
 
 export const STANDARD_NOTE_BACKGROUNDS: NoteBackgroundOption[] = NOTE_BACKGROUNDS.filter(

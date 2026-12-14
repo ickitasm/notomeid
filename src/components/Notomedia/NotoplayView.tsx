@@ -3,8 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
+  ArrowLeftRight,
+  Calendar,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -12,10 +15,13 @@ import {
   ChevronsRight,
   Coins,
   Gamepad2,
+  Gift,
   Lock,
   Package,
   Play,
   RefreshCw,
+  Search,
+  Send,
   Sparkles,
   Trophy,
   Volume2,
@@ -27,22 +33,32 @@ import {
   NotoplayConfig,
   NotoplayGameType,
   NotoplayItemCategory,
+  NotoplayPublicCosmetics,
+  NotoplayTrade,
   NotoplayWallet,
+  SocialProfile,
 } from '../../types';
 import {
+  ADVENT_CALENDAR_DAYS,
+  ADVENT_CATCHUP_COST_PC,
+  DAILY_PC_REWARDS,
   GachaPullResultItem,
   NOTOPLAY_BASE_REWARD_PC,
   NOTOPLAY_GAMES,
-  NOTOPLAY_ITEM_CATALOG,
   NOTOPLAY_RARITY_META,
+  NOTOPLAY_TRADE_MAX_ITEMS_PER_SIDE,
   NOTOPLAY_WIN_BONUS_PC,
   NOTOPLAY_ZONK_META,
   evaluateGameAvailability,
-  getItemsByCategory,
+  getNotoplayItemById,
+  getVisibleCollectionItems,
+  getWibYesterdayDateString,
   playNotoplaySound,
 } from '../../lib/notoplayCatalog';
 import { getNoteBackgroundOption } from '../../lib/notomediaContent';
 import {
+  ClaimAdventDayOutcome,
+  ClaimDailyPcOutcome,
   NotoplayGameQuota,
   RecordGameSessionOutcome,
   SpinGachaOutcome,
@@ -56,7 +72,14 @@ import {
 import { InfoHint } from '../Common/InfoHint';
 import { AdaptiveModalShell } from '../Common/AdaptiveModalShell';
 
-export type NotoplayPageId = 'account' | 'gachapon' | 'wordie' | 'memory' | 'math';
+export type NotoplayPageId =
+  | 'account'
+  | 'gachapon'
+  | 'wordie'
+  | 'memory'
+  | 'math'
+  | 'advent'
+  | 'trade';
 
 interface NotoplayPageMeta {
   id: NotoplayPageId;
@@ -96,6 +119,12 @@ const NOTOPLAY_PAGES: NotoplayPageMeta[] = [
     accent: '#2563EB',
     border: '#1D4ED8',
   },
+  {
+    id: 'advent',
+    label: 'ADVENT CALENDAR',
+    accent: '#B91C1C',
+    border: '#991B1B',
+  },
 ];
 
 const GAME_PAGE_TITLES: Record<NotoplayGameType, string> = {
@@ -126,9 +155,15 @@ const COLLECTION_FILTERS: {
 
 interface NotoplayViewProps {
   isDark: boolean;
+  currentUserId: string;
   config: NotoplayConfig;
   wallet: NotoplayWallet;
   quotaByGame: Record<NotoplayGameType, NotoplayGameQuota>;
+  wibDateToday: string;
+  cosmeticsByUserId: Record<string, NotoplayPublicCosmetics>;
+  memberProfiles: SocialProfile[];
+  trades: NotoplayTrade[];
+  pendingIncomingTradesCount: number;
   loading: boolean;
   spinningGacha: boolean;
   onRefresh: () => Promise<void>;
@@ -143,20 +178,42 @@ interface NotoplayViewProps {
     category: NotoplayItemCategory,
     itemId: string | null
   ) => Promise<{ success: boolean; error?: string }>;
+  onClaimDailyPc: () => Promise<ClaimDailyPcOutcome>;
+  onClaimAdventDay: (dayNumber: number) => Promise<ClaimAdventDayOutcome>;
+  onCreateTradeOffer: (input: {
+    receiverId: string;
+    offeredItemIds: string[];
+    requestedItemIds: string[];
+    offeredCoins: number;
+  }) => Promise<{ success: boolean; error?: string }>;
+  onRespondToTradeOffer: (
+    tradeId: string,
+    action: 'accept' | 'decline' | 'cancel'
+  ) => Promise<{ success: boolean; error?: string }>;
   onShowToast: (type: 'success' | 'error' | 'info', message: string) => void;
 }
 
 export const NotoplayView: React.FC<NotoplayViewProps> = ({
   isDark,
+  currentUserId,
   config,
   wallet,
   quotaByGame,
+  wibDateToday,
+  cosmeticsByUserId,
+  memberProfiles,
+  trades,
+  pendingIncomingTradesCount,
   loading,
   spinningGacha,
   onRefresh,
   onRecordGameSession,
   onSpinGachapon,
   onEquipCosmetic,
+  onClaimDailyPc,
+  onClaimAdventDay,
+  onCreateTradeOffer,
+  onRespondToTradeOffer,
   onShowToast,
 }) => {
   // Default landing sub-page is Halaman 2: Gachapon
@@ -170,6 +227,20 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
   const [isPlayConfirmOpen, setIsPlayConfirmOpen] = useState(false);
   const [gameSessionSeq, setGameSessionSeq] = useState(0);
   const [isCollectionModalOpen, setIsCollectionModalOpen] = useState(false);
+
+  // Daily PC & Advent loading guards
+  const [claimingDaily, setClaimingDaily] = useState(false);
+  const [claimingAdventDay, setClaimingAdventDay] = useState<number | null>(null);
+
+  // Direct Trade sub-page state
+  const [tradeTab, setTradeTab] = useState<'create' | 'inbox'>('create');
+  const [partnerSearchQuery, setPartnerSearchQuery] = useState('');
+  const [selectedPartnerId, setSelectedPartnerId] = useState<string>('');
+  const [offeredItemIds, setOfferedItemIds] = useState<string[]>([]);
+  const [requestedItemIds, setRequestedItemIds] = useState<string[]>([]);
+  const [offeredCoinsInput, setOfferedCoinsInput] = useState<string>('0');
+  const [submittingTrade, setSubmittingTrade] = useState(false);
+  const [respondingTradeId, setRespondingTradeId] = useState<string | null>(null);
 
   // Gachapon inline animation & result state (no modal)
   const [gachaAnimating, setGachaAnimating] = useState(false);
@@ -192,9 +263,10 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
   }, [activePage, gachaResults]);
 
   const currentIndex = NOTOPLAY_PAGES.findIndex((p) => p.id === activePage);
-  const currentPageMeta = NOTOPLAY_PAGES[currentIndex] || NOTOPLAY_PAGES[1];
-  const isFirstPage = currentIndex === 0;
-  const isLastPage = currentIndex === NOTOPLAY_PAGES.length - 1;
+  const safeCarouselIndex = currentIndex >= 0 ? currentIndex : 1;
+  const currentPageMeta = NOTOPLAY_PAGES[safeCarouselIndex] || NOTOPLAY_PAGES[1];
+  const isFirstPage = safeCarouselIndex === 0;
+  const isLastPage = safeCarouselIndex === NOTOPLAY_PAGES.length - 1;
 
   useEffect(() => {
     if (activePage === 'wordie' || activePage === 'memory' || activePage === 'math') {
@@ -210,7 +282,8 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
     if (targetId === activePage) return;
     const targetIdx = NOTOPLAY_PAGES.findIndex((p) => p.id === targetId);
     const direction =
-      explicitDirection ?? (targetIdx >= currentIndex ? 'right' : 'left');
+      explicitDirection ??
+      (targetIdx >= 0 && currentIndex >= 0 && targetIdx < currentIndex ? 'left' : 'right');
     playNotoplaySound('tap', muted);
     setSlideDir(direction);
     setAnimSeq((prev) => prev + 1);
@@ -222,22 +295,25 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
   };
 
   const handlePrevPage = () => {
+    if (activePage === 'trade') return;
     if (isFirstPage) {
       navigateToPage(NOTOPLAY_PAGES[NOTOPLAY_PAGES.length - 1].id, 'left');
     } else {
-      navigateToPage(NOTOPLAY_PAGES[currentIndex - 1].id, 'left');
+      navigateToPage(NOTOPLAY_PAGES[safeCarouselIndex - 1].id, 'left');
     }
   };
 
   const handleNextPage = () => {
+    if (activePage === 'trade') return;
     if (isLastPage) {
       navigateToPage(NOTOPLAY_PAGES[0].id, 'right');
     } else {
-      navigateToPage(NOTOPLAY_PAGES[currentIndex + 1].id, 'right');
+      navigateToPage(NOTOPLAY_PAGES[safeCarouselIndex + 1].id, 'right');
     }
   };
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (activePage === 'trade') return;
     const touch = e.touches[0];
     if (!touch) return;
     touchStartRef.current = { x: touch.clientX, y: touch.clientY };
@@ -246,7 +322,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
   const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
     const start = touchStartRef.current;
     touchStartRef.current = null;
-    if (!start) return;
+    if (!start || activePage === 'trade') return;
     const touch = e.changedTouches[0];
     if (!touch) return;
     const dx = touch.clientX - start.x;
@@ -317,24 +393,153 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
     }
   };
 
+  const handleClaimDailyPc = async () => {
+    if (claimingDaily) return;
+    setClaimingDaily(true);
+    try {
+      const outcome = await onClaimDailyPc();
+      if (!outcome.success) {
+        onShowToast('error', outcome.error || 'Gagal mengklaim Daily PC.');
+        return;
+      }
+      playNotoplaySound('win', muted);
+      onShowToast(
+        'success',
+        `Daily PC Hari ke-${outcome.streakDay}: +${outcome.coinsEarned} PC berhasil diklaim!`
+      );
+    } finally {
+      setClaimingDaily(false);
+    }
+  };
+
+  const handleClaimAdventDay = async (dayNumber: number) => {
+    if (claimingAdventDay !== null) return;
+    setClaimingAdventDay(dayNumber);
+    try {
+      const outcome = await onClaimAdventDay(dayNumber);
+      if (!outcome.success) {
+        onShowToast('error', outcome.error || 'Gagal membuka kotak Advent Calendar.');
+        return;
+      }
+      if (outcome.rewardType === 'item' && outcome.item) {
+        playNotoplaySound(outcome.isDuplicateRefund ? 'win' : 'rare', muted);
+        if (outcome.isDuplicateRefund) {
+          onShowToast(
+            'info',
+            `${outcome.item.name} sudah dimiliki — ditukar menjadi +10 PC!`
+          );
+        } else {
+          onShowToast(
+            'success',
+            `Hadiah Advent ${outcome.day} Des terbuka: ${outcome.item.name}!`
+          );
+        }
+      } else {
+        playNotoplaySound('win', muted);
+        onShowToast(
+          'success',
+          outcome.costPaid > 0
+            ? `Kotak susulan ${outcome.day} Des dibuka (+${outcome.coinsDelta + outcome.costPaid} PC, biaya ${outcome.costPaid} PC)!`
+            : `Hadiah Advent ${outcome.day} Des: +${outcome.coinsDelta} PC!`
+        );
+      }
+    } finally {
+      setClaimingAdventDay(null);
+    }
+  };
+
+  const toggleOfferedItem = (itemId: string) => {
+    setOfferedItemIds((prev) => {
+      if (prev.includes(itemId)) return prev.filter((id) => id !== itemId);
+      if (prev.length >= NOTOPLAY_TRADE_MAX_ITEMS_PER_SIDE) return prev;
+      return [...prev, itemId];
+    });
+  };
+
+  const toggleRequestedItem = (itemId: string) => {
+    setRequestedItemIds((prev) => {
+      if (prev.includes(itemId)) return prev.filter((id) => id !== itemId);
+      if (prev.length >= NOTOPLAY_TRADE_MAX_ITEMS_PER_SIDE) return prev;
+      return [...prev, itemId];
+    });
+  };
+
+  const handleSubmitTradeOffer = async () => {
+    if (submittingTrade || !selectedPartnerId) return;
+    const coinsNum = Math.max(0, Math.round(Number(offeredCoinsInput) || 0));
+    setSubmittingTrade(true);
+    try {
+      const res = await onCreateTradeOffer({
+        receiverId: selectedPartnerId,
+        offeredItemIds,
+        requestedItemIds,
+        offeredCoins: coinsNum,
+      });
+      if (!res.success) {
+        onShowToast('error', res.error || 'Gagal mengirim penawaran trade.');
+        return;
+      }
+      playNotoplaySound('gacha', muted);
+      onShowToast('success', 'Penawaran Direct Trade berhasil dikirim!');
+      setOfferedItemIds([]);
+      setRequestedItemIds([]);
+      setOfferedCoinsInput('0');
+      setTradeTab('inbox');
+    } finally {
+      setSubmittingTrade(false);
+    }
+  };
+
+  const handleTradeAction = async (
+    tradeId: string,
+    action: 'accept' | 'decline' | 'cancel'
+  ) => {
+    if (respondingTradeId) return;
+    setRespondingTradeId(tradeId);
+    try {
+      const res = await onRespondToTradeOffer(tradeId, action);
+      if (!res.success) {
+        onShowToast('error', res.error || 'Gagal memproses penawaran trade.');
+        return;
+      }
+      if (action === 'accept') {
+        playNotoplaySound('rare', muted);
+        onShowToast('success', 'Direct Trade selesai! Item & Play Coins telah bertukar.');
+      } else if (action === 'decline') {
+        playNotoplaySound('tap', muted);
+        onShowToast('info', 'Penawaran trade ditolak.');
+      } else {
+        playNotoplaySound('tap', muted);
+        onShowToast('info', 'Penawaran trade dibatalkan.');
+      }
+    } finally {
+      setRespondingTradeId(null);
+    }
+  };
+
   const surfaceCardClass = isDark
     ? 'border-[#262626] bg-[#0A0A0A]'
     : 'border-[#D9CEBF] bg-[#FFFDF9]';
 
-  // KPI calculations for Play Account
+  // KPI & Play Collection calculations (Event-only items hidden until unlocked)
   const stats = wallet.game_stats;
   const totalPlayed = stats.wordie_played + stats.memory_played + stats.math_played;
   const totalWon = stats.wordie_won + stats.memory_won + stats.math_won;
   const winRatePct = totalPlayed > 0 ? Math.round((totalWon / totalPlayed) * 100) : 0;
-  const unlockedCount = wallet.unlocked_items.length;
-  const totalCatalogCount = NOTOPLAY_ITEM_CATALOG.length;
+  const visibleAllCatalog = useMemo(
+    () => getVisibleCollectionItems(wallet.unlocked_items, 'all'),
+    [wallet.unlocked_items]
+  );
+  const unlockedCount = visibleAllCatalog.filter((item) =>
+    wallet.unlocked_items.includes(item.id)
+  ).length;
+  const totalCatalogCount = visibleAllCatalog.length;
   const collectionPct =
     totalCatalogCount > 0 ? Math.round((unlockedCount / totalCatalogCount) * 100) : 0;
 
-  const filteredCatalogItems = (
-    collectionFilter === 'all'
-      ? NOTOPLAY_ITEM_CATALOG
-      : getItemsByCategory(collectionFilter)
+  const filteredCatalogItems = getVisibleCollectionItems(
+    wallet.unlocked_items,
+    collectionFilter
   )
     .slice()
     .sort((a, b) => {
@@ -342,6 +547,111 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
       const bOwned = wallet.unlocked_items.includes(b.id) ? 1 : 0;
       return bOwned - aOwned;
     });
+
+  // Daily PC state derivations
+  const claimedDailyToday = wallet.last_daily_claim_wib === wibDateToday;
+  const yesterdayWib = getWibYesterdayDateString(wibDateToday);
+  const isStreakContinuing = wallet.last_daily_claim_wib === yesterdayWib;
+  const activeDailyDay = claimedDailyToday
+    ? wallet.daily_streak >= 1 && wallet.daily_streak <= 7
+      ? wallet.daily_streak
+      : 1
+    : isStreakContinuing
+    ? (wallet.daily_streak % 7) + 1
+    : 1;
+  const activeDailyRewardPc = DAILY_PC_REWARDS[activeDailyDay - 1] ?? DAILY_PC_REWARDS[0];
+  const completedCycleDays = claimedDailyToday
+    ? activeDailyDay
+    : isStreakContinuing
+    ? activeDailyDay === 1
+      ? 0
+      : activeDailyDay - 1
+    : 0;
+
+  // Direct Trade derived maps
+  const profileByUserId = useMemo(() => {
+    const map = new Map<string, SocialProfile>();
+    memberProfiles.forEach((p) => {
+      if (p?.id) map.set(p.id, p);
+    });
+    return map;
+  }, [memberProfiles]);
+
+  const tradePartnerCandidates = useMemo(() => {
+    const q = partnerSearchQuery.trim().toLowerCase().replace(/^@/, '');
+    return memberProfiles
+      .filter((p) => p.id && p.id !== currentUserId)
+      .filter((p) => {
+        if (!q) return true;
+        return (
+          p.username.toLowerCase().includes(q) ||
+          p.displayName.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        const aItems = cosmeticsByUserId[a.id]?.unlocked_items.length ?? 0;
+        const bItems = cosmeticsByUserId[b.id]?.unlocked_items.length ?? 0;
+        if (bItems !== aItems) return bItems - aItems;
+        return a.displayName.localeCompare(b.displayName);
+      });
+  }, [cosmeticsByUserId, currentUserId, memberProfiles, partnerSearchQuery]);
+
+  const selectedPartnerProfile = selectedPartnerId
+    ? profileByUserId.get(selectedPartnerId) || null
+    : null;
+  const selectedPartnerUnlocked = useMemo(
+    () => new Set(cosmeticsByUserId[selectedPartnerId]?.unlocked_items || []),
+    [cosmeticsByUserId, selectedPartnerId]
+  );
+
+  const pendingOutgoingTrades = useMemo(
+    () => trades.filter((t) => t.sender_id === currentUserId && t.status === 'pending'),
+    [currentUserId, trades]
+  );
+  const pendingIncomingTrades = useMemo(
+    () => trades.filter((t) => t.receiver_id === currentUserId && t.status === 'pending'),
+    [currentUserId, trades]
+  );
+  const completedTradeHistory = useMemo(
+    () => trades.filter((t) => t.status !== 'pending'),
+    [trades]
+  );
+
+  const lockedOutgoingItemSet = useMemo(() => {
+    const set = new Set<string>();
+    pendingOutgoingTrades.forEach((t) => {
+      t.offered_item_ids.forEach((id) => set.add(id));
+    });
+    return set;
+  }, [pendingOutgoingTrades]);
+
+  const lockedOutgoingCoins = useMemo(
+    () => pendingOutgoingTrades.reduce((sum, t) => sum + t.offered_coins, 0),
+    [pendingOutgoingTrades]
+  );
+  const availableTradeCoins = Math.max(0, wallet.play_coins - lockedOutgoingCoins);
+
+  const ownOwnedSet = useMemo(() => new Set(wallet.unlocked_items), [wallet.unlocked_items]);
+
+  // Partner's unlocked items that current user does NOT already own
+  const requestablePartnerItems = useMemo(() => {
+    if (!selectedPartnerId) return [];
+    const list = cosmeticsByUserId[selectedPartnerId]?.unlocked_items || [];
+    return list
+      .filter((id) => !ownOwnedSet.has(id))
+      .map((id) => getNotoplayItemById(id))
+      .filter((item): item is NotoplayCatalogItem => Boolean(item));
+  }, [cosmeticsByUserId, ownOwnedSet, selectedPartnerId]);
+
+  // User's unlocked items that selected partner does NOT already own
+  const offerableOwnItems = useMemo(
+    () =>
+      wallet.unlocked_items
+        .filter((id) => !selectedPartnerUnlocked.has(id))
+        .map((id) => getNotoplayItemById(id))
+        .filter((item): item is NotoplayCatalogItem => Boolean(item)),
+    [selectedPartnerUnlocked, wallet.unlocked_items]
+  );
 
   const renderGameSubPage = (gameId: NotoplayGameType) => {
     const availability = evaluateGameAvailability(gameId, config);
@@ -482,83 +792,114 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
-      {/* Top Sub-Navigation Shell (Directly starts with < | Colored Active Page | >) */}
+      {/* Top Sub-Navigation Shell (Dedicated PLAY TRADE Bar or < | Colored Active Page | > Carousel) */}
       <section
         aria-label="Navigasi Halaman Notoplay"
         className={`border-b px-4 sm:px-5 py-3.5 ${
           isDark ? 'bg-[#000000] border-[#262626]' : 'bg-[#FAF7F2] border-[#D9CEBF]'
         }`}
       >
-        {/* To Center-Style Left/Right Bar (Title Only, CAPSLOCK) */}
-        <div className="flex items-stretch gap-0">
-          <button
-            type="button"
-            onClick={handlePrevPage}
-            aria-label={
-              isFirstPage
-                ? `Lompat ke ${NOTOPLAY_PAGES[NOTOPLAY_PAGES.length - 1].label}`
-                : `Sebelumnya: ${NOTOPLAY_PAGES[currentIndex - 1].label}`
-            }
-            title={
-              isFirstPage
-                ? `Lompat ke ${NOTOPLAY_PAGES[NOTOPLAY_PAGES.length - 1].label}`
-                : `Ke ${NOTOPLAY_PAGES[currentIndex - 1].label}`
-            }
-            className={`w-11 min-h-[46px] shrink-0 rounded-l-[2px] rounded-r-none border border-r-0 flex items-center justify-center transition-colors active:scale-95 cursor-pointer touch-manipulation ${
-              isDark
-                ? 'border-[#262626] bg-[#0A0A0A] hover:bg-[#161616]'
-                : 'border-[#D9CEBF] bg-[#FFFDF9] hover:bg-[#EFE8DD]'
-            }`}
-          >
-            {isFirstPage ? (
-              <ChevronsLeft className="w-5 h-5" style={{ color: currentPageMeta.accent }} />
-            ) : (
-              <ChevronLeft className="w-5 h-5" style={{ color: currentPageMeta.accent }} />
-            )}
-          </button>
-
-          <div
-            className="flex-1 min-w-0 rounded-none border px-3.5 py-2.5 flex items-center justify-center transition-colors duration-200"
-            style={{
-              backgroundColor: currentPageMeta.accent,
-              borderColor: currentPageMeta.border,
-              color: '#FFFFFF',
-            }}
-          >
-            <h1
-              className="text-base sm:text-lg font-bold tracking-wider uppercase leading-tight truncate"
-              style={{ color: '#FFFFFF' }}
+        {activePage === 'trade' ? (
+          <div className="flex items-stretch gap-2">
+            <button
+              type="button"
+              onClick={() => navigateToPage('account', 'left')}
+              className={`min-h-[46px] px-3.5 rounded-[2px] border inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold transition-colors active:scale-95 cursor-pointer touch-manipulation shrink-0 ${
+                isDark
+                  ? 'border-[#262626] bg-[#0A0A0A] text-[#F5F5F5] hover:border-[#C85A32]'
+                  : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] hover:border-[#C85A32]'
+              }`}
             >
-              {currentPageMeta.label}
-            </h1>
-          </div>
+              <ArrowLeft className="w-4 h-4 text-[#C85A32]" />
+              <span>Kembali</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={handleNextPage}
-            aria-label={
-              isLastPage
-                ? `Lompat ke ${NOTOPLAY_PAGES[0].label}`
-                : `Berikutnya: ${NOTOPLAY_PAGES[currentIndex + 1].label}`
-            }
-            title={
-              isLastPage
-                ? `Kembali ke ${NOTOPLAY_PAGES[0].label}`
-                : `Ke ${NOTOPLAY_PAGES[currentIndex + 1].label}`
-            }
-            className={`w-11 min-h-[46px] shrink-0 rounded-r-[2px] rounded-l-none border border-l-0 flex items-center justify-center transition-colors active:scale-95 cursor-pointer touch-manipulation ${
-              isDark
-                ? 'border-[#262626] bg-[#0A0A0A] hover:bg-[#161616]'
-                : 'border-[#D9CEBF] bg-[#FFFDF9] hover:bg-[#EFE8DD]'
-            }`}
-          >
-            {isLastPage ? (
-              <ChevronsRight className="w-5 h-5" style={{ color: currentPageMeta.accent }} />
-            ) : (
-              <ChevronRight className="w-5 h-5" style={{ color: currentPageMeta.accent }} />
-            )}
-          </button>
-        </div>
+            <div
+              className="flex-1 min-w-0 rounded-[2px] border px-3.5 py-2.5 flex items-center justify-center gap-2"
+              style={{
+                backgroundColor: '#C85A32',
+                borderColor: '#A84824',
+                color: '#FFFFFF',
+              }}
+            >
+              <ArrowLeftRight className="w-4 h-4 shrink-0 text-white" />
+              <h1 className="text-base sm:text-lg font-bold tracking-wider uppercase leading-tight truncate text-white">
+                PLAY TRADE
+              </h1>
+            </div>
+          </div>
+        ) : (
+          /* To Center-Style Left/Right Bar (Title Only, CAPSLOCK) */
+          <div className="flex items-stretch gap-0">
+            <button
+              type="button"
+              onClick={handlePrevPage}
+              aria-label={
+                isFirstPage
+                  ? `Lompat ke ${NOTOPLAY_PAGES[NOTOPLAY_PAGES.length - 1].label}`
+                  : `Sebelumnya: ${NOTOPLAY_PAGES[safeCarouselIndex - 1].label}`
+              }
+              title={
+                isFirstPage
+                  ? `Lompat ke ${NOTOPLAY_PAGES[NOTOPLAY_PAGES.length - 1].label}`
+                  : `Ke ${NOTOPLAY_PAGES[safeCarouselIndex - 1].label}`
+              }
+              className={`w-11 min-h-[46px] shrink-0 rounded-l-[2px] rounded-r-none border border-r-0 flex items-center justify-center transition-colors active:scale-95 cursor-pointer touch-manipulation ${
+                isDark
+                  ? 'border-[#262626] bg-[#0A0A0A] hover:bg-[#161616]'
+                  : 'border-[#D9CEBF] bg-[#FFFDF9] hover:bg-[#EFE8DD]'
+              }`}
+            >
+              {isFirstPage ? (
+                <ChevronsLeft className="w-5 h-5" style={{ color: currentPageMeta.accent }} />
+              ) : (
+                <ChevronLeft className="w-5 h-5" style={{ color: currentPageMeta.accent }} />
+              )}
+            </button>
+
+            <div
+              className="flex-1 min-w-0 rounded-none border px-3.5 py-2.5 flex items-center justify-center transition-colors duration-200"
+              style={{
+                backgroundColor: currentPageMeta.accent,
+                borderColor: currentPageMeta.border,
+                color: '#FFFFFF',
+              }}
+            >
+              <h1
+                className="text-base sm:text-lg font-bold tracking-wider uppercase leading-tight truncate"
+                style={{ color: '#FFFFFF' }}
+              >
+                {currentPageMeta.label}
+              </h1>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleNextPage}
+              aria-label={
+                isLastPage
+                  ? `Lompat ke ${NOTOPLAY_PAGES[0].label}`
+                  : `Berikutnya: ${NOTOPLAY_PAGES[safeCarouselIndex + 1].label}`
+              }
+              title={
+                isLastPage
+                  ? `Kembali ke ${NOTOPLAY_PAGES[0].label}`
+                  : `Ke ${NOTOPLAY_PAGES[safeCarouselIndex + 1].label}`
+              }
+              className={`w-11 min-h-[46px] shrink-0 rounded-r-[2px] rounded-l-none border border-l-0 flex items-center justify-center transition-colors active:scale-95 cursor-pointer touch-manipulation ${
+                isDark
+                  ? 'border-[#262626] bg-[#0A0A0A] hover:bg-[#161616]'
+                  : 'border-[#D9CEBF] bg-[#FFFDF9] hover:bg-[#EFE8DD]'
+              }`}
+            >
+              {isLastPage ? (
+                <ChevronsRight className="w-5 h-5" style={{ color: currentPageMeta.accent }} />
+              ) : (
+                <ChevronRight className="w-5 h-5" style={{ color: currentPageMeta.accent }} />
+              )}
+            </button>
+          </div>
+        )}
       </section>
 
       {/* Directional Animated Sub-Page Body */}
@@ -573,8 +914,97 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
            =============================================================== */}
         {activePage === 'account' && (
           <div className="space-y-3.5">
-            {/* 1. Kartu PLAY COINS */}
-            <PlayCoinsCard playCoins={wallet.play_coins} isDark={isDark} />
+            {/* 1. Kartu PLAY COINS + Tombol Eksklusif Direct Trade */}
+            <PlayCoinsCard
+              playCoins={wallet.play_coins}
+              isDark={isDark}
+              onOpenTrade={() => navigateToPage('trade', 'right')}
+              pendingTradeCount={pendingIncomingTradesCount}
+            />
+
+            {/* 1B. Kartu DAILY PC (Tepat di Bawah PLAY COINS, Strip Ringkas H1–H7) */}
+            <section className={`p-4 rounded-[2px] border space-y-3 ${surfaceCardClass}`}>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Calendar className="w-4 h-4 text-[#C85A32] shrink-0" />
+                  <h2 className="text-sm font-bold uppercase tracking-wider truncate">
+                    DAILY PC
+                  </h2>
+                </div>
+                <span
+                  className={`text-xs font-semibold tabular-nums shrink-0 ${
+                    isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'
+                  }`}
+                >
+                  Hari {activeDailyDay}/7
+                </span>
+              </div>
+
+              <div className="grid grid-cols-7 gap-1 sm:gap-1.5" role="list" aria-label="Progres 7 Hari Daily PC">
+                {DAILY_PC_REWARDS.map((rewardAmount, idx) => {
+                  const dayNum = idx + 1;
+                  const isActiveDay = dayNum === activeDailyDay;
+                  const isPastClaimed = dayNum <= completedCycleDays && !isActiveDay;
+
+                  return (
+                    <div
+                      key={dayNum}
+                      role="listitem"
+                      aria-current={isActiveDay ? 'step' : undefined}
+                      className={`py-1.5 px-0.5 rounded-[2px] border text-center tabular-nums transition-colors ${
+                        isActiveDay
+                          ? claimedDailyToday
+                            ? isDark
+                              ? 'border-emerald-600 bg-emerald-950/50 text-emerald-300 ring-1 ring-emerald-500/40'
+                              : 'border-emerald-600 bg-emerald-50 text-emerald-800 ring-1 ring-emerald-500/35'
+                            : isDark
+                            ? 'border-[#C85A32] bg-[#C85A32]/20 text-[#FDBA74] ring-1 ring-[#C85A32]/50'
+                            : 'border-[#C85A32] bg-[#C85A32]/12 text-[#A84824] ring-1 ring-[#C85A32]/40'
+                          : isPastClaimed
+                          ? isDark
+                            ? 'border-emerald-800/60 bg-emerald-950/25 text-emerald-400/85'
+                            : 'border-emerald-300 bg-emerald-50/70 text-emerald-700'
+                          : isDark
+                          ? 'border-[#262626] bg-[#121212] text-[#737373]'
+                          : 'border-[#EAE2D8] bg-[#FAF7F2] text-[#8F8275]'
+                      }`}
+                    >
+                      <p className="text-[10px] font-bold leading-none">H{dayNum}</p>
+                      <p className="text-[11px] font-extrabold leading-tight mt-1">
+                        +{rewardAmount}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                disabled={claimedDailyToday || claimingDaily}
+                onClick={() => void handleClaimDailyPc()}
+                className={`w-full min-h-[42px] px-4 py-2 rounded-[2px] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors touch-manipulation ${
+                  claimedDailyToday
+                    ? isDark
+                      ? 'border border-[#262626] bg-[#141414] text-[#A8A8A8] cursor-default'
+                      : 'border border-[#D9CEBF] bg-[#F2ECE3] text-[#6F645A] cursor-default'
+                    : 'bg-[#C85A32] hover:bg-[#B24E29] disabled:opacity-50 text-white cursor-pointer'
+                }`}
+              >
+                {claimedDailyToday ? (
+                  <>
+                    <Check className="w-4 h-4 text-emerald-500 shrink-0" />
+                    <span>Sudah Diklaim · Reset 00:00 WIB</span>
+                  </>
+                ) : (
+                  <>
+                    <Coins className="w-4 h-4 shrink-0" />
+                    <span>
+                      {claimingDaily ? 'Mengklaim...' : `Klaim +${activeDailyRewardPc} PC`}
+                    </span>
+                  </>
+                )}
+              </button>
+            </section>
 
             {/* 2. Bagian PLAY MEDIA */}
             <section className={`p-4 rounded-[2px] border space-y-2.5 ${surfaceCardClass}`}>
@@ -1586,6 +2016,713 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
            =============================================================== */}
         {(activePage === 'wordie' || activePage === 'memory' || activePage === 'math') &&
           renderGameSubPage(activePage)}
+
+        {/* ===============================================================
+            HALAMAN 6: ADVENT CALENDAR (14–25 DESEMBER 2026 WIB)
+           =============================================================== */}
+        {activePage === 'advent' && (
+          <div className="space-y-4">
+            <PlayCoinsCard playCoins={wallet.play_coins} isDark={isDark} />
+
+            <section
+              className={`p-4 rounded-[2px] border space-y-1.5 ${
+                isDark
+                  ? 'border-[#991B1B]/70 bg-[#140A0A]'
+                  : 'border-[#FCA5A5] bg-[#FEF2F2]'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Gift className="w-4 h-4 text-[#DC2626] shrink-0" />
+                  <h2 className="text-sm font-bold uppercase tracking-wider truncate">
+                    ADVENT CALENDAR NATAL
+                  </h2>
+                </div>
+                <span className="text-xs font-bold tabular-nums text-[#DC2626] shrink-0">
+                  {wallet.advent_claimed_days.length}/12 terbuka
+                </span>
+              </div>
+              <p className={`text-xs leading-relaxed ${isDark ? 'text-[#D4D4D4]' : 'text-[#594E44]'}`}>
+                Buka 1 kotak gratis tepat pada tanggalnya (14–25 Des WIB). Kotak yang
+                terlewat tetap bisa dibuka susulan seharga {ADVENT_CATCHUP_COST_PC} PC.
+              </p>
+            </section>
+
+            <section className={`p-3.5 sm:p-4 rounded-[2px] border ${surfaceCardClass}`}>
+              <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
+                {ADVENT_CALENDAR_DAYS.map((entry) => {
+                  const isClaimed = wallet.advent_claimed_days.includes(entry.day);
+                  const isToday = wibDateToday === entry.dateWib;
+                  const isPastMissed = !isClaimed && wibDateToday > entry.dateWib;
+                  const isFutureLocked = wibDateToday < entry.dateWib;
+                  const rewardItem =
+                    entry.rewardType === 'item' && entry.itemId
+                      ? getNotoplayItemById(entry.itemId)
+                      : null;
+                  const isBusy = claimingAdventDay === entry.day;
+                  const canClick = !isClaimed && !isFutureLocked && claimingAdventDay === null;
+
+                  return (
+                    <button
+                      key={entry.day}
+                      type="button"
+                      disabled={!canClick}
+                      onClick={() => void handleClaimAdventDay(entry.day)}
+                      className={`min-h-[116px] p-2.5 rounded-[2px] border flex flex-col items-center justify-between gap-1.5 text-center transition-all touch-manipulation ${
+                        isClaimed
+                          ? isDark
+                            ? 'border-emerald-800/70 bg-emerald-950/25 text-[#F5F5F5]'
+                            : 'border-emerald-300 bg-emerald-50/75 text-[#2B241E]'
+                          : isToday
+                          ? isDark
+                            ? 'border-[#F59E0B] bg-[#7F1D1D]/45 text-white ring-1 ring-[#F59E0B]/50 hover:bg-[#991B1B]/60 cursor-pointer active:scale-[0.98]'
+                            : 'border-[#B91C1C] bg-[#FEE2E2] text-[#7F1D1D] ring-1 ring-[#F59E0B]/60 hover:bg-[#FECACA] cursor-pointer active:scale-[0.98]'
+                          : isPastMissed
+                          ? isDark
+                            ? 'border-[#C85A32]/70 bg-[#1A120E] text-[#F5F5F5] hover:border-[#C85A32] cursor-pointer active:scale-[0.98]'
+                            : 'border-[#D97706]/70 bg-[#FFFBEB] text-[#2B241E] hover:border-[#C85A32] cursor-pointer active:scale-[0.98]'
+                          : isDark
+                          ? 'border-[#262626] bg-[#111111] text-[#737373] opacity-70 cursor-not-allowed'
+                          : 'border-[#EAE2D8] bg-[#F5F0E8] text-[#8F8275] opacity-75 cursor-not-allowed'
+                      }`}
+                    >
+                      <span className="text-[11px] font-extrabold uppercase tracking-wide tabular-nums">
+                        {entry.label}
+                      </span>
+
+                      <div className="flex-1 flex flex-col items-center justify-center py-0.5">
+                        {isClaimed ? (
+                          rewardItem ? (
+                            <div className="flex flex-col items-center gap-1">
+                              <ItemMiniPreview item={rewardItem} isDark={isDark} />
+                              <span className="text-[10px] font-bold leading-tight line-clamp-1">
+                                {rewardItem.name}
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="flex flex-col items-center gap-0.5 text-emerald-600 dark:text-emerald-400">
+                              <Coins className="w-5 h-5" />
+                              <span className="text-xs font-extrabold tabular-nums">
+                                +{entry.coinsAmount} PC
+                              </span>
+                            </div>
+                          )
+                        ) : isFutureLocked ? (
+                          <Lock className="w-5 h-5 opacity-75" />
+                        ) : (
+                          <div className="flex flex-col items-center gap-0.5">
+                            <Gift
+                              className={`w-6 h-6 ${
+                                isToday ? 'text-[#DC2626] dark:text-[#FBBF24]' : 'text-[#C85A32]'
+                              }`}
+                            />
+                            <span className="text-[10px] font-bold tabular-nums opacity-90">
+                              {entry.rewardType === 'item'
+                                ? 'Item Natal'
+                                : `+${entry.coinsAmount} PC`}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      <span
+                        className={`w-full py-1 px-1.5 rounded-[2px] text-[10px] font-bold uppercase tracking-tight leading-none truncate ${
+                          isClaimed
+                            ? isDark
+                              ? 'bg-emerald-900/60 text-emerald-200'
+                              : 'bg-emerald-600 text-white'
+                            : isToday
+                            ? 'bg-[#B91C1C] text-white'
+                            : isPastMissed
+                            ? 'bg-[#C85A32] text-white'
+                            : isDark
+                            ? 'bg-[#1D1D1D] text-[#737373]'
+                            : 'bg-[#E7DFD3] text-[#7D7064]'
+                        }`}
+                      >
+                        {isBusy
+                          ? 'Membuka...'
+                          : isClaimed
+                          ? 'Sudah Dibuka'
+                          : isToday
+                          ? 'Buka Gratis'
+                          : isPastMissed
+                          ? `Susulan ${ADVENT_CATCHUP_COST_PC} PC`
+                          : 'Terkunci'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* ===============================================================
+            HALAMAN EKSKLUSIF: PLAY TRADE (HANYA DARI KARTU PLAY COINS)
+           =============================================================== */}
+        {activePage === 'trade' && (
+          <div className="space-y-4">
+            <div
+              className={`grid grid-cols-2 rounded-[2px] border overflow-hidden ${
+                isDark ? 'border-[#262626] bg-[#0A0A0A]' : 'border-[#D9CEBF] bg-[#FFFDF9]'
+              }`}
+              role="tablist"
+              aria-label="Tab Play Trade"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tradeTab === 'create'}
+                onClick={() => setTradeTab('create')}
+                className={`min-h-[44px] px-3 py-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+                  tradeTab === 'create'
+                    ? 'bg-[#C85A32] text-white'
+                    : isDark
+                    ? 'text-[#A8A8A8] hover:text-[#F5F5F5]'
+                    : 'text-[#6F645A] hover:text-[#2B241E]'
+                }`}
+              >
+                Buat Penawaran
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tradeTab === 'inbox'}
+                onClick={() => setTradeTab('inbox')}
+                className={`min-h-[44px] px-3 py-2 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                  tradeTab === 'inbox'
+                    ? 'bg-[#C85A32] text-white'
+                    : isDark
+                    ? 'text-[#A8A8A8] hover:text-[#F5F5F5]'
+                    : 'text-[#6F645A] hover:text-[#2B241E]'
+                }`}
+              >
+                <span>Penawaran</span>
+                {pendingIncomingTradesCount > 0 && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums ${
+                      tradeTab === 'inbox'
+                        ? 'bg-white text-[#C85A32]'
+                        : 'bg-[#DC2626] text-white'
+                    }`}
+                  >
+                    {pendingIncomingTradesCount}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            {tradeTab === 'create' ? (
+              <div className="space-y-3.5">
+                {/* Step 1: Cari & Pilih Anggota (@username) */}
+                <section className={`p-4 rounded-[2px] border space-y-3 ${surfaceCardClass}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider">
+                      1. Pilih Anggota Tujuan
+                    </h2>
+                    <span className={`text-[11px] tabular-nums ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
+                      Maks. {NOTOPLAY_TRADE_MAX_ITEMS_PER_SIDE} item/sisi
+                    </span>
+                  </div>
+
+                  <div className="relative">
+                    <Search
+                      className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${
+                        isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'
+                      }`}
+                    />
+                    <input
+                      type="text"
+                      value={partnerSearchQuery}
+                      onChange={(e) => setPartnerSearchQuery(e.target.value)}
+                      placeholder="Cari @username atau nama anggota..."
+                      className={`w-full min-h-[42px] pl-9 pr-3 py-2 rounded-[2px] border text-sm focus:outline-hidden focus:border-[#C85A32] ${
+                        isDark
+                          ? 'border-[#262626] bg-[#121212] text-[#F5F5F5] placeholder-[#737373]'
+                          : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E] placeholder-[#8F8275]'
+                      }`}
+                    />
+                  </div>
+
+                  <div className="max-h-48 overflow-y-auto space-y-1.5 pr-0.5">
+                    {tradePartnerCandidates.length === 0 ? (
+                      <p className={`text-xs py-3 text-center ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
+                        Tidak ada anggota yang cocok.
+                      </p>
+                    ) : (
+                      tradePartnerCandidates.map((member) => {
+                        const isSelected = selectedPartnerId === member.id;
+                        const memberItemCount =
+                          cosmeticsByUserId[member.id]?.unlocked_items.length ?? 0;
+
+                        return (
+                          <button
+                            key={member.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedPartnerId(member.id);
+                              setOfferedItemIds([]);
+                              setRequestedItemIds([]);
+                            }}
+                            className={`w-full p-2.5 rounded-[2px] border flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'border-[#C85A32] bg-[#C85A32]/12'
+                                : isDark
+                                ? 'border-[#262626] bg-[#121212] hover:border-[#404040]'
+                                : 'border-[#EAE2D8] bg-[#FAF7F2] hover:border-[#C85A32]/60'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              {member.avatarUrl ? (
+                                <img
+                                  src={member.avatarUrl}
+                                  alt={member.displayName}
+                                  className="w-8 h-8 rounded-[2px] object-cover shrink-0"
+                                />
+                              ) : (
+                                <div
+                                  className={`w-8 h-8 rounded-[2px] flex items-center justify-center text-xs font-bold shrink-0 ${
+                                    isDark
+                                      ? 'bg-[#262626] text-[#F5F5F5]'
+                                      : 'bg-[#E6DCCE] text-[#2B241E]'
+                                  }`}
+                                >
+                                  {member.displayName.slice(0, 1).toUpperCase()}
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <p className="text-xs sm:text-sm font-bold truncate">
+                                  {member.displayName}
+                                </p>
+                                <p className={`text-[11px] truncate ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
+                                  @{member.username}
+                                </p>
+                              </div>
+                            </div>
+
+                            <span className={`text-[11px] font-semibold tabular-nums shrink-0 ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
+                              {memberItemCount} item
+                            </span>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </section>
+
+                {selectedPartnerProfile && (
+                  <>
+                    {/* Step 2: Preview & Pilih Item Diminta dari Partner */}
+                    <section className={`p-4 rounded-[2px] border space-y-2.5 ${surfaceCardClass}`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider truncate">
+                          2. Minta dari @{selectedPartnerProfile.username}
+                        </h2>
+                        <span className="text-xs font-bold tabular-nums text-[#C85A32] shrink-0">
+                          {requestedItemIds.length}/{NOTOPLAY_TRADE_MAX_ITEMS_PER_SIDE}
+                        </span>
+                      </div>
+
+                      {requestablePartnerItems.length === 0 ? (
+                        <p className={`text-xs py-2 ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
+                          Tidak ada item milik @{selectedPartnerProfile.username} yang belum Anda miliki.
+                        </p>
+                      ) : (
+                        <div className="space-y-1.5 max-h-60 overflow-y-auto pr-0.5">
+                          {requestablePartnerItems.map((item) => {
+                            const selected = requestedItemIds.includes(item.id);
+                            const disableNewPick =
+                              !selected &&
+                              requestedItemIds.length >= NOTOPLAY_TRADE_MAX_ITEMS_PER_SIDE;
+                            const rarityMeta = NOTOPLAY_RARITY_META[item.rarity];
+
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                disabled={disableNewPick}
+                                onClick={() => toggleRequestedItem(item.id)}
+                                className={`w-full p-2.5 rounded-[2px] border flex items-center justify-between gap-2.5 text-left transition-colors ${
+                                  selected
+                                    ? 'border-[#C85A32] bg-[#C85A32]/12 cursor-pointer'
+                                    : disableNewPick
+                                    ? 'opacity-45 cursor-not-allowed border-[#262626]/40'
+                                    : isDark
+                                    ? 'border-[#262626] bg-[#121212] hover:border-[#404040] cursor-pointer'
+                                    : 'border-[#EAE2D8] bg-[#FAF7F2] hover:border-[#C85A32]/60 cursor-pointer'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <ItemMiniPreview item={item} isDark={isDark} />
+                                  <div className="min-w-0">
+                                    <p className="text-xs sm:text-sm font-bold truncate">
+                                      {item.name}
+                                    </p>
+                                    <p
+                                      className="text-[11px] font-bold"
+                                      style={{ color: rarityMeta.colorHex }}
+                                    >
+                                      {rarityMeta.label}
+                                    </p>
+                                  </div>
+                                </div>
+                                <span
+                                  className={`w-5 h-5 rounded-[2px] border flex items-center justify-center shrink-0 ${
+                                    selected
+                                      ? 'border-[#C85A32] bg-[#C85A32] text-white'
+                                      : isDark
+                                      ? 'border-[#333333]'
+                                      : 'border-[#D9CEBF]'
+                                  }`}
+                                >
+                                  {selected && <Check className="w-3.5 h-3.5" />}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </section>
+
+                    {/* Step 3: Pilih Item Ditawarkan & Opsional Play Coins */}
+                    <section className={`p-4 rounded-[2px] border space-y-3 ${surfaceCardClass}`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider">
+                          3. Tawarkan Milikmu
+                        </h2>
+                        <span className="text-xs font-bold tabular-nums text-[#C85A32] shrink-0">
+                          {offeredItemIds.length}/{NOTOPLAY_TRADE_MAX_ITEMS_PER_SIDE}
+                        </span>
+                      </div>
+
+                      {offerableOwnItems.length === 0 ? (
+                        <p className={`text-xs ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
+                          Tidak ada item milikmu yang belum dimiliki @{selectedPartnerProfile.username}.
+                        </p>
+                      ) : (
+                        <div className="space-y-1.5 max-h-60 overflow-y-auto pr-0.5">
+                          {offerableOwnItems.map((item) => {
+                            const selected = offeredItemIds.includes(item.id);
+                            const isLockedPending = lockedOutgoingItemSet.has(item.id);
+                            const disableNewPick =
+                              isLockedPending ||
+                              (!selected &&
+                                offeredItemIds.length >= NOTOPLAY_TRADE_MAX_ITEMS_PER_SIDE);
+                            const rarityMeta = NOTOPLAY_RARITY_META[item.rarity];
+
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                disabled={disableNewPick}
+                                onClick={() => toggleOfferedItem(item.id)}
+                                className={`w-full p-2.5 rounded-[2px] border flex items-center justify-between gap-2.5 text-left transition-colors ${
+                                  selected
+                                    ? 'border-[#C85A32] bg-[#C85A32]/12 cursor-pointer'
+                                    : disableNewPick
+                                    ? 'opacity-45 cursor-not-allowed border-[#262626]/40'
+                                    : isDark
+                                    ? 'border-[#262626] bg-[#121212] hover:border-[#404040] cursor-pointer'
+                                    : 'border-[#EAE2D8] bg-[#FAF7F2] hover:border-[#C85A32]/60 cursor-pointer'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <ItemMiniPreview item={item} isDark={isDark} />
+                                  <div className="min-w-0">
+                                    <p className="text-xs sm:text-sm font-bold truncate">
+                                      {item.name}
+                                    </p>
+                                    <p
+                                      className="text-[11px] font-bold"
+                                      style={{ color: rarityMeta.colorHex }}
+                                    >
+                                      {isLockedPending
+                                        ? 'Terkunci di penawaran aktif'
+                                        : rarityMeta.label}
+                                    </p>
+                                  </div>
+                                </div>
+                                <span
+                                  className={`w-5 h-5 rounded-[2px] border flex items-center justify-center shrink-0 ${
+                                    selected
+                                      ? 'border-[#C85A32] bg-[#C85A32] text-white'
+                                      : isDark
+                                      ? 'border-[#333333]'
+                                      : 'border-[#D9CEBF]'
+                                  }`}
+                                >
+                                  {selected && <Check className="w-3.5 h-3.5" />}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      <div className="pt-1 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <label htmlFor="notoplay-trade-coins" className="font-semibold">
+                            Tambah Play Coins (Opsional)
+                          </label>
+                          <span className={`tabular-nums ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
+                            Tersedia: {availableTradeCoins.toLocaleString('id-ID')} PC
+                          </span>
+                        </div>
+                        <input
+                          id="notoplay-trade-coins"
+                          type="number"
+                          min={0}
+                          max={availableTradeCoins}
+                          value={offeredCoinsInput}
+                          onChange={(e) => {
+                            const raw = Math.max(
+                              0,
+                              Math.min(availableTradeCoins, Math.round(Number(e.target.value) || 0))
+                            );
+                            setOfferedCoinsInput(String(raw));
+                          }}
+                          className={`w-full min-h-[42px] px-3 py-2 rounded-[2px] border text-sm font-bold tabular-nums focus:outline-hidden focus:border-[#C85A32] ${
+                            isDark
+                              ? 'border-[#262626] bg-[#121212] text-[#F5F5F5]'
+                              : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E]'
+                          }`}
+                        />
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={
+                          submittingTrade ||
+                          (offeredItemIds.length === 0 &&
+                            requestedItemIds.length === 0 &&
+                            (Math.round(Number(offeredCoinsInput) || 0) <= 0))
+                        }
+                        onClick={() => void handleSubmitTradeOffer()}
+                        className="w-full min-h-[44px] px-4 py-2.5 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] disabled:opacity-45 text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer touch-manipulation"
+                      >
+                        <Send className="w-4 h-4 shrink-0" />
+                        <span>
+                          {submittingTrade ? 'Mengirim...' : 'Kirim Penawaran Trade'}
+                        </span>
+                      </button>
+                    </section>
+                  </>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {/* Penawaran Masuk */}
+                <section className={`p-4 rounded-[2px] border space-y-3 ${surfaceCardClass}`}>
+                  <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider">
+                    Penawaran Masuk ({pendingIncomingTrades.length})
+                  </h2>
+
+                  {pendingIncomingTrades.length === 0 ? (
+                    <p className={`text-xs ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
+                      Belum ada penawaran masuk saat ini.
+                    </p>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {pendingIncomingTrades.map((trade) => {
+                        const sender = profileByUserId.get(trade.sender_id);
+                        const isBusy = respondingTradeId === trade.id;
+                        return (
+                          <div
+                            key={trade.id}
+                            className={`p-3 rounded-[2px] border space-y-2.5 ${
+                              isDark
+                                ? 'border-[#262626] bg-[#121212]'
+                                : 'border-[#D9CEBF] bg-[#FAF7F2]'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2 text-xs">
+                              <span className="font-bold truncate">
+                                Dari {sender ? `@${sender.username}` : 'Anggota'}
+                              </span>
+                              <span className={`tabular-nums shrink-0 ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
+                                {new Date(trade.created_at).toLocaleDateString('id-ID')}
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                              <div className="space-y-1">
+                                <p className="font-bold text-emerald-600 dark:text-emerald-400">
+                                  Kamu Terima:
+                                </p>
+                                {trade.offered_item_ids.map((id) => {
+                                  const it = getNotoplayItemById(id);
+                                  return it ? (
+                                    <div key={id} className="flex items-center gap-2">
+                                      <ItemMiniPreview item={it} isDark={isDark} />
+                                      <span className="font-semibold truncate">{it.name}</span>
+                                    </div>
+                                  ) : null;
+                                })}
+                                {trade.offered_coins > 0 && (
+                                  <p className="font-bold text-[#C85A32] tabular-nums">
+                                    +{trade.offered_coins.toLocaleString('id-ID')} PC
+                                  </p>
+                                )}
+                                {trade.offered_item_ids.length === 0 && trade.offered_coins <= 0 && (
+                                  <p className="opacity-65">-</p>
+                                )}
+                              </div>
+
+                              <div className="space-y-1">
+                                <p className="font-bold text-[#C85A32]">Kamu Beri:</p>
+                                {trade.requested_item_ids.map((id) => {
+                                  const it = getNotoplayItemById(id);
+                                  return it ? (
+                                    <div key={id} className="flex items-center gap-2">
+                                      <ItemMiniPreview item={it} isDark={isDark} />
+                                      <span className="font-semibold truncate">{it.name}</span>
+                                    </div>
+                                  ) : null;
+                                })}
+                                {trade.requested_item_ids.length === 0 && (
+                                  <p className="opacity-65">Tanpa item (hadiah gratis)</p>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2 pt-1">
+                              <button
+                                type="button"
+                                disabled={Boolean(respondingTradeId)}
+                                onClick={() => void handleTradeAction(trade.id, 'decline')}
+                                className={`min-h-[38px] px-3 py-1.5 rounded-[2px] border text-xs font-semibold cursor-pointer ${
+                                  isDark
+                                    ? 'border-[#333333] bg-[#1A1A1A] text-[#F5F5F5]'
+                                    : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E]'
+                                }`}
+                              >
+                                Tolak
+                              </button>
+                              <button
+                                type="button"
+                                disabled={Boolean(respondingTradeId)}
+                                onClick={() => void handleTradeAction(trade.id, 'accept')}
+                                className="min-h-[38px] px-3 py-1.5 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                              >
+                                {isBusy ? 'Memproses...' : 'Terima Trade'}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+
+                {/* Penawaran Keluar */}
+                <section className={`p-4 rounded-[2px] border space-y-3 ${surfaceCardClass}`}>
+                  <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider">
+                    Penawaran Keluar ({pendingOutgoingTrades.length})
+                  </h2>
+
+                  {pendingOutgoingTrades.length === 0 ? (
+                    <p className={`text-xs ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
+                      Tidak ada penawaran keluar yang menunggu respons.
+                    </p>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {pendingOutgoingTrades.map((trade) => {
+                        const receiver = profileByUserId.get(trade.receiver_id);
+                        return (
+                          <div
+                            key={trade.id}
+                            className={`p-3 rounded-[2px] border space-y-2 ${
+                              isDark
+                                ? 'border-[#262626] bg-[#121212]'
+                                : 'border-[#D9CEBF] bg-[#FAF7F2]'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2 text-xs">
+                              <span className="font-bold truncate">
+                                Kepada {receiver ? `@${receiver.username}` : 'Anggota'}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={Boolean(respondingTradeId)}
+                                onClick={() => void handleTradeAction(trade.id, 'cancel')}
+                                className="px-2.5 py-1 rounded-[2px] border border-[#DC2626]/60 text-[#DC2626] text-[11px] font-bold cursor-pointer"
+                              >
+                                Batalkan
+                              </button>
+                            </div>
+                            <p className={`text-xs tabular-nums ${isDark ? 'text-[#D4D4D4]' : 'text-[#594E44]'}`}>
+                              Menawarkan:{' '}
+                              {trade.offered_item_ids
+                                .map((id) => getNotoplayItemById(id)?.name || id)
+                                .join(', ') || '0 item'}
+                              {trade.offered_coins > 0 ? ` + ${trade.offered_coins} PC` : ''} ·
+                              Meminta:{' '}
+                              {trade.requested_item_ids
+                                .map((id) => getNotoplayItemById(id)?.name || id)
+                                .join(', ') || '0 item'}
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+
+                {/* Riwayat Selesai */}
+                {completedTradeHistory.length > 0 && (
+                  <section className={`p-4 rounded-[2px] border space-y-2.5 ${surfaceCardClass}`}>
+                    <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider">
+                      Riwayat Trade ({completedTradeHistory.length})
+                    </h2>
+                    <div className="space-y-2">
+                      {completedTradeHistory.slice(0, 15).map((trade) => {
+                        const isSender = trade.sender_id === currentUserId;
+                        const partnerId = isSender ? trade.receiver_id : trade.sender_id;
+                        const partner = profileByUserId.get(partnerId);
+                        const statusLabel =
+                          trade.status === 'accepted'
+                            ? 'Diterima'
+                            : trade.status === 'declined'
+                            ? 'Ditolak'
+                            : 'Dibatalkan';
+                        const statusClass =
+                          trade.status === 'accepted'
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-[#8F8275]';
+                        return (
+                          <div
+                            key={trade.id}
+                            className={`p-2.5 rounded-[2px] border flex items-center justify-between gap-2 text-xs ${
+                              isDark
+                                ? 'border-[#262626] bg-[#111111]'
+                                : 'border-[#EAE2D8] bg-[#FAF7F2]'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <p className="font-bold truncate">
+                                {isSender ? 'Ke' : 'Dari'}{' '}
+                                {partner ? `@${partner.username}` : 'Anggota'}
+                              </p>
+                              <p className={`text-[11px] truncate tabular-nums ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
+                                {trade.offered_item_ids.length} item
+                                {trade.offered_coins > 0 ? ` + ${trade.offered_coins} PC` : ''} ↔{' '}
+                                {trade.requested_item_ids.length} item
+                              </p>
+                            </div>
+                            <span className={`font-bold shrink-0 ${statusClass}`}>
+                              {statusLabel}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Modal Konfirmasi PLAY Sebelum Membuka Arena Game */}
@@ -1810,37 +2947,66 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
 // Shared PLAY COINS Card Component
 // =========================================================================
 
-const PlayCoinsCard: React.FC<{ playCoins: number; isDark: boolean }> = ({
-  playCoins,
-  isDark,
-}) => (
+const PlayCoinsCard: React.FC<{
+  playCoins: number;
+  isDark: boolean;
+  onOpenTrade?: () => void;
+  pendingTradeCount?: number;
+}> = ({ playCoins, isDark, onOpenTrade, pendingTradeCount = 0 }) => (
   <section
     className={`p-4 rounded-[2px] border ${
       isDark ? 'border-[#262626] bg-[#0A0A0A]' : 'border-[#D9CEBF] bg-[#FFFDF9]'
     }`}
   >
-    <div className="flex items-center gap-3.5">
-      <div
-        aria-hidden="true"
-        className="w-12 h-12 rounded-full bg-gradient-to-br from-[#FB923C] via-[#F97316] to-[#EA580C] flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(249,115,22,0.45)]"
-      >
-        <span className="text-white font-black text-base tracking-tight select-none">
-          PC
-        </span>
+    <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center gap-3.5 min-w-0">
+        <div
+          aria-hidden="true"
+          className="w-12 h-12 rounded-full bg-gradient-to-br from-[#FB923C] via-[#F97316] to-[#EA580C] flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(249,115,22,0.45)]"
+        >
+          <span className="text-white font-black text-base tracking-tight select-none">
+            PC
+          </span>
+        </div>
+        <div className="min-w-0">
+          <p
+            className={`text-xs font-bold uppercase tracking-wider ${
+              isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'
+            }`}
+          >
+            PLAY COINS
+          </p>
+          <p className="text-3xl font-bold tabular-nums leading-tight truncate">
+            {playCoins.toLocaleString('id-ID')}{' '}
+            <span className="text-base font-bold text-[#C85A32]">PC</span>
+          </p>
+        </div>
       </div>
-      <div>
-        <p
-          className={`text-xs font-bold uppercase tracking-wider ${
-            isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'
+
+      {onOpenTrade && (
+        <button
+          type="button"
+          onClick={onOpenTrade}
+          aria-label={
+            pendingTradeCount > 0
+              ? `Buka Play Trade (${pendingTradeCount} penawaran masuk)`
+              : 'Buka Play Trade'
+          }
+          title="Play Trade (Tukar Item & PC)"
+          className={`relative ml-auto w-12 h-12 sm:w-14 sm:h-14 rounded-[2px] border shrink-0 flex items-center justify-center transition-colors active:scale-95 cursor-pointer touch-manipulation ${
+            isDark
+              ? 'border-[#333333] bg-[#141414] text-[#F5F5F5] hover:border-[#C85A32] hover:text-[#C85A32]'
+              : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E] hover:border-[#C85A32] hover:text-[#C85A32]'
           }`}
         >
-          PLAY COINS
-        </p>
-        <p className="text-3xl font-bold tabular-nums leading-tight">
-          {playCoins.toLocaleString('id-ID')}{' '}
-          <span className="text-base font-bold text-[#C85A32]">PC</span>
-        </p>
-      </div>
+          <ArrowLeftRight className="w-6 h-6" />
+          {pendingTradeCount > 0 && (
+            <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-[#DC2626] text-white text-[11px] font-bold tabular-nums flex items-center justify-center border border-[#FFFDF9] dark:border-[#0A0A0A]">
+              {pendingTradeCount > 9 ? '9+' : pendingTradeCount}
+            </span>
+          )}
+        </button>
+      )}
     </div>
   </section>
 );

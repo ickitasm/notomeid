@@ -14,20 +14,28 @@ import {
   NotoplayOverrideMode,
   NotoplayPublicCosmetics,
   NotoplaySession,
+  NotoplayTrade,
+  NotoplayTradeStatus,
   NotoplayWallet,
 } from '../types';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { AppUser } from './useAuth';
 import {
+  ADVENT_CALENDAR_DAYS,
+  ADVENT_CATCHUP_COST_PC,
+  DAILY_PC_REWARDS,
   DEFAULT_NOTOPLAY_CONFIG,
   DEFAULT_NOTOPLAY_DROP_RATES,
   GachaPullResultItem,
   NOTOPLAY_BASE_REWARD_PC,
   NOTOPLAY_DAILY_QUOTA_PER_GAME,
+  NOTOPLAY_DUPLICATE_REFUND_PC,
+  NOTOPLAY_TRADE_MAX_ITEMS_PER_SIDE,
   NOTOPLAY_WIN_BONUS_PC,
   getDefaultNotoplayGameStats,
   getNotoplayItemById,
   getWibDateString,
+  getWibYesterdayDateString,
   normalizeDropRates,
   rollGachaPulls,
 } from '../lib/notoplayCatalog';
@@ -35,6 +43,13 @@ import {
 const LOCAL_NOTOPLAY_CONFIG_KEY = 'notoplay_config_v1';
 const LOCAL_NOTOPLAY_WALLETS_KEY = 'notoplay_wallets_v1';
 const LOCAL_NOTOPLAY_SESSIONS_KEY = 'notoplay_sessions_v1';
+const LOCAL_NOTOPLAY_TRADES_KEY = 'notoplay_trades_v1';
+
+const WALLET_BASE_COLUMNS =
+  'user_id, play_coins, unlocked_items, equipped_frame, equipped_note_theme, equipped_mini_badge, equipped_pet, game_stats';
+const WALLET_FULL_COLUMNS = `${WALLET_BASE_COLUMNS}, daily_streak, last_daily_claim_wib, advent_claimed_days`;
+const TRADE_COLUMNS =
+  'id, sender_id, receiver_id, offered_item_ids, requested_item_ids, offered_coins, status, created_at, responded_at';
 
 function loadLocal<T>(key: string, fallback: T): T {
   try {
@@ -108,6 +123,18 @@ function mapConfigRow(row: any): NotoplayConfig {
   };
 }
 
+function normalizeAdventClaimedDays(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<number>();
+  raw.forEach((d) => {
+    const n = Math.round(Number(d));
+    if (Number.isFinite(n) && n >= 14 && n <= 25) {
+      seen.add(n);
+    }
+  });
+  return Array.from(seen).sort((a, b) => a - b);
+}
+
 function createEmptyWallet(userId: string): NotoplayWallet {
   return {
     user_id: userId,
@@ -118,6 +145,9 @@ function createEmptyWallet(userId: string): NotoplayWallet {
     equipped_mini_badge: null,
     equipped_pet: null,
     game_stats: getDefaultNotoplayGameStats(),
+    daily_streak: 0,
+    last_daily_claim_wib: null,
+    advent_claimed_days: [],
   };
 }
 
@@ -138,6 +168,61 @@ function mapWalletRow(row: any, fallbackUserId: string): NotoplayWallet {
         : null,
     equipped_pet: typeof row.equipped_pet === 'string' && row.equipped_pet ? row.equipped_pet : null,
     game_stats: normalizeGameStats(row.game_stats),
+    daily_streak: Math.max(0, Math.min(7, Math.round(Number(row.daily_streak ?? 0)) || 0)),
+    last_daily_claim_wib:
+      typeof row.last_daily_claim_wib === 'string' && row.last_daily_claim_wib.trim()
+        ? row.last_daily_claim_wib.trim()
+        : null,
+    advent_claimed_days: normalizeAdventClaimedDays(row.advent_claimed_days),
+  };
+}
+
+function toWalletUpsertRow(wallet: NotoplayWallet) {
+  return {
+    user_id: wallet.user_id,
+    play_coins: wallet.play_coins,
+    unlocked_items: wallet.unlocked_items,
+    equipped_frame: wallet.equipped_frame,
+    equipped_note_theme: wallet.equipped_note_theme,
+    equipped_mini_badge: wallet.equipped_mini_badge,
+    equipped_pet: wallet.equipped_pet,
+    game_stats: wallet.game_stats,
+    daily_streak: wallet.daily_streak,
+    last_daily_claim_wib: wallet.last_daily_claim_wib,
+    advent_claimed_days: wallet.advent_claimed_days,
+  };
+}
+
+function normalizeTradeStatus(value: unknown): NotoplayTradeStatus {
+  if (
+    value === 'pending' ||
+    value === 'accepted' ||
+    value === 'declined' ||
+    value === 'cancelled'
+  ) {
+    return value;
+  }
+  return 'pending';
+}
+
+function mapTradeRow(row: any): NotoplayTrade | null {
+  if (!row || typeof row !== 'object' || typeof row.id !== 'string') return null;
+  return {
+    id: row.id,
+    sender_id: String(row.sender_id || ''),
+    receiver_id: String(row.receiver_id || ''),
+    offered_item_ids: normalizeUnlockedItems(row.offered_item_ids).slice(
+      0,
+      NOTOPLAY_TRADE_MAX_ITEMS_PER_SIDE
+    ),
+    requested_item_ids: normalizeUnlockedItems(row.requested_item_ids).slice(
+      0,
+      NOTOPLAY_TRADE_MAX_ITEMS_PER_SIDE
+    ),
+    offered_coins: Math.max(0, Math.round(Number(row.offered_coins ?? 0)) || 0),
+    status: normalizeTradeStatus(row.status),
+    created_at: typeof row.created_at === 'string' ? row.created_at : new Date().toISOString(),
+    responded_at: typeof row.responded_at === 'string' ? row.responded_at : null,
   };
 }
 
@@ -177,6 +262,26 @@ export interface SpinGachaOutcome {
   error?: string;
 }
 
+export interface ClaimDailyPcOutcome {
+  success: boolean;
+  coinsEarned: number;
+  streakDay: number;
+  newBalance: number;
+  error?: string;
+}
+
+export interface ClaimAdventDayOutcome {
+  success: boolean;
+  day: number;
+  rewardType?: 'coins' | 'item';
+  coinsDelta: number;
+  costPaid: number;
+  item?: NotoplayCatalogItem | null;
+  isDuplicateRefund?: boolean;
+  newBalance: number;
+  error?: string;
+}
+
 export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
   const [config, setConfig] = useState<NotoplayConfig>(() => ({
     ...DEFAULT_NOTOPLAY_CONFIG,
@@ -209,6 +314,9 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
     return out;
   });
   const [todaySessions, setTodaySessions] = useState<NotoplaySession[]>([]);
+  const [trades, setTrades] = useState<NotoplayTrade[]>(() =>
+    loadLocal<NotoplayTrade[]>(LOCAL_NOTOPLAY_TRADES_KEY, [])
+  );
   const [loading, setLoading] = useState(false);
   const [spinningGacha, setSpinningGacha] = useState(false);
   const [savingConfig, setSavingConfig] = useState(false);
@@ -239,6 +347,7 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
     if (!user?.id) {
       setWallet(createEmptyWallet(''));
       setTodaySessions([]);
+      setTrades([]);
       return;
     }
 
@@ -252,12 +361,16 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
         (s) => s.user_id === user.id && s.play_date_wib === currentWib
       );
       setTodaySessions(localSessions);
+      const localTrades = loadLocal<NotoplayTrade[]>(LOCAL_NOTOPLAY_TRADES_KEY, [])
+        .map(mapTradeRow)
+        .filter((t): t is NotoplayTrade => Boolean(t && (t.sender_id === user.id || t.receiver_id === user.id)));
+      setTrades(localTrades);
       return;
     }
 
     setLoading(true);
     try {
-      const [configRes, allWalletsRes, sessionsRes] = await Promise.all([
+      const [configRes, allWalletsInitialRes, sessionsRes, tradesRes] = await Promise.all([
         supabase
           .from('notoplay_config')
           .select(
@@ -265,17 +378,32 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
           )
           .eq('id', 'global')
           .maybeSingle(),
-        supabase
-          .from('notoplay_wallets')
-          .select(
-            'user_id, play_coins, unlocked_items, equipped_frame, equipped_note_theme, equipped_mini_badge, equipped_pet, game_stats'
-          ),
+        supabase.from('notoplay_wallets').select(WALLET_FULL_COLUMNS),
         supabase
           .from('notoplay_sessions')
           .select('id, user_id, game_type, score, won, coins_earned, play_date_wib, created_at')
           .eq('user_id', user.id)
           .eq('play_date_wib', currentWib),
+        supabase
+          .from('notoplay_trades')
+          .select(TRADE_COLUMNS)
+          .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
+          .order('created_at', { ascending: false })
+          .limit(60),
       ]);
+
+      // Fallback gracefully if remote schema has not yet run ALTER TABLE for new wallet columns
+      let allWalletsRes = allWalletsInitialRes;
+      if (
+        allWalletsInitialRes.error &&
+        /column|daily_streak|last_daily_claim_wib|advent_claimed_days/i.test(
+          allWalletsInitialRes.error.message
+        )
+      ) {
+        allWalletsRes = (await supabase
+          .from('notoplay_wallets')
+          .select(WALLET_BASE_COLUMNS)) as typeof allWalletsInitialRes;
+      }
 
       if (!configRes.error && configRes.data) {
         const mappedCfg = mapConfigRow(configRes.data);
@@ -284,13 +412,28 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
       }
 
       if (!allWalletsRes.error && Array.isArray(allWalletsRes.data)) {
+        const localMap = loadLocal<Record<string, NotoplayWallet>>(LOCAL_NOTOPLAY_WALLETS_KEY, {});
         const nextCosmetics: Record<string, NotoplayPublicCosmetics> = {};
         const nextCoinsMap: Record<string, number> = {};
         let ownWallet: NotoplayWallet | null = null;
 
         allWalletsRes.data.forEach((row: any) => {
           if (!row?.user_id) return;
-          const mapped = mapWalletRow(row, row.user_id);
+          const cached = localMap[row.user_id];
+          const mergedRow = {
+            ...row,
+            daily_streak:
+              row.daily_streak !== undefined ? row.daily_streak : cached?.daily_streak ?? 0,
+            last_daily_claim_wib:
+              row.last_daily_claim_wib !== undefined
+                ? row.last_daily_claim_wib
+                : cached?.last_daily_claim_wib ?? null,
+            advent_claimed_days:
+              row.advent_claimed_days !== undefined
+                ? row.advent_claimed_days
+                : cached?.advent_claimed_days ?? [],
+          };
+          const mapped = mapWalletRow(mergedRow, row.user_id);
           nextCosmetics[mapped.user_id] = toPublicCosmetics(mapped);
           nextCoinsMap[mapped.user_id] = mapped.play_coins;
           if (mapped.user_id === user.id) {
@@ -302,22 +445,8 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
           const fresh = createEmptyWallet(user.id);
           const { data: insertedWallet, error: insertErr } = await supabase
             .from('notoplay_wallets')
-            .upsert(
-              {
-                user_id: fresh.user_id,
-                play_coins: fresh.play_coins,
-                unlocked_items: fresh.unlocked_items,
-                equipped_frame: fresh.equipped_frame,
-                equipped_note_theme: fresh.equipped_note_theme,
-                equipped_mini_badge: fresh.equipped_mini_badge,
-                equipped_pet: fresh.equipped_pet,
-                game_stats: fresh.game_stats,
-              },
-              { onConflict: 'user_id' }
-            )
-            .select(
-              'user_id, play_coins, unlocked_items, equipped_frame, equipped_note_theme, equipped_mini_badge, equipped_pet, game_stats'
-            )
+            .upsert(toWalletUpsertRow(fresh), { onConflict: 'user_id' })
+            .select(WALLET_FULL_COLUMNS)
             .maybeSingle();
 
           ownWallet =
@@ -347,6 +476,14 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
             created_at: row.created_at,
           }))
         );
+      }
+
+      if (!tradesRes.error && Array.isArray(tradesRes.data)) {
+        const mappedTrades = tradesRes.data
+          .map(mapTradeRow)
+          .filter((t): t is NotoplayTrade => Boolean(t));
+        setTrades(mappedTrades);
+        saveLocal(LOCAL_NOTOPLAY_TRADES_KEY, mappedTrades);
       }
     } catch {
       // Keep local fallback gracefully
@@ -708,6 +845,545 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
     [persistLocalWallet, user?.id, wallet]
   );
 
+  // =========================================================================
+  // Daily PC (7-Day Streak Cycle, WIB Midnight Reset)
+  // =========================================================================
+  const claimDailyPc = useCallback(async (): Promise<ClaimDailyPcOutcome> => {
+    if (!user?.id) {
+      return {
+        success: false,
+        coinsEarned: 0,
+        streakDay: 1,
+        newBalance: wallet.play_coins,
+        error: 'Masuk terlebih dahulu untuk klaim Daily PC.',
+      };
+    }
+
+    const todayWib = getWibDateString();
+    if (wallet.last_daily_claim_wib === todayWib) {
+      return {
+        success: false,
+        coinsEarned: 0,
+        streakDay: wallet.daily_streak || 1,
+        newBalance: wallet.play_coins,
+        error: 'Daily PC hari ini sudah diklaim. Reset pukul 00:00 WIB.',
+      };
+    }
+
+    const yesterdayWib = getWibYesterdayDateString(todayWib);
+    const nextStreak =
+      wallet.last_daily_claim_wib === yesterdayWib
+        ? (wallet.daily_streak % 7) + 1
+        : 1;
+    const rewardPc = DAILY_PC_REWARDS[nextStreak - 1] ?? DAILY_PC_REWARDS[0];
+    const nextBalance = wallet.play_coins + rewardPc;
+
+    const prevWallet = wallet;
+    const nextWallet: NotoplayWallet = {
+      ...wallet,
+      play_coins: nextBalance,
+      daily_streak: nextStreak,
+      last_daily_claim_wib: todayWib,
+    };
+
+    setWallet(nextWallet);
+    persistLocalWallet(nextWallet);
+    setPlayCoinsByUserId((prev) => ({ ...prev, [user.id]: nextBalance }));
+
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase
+        .from('notoplay_wallets')
+        .upsert(toWalletUpsertRow(nextWallet), { onConflict: 'user_id' });
+
+      if (error) {
+        setWallet(prevWallet);
+        persistLocalWallet(prevWallet);
+        setPlayCoinsByUserId((prev) => ({ ...prev, [user.id]: prevWallet.play_coins }));
+        return {
+          success: false,
+          coinsEarned: 0,
+          streakDay: prevWallet.daily_streak,
+          newBalance: prevWallet.play_coins,
+          error: error.message,
+        };
+      }
+    }
+
+    return {
+      success: true,
+      coinsEarned: rewardPc,
+      streakDay: nextStreak,
+      newBalance: nextBalance,
+    };
+  }, [persistLocalWallet, user?.id, wallet]);
+
+  // =========================================================================
+  // Advent Calendar (14–25 Des 2026 WIB, Free Today / 10 PC Catch-up)
+  // =========================================================================
+  const claimAdventDay = useCallback(
+    async (dayNumber: number): Promise<ClaimAdventDayOutcome> => {
+      if (!user?.id) {
+        return {
+          success: false,
+          day: dayNumber,
+          coinsDelta: 0,
+          costPaid: 0,
+          newBalance: wallet.play_coins,
+          error: 'Masuk terlebih dahulu untuk membuka kotak Advent Calendar.',
+        };
+      }
+
+      const dayInfo = ADVENT_CALENDAR_DAYS.find((d) => d.day === dayNumber);
+      if (!dayInfo) {
+        return {
+          success: false,
+          day: dayNumber,
+          coinsDelta: 0,
+          costPaid: 0,
+          newBalance: wallet.play_coins,
+          error: 'Tanggal Advent Calendar tidak valid.',
+        };
+      }
+
+      if (wallet.advent_claimed_days.includes(dayNumber)) {
+        return {
+          success: false,
+          day: dayNumber,
+          coinsDelta: 0,
+          costPaid: 0,
+          newBalance: wallet.play_coins,
+          error: `Kotak ${dayInfo.label} sudah pernah dibuka.`,
+        };
+      }
+
+      const todayWib = getWibDateString();
+      if (todayWib < dayInfo.dateWib) {
+        return {
+          success: false,
+          day: dayNumber,
+          coinsDelta: 0,
+          costPaid: 0,
+          newBalance: wallet.play_coins,
+          error: `Kotak ${dayInfo.label} masih terkunci hingga tanggalnya (WIB).`,
+        };
+      }
+
+      const isCatchUp = todayWib > dayInfo.dateWib;
+      const costPaid = isCatchUp ? ADVENT_CATCHUP_COST_PC : 0;
+      if (wallet.play_coins < costPaid) {
+        return {
+          success: false,
+          day: dayNumber,
+          coinsDelta: 0,
+          costPaid,
+          newBalance: wallet.play_coins,
+          error: `Play Coins tidak cukup untuk buka susulan (${ADVENT_CATCHUP_COST_PC} PC).`,
+        };
+      }
+
+      let coinsAdded = 0;
+      let nextUnlocked = wallet.unlocked_items;
+      let rewardItem: NotoplayCatalogItem | null = null;
+      let isDuplicateRefund = false;
+
+      if (dayInfo.rewardType === 'coins') {
+        coinsAdded = dayInfo.coinsAmount || 0;
+      } else if (dayInfo.itemId) {
+        rewardItem = getNotoplayItemById(dayInfo.itemId);
+        if (wallet.unlocked_items.includes(dayInfo.itemId)) {
+          isDuplicateRefund = true;
+          coinsAdded = NOTOPLAY_DUPLICATE_REFUND_PC;
+        } else {
+          nextUnlocked = [...wallet.unlocked_items, dayInfo.itemId];
+        }
+      }
+
+      const nextBalance = Math.max(0, wallet.play_coins - costPaid + coinsAdded);
+      const nextAdventDays = [...wallet.advent_claimed_days, dayNumber].sort((a, b) => a - b);
+
+      const prevWallet = wallet;
+      const nextWallet: NotoplayWallet = {
+        ...wallet,
+        play_coins: nextBalance,
+        unlocked_items: nextUnlocked,
+        advent_claimed_days: nextAdventDays,
+      };
+
+      setWallet(nextWallet);
+      persistLocalWallet(nextWallet);
+      setPlayCoinsByUserId((prev) => ({ ...prev, [user.id]: nextBalance }));
+      setCosmeticsByUserId((prev) => ({
+        ...prev,
+        [user.id]: toPublicCosmetics(nextWallet),
+      }));
+
+      if (isSupabaseConfigured && supabase) {
+        const { error } = await supabase
+          .from('notoplay_wallets')
+          .upsert(toWalletUpsertRow(nextWallet), { onConflict: 'user_id' });
+
+        if (error) {
+          setWallet(prevWallet);
+          persistLocalWallet(prevWallet);
+          setPlayCoinsByUserId((prev) => ({ ...prev, [user.id]: prevWallet.play_coins }));
+          setCosmeticsByUserId((prev) => ({
+            ...prev,
+            [user.id]: toPublicCosmetics(prevWallet),
+          }));
+          return {
+            success: false,
+            day: dayNumber,
+            coinsDelta: 0,
+            costPaid: 0,
+            newBalance: prevWallet.play_coins,
+            error: error.message,
+          };
+        }
+      }
+
+      return {
+        success: true,
+        day: dayNumber,
+        rewardType: dayInfo.rewardType,
+        coinsDelta: coinsAdded - costPaid,
+        costPaid,
+        item: rewardItem,
+        isDuplicateRefund,
+        newBalance: nextBalance,
+      };
+    },
+    [persistLocalWallet, user?.id, wallet]
+  );
+
+  // =========================================================================
+  // Direct Trade (Member-to-Member Max 3 Items/Side + Optional PC)
+  // =========================================================================
+  const pendingIncomingTradesCount = useMemo(
+    () =>
+      user?.id
+        ? trades.filter((t) => t.receiver_id === user.id && t.status === 'pending').length
+        : 0,
+    [trades, user?.id]
+  );
+
+  const createTradeOffer = useCallback(
+    async (input: {
+      receiverId: string;
+      offeredItemIds: string[];
+      requestedItemIds: string[];
+      offeredCoins: number;
+    }): Promise<{ success: boolean; error?: string }> => {
+      if (!user?.id) {
+        return { success: false, error: 'Masuk terlebih dahulu untuk mengirim penawaran trade.' };
+      }
+
+      const receiverId = input.receiverId.trim();
+      if (!receiverId || receiverId === user.id) {
+        return { success: false, error: 'Pilih anggota tujuan yang valid.' };
+      }
+
+      const offeredItems = Array.from(new Set(input.offeredItemIds.map((x) => x.trim()).filter(Boolean)));
+      const requestedItems = Array.from(new Set(input.requestedItemIds.map((x) => x.trim()).filter(Boolean)));
+      const offeredCoins = Math.max(0, Math.round(Number(input.offeredCoins) || 0));
+
+      if (
+        offeredItems.length > NOTOPLAY_TRADE_MAX_ITEMS_PER_SIDE ||
+        requestedItems.length > NOTOPLAY_TRADE_MAX_ITEMS_PER_SIDE
+      ) {
+        return {
+          success: false,
+          error: `Maksimal ${NOTOPLAY_TRADE_MAX_ITEMS_PER_SIDE} item per sisi dalam satu penawaran.`,
+        };
+      }
+
+      if (offeredItems.length === 0 && requestedItems.length === 0 && offeredCoins <= 0) {
+        return {
+          success: false,
+          error: 'Pilih minimal 1 item atau tambahkan Play Coins untuk ditukar.',
+        };
+      }
+
+      const pendingOutgoing = trades.filter(
+        (t) => t.sender_id === user.id && t.status === 'pending'
+      );
+      const lockedOutgoingItems = new Set<string>();
+      let lockedOutgoingCoins = 0;
+      pendingOutgoing.forEach((t) => {
+        t.offered_item_ids.forEach((id) => lockedOutgoingItems.add(id));
+        lockedOutgoingCoins += t.offered_coins;
+      });
+
+      if (offeredCoins > Math.max(0, wallet.play_coins - lockedOutgoingCoins)) {
+        return {
+          success: false,
+          error: 'Saldo Play Coins yang tersedia (di luar penawaran aktif) tidak mencukupi.',
+        };
+      }
+
+      for (const itemId of offeredItems) {
+        if (!wallet.unlocked_items.includes(itemId)) {
+          return { success: false, error: 'Item yang ditawarkan tidak ada di koleksi Anda.' };
+        }
+        if (lockedOutgoingItems.has(itemId)) {
+          return {
+            success: false,
+            error: 'Salah satu item masih terkunci di penawaran trade lain yang menunggu.',
+          };
+        }
+      }
+
+      const partnerCosmetics = cosmeticsByUserId[receiverId];
+      const partnerOwned = new Set(partnerCosmetics?.unlocked_items || []);
+      for (const itemId of offeredItems) {
+        if (partnerOwned.has(itemId)) {
+          return { success: false, error: 'Anggota tujuan sudah memiliki item yang ditawarkan.' };
+        }
+      }
+      for (const itemId of requestedItems) {
+        if (!partnerOwned.has(itemId)) {
+          return { success: false, error: 'Anggota tujuan tidak memiliki item yang diminta.' };
+        }
+        if (wallet.unlocked_items.includes(itemId)) {
+          return { success: false, error: 'Anda sudah memiliki salah satu item yang diminta.' };
+        }
+      }
+
+      if (!isSupabaseConfigured || !supabase) {
+        const localTrade: NotoplayTrade = {
+          id:
+            typeof crypto !== 'undefined' && crypto.randomUUID
+              ? crypto.randomUUID()
+              : `trade-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          sender_id: user.id,
+          receiver_id: receiverId,
+          offered_item_ids: offeredItems,
+          requested_item_ids: requestedItems,
+          offered_coins: offeredCoins,
+          status: 'pending',
+          created_at: new Date().toISOString(),
+          responded_at: null,
+        };
+        const nextTrades = [localTrade, ...trades];
+        setTrades(nextTrades);
+        saveLocal(LOCAL_NOTOPLAY_TRADES_KEY, nextTrades);
+        return { success: true };
+      }
+
+      const { data, error } = await supabase
+        .from('notoplay_trades')
+        .insert({
+          sender_id: user.id,
+          receiver_id: receiverId,
+          offered_item_ids: offeredItems,
+          requested_item_ids: requestedItems,
+          offered_coins: offeredCoins,
+          status: 'pending',
+        })
+        .select(TRADE_COLUMNS)
+        .single();
+
+      if (error || !data) {
+        return {
+          success: false,
+          error: error?.message || 'Gagal membuat penawaran Direct Trade.',
+        };
+      }
+
+      const mapped = mapTradeRow(data);
+      if (mapped) {
+        const nextTrades = [mapped, ...trades.filter((t) => t.id !== mapped.id)];
+        setTrades(nextTrades);
+        saveLocal(LOCAL_NOTOPLAY_TRADES_KEY, nextTrades);
+      }
+
+      return { success: true };
+    },
+    [cosmeticsByUserId, trades, user?.id, wallet.play_coins, wallet.unlocked_items]
+  );
+
+  const respondToTradeOffer = useCallback(
+    async (
+      tradeId: string,
+      action: 'accept' | 'decline' | 'cancel'
+    ): Promise<{ success: boolean; error?: string }> => {
+      if (!user?.id) {
+        return { success: false, error: 'Akun belum terautentikasi.' };
+      }
+
+      const targetTrade = trades.find((t) => t.id === tradeId);
+      if (!targetTrade) {
+        return { success: false, error: 'Penawaran trade tidak ditemukan.' };
+      }
+      if (targetTrade.status !== 'pending') {
+        return { success: false, error: 'Penawaran trade sudah diproses sebelumnya.' };
+      }
+      if ((action === 'accept' || action === 'decline') && targetTrade.receiver_id !== user.id) {
+        return { success: false, error: 'Hanya penerima yang dapat merespons penawaran ini.' };
+      }
+      if (action === 'cancel' && targetTrade.sender_id !== user.id) {
+        return { success: false, error: 'Hanya pengirim yang dapat membatalkan penawaran ini.' };
+      }
+
+      if (!isSupabaseConfigured || !supabase) {
+        const nowIso = new Date().toISOString();
+        if (action === 'decline' || action === 'cancel') {
+          const nextStatus: NotoplayTradeStatus = action === 'decline' ? 'declined' : 'cancelled';
+          const nextTrades = trades.map((t) =>
+            t.id === tradeId ? { ...t, status: nextStatus, responded_at: nowIso } : t
+          );
+          setTrades(nextTrades);
+          saveLocal(LOCAL_NOTOPLAY_TRADES_KEY, nextTrades);
+          return { success: true };
+        }
+
+        // Offline atomic swap simulation
+        const localMap = loadLocal<Record<string, NotoplayWallet>>(LOCAL_NOTOPLAY_WALLETS_KEY, {});
+        const senderWallet = localMap[targetTrade.sender_id]
+          ? mapWalletRow(localMap[targetTrade.sender_id], targetTrade.sender_id)
+          : createEmptyWallet(targetTrade.sender_id);
+        const receiverWallet = mapWalletRow(wallet, user.id);
+
+        if (senderWallet.play_coins < targetTrade.offered_coins) {
+          return { success: false, error: 'Saldo Play Coins pengirim tidak lagi mencukupi.' };
+        }
+        const senderSet = new Set(senderWallet.unlocked_items);
+        const receiverSet = new Set(receiverWallet.unlocked_items);
+        if (targetTrade.offered_item_ids.some((id) => !senderSet.has(id) || receiverSet.has(id))) {
+          return { success: false, error: 'Kepemilikan item yang ditawarkan telah berubah.' };
+        }
+        if (targetTrade.requested_item_ids.some((id) => !receiverSet.has(id) || senderSet.has(id))) {
+          return { success: false, error: 'Kepemilikan item yang diminta telah berubah.' };
+        }
+
+        const offeredSet = new Set(targetTrade.offered_item_ids);
+        const requestedSet = new Set(targetTrade.requested_item_ids);
+
+        const nextSender: NotoplayWallet = {
+          ...senderWallet,
+          play_coins: senderWallet.play_coins - targetTrade.offered_coins,
+          unlocked_items: Array.from(
+            new Set([
+              ...senderWallet.unlocked_items.filter((id) => !offeredSet.has(id)),
+              ...targetTrade.requested_item_ids,
+            ])
+          ),
+          equipped_frame:
+            senderWallet.equipped_frame && offeredSet.has(senderWallet.equipped_frame)
+              ? null
+              : senderWallet.equipped_frame,
+          equipped_note_theme:
+            senderWallet.equipped_note_theme && offeredSet.has(senderWallet.equipped_note_theme)
+              ? null
+              : senderWallet.equipped_note_theme,
+          equipped_mini_badge:
+            senderWallet.equipped_mini_badge && offeredSet.has(senderWallet.equipped_mini_badge)
+              ? null
+              : senderWallet.equipped_mini_badge,
+          equipped_pet:
+            senderWallet.equipped_pet && offeredSet.has(senderWallet.equipped_pet)
+              ? null
+              : senderWallet.equipped_pet,
+        };
+
+        const nextReceiver: NotoplayWallet = {
+          ...receiverWallet,
+          play_coins: receiverWallet.play_coins + targetTrade.offered_coins,
+          unlocked_items: Array.from(
+            new Set([
+              ...receiverWallet.unlocked_items.filter((id) => !requestedSet.has(id)),
+              ...targetTrade.offered_item_ids,
+            ])
+          ),
+          equipped_frame:
+            receiverWallet.equipped_frame && requestedSet.has(receiverWallet.equipped_frame)
+              ? null
+              : receiverWallet.equipped_frame,
+          equipped_note_theme:
+            receiverWallet.equipped_note_theme && requestedSet.has(receiverWallet.equipped_note_theme)
+              ? null
+              : receiverWallet.equipped_note_theme,
+          equipped_mini_badge:
+            receiverWallet.equipped_mini_badge && requestedSet.has(receiverWallet.equipped_mini_badge)
+              ? null
+              : receiverWallet.equipped_mini_badge,
+          equipped_pet:
+            receiverWallet.equipped_pet && requestedSet.has(receiverWallet.equipped_pet)
+              ? null
+              : receiverWallet.equipped_pet,
+        };
+
+        persistLocalWallet(nextSender);
+        persistLocalWallet(nextReceiver);
+        setWallet(nextReceiver);
+        setPlayCoinsByUserId((prev) => ({
+          ...prev,
+          [nextSender.user_id]: nextSender.play_coins,
+          [nextReceiver.user_id]: nextReceiver.play_coins,
+        }));
+        setCosmeticsByUserId((prev) => ({
+          ...prev,
+          [nextSender.user_id]: toPublicCosmetics(nextSender),
+          [nextReceiver.user_id]: toPublicCosmetics(nextReceiver),
+        }));
+        const nextTrades = trades.map((t) =>
+          t.id === tradeId ? { ...t, status: 'accepted' as const, responded_at: nowIso } : t
+        );
+        setTrades(nextTrades);
+        saveLocal(LOCAL_NOTOPLAY_TRADES_KEY, nextTrades);
+        return { success: true };
+      }
+
+      if (action === 'accept') {
+        const { data, error } = await supabase.rpc('accept_notoplay_trade', {
+          p_trade_id: tradeId,
+        });
+
+        if (error) {
+          return { success: false, error: error.message };
+        }
+        const rpcOutcome = data as { success?: boolean; error?: string } | null;
+        if (rpcOutcome && rpcOutcome.success === false) {
+          return {
+            success: false,
+            error: rpcOutcome.error || 'Penawaran trade tidak dapat diproses.',
+          };
+        }
+
+        await syncNotoplayData();
+        return { success: true };
+      }
+
+      const nextStatus: NotoplayTradeStatus = action === 'decline' ? 'declined' : 'cancelled';
+      const { data: updatedRow, error: updateErr } = await supabase
+        .from('notoplay_trades')
+        .update({
+          status: nextStatus,
+          responded_at: new Date().toISOString(),
+        })
+        .eq('id', tradeId)
+        .eq('status', 'pending')
+        .select(TRADE_COLUMNS)
+        .maybeSingle();
+
+      if (updateErr || !updatedRow) {
+        return {
+          success: false,
+          error: updateErr?.message || 'Penawaran trade sudah berubah statusnya.',
+        };
+      }
+
+      const mapped = mapTradeRow(updatedRow);
+      if (mapped) {
+        const nextTrades = trades.map((t) => (t.id === tradeId ? mapped : t));
+        setTrades(nextTrades);
+        saveLocal(LOCAL_NOTOPLAY_TRADES_KEY, nextTrades);
+      }
+
+      return { success: true };
+    },
+    [persistLocalWallet, syncNotoplayData, trades, user?.id, wallet]
+  );
+
   const updateAdminConfig = useCallback(
     async (nextInput: {
       wordie_override: NotoplayOverrideMode;
@@ -968,6 +1644,9 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
         equipped_mini_badge: null,
         equipped_pet: null,
         game_stats: defaultStats,
+        daily_streak: 0,
+        last_daily_claim_wib: null,
+        advent_claimed_days: [] as number[],
       };
 
       setResettingData(true);
@@ -1087,6 +1766,8 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
     playCoinsByUserId,
     quotaByGame,
     wibDateToday,
+    trades,
+    pendingIncomingTradesCount,
     loading,
     spinningGacha,
     savingConfig,
@@ -1096,6 +1777,10 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
     recordGameSession,
     spinGachapon,
     equipCosmetic,
+    claimDailyPc,
+    claimAdventDay,
+    createTradeOffer,
+    respondToTradeOffer,
     updateAdminConfig,
     adminGrantPlayCoins,
     adminResetNotoplayData,

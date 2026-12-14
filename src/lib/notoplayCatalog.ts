@@ -18,6 +18,34 @@ export const NOTOPLAY_DAILY_QUOTA_PER_GAME = 3;
 export const NOTOPLAY_BASE_REWARD_PC = 10;
 export const NOTOPLAY_WIN_BONUS_PC = 5;
 export const NOTOPLAY_DUPLICATE_REFUND_PC = 10;
+export const NOTOPLAY_TRADE_MAX_ITEMS_PER_SIDE = 3;
+
+export const DAILY_PC_REWARDS = [10, 12, 15, 18, 20, 25, 40] as const;
+export const ADVENT_CATCHUP_COST_PC = 10;
+
+export interface AdventCalendarDayReward {
+  day: number; // 14..25 (December 2026)
+  dateWib: string;
+  label: string;
+  rewardType: 'coins' | 'item';
+  coinsAmount?: number;
+  itemId?: string;
+}
+
+export const ADVENT_CALENDAR_DAYS: AdventCalendarDayReward[] = [
+  { day: 14, dateWib: '2026-12-14', label: '14 Des', rewardType: 'coins', coinsAmount: 15 },
+  { day: 15, dateWib: '2026-12-15', label: '15 Des', rewardType: 'coins', coinsAmount: 20 },
+  { day: 16, dateWib: '2026-12-16', label: '16 Des', rewardType: 'item', itemId: 'frame_holly_wreath' },
+  { day: 17, dateWib: '2026-12-17', label: '17 Des', rewardType: 'coins', coinsAmount: 20 },
+  { day: 18, dateWib: '2026-12-18', label: '18 Des', rewardType: 'coins', coinsAmount: 25 },
+  { day: 19, dateWib: '2026-12-19', label: '19 Des', rewardType: 'item', itemId: 'note_winter_frost' },
+  { day: 20, dateWib: '2026-12-20', label: '20 Des', rewardType: 'coins', coinsAmount: 25 },
+  { day: 21, dateWib: '2026-12-21', label: '21 Des', rewardType: 'coins', coinsAmount: 30 },
+  { day: 22, dateWib: '2026-12-22', label: '22 Des', rewardType: 'item', itemId: 'badge_snowflake' },
+  { day: 23, dateWib: '2026-12-23', label: '23 Des', rewardType: 'coins', coinsAmount: 30 },
+  { day: 24, dateWib: '2026-12-24', label: '24 Des', rewardType: 'coins', coinsAmount: 35 },
+  { day: 25, dateWib: '2026-12-25', label: '25 Des', rewardType: 'item', itemId: 'pet_snowman' },
+];
 
 export const DEFAULT_NOTOPLAY_DROP_RATES: NotoplayDropRates = {
   zonk: 30,
@@ -437,6 +465,45 @@ export const NOTOPLAY_ITEM_CATALOG: NotoplayCatalogItem[] = [
     rarity: 'very_rare',
     accentColor: '#C85A32',
   },
+
+  // 5. Event Eksklusif Advent Calendar Natal (4)
+  {
+    id: 'frame_holly_wreath',
+    name: 'Holly Wreath',
+    description: 'Bingkai daun holly Natal dengan aksen buah beri merah & emas.',
+    category: 'frame',
+    rarity: 'rare',
+    accentColor: '#15803D',
+    eventOnly: true,
+  },
+  {
+    id: 'note_winter_frost',
+    name: 'Winter Frost',
+    description: 'Palet catatan embun musim dingin bernuansa biru es lembut.',
+    category: 'note_theme',
+    rarity: 'rare',
+    accentColor: '#38BDF8',
+    noteBackgroundId: 'winter_frost',
+    eventOnly: true,
+  },
+  {
+    id: 'badge_snowflake',
+    name: 'Snowflake Crystal',
+    description: 'Stiker kristal keping salju biru cerah di samping nama.',
+    category: 'mini_badge',
+    rarity: 'rare',
+    accentColor: '#38BDF8',
+    eventOnly: true,
+  },
+  {
+    id: 'pet_snowman',
+    name: 'Snowman',
+    description: 'Manusia salju bertopi & syal merah hangat dari hari puncak Natal.',
+    category: 'pet',
+    rarity: 'very_rare',
+    accentColor: '#0EA5E9',
+    eventOnly: true,
+  },
 ];
 
 const ITEM_BY_ID = new Map<string, NotoplayCatalogItem>(
@@ -450,6 +517,18 @@ export function getNotoplayItemById(id?: string | null): NotoplayCatalogItem | n
 
 export function getItemsByCategory(category: NotoplayItemCategory): NotoplayCatalogItem[] {
   return NOTOPLAY_ITEM_CATALOG.filter((item) => item.category === category);
+}
+
+export function getVisibleCollectionItems(
+  unlockedItems: string[],
+  category: 'all' | NotoplayItemCategory = 'all'
+): NotoplayCatalogItem[] {
+  const ownedSet = new Set(unlockedItems);
+  return NOTOPLAY_ITEM_CATALOG.filter(
+    (item) =>
+      (category === 'all' || item.category === category) &&
+      (!item.eventOnly || ownedSet.has(item.id))
+  );
 }
 
 // =========================================================================
@@ -524,6 +603,14 @@ export function getWibDateString(date = new Date()): string {
     const wibMs = date.getTime() + 7 * 60 * 60 * 1000;
     return new Date(wibMs).toISOString().slice(0, 10);
   }
+}
+
+export function getWibYesterdayDateString(todayWib = getWibDateString()): string {
+  const middayMs = Date.parse(`${todayWib}T12:00:00Z`);
+  if (!Number.isFinite(middayMs)) {
+    return getWibDateString(new Date(Date.now() - 86_400_000));
+  }
+  return new Date(middayMs - 86_400_000).toISOString().slice(0, 10);
 }
 
 export function getWibWeekdayIndex(date = new Date()): number {
@@ -691,8 +778,9 @@ export function rollGachaPulls(
       continue;
     }
 
-    const pool = NOTOPLAY_ITEM_CATALOG.filter((item) => item.rarity === rolled);
-    const fallbackPool = pool.length > 0 ? pool : NOTOPLAY_ITEM_CATALOG;
+    const gachaEligibleCatalog = NOTOPLAY_ITEM_CATALOG.filter((item) => !item.eventOnly);
+    const pool = gachaEligibleCatalog.filter((item) => item.rarity === rolled);
+    const fallbackPool = pool.length > 0 ? pool : gachaEligibleCatalog;
     const picked = fallbackPool[Math.floor(Math.random() * fallbackPool.length)];
     const isDuplicate = ownedSet.has(picked.id);
     const refundCoins = isDuplicate ? NOTOPLAY_DUPLICATE_REFUND_PC : 0;

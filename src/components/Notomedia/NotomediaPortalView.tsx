@@ -1406,15 +1406,25 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
           ) : portalTab === 'notoplay' ? (
             <NotoplayView
               isDark={isDark}
+              currentUserId={user?.id || ''}
               config={notoplay.config}
               wallet={notoplay.wallet}
               quotaByGame={notoplay.quotaByGame}
+              wibDateToday={notoplay.wibDateToday}
+              cosmeticsByUserId={notoplay.cosmeticsByUserId}
+              memberProfiles={notomedia.allProfiles}
+              trades={notoplay.trades}
+              pendingIncomingTradesCount={notoplay.pendingIncomingTradesCount}
               loading={notoplay.loading}
               spinningGacha={notoplay.spinningGacha}
               onRefresh={notoplay.refreshNotoplay}
               onRecordGameSession={notoplay.recordGameSession}
               onSpinGachapon={notoplay.spinGachapon}
               onEquipCosmetic={notoplay.equipCosmetic}
+              onClaimDailyPc={notoplay.claimDailyPc}
+              onClaimAdventDay={notoplay.claimAdventDay}
+              onCreateTradeOffer={notoplay.createTradeOffer}
+              onRespondToTradeOffer={notoplay.respondToTradeOffer}
               onShowToast={(type, message) => showToast(type, message)}
             />
           ) : portalTab === 'feed' ? (

@@ -324,7 +324,8 @@ export type NoteBackgroundId =
   | 'sakura_parchment'
   | 'retro_blueprint'
   | 'aurora_silk'
-  | 'obsidian_gold_foil';
+  | 'obsidian_gold_foil'
+  | 'winter_frost';
 
 export type AchievementBadgeId =
   | 'notomee'
@@ -610,6 +611,9 @@ export interface NotoplayWallet {
   equipped_mini_badge: string | null;
   equipped_pet: string | null;
   game_stats: NotoplayGameStats;
+  daily_streak: number;
+  last_daily_claim_wib: string | null;
+  advent_claimed_days: number[];
 }
 
 export interface NotoplayPublicCosmetics {
@@ -641,8 +645,19 @@ export interface NotoplayCatalogItem {
   rarity: NotoplayRarity;
   accentColor: string;
   noteBackgroundId?: NoteBackgroundId;
+  eventOnly?: boolean;
 }
 
+export type NotoplayTradeStatus = 'pending' | 'accepted' | 'declined' | 'cancelled';
 
-
-
+export interface NotoplayTrade {
+  id: string;
+  sender_id: string;
+  receiver_id: string;
+  offered_item_ids: string[];
+  requested_item_ids: string[];
+  offered_coins: number;
+  status: NotoplayTradeStatus;
+  created_at: string;
+  responded_at?: string | null;
+}
