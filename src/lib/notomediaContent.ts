@@ -215,6 +215,13 @@ export function getNoteBackgroundOption(
   return NOTE_BACKGROUND_MAP.get(normalized) || null;
 }
 
+export function isNotomediaBotUsername(username?: string | null): boolean {
+  if (typeof username !== 'string') return false;
+  const normalized = username.trim().toLowerCase();
+  if (!normalized) return false;
+  return normalized === 'notobot' || normalized.endsWith('_bot');
+}
+
 const ALLOWED_TAGS = new Set([
   'p',
   'br',

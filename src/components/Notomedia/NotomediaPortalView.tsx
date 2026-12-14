@@ -820,6 +820,20 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
     [notomedia, showToast]
   );
 
+  const handleToggleBotNotify = useCallback(async () => {
+    const res = await notomedia.toggleBotNotifySubscription();
+    if (res.success) {
+      showToast(
+        'success',
+        res.subscribed
+          ? 'Notifikasi kiriman baru NotoBot diaktifkan'
+          : 'Notifikasi kiriman baru NotoBot dinonaktifkan'
+      );
+    } else {
+      showToast('error', 'Gagal memperbarui notifikasi NotoBot.');
+    }
+  }, [notomedia, showToast]);
+
   const handleUpdateProfileWithToast = async (input: {
     displayName: string;
     username: string;
@@ -1844,6 +1858,10 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                     !isViewingOwnProfile
                       ? () => void handleToggleFollowMember(activeProfileData)
                       : undefined
+                  }
+                  botNotifySubscribed={notomedia.botNotifySubscribed}
+                  onToggleBotNotify={
+                    !isViewingOwnProfile ? () => void handleToggleBotNotify() : undefined
                   }
                 />
               );

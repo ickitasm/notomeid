@@ -8,7 +8,7 @@ import { X, Send, Trash2, MessageSquare, MessageSquareOff, ShieldAlert } from 'l
 import { NotoplayPublicCosmetics, SocialComment, SocialPost, SocialProfile } from '../../types';
 import { formatRelativeTimeId, parseReplyMarker } from '../../hooks/useNotomedia';
 import { isSafeImageUrl } from '../../lib/imageCompression';
-import { parseNotomediaContent } from '../../lib/notomediaContent';
+import { isNotomediaBotUsername, parseNotomediaContent } from '../../lib/notomediaContent';
 import { checkTextModeration } from '../../lib/notomediaModeration';
 import {
   MentionAutocompleteDropdown,
@@ -280,6 +280,7 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
     const { comment, replyToUsername, cleanContent } = item;
     const isCommentOwner = Boolean(currentUserId && comment.userId === currentUserId);
     const authorUsername = comment.author?.username || 'anggota';
+    const isBotCommenter = isNotomediaBotUsername(comment.author?.username);
     const avatarInitial = authorUsername.charAt(0).toUpperCase() || 'A';
     const hasSafeAvatar = isSafeImageUrl(comment.author?.avatarUrl);
     const authorCosmetics = cosmeticsByUserId?.[comment.userId];
@@ -289,17 +290,19 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
         key={comment.id}
         className={`flex items-start gap-2.5 text-sm py-2 ${isNested ? 'pl-0.5' : ''}`}
       >
-        {/* 28x28px Circular Avatar (Instagram-style, clickable to member profile) */}
+        {/* 28x28px Avatar (Circular for Bots, Square for Members, clickable to profile) */}
         <NotoplayAvatarFrame
           frameId={authorCosmetics?.equipped_frame}
-          shape="circle"
+          shape={isBotCommenter ? 'circle' : 'square'}
           size="xs"
         >
           <button
             type="button"
             onClick={() => handleNavigateToProfile(comment.userId)}
             aria-label={`Lihat profil @${authorUsername}`}
-            className={`w-7 h-7 rounded-full overflow-hidden border bg-[#C85A32] text-white flex items-center justify-center text-xs font-bold shrink-0 cursor-pointer hover:opacity-90 active:scale-95 transition-transform touch-manipulation ${
+            className={`w-7 h-7 ${
+              isBotCommenter ? 'rounded-full' : 'rounded-[2px]'
+            } overflow-hidden border bg-[#C85A32] text-white flex items-center justify-center text-xs font-bold shrink-0 cursor-pointer hover:opacity-90 active:scale-95 transition-transform touch-manipulation ${
               isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'
             }`}
           >

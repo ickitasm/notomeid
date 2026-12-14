@@ -35,6 +35,7 @@ import { formatRelativeTimeId } from '../../hooks/useNotomedia';
 import { isSafeImageUrl } from '../../lib/imageCompression';
 import {
   getNoteBackgroundOption,
+  isNotomediaBotUsername,
   parseNotomediaContent,
   stripNotomediaHtmlToPlainText,
 } from '../../lib/notomediaContent';
@@ -161,9 +162,7 @@ export const PostCard: React.FC<PostCardProps> = ({
   };
 
   const username = post.author.username || 'anggota';
-  const normalizedUsername = username.trim().toLowerCase();
-  const isBotAuthor =
-    normalizedUsername === 'notobot' || normalizedUsername.endsWith('_bot');
+  const isBotAuthor = isNotomediaBotUsername(post.author.username);
   const initials = username.charAt(0).toUpperCase();
 
   const parsedContent = parseNotomediaContent(post.content, post.postType);
@@ -323,14 +322,16 @@ export const PostCard: React.FC<PostCardProps> = ({
             <div className="flex items-center gap-3 min-w-0">
               <NotoplayAvatarFrame
                 frameId={authorCosmetics?.equipped_frame}
-                shape="square"
+                shape={isBotAuthor ? 'circle' : 'square'}
                 size="sm"
               >
                 <button
                   type="button"
                   onClick={() => onSelectAuthor(post.userId)}
                   aria-label={`Lihat profil @${username}`}
-                  className={`w-10 h-10 rounded-[2px] overflow-hidden border bg-[#C85A32] text-white flex items-center justify-center font-bold text-sm shrink-0 cursor-pointer touch-manipulation ${
+                  className={`w-10 h-10 ${
+                    isBotAuthor ? 'rounded-full' : 'rounded-[2px]'
+                  } overflow-hidden border bg-[#C85A32] text-white flex items-center justify-center font-bold text-sm shrink-0 cursor-pointer touch-manipulation ${
                     isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'
                   }`}
                 >

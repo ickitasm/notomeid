@@ -20,6 +20,8 @@ interface WebhookResponse extends ServerResponse {
 
 const VALID_NOTE_TAGS: NoteTag[] = ['Catatan', 'Kutipan', 'Momen', 'Ulasan'];
 const YOUTUBE_VIDEO_ID_REGEX = /^[A-Za-z0-9_-]{11}$/;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const APP_SETTINGS_BOT_SUBSCRIBERS_KEY = 'notomedia_bot_notify_subscribers';
 const ALLOWED_YOUTUBE_HOSTS = new Set([
   'youtube.com',
   'www.youtube.com',
@@ -375,9 +377,80 @@ export default async function handler(
       throw insertErr;
     }
 
+    const newPostId = String(inserted.id);
+
+    try {
+      const { data: subscribersRow, error: subscribersErr } = await supabase
+        .from('app_settings')
+        .select('value')
+        .eq('key', APP_SETTINGS_BOT_SUBSCRIBERS_KEY)
+        .maybeSingle();
+
+      if (subscribersErr) {
+        console.warn('Bot subscriber lookup warning:', subscribersErr.message);
+      } else if (subscribersRow?.value !== undefined && subscribersRow?.value !== null) {
+        const rawValue = subscribersRow.value;
+        const rawList = Array.isArray(rawValue)
+          ? rawValue
+          : rawValue &&
+            typeof rawValue === 'object' &&
+            Array.isArray((rawValue as { subscribers?: unknown[] }).subscribers)
+          ? (rawValue as { subscribers: unknown[] }).subscribers
+          : [];
+
+        const recipientIds = Array.from(
+          new Set(
+            rawList
+              .filter((item): item is string => typeof item === 'string')
+              .map((item) => item.trim())
+              .filter(
+                (id) =>
+                  UUID_REGEX.test(id) && id.toLowerCase() !== notobotUserId.toLowerCase()
+              )
+          )
+        );
+
+        if (recipientIds.length > 0) {
+          const previewSource = (
+            cleanTitle ||
+            cleanSummary ||
+            headerLine ||
+            stripUnsafeMarkupAndControlChars(content) ||
+            'Kiriman baru dari NotoBot'
+          )
+            .replace(/\s+/g, ' ')
+            .trim();
+          const contentPreview = truncateText(previewSource, 100);
+
+          const notifRows = recipientIds.map((recipientId) => ({
+            recipient_id: recipientId,
+            actor_id: notobotUserId,
+            actor_name: 'NotoBot',
+            type: 'mention',
+            post_id: newPostId,
+            content_preview: contentPreview,
+            is_read: false,
+          }));
+
+          const { error: notifErr } = await supabase
+            .from('notomedia_notifications')
+            .insert(notifRows);
+
+          if (notifErr) {
+            console.warn('Bot notification batch insert warning:', notifErr.message);
+          }
+        }
+      }
+    } catch (notifCatchErr) {
+      console.warn(
+        'Bot notification dispatch warning:',
+        notifCatchErr instanceof Error ? notifCatchErr.message : 'Unknown error'
+      );
+    }
+
     sendJson(res, 200, {
       ok: true,
-      postId: String(inserted.id),
+      postId: newPostId,
     });
   } catch (err) {
     console.error('Bot webhook error:', err instanceof Error ? err.message : 'Unknown error');

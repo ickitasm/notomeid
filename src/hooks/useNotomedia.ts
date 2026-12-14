@@ -75,13 +75,34 @@ const LOCAL_UID_EMAIL_MAP_KEY = 'notomedia_uid_email_map_v1';
 const LOCAL_SOCIAL_FOLLOWS_KEY = 'notomedia_follows_v1';
 const LOCAL_NOTOMEDIA_NOTIFICATIONS_KEY = 'notomedia_notifications_v1';
 const LOCAL_NOTOMEDIA_REPORTS_KEY = 'notomedia_reports_v1';
+const LOCAL_BOT_NOTIFY_SUBSCRIBERS_KEY = 'notomedia_bot_notify_subscribers_v1';
 const APP_SETTINGS_PRIMARY_ADMIN_KEY = 'notomedia_primary_admin_id';
 const APP_SETTINGS_QUOTA_OVERRIDES_KEY = 'notomedia_quota_overrides';
 const APP_SETTINGS_MODERATED_POSTS_KEY = 'notomedia_moderated_posts';
 const APP_SETTINGS_ADMIN_NOTICES_KEY = 'notomedia_admin_notices';
 const APP_SETTINGS_FOLLOWS_KEY = 'notomedia_follows';
+const APP_SETTINGS_BOT_SUBSCRIBERS_KEY = 'notomedia_bot_notify_subscribers';
 const MAX_ACTION_LOGS = 80;
 const MAX_ADMIN_NOTICES = 200;
+
+function normalizeBotSubscriberIds(rawValue: unknown, requireUuid = false): string[] {
+  const rawList = Array.isArray(rawValue)
+    ? rawValue
+    : rawValue &&
+      typeof rawValue === 'object' &&
+      Array.isArray((rawValue as { subscribers?: unknown[] }).subscribers)
+    ? (rawValue as { subscribers: unknown[] }).subscribers
+    : [];
+
+  return Array.from(
+    new Set(
+      rawList
+        .filter((item): item is string => typeof item === 'string')
+        .map((item) => item.trim())
+        .filter((item) => (requireUuid ? isValidUuid(item) : item.length > 0))
+    )
+  );
+}
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function isValidUuid(value?: string | null): boolean {
@@ -549,6 +570,9 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
   );
   const [notifications, setNotifications] = useState<NotomediaNotification[]>([]);
   const [loadingNotifications, setLoadingNotifications] = useState(false);
+  const [botNotifySubscribers, setBotNotifySubscribers] = useState<string[]>(() =>
+    normalizeBotSubscriberIds(loadLocal<unknown>(LOCAL_BOT_NOTIFY_SUBSCRIBERS_KEY, []))
+  );
 
   const offsetRef = useRef(0);
   const myProfileRef = useRef<SocialProfile | null>(null);
@@ -561,6 +585,8 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
   quotaOverridesRef.current = quotaOverrides;
   const moderatedPostsRef = useRef<Record<string, ModeratedPostRecord>>(moderatedPostsMap);
   moderatedPostsRef.current = moderatedPostsMap;
+  const botNotifySubscribersRef = useRef<string[]>(botNotifySubscribers);
+  botNotifySubscribersRef.current = botNotifySubscribers;
   const cleanedOwnedModeratedIdsRef = useRef<Set<string>>(new Set());
 
   const isCloudReady = Boolean(isSupabaseConfigured && supabase && user && user.provider !== 'guest');
@@ -1326,6 +1352,14 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         .slice(0, MAX_ADMIN_NOTICES);
       setAdminNotices(normalized);
       saveLocal(LOCAL_ADMIN_NOTICES_KEY, normalized);
+      return;
+    }
+
+    if (key === APP_SETTINGS_BOT_SUBSCRIBERS_KEY) {
+      const normalized = normalizeBotSubscriberIds(rawValue);
+      botNotifySubscribersRef.current = normalized;
+      setBotNotifySubscribers(normalized);
+      saveLocal(LOCAL_BOT_NOTIFY_SUBSCRIBERS_KEY, normalized);
     }
   }, []);
 
@@ -1334,11 +1368,16 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       const localOverrides = loadLocal<Record<string, QuotaOverrideRecord>>(LOCAL_QUOTA_OVERRIDES_KEY, {});
       const localModerated = loadLocal<Record<string, ModeratedPostRecord>>(LOCAL_MODERATED_POSTS_KEY, {});
       const localNotices = loadLocal<AdminNoticeRecord[]>(LOCAL_ADMIN_NOTICES_KEY, []);
+      const localBotSubs = normalizeBotSubscriberIds(
+        loadLocal<unknown>(LOCAL_BOT_NOTIFY_SUBSCRIBERS_KEY, [])
+      );
       quotaOverridesRef.current = localOverrides;
       moderatedPostsRef.current = localModerated;
+      botNotifySubscribersRef.current = localBotSubs;
       setQuotaOverrides(localOverrides);
       setModeratedPostsMap(localModerated);
       setAdminNotices(localNotices);
+      setBotNotifySubscribers(localBotSubs);
       return;
     }
 
@@ -1350,6 +1389,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           APP_SETTINGS_QUOTA_OVERRIDES_KEY,
           APP_SETTINGS_MODERATED_POSTS_KEY,
           APP_SETTINGS_ADMIN_NOTICES_KEY,
+          APP_SETTINGS_BOT_SUBSCRIBERS_KEY,
         ]);
 
       (data || []).forEach((row: any) => {
@@ -2291,6 +2331,67 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     },
     [followEdges, isCloudReady, sendNotomediaNotification, user]
   );
+
+  const botNotifySubscribed = useMemo(
+    () => Boolean(user?.id && botNotifySubscribers.includes(user.id)),
+    [botNotifySubscribers, user?.id]
+  );
+
+  const toggleBotNotifySubscription = useCallback(async (): Promise<{
+    success: boolean;
+    subscribed: boolean;
+  }> => {
+    if (!user?.id) {
+      return { success: false, subscribed: false };
+    }
+
+    const currentlySubscribed = botNotifySubscribersRef.current.includes(user.id);
+    const nextSubscribed = !currentlySubscribed;
+    const applyToggle = (list: string[]): string[] => {
+      const base = list.filter((id) => id !== user.id);
+      return nextSubscribed ? [...base, user.id] : base;
+    };
+
+    const optimisticList = applyToggle(botNotifySubscribersRef.current);
+    botNotifySubscribersRef.current = optimisticList;
+    setBotNotifySubscribers(optimisticList);
+    saveLocal(LOCAL_BOT_NOTIFY_SUBSCRIBERS_KEY, optimisticList);
+
+    if (isCloudReady && supabase) {
+      try {
+        const { data: existingRow } = await supabase
+          .from('app_settings')
+          .select('value')
+          .eq('key', APP_SETTINGS_BOT_SUBSCRIBERS_KEY)
+          .maybeSingle();
+
+        const cloudBase = normalizeBotSubscriberIds(existingRow?.value, true);
+        const mergedCloudList = normalizeBotSubscriberIds(applyToggle(cloudBase), true);
+
+        const { error: upErr } = await supabase.from('app_settings').upsert(
+          {
+            key: APP_SETTINGS_BOT_SUBSCRIBERS_KEY,
+            value: mergedCloudList,
+            updated_at: new Date().toISOString(),
+            updated_by: user.email || user.id,
+          },
+          { onConflict: 'key' }
+        );
+
+        if (upErr) {
+          console.warn('Note syncing bot notification subscribers to app_settings:', upErr.message);
+        } else {
+          botNotifySubscribersRef.current = mergedCloudList;
+          setBotNotifySubscribers(mergedCloudList);
+          saveLocal(LOCAL_BOT_NOTIFY_SUBSCRIBERS_KEY, mergedCloudList);
+        }
+      } catch (err) {
+        console.warn('Note syncing bot notification subscribers:', err);
+      }
+    }
+
+    return { success: true, subscribed: nextSubscribed };
+  }, [isCloudReady, user]);
 
   useEffect(() => {
     if (!enabled || !user) return;
@@ -5367,5 +5468,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     followingIds,
     toggleFollow,
     getFollowStats,
+    botNotifySubscribed,
+    toggleBotNotifySubscription,
   };
 }

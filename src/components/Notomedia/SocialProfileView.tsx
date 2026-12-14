@@ -21,6 +21,8 @@ import {
   UserPlus,
   UserCheck,
   Play,
+  Bell,
+  BellRing,
 } from 'lucide-react';
 import {
   AchievementBadgeId,
@@ -38,6 +40,7 @@ import {
 } from '../../lib/imageCompression';
 import {
   getNoteBackgroundOption,
+  isNotomediaBotUsername,
   parseNotomediaContent,
   stripNotomediaHtmlToPlainText,
 } from '../../lib/notomediaContent';
@@ -112,6 +115,8 @@ interface SocialProfileViewProps {
   followersCount?: number;
   followingCount?: number;
   onToggleFollow?: () => void;
+  botNotifySubscribed?: boolean;
+  onToggleBotNotify?: () => void;
 }
 
 export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
@@ -152,6 +157,8 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
   followersCount = 0,
   followingCount = 0,
   onToggleFollow,
+  botNotifySubscribed = false,
+  onToggleBotNotify,
 }) => {
   const cleanInitialBio = parseProfileBioAndBadges(profile.bio)
     .cleanBio.slice(0, MAX_SOCIAL_BIO_CHARS);
@@ -210,6 +217,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
   );
   const initials = (profile.displayName || profile.username || 'N').charAt(0).toUpperCase();
   const profileIsPrimaryAdmin = isAuthorAdmin(profile.id, profile.username);
+  const isBotProfile = isNotomediaBotUsername(profile.username);
 
   const openEditSubView = () => {
     setDisplayName(profile.displayName);
@@ -326,7 +334,9 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
             {/* Avatar 256x256 WebP Picker */}
             <div className="flex items-center gap-4">
               <div
-                className={`w-20 h-20 rounded-[2px] overflow-hidden border bg-[#C85A32] text-white flex items-center justify-center text-2xl font-bold shrink-0 ${
+                className={`w-20 h-20 ${
+                  isBotProfile ? 'rounded-full' : 'rounded-[2px]'
+                } overflow-hidden border bg-[#C85A32] text-white flex items-center justify-center text-2xl font-bold shrink-0 ${
                   isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'
                 }`}
               >
@@ -930,11 +940,13 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
               <div className="flex items-start gap-4 min-w-0">
                 <NotoplayAvatarFrame
                   frameId={profileCosmetics?.equipped_frame}
-                  shape="square"
+                  shape={isBotProfile ? 'circle' : 'square'}
                   size="lg"
                 >
                   <div
-                    className={`w-20 h-20 rounded-[2px] overflow-hidden border bg-[#C85A32] text-white flex items-center justify-center text-2xl font-bold shrink-0 ${
+                    className={`w-20 h-20 ${
+                      isBotProfile ? 'rounded-full' : 'rounded-[2px]'
+                    } overflow-hidden border bg-[#C85A32] text-white flex items-center justify-center text-2xl font-bold shrink-0 ${
                       isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'
                     }`}
                   >
@@ -953,7 +965,7 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
 
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1 min-w-0 flex-wrap">
+                    <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                       <h2
                         className={`text-xl sm:text-2xl font-bold truncate ${
                           isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
@@ -961,25 +973,31 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
                       >
                         {profile.displayName}
                       </h2>
-                      {/* Profile-only Emblems: Up to 3 equipped Achievement badges (Notomee replaces default check) + Admin shield */}
-                      {(equippedBadges.length > 0 || profileIsPrimaryAdmin) && (
-                        <div className="inline-flex items-center gap-0.5 shrink-0">
-                          {equippedBadges.map((badgeId) => (
-                            <AchievementProfileEmblem
-                              key={badgeId}
-                              badgeId={badgeId}
-                              isDark={isDark}
-                            />
-                          ))}
-                          {profileIsPrimaryAdmin && (
-                            <StatusEmblemBadge
-                              variant="admin"
-                              size="sm"
-                              forceDark={isDark}
-                              forceWarmPaper={!isDark}
-                            />
-                          )}
-                        </div>
+                      {isBotProfile ? (
+                        <span className="rounded-[2px] border border-[#C85A32]/50 bg-[#C85A32]/15 text-[#C85A32] text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 shrink-0">
+                          BOT
+                        </span>
+                      ) : (
+                        /* Profile-only Emblems: Up to 3 equipped Achievement badges (Notomee replaces default check) + Admin shield */
+                        (equippedBadges.length > 0 || profileIsPrimaryAdmin) && (
+                          <div className="inline-flex items-center gap-0.5 shrink-0">
+                            {equippedBadges.map((badgeId) => (
+                              <AchievementProfileEmblem
+                                key={badgeId}
+                                badgeId={badgeId}
+                                isDark={isDark}
+                              />
+                            ))}
+                            {profileIsPrimaryAdmin && (
+                              <StatusEmblemBadge
+                                variant="admin"
+                                size="sm"
+                                forceDark={isDark}
+                                forceWarmPaper={!isDark}
+                              />
+                            )}
+                          </div>
+                        )
                       )}
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -1151,18 +1169,47 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={openAchievementSubView}
-              className={`w-full min-h-[46px] px-4 flex items-center justify-center gap-2 text-xs font-semibold transition-colors cursor-pointer touch-manipulation ${
-                isDark
-                  ? 'text-[#F5F5F5] hover:bg-[#1A1A1A] hover:text-[#C85A32]'
-                  : 'text-[#2B241E] hover:bg-[#FAF7F2] hover:text-[#C85A32]'
-              }`}
-            >
-              <Trophy className="w-4 h-4 text-[#C85A32] shrink-0" />
-              <span>Lihat Achievement</span>
-            </button>
+            {isBotProfile && onToggleBotNotify ? (
+              <button
+                type="button"
+                onClick={onToggleBotNotify}
+                aria-pressed={botNotifySubscribed}
+                className={`w-full min-h-[46px] px-4 flex items-center justify-center gap-2 text-xs font-semibold transition-colors cursor-pointer touch-manipulation ${
+                  botNotifySubscribed
+                    ? isDark
+                      ? 'bg-[#121212] text-[#C85A32] hover:bg-[#1A1A1A]'
+                      : 'bg-[#F4ECE3] text-[#C85A32] hover:bg-[#EAE0D3]'
+                    : isDark
+                    ? 'text-[#F5F5F5] hover:bg-[#1A1A1A] hover:text-[#C85A32]'
+                    : 'text-[#2B241E] hover:bg-[#FAF7F2] hover:text-[#C85A32]'
+                }`}
+              >
+                {botNotifySubscribed ? (
+                  <>
+                    <BellRing className="w-4 h-4 text-[#C85A32] shrink-0" />
+                    <span>Notifikasi Aktif</span>
+                  </>
+                ) : (
+                  <>
+                    <Bell className="w-4 h-4 shrink-0" />
+                    <span>Notifikasi</span>
+                  </>
+                )}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={openAchievementSubView}
+                className={`w-full min-h-[46px] px-4 flex items-center justify-center gap-2 text-xs font-semibold transition-colors cursor-pointer touch-manipulation ${
+                  isDark
+                    ? 'text-[#F5F5F5] hover:bg-[#1A1A1A] hover:text-[#C85A32]'
+                    : 'text-[#2B241E] hover:bg-[#FAF7F2] hover:text-[#C85A32]'
+                }`}
+              >
+                <Trophy className="w-4 h-4 text-[#C85A32] shrink-0" />
+                <span>Lihat Achievement</span>
+              </button>
+            )}
           </div>
         )}
       </section>
