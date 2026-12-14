@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -2804,16 +2805,6 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                 )}
               </div>
             )}
-
-            <button
-              type="button"
-              onClick={() => navigateToPage('account', 'left')}
-              aria-label="Kembali ke Play Account"
-              title="Kembali ke Play Account"
-              className="fixed right-4 bottom-24 z-30 w-12 h-12 rounded-full bg-[#C85A32] hover:bg-[#B24E29] text-white shadow-lg flex items-center justify-center transition-transform active:scale-95 cursor-pointer touch-manipulation"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </button>
           </div>
         )}
       </div>
@@ -3032,6 +3023,26 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
           </div>
         </div>
       </AdaptiveModalShell>
+
+      {activePage === 'trade' &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] left-0 right-0 z-40 pointer-events-none">
+            <div className="max-w-[680px] w-full mx-auto px-4 sm:px-5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => navigateToPage('account', 'left')}
+                aria-label="Kembali ke Play Account"
+                title="Kembali ke Play Account"
+                className="pointer-events-auto w-14 h-14 rounded-full bg-[#C85A32] hover:bg-[#B24E29] text-white shadow-2xl hover:scale-105 active:scale-95 transition-all flex items-center justify-center cursor-pointer border border-black/25 dark:border-white/20 touch-manipulation focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#C85A32]"
+              >
+                <ArrowLeft className="w-6 h-6" />
+                <span className="sr-only">Kembali ke Play Account</span>
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

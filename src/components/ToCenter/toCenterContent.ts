@@ -178,6 +178,30 @@ export const QNA_DATA: Record<AppLogPortal, QnaEntry[]> = {
         'Laporan anggota akan diteruskan ke panel moderasi Admin untuk ditinjau, dikarantina, atau dihapus disertai pemberitahuan resmi ke Kotak Masuk pemilik postingan.',
       ],
     },
+    {
+      id: 'qna-notomedia-7',
+      question: 'Apa itu Notoplay, Play Coins (PC), dan jadwal buka 3 mini-game?',
+      answer: [
+        'Notoplay adalah arena mini-game komunitas di tab ke-4 Notomedia yang menggunakan mata uang virtual internal bernama Play Coins (PC) dan tidak bernilai uang tunai.',
+        'Setiap sesi mini-game memberi +10 PC saat selesai dan +5 PC bonus menang/skor tinggi (kuota 3× per game setiap hari WIB). Jadwal rotasi WIB mencakup Wordie (Sen–Kam), Memory Cards (Rab–Sab), dan Quick Math (Kam, Sab, Min), serta dapat dibuka atau ditutup kapan saja melalui override jadwal oleh Admin.',
+      ],
+    },
+    {
+      id: 'qna-notomedia-8',
+      question: 'Bagaimana cara kerja Gachapon, item kosmetik, dan Play Trade?',
+      answer: [
+        'Anda dapat memutar mesin Gachapon 1× (25 PC) atau 5× (100 PC) untuk berpeluang mendapatkan item kosmetik dalam 4 kategori: Ava Frame, Note Pallete, Stickon-Name, dan Virtual Pet. Jika memperoleh item yang sudah dimiliki, item duplikat otomatis ditukar menjadi +10 PC.',
+        'Item yang terbuka bisa langsung dipasang melalui PLAY ACCOUNT atau dibarter bersama sejumlah Play Coins ke anggota lain lewat Play Trade (maksimal 3 item per sisi dalam satu penawaran).',
+      ],
+    },
+    {
+      id: 'qna-notomedia-9',
+      question: 'Bagaimana aturan klaim Daily Streak PC dan Advent Calendar Natal?',
+      answer: [
+        'Di halaman PLAY ACCOUNT, tersedia kartu DAILY PC dengan bonus klaim harian beruntun selama 7 hari (mulai +10 PC pada hari ke-1 hingga +40 PC pada hari ke-7 per hari WIB).',
+        'Selain itu, Advent Calendar Natal (14–25 Desember 2026 WIB) menyediakan 1 kotak hadiah gratis setiap hari berisi total 200 PC dan 4 item eksklusif (Holly Wreath, Winter Frost, Snowflake Crystal, dan Snowman). Tanggal yang terlewat tetap dapat dibuka susulan seharga 10 PC.',
+      ],
+    },
   ],
 };
 
@@ -343,6 +367,39 @@ export const USER_GUIDE_DATA: Record<AppLogPortal, UserGuideSection[]> = {
         'Setelah badge terbuka, pilih dan pasang badge favorit Anda agar tampil sebagai lencana resmi di kartu profil Anda.',
       ],
     },
+    {
+      id: 'guide-nm-notoplay-games',
+      badge: 'Langkah 6 · Notoplay & Mini-Game',
+      title: 'Navigasi Notoplay & Bermain 3 Mini-Game Harian',
+      summary: 'Kumpulkan Play Coins (PC) lewat Wordie, Memory Cards, dan Quick Math sesuai jadwal WIB.',
+      steps: [
+        'Ketuk tab "Notoplay" di bilah navigasi bawah Notomedia untuk masuk ke arena permainan.',
+        'Geser (swipe) layar secara horizontal atau ketuk tombol panah < / > di bagian atas untuk berpindah antarhalaman: PLAY ACCOUNT, GACHAPON, WORDIE, MEMORY CARDS, QUICK MATH, dan ADVENT CALENDAR.',
+        'Pada game yang berstatus buka (titik hijau), ketuk tombol PLAY lalu konfirmasi aturan untuk memulai sesi Wordie (tebak kata 5 huruf dalam 90 detik), Memory Cards (cocokkan 8 pasang kartu), atau Quick Math (hitung cepat 45 detik) dan kumpulkan hingga +15 PC per sesi.',
+      ],
+    },
+    {
+      id: 'guide-nm-gacha-cosmetics',
+      badge: 'Langkah 7 · Gachapon & Kosmetik Profil',
+      title: 'Memutar Gachapon & Memasang Kosmetik Koleksi',
+      summary: 'Buka Ava Frame, Note Pallete, Stickon-Name, dan Virtual Pet untuk mempercantik profil Anda.',
+      steps: [
+        'Buka halaman GACHAPON, periksa saldo PLAY COINS Anda, lalu tekan tombol putar 1× (25 PC) atau 5× (100 PC).',
+        'Ketuk tombol Play Collection untuk meninjau daftar hadiah berdasarkan kategori: Ava Frame, Note Pallete, Stickon-Name, dan Virtual Pet.',
+        'Buka PLAY ACCOUNT atau katalog koleksi untuk memasang maupun melepas kosmetik yang sudah terbuka; item yang dipasang otomatis tampil di profil, postingan linimasa, dan Note Pallete pembuat Catatan.',
+      ],
+    },
+    {
+      id: 'guide-nm-trade-advent',
+      badge: 'Langkah 8 · Play Trade & Advent Calendar',
+      title: 'Barter Item di Play Trade & Klaim Advent Calendar Natal',
+      summary: 'Bertukar koleksi dengan anggota lain dan buka hadiah spesial Natal setiap hari.',
+      steps: [
+        'Dari kartu PLAY COINS di halaman PLAY ACCOUNT, ketuk tombol Trade untuk membuka halaman PLAY TRADE.',
+        'Cari @username anggota tujuan, pilih hingga 3 item yang diminta serta maksimal 3 item atau nominal PC yang ditawarkan di tab Buat Penawaran, lalu kelola penawaran masuk/keluar di tab Penawaran; gunakan tombol kembali bundar di pojok kanan bawah untuk kembali ke PLAY ACCOUNT.',
+        'Buka halaman ADVENT CALENDAR pada 14–25 Desember 2026 WIB untuk mengklaim 1 kotak gratis harian, melihat hitung mundur kotak mendatang, atau membuka kotak yang terlewat dengan biaya susulan 10 PC.',
+      ],
+    },
   ],
 };
 
@@ -360,7 +417,7 @@ export interface PrivacyPolicyDoc {
 
 export const PRIVACY_POLICY_DATA: Record<AppLogPortal, PrivacyPolicyDoc> = {
   notomee: {
-    lastUpdated: '13 Desember 2026',
+    lastUpdated: '14 Desember 2026',
     intro:
       'Notomee dibangun sebagai ruang catatan pribadi yang menghormati privasi Anda sepenuhnya. Halaman ini menjelaskan dengan bahasa sederhana data apa saja yang disimpan, fitur perangkat yang dipakai secara opsional, dan bagaimana data tersebut dilindungi.',
     sections: [
@@ -408,7 +465,7 @@ export const PRIVACY_POLICY_DATA: Record<AppLogPortal, PrivacyPolicyDoc> = {
     ],
   },
   notomedia: {
-    lastUpdated: '13 Desember 2026',
+    lastUpdated: '14 Desember 2026',
     intro:
       'Notomedia adalah ruang sosial komunitas yang terhubung dengan akun Notomee Anda, dengan pemisahan privasi yang jelas serta perlindungan keamanan otomatis bagi konten publik komunitas.',
     sections: [
@@ -450,6 +507,14 @@ export const PRIVACY_POLICY_DATA: Record<AppLogPortal, PrivacyPolicyDoc> = {
         points: [
           'Anda bertanggung jawab penuh atas konten yang Anda bagikan dan berhak menghapus postingan maupun komentar Anda kapan saja. Hindari membagikan data sensitif pribadi (seperti nomor identitas atau alamat rumah) di ruang publik.',
           'Anggota dapat melaporkan konten yang mengganggu melalui menu titik tiga. Primary Admin berwenang meninjau laporan, mengarantina atau menghapus postingan pelanggar beserta alasannya, menyesuaikan kuota, atau menonaktifkan akses akun.',
+        ],
+      },
+      {
+        id: 'pp-nm-6',
+        title: '6. Ekonomi Virtual Notoplay, Gachapon & Play Trade',
+        points: [
+          'Play Coins (PC), item kosmetik Gachapon, hadiah Advent Calendar Natal, serta riwayat pertukaran Play Trade merupakan aset virtual internal komunitas yang tidak memiliki nilai uang sungguhan dan tidak dapat diperjualbelikan atau dicairkan di luar aplikasi.',
+          'Daftar item koleksi dan kosmetik yang Anda pasang dapat dilihat oleh anggota komunitas untuk keperluan tampilan profil dan pertukaran Play Trade, sedangkan seluruh transaksi dompet dan trade dilindungi oleh aturan Row Level Security (RLS) Supabase.',
         ],
       },
     ],

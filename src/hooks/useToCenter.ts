@@ -20,6 +20,18 @@ const LOCAL_APP_FEEDBACK_KEY = 'notomee_tocenter_app_feedback_v1';
 
 const SEED_APP_LOGS: AppLog[] = [
   {
+    id: 'seed-log-notomee-5',
+    portal: 'notomee',
+    version: 'v2.5.1',
+    category: 'Perbaikan',
+    releaseDate: '2026-12-14',
+    title: 'Penyempurnaan Tombol Kembali Seragam & Dokumentasi to Centre',
+    description:
+      '• Menyeragamkan ukuran dan posisi tombol kembali bundar di pojok kanan bawah layar agar bebas dari pergeseran container.\n• Memperbarui panduan pengguna, QnA, dan kebijakan privasi di pusat bantuan to Centre.',
+    createdBy: PRIMARY_ADMIN_EMAIL,
+    createdAt: '2026-12-14T02:00:00.000Z',
+  },
+  {
     id: 'seed-log-notomee-4',
     portal: 'notomee',
     version: 'v2.5.0',
@@ -66,6 +78,18 @@ const SEED_APP_LOGS: AppLog[] = [
       '• Menjaga isolasi data pribadi tiap akun menggunakan kebijakan Row Level Security (RLS) di Supabase.\n• Menambahkan layar pemeliharaan otomatis serta pengelolaan daftar anggota oleh Primary Admin.',
     createdBy: PRIMARY_ADMIN_EMAIL,
     createdAt: '2026-12-01T09:00:00.000Z',
+  },
+  {
+    id: 'seed-log-notomedia-4',
+    portal: 'notomedia',
+    version: 'v1.6.0',
+    category: 'Fitur Baru',
+    releaseDate: '2026-12-14',
+    title: 'Notoplay: 3 Mini-Game, Gachapon Kosmetik, Play Trade & Advent Calendar Natal',
+    description:
+      '• Meluncurkan tab Notoplay dengan navigasi geser (swipe) ramah layar mobile untuk halaman PLAY ACCOUNT, GACHAPON, WORDIE, MEMORY CARDS, QUICK MATH, dan ADVENT CALENDAR.\n• Menghadirkan 3 mini-game terjadwal WIB (Wordie, Memory Cards, Quick Math), klaim Daily Streak 7 hari, serta sistem mata uang virtual Play Coins (PC).\n• Menambahkan mesin Gachapon 1× & 5× dengan 4 kategori kosmetik (Ava Frame, Note Pallete, Stickon-Name, Virtual Pet) yang tampil langsung di profil dan linimasa.\n• Membuka fitur Play Trade untuk barter item & PC antaranggota serta event Advent Calendar Natal (14–25 Desember 2026 WIB) dengan border rarity dan hitung mundur harian.',
+    createdBy: PRIMARY_ADMIN_EMAIL,
+    createdAt: '2026-12-14T02:00:00.000Z',
   },
   {
     id: 'seed-log-notomedia-3',
