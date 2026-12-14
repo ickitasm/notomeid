@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -201,6 +201,92 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
       navigateToPage('qna', 'right');
     } else {
       navigateToPage(TO_CENTER_PAGES[currentIndex + 1].id, 'right');
+    }
+  };
+
+  const swipeTouchRef = useRef<{ x: number; y: number; time: number } | null>(null);
+
+  const shouldIgnoreSwipeTarget = (
+    target: EventTarget | null,
+    boundaryEl: HTMLElement
+  ): boolean => {
+    const el =
+      target instanceof Element
+        ? target
+        : target instanceof Node
+        ? target.parentElement
+        : null;
+    if (!el) return true;
+
+    if (el.closest('input, textarea, select, button, a, pre, code')) {
+      return true;
+    }
+
+    let curr: Element | null = el;
+    while (curr && curr !== boundaryEl) {
+      if (curr instanceof HTMLElement) {
+        const overflowX = window.getComputedStyle(curr).overflowX;
+        if (
+          (overflowX === 'auto' || overflowX === 'scroll') &&
+          curr.scrollWidth > curr.clientWidth
+        ) {
+          return true;
+        }
+      }
+      curr = curr.parentElement;
+    }
+
+    return false;
+  };
+
+  const handleMainTouchStart = (e: React.TouchEvent<HTMLElement>) => {
+    if (deleteLogCandidate || e.touches.length !== 1) {
+      swipeTouchRef.current = null;
+      return;
+    }
+
+    if (shouldIgnoreSwipeTarget(e.target, e.currentTarget)) {
+      swipeTouchRef.current = null;
+      return;
+    }
+
+    const touch = e.touches[0];
+    swipeTouchRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      time: Date.now(),
+    };
+  };
+
+  const handleMainTouchMove = (e: React.TouchEvent<HTMLElement>) => {
+    if (e.touches.length !== 1) {
+      swipeTouchRef.current = null;
+    }
+  };
+
+  const handleMainTouchEnd = (e: React.TouchEvent<HTMLElement>) => {
+    const start = swipeTouchRef.current;
+    swipeTouchRef.current = null;
+
+    if (!start || deleteLogCandidate) return;
+    if (e.touches.length > 0 || e.changedTouches.length !== 1) return;
+
+    const touch = e.changedTouches[0];
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    const dt = Date.now() - start.time;
+
+    if (
+      dt <= 650 &&
+      Math.abs(dx) >= 85 &&
+      Math.abs(dy) < 55 &&
+      Math.abs(dx) > Math.abs(dy) * 1.8
+    ) {
+      if (dx < 0) {
+        handleNextPage();
+      } else if (dx > 0) {
+        handlePrevPage();
+      }
     }
   };
 
@@ -466,7 +552,15 @@ export const ToCenterView: React.FC<ToCenterViewProps> = ({
       </header>
 
       {/* Main Content Workspace */}
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-5 sm:pt-7 pb-20 space-y-5">
+      <main
+        onTouchStart={handleMainTouchStart}
+        onTouchMove={handleMainTouchMove}
+        onTouchEnd={handleMainTouchEnd}
+        onTouchCancel={() => {
+          swipeTouchRef.current = null;
+        }}
+        className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-5 sm:pt-7 pb-20 space-y-5 touch-pan-y"
+      >
         {/* Flush Colored Active Page Bar with Attached Left & Right Arrows */}
         <section aria-label="Navigasi Halaman to Centre" className="space-y-3">
           <div className="flex items-stretch gap-0">
