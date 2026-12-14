@@ -255,6 +255,26 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
 
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const gachaResultsRef = useRef<HTMLElement | null>(null);
+  const spinLockRef = useRef(false);
+  const spinTimeoutRef = useRef<number | null>(null);
+  const isMountedRef = useRef(true);
+  const onRefreshRef = useRef(onRefresh);
+
+  useEffect(() => {
+    onRefreshRef.current = onRefresh;
+  }, [onRefresh]);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (spinTimeoutRef.current !== null) {
+        window.clearTimeout(spinTimeoutRef.current);
+        spinTimeoutRef.current = null;
+      }
+      spinLockRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!gachaResults || activePage !== 'gachapon') return;
@@ -263,6 +283,12 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
     });
     return () => window.cancelAnimationFrame(rafId);
   }, [activePage, gachaResults]);
+
+  useEffect(() => {
+    if (activePage === 'trade' && tradeTab === 'create') {
+      void onRefreshRef.current();
+    }
+  }, [activePage, tradeTab]);
 
   const currentIndex = NOTOPLAY_PAGES.findIndex((p) => p.id === activePage);
   const safeCarouselIndex = currentIndex >= 0 ? currentIndex : 1;
@@ -355,38 +381,60 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
   };
 
   const handleSpin = async (count: 1 | 5) => {
-    if (gachaAnimating || spinningGacha) return;
+    if (spinLockRef.current || gachaAnimating || spinningGacha) return;
     const cost = count === 5 ? config.gacha_cost_multi : config.gacha_cost_single;
     if (wallet.play_coins < cost) {
       onShowToast('error', `Play Coins belum cukup. Diperlukan ${cost} PC.`);
       return;
     }
 
+    spinLockRef.current = true;
     setGachaAnimating(true);
     setSpinningButtonCount(count);
     playNotoplaySound('gacha', muted);
 
-    window.setTimeout(async () => {
-      const outcome = await onSpinGachapon(count);
-      setGachaAnimating(false);
-      setSpinningButtonCount(null);
+    if (spinTimeoutRef.current !== null) {
+      window.clearTimeout(spinTimeoutRef.current);
+    }
 
-      if (!outcome.success) {
-        onShowToast('error', outcome.error || 'Gagal memutar Gachapon.');
+    spinTimeoutRef.current = window.setTimeout(async () => {
+      spinTimeoutRef.current = null;
+      if (!isMountedRef.current) {
+        spinLockRef.current = false;
         return;
       }
 
-      const hasRareOrBetter = outcome.pulls.some(
-        (p) => !p.isZonk && p.item && (p.item.rarity === 'rare' || p.item.rarity === 'very_rare')
-      );
-      const allZonk = outcome.pulls.every((p) => p.isZonk);
-      playNotoplaySound(hasRareOrBetter ? 'rare' : allZonk ? 'lose' : 'win', muted);
+      try {
+        const outcome = await onSpinGachapon(count);
+        if (!isMountedRef.current) return;
 
-      setGachaResults({
-        pulls: outcome.pulls,
-        costSpent: outcome.costSpent,
-        duplicateRefund: outcome.duplicateRefund,
-      });
+        if (!outcome?.success || !Array.isArray(outcome.pulls) || outcome.pulls.length === 0) {
+          onShowToast('error', outcome?.error || 'Gagal memutar Gachapon.');
+          return;
+        }
+
+        const hasRareOrBetter = outcome.pulls.some(
+          (p) => !p.isZonk && p.item && (p.item.rarity === 'rare' || p.item.rarity === 'very_rare')
+        );
+        const allZonk = outcome.pulls.every((p) => p.isZonk);
+        playNotoplaySound(hasRareOrBetter ? 'rare' : allZonk ? 'lose' : 'win', muted);
+
+        setGachaResults({
+          pulls: outcome.pulls,
+          costSpent: outcome.costSpent,
+          duplicateRefund: outcome.duplicateRefund,
+        });
+      } catch (err: any) {
+        if (isMountedRef.current) {
+          onShowToast('error', err?.message || 'Gagal memutar Gachapon.');
+        }
+      } finally {
+        spinLockRef.current = false;
+        if (isMountedRef.current) {
+          setGachaAnimating(false);
+          setSpinningButtonCount(null);
+        }
+      }
     }, 650);
   };
 
@@ -416,8 +464,8 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
     setClaimingDaily(true);
     try {
       const outcome = await onClaimDailyPc();
-      if (!outcome.success) {
-        onShowToast('error', outcome.error || 'Gagal mengklaim Daily PC.');
+      if (!outcome?.success) {
+        onShowToast('error', outcome?.error || 'Gagal mengklaim Daily PC.');
         return;
       }
       playNotoplaySound('win', muted);
@@ -425,6 +473,8 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
         'success',
         `Daily PC Hari ke-${outcome.streakDay}: +${outcome.coinsEarned} PC berhasil diklaim!`
       );
+    } catch (err: any) {
+      onShowToast('error', err?.message || 'Gagal mengklaim Daily PC.');
     } finally {
       setClaimingDaily(false);
     }
@@ -435,8 +485,8 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
     setClaimingAdventDay(dayNumber);
     try {
       const outcome = await onClaimAdventDay(dayNumber);
-      if (!outcome.success) {
-        onShowToast('error', outcome.error || 'Gagal membuka kotak Advent Calendar.');
+      if (!outcome?.success) {
+        onShowToast('error', outcome?.error || 'Gagal membuka kotak Advent Calendar.');
         return;
       }
       if (outcome.rewardType === 'item' && outcome.item) {
@@ -461,6 +511,8 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
             : `Hadiah Advent ${outcome.day} Des: +${outcome.coinsDelta} PC!`
         );
       }
+    } catch (err: any) {
+      onShowToast('error', err?.message || 'Gagal membuka kotak Advent Calendar.');
     } finally {
       setClaimingAdventDay(null);
     }
@@ -661,15 +713,31 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
       .filter((item): item is NotoplayCatalogItem => Boolean(item));
   }, [cosmeticsByUserId, ownOwnedSet, selectedPartnerId]);
 
-  // User's unlocked items that selected partner does NOT already own
+  // User's unlocked items (always read directly from active wallet.unlocked_items) that selected partner does NOT already own
   const offerableOwnItems = useMemo(
     () =>
-      wallet.unlocked_items
+      Array.from(ownOwnedSet)
         .filter((id) => !selectedPartnerUnlocked.has(id))
         .map((id) => getNotoplayItemById(id))
         .filter((item): item is NotoplayCatalogItem => Boolean(item)),
-    [selectedPartnerUnlocked, wallet.unlocked_items]
+    [ownOwnedSet, selectedPartnerUnlocked]
   );
+
+  useEffect(() => {
+    const validOfferIds = new Set(offerableOwnItems.map((i) => i.id));
+    setOfferedItemIds((prev) => {
+      const next = prev.filter((id) => validOfferIds.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [offerableOwnItems]);
+
+  useEffect(() => {
+    const validRequestIds = new Set(requestablePartnerItems.map((i) => i.id));
+    setRequestedItemIds((prev) => {
+      const next = prev.filter((id) => validRequestIds.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [requestablePartnerItems]);
 
   const renderGameSubPage = (gameId: NotoplayGameType) => {
     const availability = evaluateGameAvailability(gameId, config);
@@ -2315,9 +2383,13 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                             key={member.id}
                             type="button"
                             onClick={() => {
+                              const isChanged = selectedPartnerId !== member.id;
                               setSelectedPartnerId(member.id);
                               setOfferedItemIds([]);
                               setRequestedItemIds([]);
+                              if (isChanged) {
+                                void onRefreshRef.current();
+                              }
                             }}
                             className={`w-full p-2.5 rounded-[2px] border flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
                               isSelected

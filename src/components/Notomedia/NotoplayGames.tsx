@@ -55,6 +55,9 @@ function renderRewardSummaryText(
   if (!rewardOutcome) {
     return isPractice ? 'Mode Latihan (0 PC)' : savingLabel;
   }
+  if (!rewardOutcome.success) {
+    return rewardOutcome.error || 'Gagal menyimpan hasil permainan.';
+  }
   if (rewardOutcome.isPracticeMode || rewardOutcome.coinsEarned <= 0) {
     return 'Mode Latihan selesai (0 PC — kuota hadiah harian telah terpakai).';
   }
@@ -681,6 +684,63 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
     return () => window.clearInterval(interval);
   }, [externalLocked, memCfg.durationSec, phase]);
 
+  // Track matched pairs count & handle win detection outside pure state updaters
+  useEffect(() => {
+    const matchedNow = cards.filter((c) => c.matched).length / 2;
+    matchedPairsRef.current = matchedNow;
+
+    if (
+      externalLocked ||
+      phase !== 'playing' ||
+      cards.length === 0 ||
+      matchedNow < memCfg.pairs ||
+      !cards.every((c) => c.matched) ||
+      recordedRef.current
+    ) {
+      return;
+    }
+
+    recordedRef.current = true;
+    if (timerRef.current) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    setLocked(true);
+    setPhase('won');
+    playNotoplaySound('win', muted);
+
+    const finalMoves = movesRef.current;
+    const movesRatio = Math.min(
+      1,
+      Math.max(0, (memCfg.pairs * 2.5 - finalMoves) / (memCfg.pairs * 1.5))
+    );
+    const timeRatio =
+      memCfg.durationSec !== null
+        ? Math.min(1, Math.max(0, timeLeftRef.current / memCfg.durationSec))
+        : null;
+    const performanceBonusRatio =
+      timeRatio !== null ? 0.5 * movesRatio + 0.5 * timeRatio : movesRatio;
+
+    const score = Math.max(40, memCfg.pairs * 28 - finalMoves * 6);
+    void onRecordSession({
+      gameType: 'memory',
+      score,
+      won: true,
+      moves: finalMoves,
+      difficulty,
+      performanceBonusRatio,
+    }).then((outcome) => setRewardOutcome(outcome));
+  }, [
+    cards,
+    difficulty,
+    externalLocked,
+    memCfg.durationSec,
+    memCfg.pairs,
+    muted,
+    onRecordSession,
+    phase,
+  ]);
+
   // Timeout loss handler
   useEffect(() => {
     if (memCfg.durationSec === null || externalLocked || phase !== 'playing' || timeLeft > 0) {
@@ -728,41 +788,11 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
       if (firstCard.symbolId === secondCard.symbolId) {
         timerRef.current = window.setTimeout(() => {
           playNotoplaySound('match', muted);
-          setCards((prev) => {
-            const updated = prev.map((c, i) =>
+          setCards((prev) =>
+            prev.map((c, i) =>
               i === firstIdx || i === secondIdx ? { ...c, matched: true, flipped: true } : c
-            );
-            const matchedNow = updated.filter((c) => c.matched).length / 2;
-            matchedPairsRef.current = matchedNow;
-            const allMatched = updated.every((c) => c.matched);
-            if (allMatched && !recordedRef.current) {
-              recordedRef.current = true;
-              setPhase('won');
-              playNotoplaySound('win', muted);
-
-              const movesRatio = Math.min(
-                1,
-                Math.max(0, (memCfg.pairs * 2.5 - nextMoves) / (memCfg.pairs * 1.5))
-              );
-              const timeRatio =
-                memCfg.durationSec !== null
-                  ? Math.min(1, Math.max(0, timeLeftRef.current / memCfg.durationSec))
-                  : null;
-              const performanceBonusRatio =
-                timeRatio !== null ? 0.5 * movesRatio + 0.5 * timeRatio : movesRatio;
-
-              const score = Math.max(40, memCfg.pairs * 28 - nextMoves * 6);
-              void onRecordSession({
-                gameType: 'memory',
-                score,
-                won: true,
-                moves: nextMoves,
-                difficulty,
-                performanceBonusRatio,
-              }).then((outcome) => setRewardOutcome(outcome));
-            }
-            return updated;
-          });
+            )
+          );
           setSelectedIndices([]);
           setLocked(false);
         }, 200);
@@ -1104,51 +1134,7 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
   useEffect(() => {
     if (phase !== 'playing' || locked) return;
     countdownIntervalRef.current = window.setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          if (countdownIntervalRef.current) {
-            window.clearInterval(countdownIntervalRef.current);
-            countdownIntervalRef.current = null;
-          }
-          if (!recordedRef.current) {
-            recordedRef.current = true;
-            const finalScore = scoreRef.current;
-            const finalWrong = wrongCountRef.current;
-            const won =
-              finalWrong <= mathCfg.maxWrong && finalScore >= mathCfg.winTargetScore;
-            setDidWin(won);
-            setLostByMistakes(false);
-            setPhase('finished');
-            playNotoplaySound(won ? 'win' : 'lose', muted);
-
-            const accuracyFactor = Math.max(
-              0,
-              1 - finalWrong / (mathCfg.maxWrong + 1)
-            );
-            const scoreMarginFactor = Math.min(
-              1,
-              Math.max(
-                0,
-                (finalScore - mathCfg.winTargetScore) /
-                  Math.max(30, Math.round(mathCfg.winTargetScore * 0.6))
-              )
-            );
-            const performanceBonusRatio = won
-              ? 0.5 * accuracyFactor + 0.5 * scoreMarginFactor
-              : 0;
-
-            void onRecordSession({
-              gameType: 'math',
-              score: finalScore,
-              won,
-              difficulty,
-              performanceBonusRatio,
-            }).then((outcome) => setRewardOutcome(outcome));
-          }
-          return 0;
-        }
-        return prev - 1;
-      });
+      setTimeLeft((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => {
       if (countdownIntervalRef.current) {
@@ -1156,6 +1142,53 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
         countdownIntervalRef.current = null;
       }
     };
+  }, [locked, phase]);
+
+  // Handle round completion when countdown reaches 0 outside pure state updater
+  useEffect(() => {
+    if (locked || phase !== 'playing' || timeLeft > 0) return;
+    if (recordedRef.current) return;
+    recordedRef.current = true;
+
+    if (countdownIntervalRef.current) {
+      window.clearInterval(countdownIntervalRef.current);
+      countdownIntervalRef.current = null;
+    }
+    if (cooldownTimerRef.current) {
+      window.clearTimeout(cooldownTimerRef.current);
+      cooldownTimerRef.current = null;
+    }
+    if (feedbackTimerRef.current) {
+      window.clearTimeout(feedbackTimerRef.current);
+      feedbackTimerRef.current = null;
+    }
+
+    const finalScore = scoreRef.current;
+    const finalWrong = wrongCountRef.current;
+    const won = finalWrong <= mathCfg.maxWrong && finalScore >= mathCfg.winTargetScore;
+    setDidWin(won);
+    setLostByMistakes(false);
+    setPhase('finished');
+    playNotoplaySound(won ? 'win' : 'lose', muted);
+
+    const accuracyFactor = Math.max(0, 1 - finalWrong / (mathCfg.maxWrong + 1));
+    const scoreMarginFactor = Math.min(
+      1,
+      Math.max(
+        0,
+        (finalScore - mathCfg.winTargetScore) /
+          Math.max(30, Math.round(mathCfg.winTargetScore * 0.6))
+      )
+    );
+    const performanceBonusRatio = won ? 0.5 * accuracyFactor + 0.5 * scoreMarginFactor : 0;
+
+    void onRecordSession({
+      gameType: 'math',
+      score: finalScore,
+      won,
+      difficulty,
+      performanceBonusRatio,
+    }).then((outcome) => setRewardOutcome(outcome));
   }, [
     difficulty,
     locked,
@@ -1164,6 +1197,7 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
     muted,
     onRecordSession,
     phase,
+    timeLeft,
   ]);
 
   const handleSelectOption = (chosen: number) => {
@@ -1175,11 +1209,9 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
       const nextStreak = streak + 1;
       const multiplier = nextStreak >= 6 ? 3 : nextStreak >= 3 ? 2 : 1;
       const gained = 10 * multiplier;
-      setScore((prev) => {
-        const next = prev + gained;
-        scoreRef.current = next;
-        return next;
-      });
+      const nextScore = scoreRef.current + gained;
+      scoreRef.current = nextScore;
+      setScore(nextScore);
       setStreak(nextStreak);
       setCorrectCount((prev) => prev + 1);
       setFeedback('correct');
