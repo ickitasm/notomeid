@@ -918,6 +918,25 @@ html[data-theme="christmas"] .tocenter-dot-grid {
   100% { transform: rotate(360deg); }
 }
 
+@keyframes gachaCoinInsert {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.92);
+  }
+  25% {
+    opacity: 1;
+    transform: translate3d(0, -3px, 0) scale(1);
+  }
+  75% {
+    opacity: 1;
+    transform: translate3d(0, 7px, 0) scale(0.84);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.5);
+  }
+}
+
 @keyframes gachaCapsuleDrop {
   0% {
     opacity: 0;
@@ -959,8 +978,18 @@ html[data-theme="christmas"] .tocenter-dot-grid {
 }
 
 .gacha-dial-spin {
-  animation: gachaDialSpin 600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: gachaDialSpin 650ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: transform;
+}
+
+.gacha-knob-button-spin {
+  animation: gachaDialSpin 650ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform;
+}
+
+.gacha-coin-insert {
+  animation: gachaCoinInsert 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
 }
 
 .gacha-capsule-drop {
@@ -974,6 +1003,8 @@ html[data-theme="christmas"] .tocenter-dot-grid {
   .gacha-capsule-hop-2,
   .gacha-capsule-hop-3,
   .gacha-dial-spin,
+  .gacha-knob-button-spin,
+  .gacha-coin-insert,
   .gacha-capsule-drop {
     animation: none !important;
   }

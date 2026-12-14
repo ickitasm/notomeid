@@ -72,13 +72,13 @@ import {
   persistTutorialDisabledLocal,
 } from '../../lib/tutorialStorage';
 
-type NotomediaTutorialStepNum = 1 | 2 | 3;
+type NotomediaTutorialStepNum = 1 | 2 | 3 | 4;
 
 const NOTOMEDIA_TUTORIAL_STEPS: Record<NotomediaTutorialStepNum, SpotlightTutorialStep> = {
   1: {
     id: 'notomedia-1',
     targetId: 'notomedia-nav-feed',
-    stepNumberLabel: '1/3',
+    stepNumberLabel: '1/4',
     title: 'Feed Notomedia',
     description:
       'Jelajahi Carousel foto, video YouTube (filter YOUTUBE), catatan berwarna, lagu eksternal, mention @username, dan polling. Ketuk + untuk membuat kiriman baru.',
@@ -88,7 +88,7 @@ const NOTOMEDIA_TUTORIAL_STEPS: Record<NotomediaTutorialStepNum, SpotlightTutori
   2: {
     id: 'notomedia-2',
     targetId: 'notomedia-nav-inbox',
-    stepNumberLabel: '2/3',
+    stepNumberLabel: '2/4',
     title: 'Inbox Sosial & Notifikasi',
     description:
       'Pantau komentar, balasan, mention @username, dan suka (like) terbaru di Inbox atau lonceng notifikasi, termasuk notifikasi layar Web Push bila diaktifkan.',
@@ -98,10 +98,20 @@ const NOTOMEDIA_TUTORIAL_STEPS: Record<NotomediaTutorialStepNum, SpotlightTutori
   3: {
     id: 'notomedia-3',
     targetId: 'notomedia-nav-profile',
-    stepNumberLabel: '3/3',
+    stepNumberLabel: '3/4',
     title: 'Profil & Pencapaian',
     description:
       'Kelola biodata, @username, foto profil, emblem lencana yang dipasang, serta progres 10 Achievement Anda. Gunakan tombol bulat Kembali di pojok kanan bawah saat membuka sub-halaman.',
+    padding: 6,
+    borderRadius: 6,
+  },
+  4: {
+    id: 'notomedia-4',
+    targetId: 'notomedia-nav-notoplay',
+    stepNumberLabel: '4/4',
+    title: 'Notoplay · Mini-Game & Gachapon',
+    description:
+      'Mainkan mini-game harian Wordie, Memory Cards, dan Quick Math untuk mengumpulkan Play Coins (PC), lalu putar Gachapon guna mengoleksi kosmetik profil dan Virtual Pet.',
     isLastStep: true,
     padding: 6,
     borderRadius: 6,
@@ -544,6 +554,9 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
         return 3;
       }
       if (prev === 3) {
+        return 4;
+      }
+      if (prev === 4) {
         if (user?.id) {
           markTutorialPortalDone(user.id, 'notomedia');
         }
@@ -1950,6 +1963,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
             <button
               type="button"
+              data-tutorial-target="notomedia-nav-notoplay"
               onClick={handleNotoplayTabClick}
               title="Buka Notoplay · Mini-Game & Gachapon"
               className={`flex flex-col items-center justify-center min-h-[48px] py-1 transition-all cursor-pointer ${

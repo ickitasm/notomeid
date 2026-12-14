@@ -173,6 +173,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
 
   // Gachapon inline animation & result state (no modal)
   const [gachaAnimating, setGachaAnimating] = useState(false);
+  const [spinningButtonCount, setSpinningButtonCount] = useState<1 | 5 | null>(null);
   const [gachaResults, setGachaResults] = useState<{
     pulls: GachaPullResultItem[];
     costSpent: number;
@@ -268,11 +269,13 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
     }
 
     setGachaAnimating(true);
+    setSpinningButtonCount(count);
     playNotoplaySound('gacha', muted);
 
     window.setTimeout(async () => {
       const outcome = await onSpinGachapon(count);
       setGachaAnimating(false);
+      setSpinningButtonCount(null);
 
       if (!outcome.success) {
         onShowToast('error', outcome.error || 'Gagal memutar Gachapon.');
@@ -646,7 +649,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                             isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'
                           }`}
                         >
-                          Kuota main: {quota.remaining}/{quota.limit} tersisa
+                          Kuota: {quota.remaining}/{quota.limit}
                         </p>
                       </div>
 
@@ -892,7 +895,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
 
             {/* Main Gachapon Machine Showcase & Controls */}
             <div className={`p-4 sm:p-6 rounded-[2px] border space-y-6 ${surfaceCardClass}`}>
-              {/* Centered 2D Realistic Gachapon Machine */}
+              {/* Centered Classic Gashapon Machine (Notomee Terracotta, Cream & Metallic) */}
               <div className="flex flex-col items-center justify-center">
                 <div className="relative w-64 sm:w-72 flex flex-col items-center select-none">
                   <svg
@@ -907,8 +910,13 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                       <linearGradient id="gachaBodyGrad" x1="0" y1="0" x2="1" y2="0">
                         <stop offset="0%" stopColor="#A84824" />
                         <stop offset="22%" stopColor="#D6673E" />
-                        <stop offset="65%" stopColor="#C85A32" />
-                        <stop offset="100%" stopColor="#943B1B" />
+                        <stop offset="68%" stopColor="#C85A32" />
+                        <stop offset="100%" stopColor="#8F3819" />
+                      </linearGradient>
+                      <linearGradient id="gachaCreamGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor={isDark ? '#241F1A' : '#FFFDF9'} />
+                        <stop offset="55%" stopColor={isDark ? '#1B1713' : '#FAF3E8'} />
+                        <stop offset="100%" stopColor={isDark ? '#14110E' : '#EDE2D3'} />
                       </linearGradient>
                       <linearGradient id="gachaMetalGrad" x1="0" y1="0" x2="1" y2="0">
                         <stop offset="0%" stopColor="#9C7A54" />
@@ -919,348 +927,424 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                       <linearGradient id="gachaGlassGrad" x1="0" y1="0" x2="1" y2="1">
                         <stop
                           offset="0%"
-                          stopColor={isDark ? '#242A33' : '#FFFFFF'}
-                          stopOpacity={isDark ? '0.85' : '0.95'}
+                          stopColor={isDark ? '#232830' : '#FFFFFF'}
+                          stopOpacity={isDark ? '0.88' : '0.96'}
                         />
                         <stop
                           offset="60%"
-                          stopColor={isDark ? '#15181E' : '#F4ECE3'}
+                          stopColor={isDark ? '#15181E' : '#F6EFE6'}
                           stopOpacity={isDark ? '0.92' : '0.9'}
                         />
                         <stop
                           offset="100%"
-                          stopColor={isDark ? '#0D1015' : '#E7DACB'}
+                          stopColor={isDark ? '#0D1015' : '#EADDCF'}
                           stopOpacity="0.96"
                         />
                       </linearGradient>
+                      <clipPath id="gachaChamberClip">
+                        <rect x="46" y="37" width="168" height="121" rx="5" />
+                      </clipPath>
                     </defs>
 
                     {/* Soft Floor Shadow */}
                     <ellipse
                       cx="130"
                       cy="298"
-                      rx="86"
+                      rx="88"
                       ry="8"
                       fill={isDark ? '#000000' : '#4E4339'}
                       opacity={isDark ? '0.55' : '0.16'}
                     />
 
                     {/* Machine Feet */}
-                    <rect x="62" y="283" width="26" height="11" rx="3" fill="#4A2D1F" />
-                    <rect x="172" y="283" width="26" height="11" rx="3" fill="#4A2D1F" />
+                    <rect x="58" y="283" width="28" height="11" rx="3" fill="#4A2D1F" />
+                    <rect x="174" y="283" width="28" height="11" rx="3" fill="#4A2D1F" />
 
-                    {/* Top Metallic Finial Knob */}
-                    <rect x="116" y="13" width="28" height="8" rx="3" fill="url(#gachaMetalGrad)" stroke="#5C3A24" strokeWidth="1.5" />
-                    <circle cx="130" cy="11" r="6" fill="url(#gachaMetalGrad)" stroke="#5C3A24" strokeWidth="1.5" />
-
-                    {/* Terracotta Curved Lid */}
-                    <path
-                      d="M54 44 C60 22 92 17 130 17 C168 17 200 22 206 44 Z"
+                    {/* Classic Top Terracotta Lid & Cream Emblem Plate */}
+                    <rect
+                      x="38"
+                      y="17"
+                      width="184"
+                      height="15"
+                      rx="4"
                       fill="url(#gachaBodyGrad)"
                       stroke="#5C2612"
                       strokeWidth="2.2"
                     />
-                    {/* Lid Highlight */}
-                    <path
-                      d="M72 34 C86 24 108 22 126 22"
-                      stroke="#FFFFFF"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                      opacity="0.35"
-                    />
-
-                    {/* Upper Metallic Collar */}
                     <rect
-                      x="48"
-                      y="43"
-                      width="164"
-                      height="11"
-                      rx="3"
+                      x="92"
+                      y="20.5"
+                      width="76"
+                      height="8"
+                      rx="2"
+                      fill="url(#gachaCreamGrad)"
+                      stroke="#5C3A24"
+                      strokeWidth="1.2"
+                    />
+                    <rect x="104" y="23.5" width="52" height="2" rx="1" fill="#C85A32" opacity="0.8" />
+                    <circle cx="50" cy="24.5" r="2" fill="url(#gachaMetalGrad)" stroke="#5C3A24" strokeWidth="1" />
+                    <circle cx="210" cy="24.5" r="2" fill="url(#gachaMetalGrad)" stroke="#5C3A24" strokeWidth="1" />
+
+                    {/* Upper Metallic Rim Collar */}
+                    <rect
+                      x="42"
+                      y="31"
+                      width="176"
+                      height="7"
+                      rx="2"
                       fill="url(#gachaMetalGrad)"
                       stroke="#5C3A24"
-                      strokeWidth="1.8"
+                      strokeWidth="1.6"
                     />
-                    <circle cx="58" cy="48.5" r="1.8" fill="#5C3A24" />
-                    <circle cx="202" cy="48.5" r="1.8" fill="#5C3A24" />
 
-                    {/* Curved Glass Dome Container */}
-                    <path
-                      d="M46 164 L44 96 C44 62 76 54 130 54 C184 54 216 62 216 96 L214 164 Z"
+                    {/* Square Transparent Glass Display Chamber */}
+                    <rect
+                      x="46"
+                      y="37"
+                      width="168"
+                      height="121"
+                      rx="5"
                       fill="url(#gachaGlassGrad)"
                       stroke="#5C3A24"
                       strokeWidth="2.2"
                     />
-                    {/* Subtle Inner Glass Floor */}
+
+                    {/* Chamber Interior: Capsules + Wavy Partitioned Base Tray */}
+                    <g clipPath="url(#gachaChamberClip)">
+                      {/* Back-row subtle cabinet depth wall */}
+                      <rect
+                        x="46"
+                        y="37"
+                        width="168"
+                        height="121"
+                        fill={isDark ? '#12151B' : '#EFE5D8'}
+                        opacity="0.32"
+                      />
+
+                      {/* 1. Top-Left Capsule (Sapphire) */}
+                      <g
+                        className={gachaAnimating ? 'gacha-capsule-hop-2' : ''}
+                        style={{ transformOrigin: '78px 66px' }}
+                      >
+                        <circle cx="78" cy="66" r="15.5" fill="#FFFDF9" fillOpacity="0.93" stroke="#1E3A8A" strokeWidth="1.6" />
+                        <path d="M62.5 66 A15.5 15.5 0 0 0 93.5 66 Z" fill="#3B82F6" />
+                        <line x1="62.5" y1="66" x2="93.5" y2="66" stroke="#1E3A8A" strokeWidth="1.6" />
+                        <path d="M68 58 A9 9 0 0 1 78 53" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" opacity="0.85" />
+                      </g>
+
+                      {/* 2. Top-Center Capsule (Rose) */}
+                      <g
+                        className={gachaAnimating ? 'gacha-capsule-hop-3' : ''}
+                        style={{ transformOrigin: '130px 62px' }}
+                      >
+                        <circle cx="130" cy="62" r="16" fill="#FFFDF9" fillOpacity="0.93" stroke="#831843" strokeWidth="1.6" />
+                        <path d="M114 62 A16 16 0 0 0 146 62 Z" fill="#EC4899" />
+                        <line x1="114" y1="62" x2="146" y2="62" stroke="#831843" strokeWidth="1.6" />
+                        <path d="M120 54 A9 9 0 0 1 130 49" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" opacity="0.85" />
+                      </g>
+
+                      {/* 3. Top-Right Capsule (Amber) */}
+                      <g
+                        className={gachaAnimating ? 'gacha-capsule-hop-1' : ''}
+                        style={{ transformOrigin: '182px 67px' }}
+                      >
+                        <circle cx="182" cy="67" r="15.5" fill="#FFFDF9" fillOpacity="0.93" stroke="#78350F" strokeWidth="1.6" />
+                        <path d="M166.5 67 A15.5 15.5 0 0 0 197.5 67 Z" fill="#F59E0B" />
+                        <line x1="166.5" y1="67" x2="197.5" y2="67" stroke="#78350F" strokeWidth="1.6" />
+                        <path d="M172 59 A9 9 0 0 1 182 54" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" opacity="0.85" />
+                      </g>
+
+                      {/* 4. Mid-Left Capsule (Emerald) */}
+                      <g
+                        className={gachaAnimating ? 'gacha-capsule-hop-1' : ''}
+                        style={{ transformOrigin: '103px 93px' }}
+                      >
+                        <circle cx="103" cy="93" r="17" fill="#FFFDF9" fillOpacity="0.94" stroke="#065F46" strokeWidth="1.7" />
+                        <path d="M86 93 A17 17 0 0 0 120 93 Z" fill="#10B981" />
+                        <line x1="86" y1="93" x2="120" y2="93" stroke="#065F46" strokeWidth="1.7" />
+                        <path d="M92 84 A10 10 0 0 1 103 79" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
+                      </g>
+
+                      {/* 5. Mid-Right Capsule (Terracotta) */}
+                      <g
+                        className={gachaAnimating ? 'gacha-capsule-hop-2' : ''}
+                        style={{ transformOrigin: '158px 92px' }}
+                      >
+                        <circle cx="158" cy="92" r="17" fill="#FFFDF9" fillOpacity="0.94" stroke="#7C2D12" strokeWidth="1.7" />
+                        <path d="M141 92 A17 17 0 0 0 175 92 Z" fill="#E05A38" />
+                        <line x1="141" y1="92" x2="175" y2="92" stroke="#7C2D12" strokeWidth="1.7" />
+                        <path d="M147 83 A10 10 0 0 1 158 78" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
+                      </g>
+
+                      {/* 6. Bottom-Left Capsule (Slate) */}
+                      <g
+                        className={gachaAnimating ? 'gacha-capsule-hop-3' : ''}
+                        style={{ transformOrigin: '73px 120px' }}
+                      >
+                        <circle cx="73" cy="120" r="17.5" fill="#FFFDF9" fillOpacity="0.94" stroke="#334155" strokeWidth="1.8" />
+                        <path d="M55.5 120 A17.5 17.5 0 0 0 90.5 120 Z" fill="#64748B" />
+                        <line x1="55.5" y1="120" x2="90.5" y2="120" stroke="#334155" strokeWidth="1.8" />
+                        <path d="M62 110 A10 10 0 0 1 73 105" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
+                      </g>
+
+                      {/* 7. Bottom-Center Capsule (Gold) */}
+                      <g
+                        className={gachaAnimating ? 'gacha-capsule-hop-1' : ''}
+                        style={{ transformOrigin: '130px 119px' }}
+                      >
+                        <circle cx="130" cy="119" r="18" fill="#FFFDF9" fillOpacity="0.95" stroke="#78350F" strokeWidth="1.8" />
+                        <path d="M112 119 A18 18 0 0 0 148 119 Z" fill="#FBBF24" />
+                        <line x1="112" y1="119" x2="148" y2="119" stroke="#78350F" strokeWidth="1.8" />
+                        <path d="M119 109 A11 11 0 0 1 130 104" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
+                      </g>
+
+                      {/* 8. Bottom-Right Capsule (Indigo) */}
+                      <g
+                        className={gachaAnimating ? 'gacha-capsule-hop-2' : ''}
+                        style={{ transformOrigin: '187px 120px' }}
+                      >
+                        <circle cx="187" cy="120" r="17.5" fill="#FFFDF9" fillOpacity="0.94" stroke="#312E81" strokeWidth="1.8" />
+                        <path d="M169.5 120 A17.5 17.5 0 0 0 204.5 120 Z" fill="#6366F1" />
+                        <line x1="169.5" y1="120" x2="204.5" y2="120" stroke="#312E81" strokeWidth="1.8" />
+                        <path d="M176 110 A10 10 0 0 1 187 105" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
+                      </g>
+
+                      {/* Wavy / Partitioned Dispensing Tray at Base of Display Box */}
+                      <path
+                        d="M46 138 Q67 128 88 138 T130 138 T172 138 T214 138 L214 158 L46 158 Z"
+                        fill="url(#gachaCreamGrad)"
+                        stroke="#9C7A54"
+                        strokeWidth="1.8"
+                      />
+                      <line x1="88" y1="138" x2="88" y2="158" stroke="#9C7A54" strokeWidth="1.6" />
+                      <line x1="130" y1="138" x2="130" y2="158" stroke="#9C7A54" strokeWidth="1.6" />
+                      <line x1="172" y1="138" x2="172" y2="158" stroke="#9C7A54" strokeWidth="1.6" />
+                      <path
+                        d="M46 140 Q67 131 88 140 T130 140 T172 140 T214 140"
+                        stroke="#FFFFFF"
+                        strokeWidth="1.4"
+                        opacity={isDark ? '0.14' : '0.65'}
+                      />
+                    </g>
+
+                    {/* Glass Diagonal Specular Reflections */}
                     <path
-                      d="M48 156 Q130 163 212 156 L214 164 L46 164 Z"
-                      fill={isDark ? '#0B0D11' : '#DFD2C3'}
-                      opacity="0.65"
-                    />
-
-                    {/* 6 Two-Tone Capsules Inside Dome with Category Icons */}
-                    {/* 1. Capsule Bottom-Left: Ava Frame (Gem Icon) */}
-                    <g
-                      className={gachaAnimating ? 'gacha-capsule-hop-1' : ''}
-                      style={{ transformOrigin: '82px 136px' }}
-                    >
-                      <circle cx="82" cy="136" r="19" fill="#FFFDF9" fillOpacity="0.92" stroke="#78350F" strokeWidth="1.8" />
-                      <path d="M63 136 A19 19 0 0 0 101 136 Z" fill="#F59E0B" />
-                      <line x1="63" y1="136" x2="101" y2="136" stroke="#78350F" strokeWidth="1.8" />
-                      {/* Mini Gem Icon in transparent top half */}
-                      <polygon
-                        points="82,121 89,126 86,133 78,133 75,126"
-                        fill="#38BDF8"
-                        stroke="#0369A1"
-                        strokeWidth="1.2"
-                        strokeLinejoin="round"
-                      />
-                      <path d="M75 126 H89" stroke="#E0F2FE" strokeWidth="1" />
-                      <path d="M72 124 A12 12 0 0 1 82 119" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
-                    </g>
-
-                    {/* 2. Capsule Bottom-Right: Stickon-Name (Crown/Smile Icon) */}
-                    <g
-                      className={gachaAnimating ? 'gacha-capsule-hop-3' : ''}
-                      style={{ transformOrigin: '178px 135px' }}
-                    >
-                      <circle cx="178" cy="135" r="19" fill="#FFFDF9" fillOpacity="0.92" stroke="#78350F" strokeWidth="1.8" />
-                      <path d="M159 135 A19 19 0 0 0 197 135 Z" fill="#E05A38" />
-                      <line x1="159" y1="135" x2="197" y2="135" stroke="#78350F" strokeWidth="1.8" />
-                      {/* Mini Crown Icon in transparent top half */}
-                      <path
-                        d="M170 132 L171 122 L175 127 L178 120 L181 127 L185 122 L186 132 Z"
-                        fill="#FBBF24"
-                        stroke="#92400E"
-                        strokeWidth="1.1"
-                        strokeLinejoin="round"
-                      />
-                      <path d="M168 123 A12 12 0 0 1 178 118" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
-                    </g>
-
-                    {/* 3. Capsule Bottom-Center: Virtual Pet (Cute Animal Silhouette) */}
-                    <g
-                      className={gachaAnimating ? 'gacha-capsule-hop-2' : ''}
-                      style={{ transformOrigin: '130px 139px' }}
-                    >
-                      <circle cx="130" cy="139" r="20" fill="#FFFDF9" fillOpacity="0.94" stroke="#065F46" strokeWidth="1.8" />
-                      <path d="M110 139 A20 20 0 0 0 150 139 Z" fill="#10B981" />
-                      <line x1="110" y1="139" x2="150" y2="139" stroke="#065F46" strokeWidth="1.8" />
-                      {/* Mini Cute Animal (Cat/Bear) Silhouette in transparent top half */}
-                      <path
-                        d="M123 136 C123 130 126 126 130 126 C134 126 137 130 137 136 Z"
-                        fill="#8C5A3C"
-                      />
-                      <circle cx="125" cy="126" r="2.3" fill="#8C5A3C" />
-                      <circle cx="135" cy="126" r="2.3" fill="#8C5A3C" />
-                      <circle cx="128" cy="131" r="0.9" fill="#FFFDF9" />
-                      <circle cx="132" cy="131" r="0.9" fill="#FFFDF9" />
-                      <path d="M119 126 A13 13 0 0 1 130 121" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
-                    </g>
-
-                    {/* 4. Capsule Mid-Left: Note Pallete (Color Swatch Palette Icon) */}
-                    <g
-                      className={gachaAnimating ? 'gacha-capsule-hop-2' : ''}
-                      style={{ transformOrigin: '101px 103px' }}
-                    >
-                      <circle cx="101" cy="103" r="18.5" fill="#FFFDF9" fillOpacity="0.92" stroke="#1E3A8A" strokeWidth="1.8" />
-                      <path d="M82.5 103 A18.5 18.5 0 0 0 119.5 103 Z" fill="#3B82F6" />
-                      <line x1="82.5" y1="103" x2="119.5" y2="103" stroke="#1E3A8A" strokeWidth="1.8" />
-                      {/* Mini Color Swatch Palette Icon in transparent top half */}
-                      <rect x="93" y="90" width="16" height="10" rx="2" fill="#FDE68A" stroke="#78350F" strokeWidth="1" />
-                      <circle cx="96.5" cy="95" r="1.6" fill="#EF4444" />
-                      <circle cx="101" cy="95" r="1.6" fill="#10B981" />
-                      <circle cx="105.5" cy="95" r="1.6" fill="#6366F1" />
-                      <path d="M91 91 A11 11 0 0 1 101 86" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
-                    </g>
-
-                    {/* 5. Capsule Mid-Right: Batu (Stone Icon) */}
-                    <g
-                      className={gachaAnimating ? 'gacha-capsule-hop-1' : ''}
-                      style={{ transformOrigin: '158px 104px' }}
-                    >
-                      <circle cx="158" cy="104" r="18.5" fill="#FFFDF9" fillOpacity="0.92" stroke="#334155" strokeWidth="1.8" />
-                      <path d="M139.5 104 A18.5 18.5 0 0 0 176.5 104 Z" fill="#64748B" />
-                      <line x1="139.5" y1="104" x2="176.5" y2="104" stroke="#334155" strokeWidth="1.8" />
-                      {/* Mini Rock / Stone Icon in transparent top half */}
-                      <path
-                        d="M150 101 L149 96 L154 91 L161 90 L166 94 L167 101 Z"
-                        fill="#9CA3AF"
-                        stroke="#4B5563"
-                        strokeWidth="1.2"
-                        strokeLinejoin="round"
-                      />
-                      <path d="M154 91 L157 95 L162 94" stroke="#E5E7EB" strokeWidth="1" strokeLinecap="round" />
-                      <path d="M148 92 A11 11 0 0 1 158 87" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
-                    </g>
-
-                    {/* 6. Capsule Top-Center: Rare Sparkle / Emoticon Capsule */}
-                    <g
-                      className={gachaAnimating ? 'gacha-capsule-hop-3' : ''}
-                      style={{ transformOrigin: '130px 76px' }}
-                    >
-                      <circle cx="130" cy="76" r="17.5" fill="#FFFDF9" fillOpacity="0.92" stroke="#831843" strokeWidth="1.8" />
-                      <path d="M112.5 76 A17.5 17.5 0 0 0 147.5 76 Z" fill="#EC4899" />
-                      <line x1="112.5" y1="76" x2="147.5" y2="76" stroke="#831843" strokeWidth="1.8" />
-                      {/* Mini Star / Emoticon Face in transparent top half */}
-                      <circle cx="130" cy="67.5" r="5.5" fill="#FDE047" stroke="#92400E" strokeWidth="1.1" />
-                      <circle cx="128.2" cy="66.8" r="0.8" fill="#78350F" />
-                      <circle cx="131.8" cy="66.8" r="0.8" fill="#78350F" />
-                      <path d="M128 69.2 Q130 71 132 69.2" stroke="#78350F" strokeWidth="1" strokeLinecap="round" />
-                      <path d="M120 65 A10 10 0 0 1 130 60" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" opacity="0.85" />
-                    </g>
-
-                    {/* Glass Specular Reflections */}
-                    <path
-                      d="M57 74 C53 96 53 125 56 150"
+                      d="M55 46 L55 130"
                       stroke="#FFFFFF"
-                      strokeWidth="4.5"
-                      strokeLinecap="round"
-                      opacity="0.52"
-                    />
-                    <path
-                      d="M64 66 C74 60 88 58 102 58"
-                      stroke="#FFFFFF"
-                      strokeWidth="2.5"
+                      strokeWidth="4"
                       strokeLinecap="round"
                       opacity="0.45"
                     />
                     <path
-                      d="M202 82 C205 102 205 126 202 146"
+                      d="M62 43 L92 43"
+                      stroke="#FFFFFF"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      opacity="0.4"
+                    />
+                    <path
+                      d="M204 52 L204 128"
                       stroke="#FFFFFF"
                       strokeWidth="2"
                       strokeLinecap="round"
-                      opacity="0.28"
+                      opacity="0.24"
                     />
 
                     {/* Middle Metallic Divider Band */}
                     <rect
-                      x="42"
-                      y="163"
-                      width="176"
+                      x="38"
+                      y="158"
+                      width="184"
                       height="11"
                       rx="3"
                       fill="url(#gachaMetalGrad)"
                       stroke="#5C3A24"
                       strokeWidth="1.8"
                     />
+                    <circle cx="48" cy="163.5" r="1.7" fill="#5C3A24" />
+                    <circle cx="212" cy="163.5" r="1.7" fill="#5C3A24" />
 
-                    {/* Lower Enamel Dispenser Body */}
+                    {/* Lower Enamel Dispenser Cabinet (Terracotta Body + Cream Face Plate) */}
                     <rect
-                      x="46"
-                      y="174"
-                      width="168"
-                      height="110"
-                      rx="7"
+                      x="44"
+                      y="169"
+                      width="172"
+                      height="115"
+                      rx="6"
                       fill="url(#gachaBodyGrad)"
                       stroke="#5C2612"
                       strokeWidth="2.2"
                     />
-
-                    {/* Subtle Decorative Side Panels */}
-                    <line x1="60" y1="184" x2="60" y2="274" stroke="#7C2D12" strokeWidth="1.5" opacity="0.35" />
-                    <line x1="200" y1="184" x2="200" y2="274" stroke="#7C2D12" strokeWidth="1.5" opacity="0.35" />
-
-                    {/* Coin Slot Mechanism (Upper-Right of Cabinet) */}
                     <rect
-                      x="169"
-                      y="186"
+                      x="54"
+                      y="177"
+                      width="152"
+                      height="99"
+                      rx="4"
+                      fill="url(#gachaCreamGrad)"
+                      stroke="#9C7A54"
+                      strokeWidth="1.6"
+                    />
+
+                    {/* Vertical Coin Slot Mechanism (Upper-Right of Cabinet) */}
+                    <rect
+                      x="172"
+                      y="185"
                       width="24"
-                      height="32"
+                      height="34"
                       rx="3"
                       fill="url(#gachaMetalGrad)"
                       stroke="#5C3A24"
                       strokeWidth="1.6"
                     />
-                    <rect x="179" y="193" width="4" height="14" rx="1.5" fill="#2B241E" />
-                    <circle cx="181" cy="212" r="2.2" fill="#78350F" opacity="0.7" />
+                    <rect x="182" y="191" width="4" height="16" rx="1.5" fill="#1F1915" />
+                    <circle cx="184" cy="212.5" r="2" fill="#78350F" opacity="0.75" />
 
-                    {/* Center Turn Dial Plate & Rotating Crank */}
+                    {/* Animated Coin Insertion when Spinning */}
+                    {gachaAnimating && (
+                      <g className="gacha-coin-insert" style={{ transformOrigin: '184px 190px' }}>
+                        <ellipse
+                          cx="184"
+                          cy="188"
+                          rx="3.2"
+                          ry="5.5"
+                          fill="#FBBF24"
+                          stroke="#92400E"
+                          strokeWidth="1.3"
+                        />
+                        <line x1="184" y1="184.5" x2="184" y2="191.5" stroke="#FFFBEB" strokeWidth="1" />
+                      </g>
+                    )}
+
+                    {/* Center Turning Dial with Circular Arrow Ring & 360° Rotating Crank */}
                     <circle
-                      cx="126"
-                      cy="210"
-                      r="27"
+                      cx="130"
+                      cy="208"
+                      r="26"
                       fill="url(#gachaMetalGrad)"
                       stroke="#5C3A24"
                       strokeWidth="2"
                     />
                     <circle
-                      cx="126"
-                      cy="210"
-                      r="21"
-                      fill={isDark ? '#1A1613' : '#FAF7F2'}
+                      cx="130"
+                      cy="208"
+                      r="20.5"
+                      fill={isDark ? '#1A1613' : '#FFFDF9'}
                       stroke="#78350F"
-                      strokeWidth="1.6"
+                      strokeWidth="1.5"
                     />
-                    {/* Dial Notch Marks */}
-                    <line x1="126" y1="191" x2="126" y2="195" stroke="#9C7A54" strokeWidth="1.5" />
-                    <line x1="126" y1="225" x2="126" y2="229" stroke="#9C7A54" strokeWidth="1.5" />
-                    <line x1="107" y1="210" x2="111" y2="210" stroke="#9C7A54" strokeWidth="1.5" />
-                    <line x1="141" y1="210" x2="145" y2="210" stroke="#9C7A54" strokeWidth="1.5" />
+                    {/* Circular Arrow Ring showing clockwise twist */}
+                    <path
+                      d="M117 199 A15.5 15.5 0 0 1 144 200"
+                      stroke="#C85A32"
+                      strokeWidth="1.7"
+                      strokeLinecap="round"
+                      fill="none"
+                    />
+                    <path
+                      d="M141 196.5 L145.5 200.5 L140 202.5"
+                      stroke="#C85A32"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      fill="none"
+                    />
+                    <path
+                      d="M143 217 A15.5 15.5 0 0 1 116 216"
+                      stroke="#C85A32"
+                      strokeWidth="1.7"
+                      strokeLinecap="round"
+                      fill="none"
+                    />
+                    <path
+                      d="M119 219.5 L114.5 215.5 L120 213.5"
+                      stroke="#C85A32"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      fill="none"
+                    />
 
                     {/* Rotating Turn Crank (Full 360° spin on gachaAnimating) */}
                     <g
                       className={gachaAnimating ? 'gacha-dial-spin' : ''}
-                      style={{ transformOrigin: '126px 210px' }}
+                      style={{ transformOrigin: '130px 208px' }}
                     >
                       <rect
-                        x="102"
-                        y="205"
-                        width="48"
+                        x="107"
+                        y="203"
+                        width="46"
                         height="10"
                         rx="5"
                         fill="url(#gachaMetalGrad)"
                         stroke="#5C3A24"
                         strokeWidth="1.8"
                       />
-                      <circle cx="126" cy="210" r="5" fill="#C85A32" stroke="#5C2612" strokeWidth="1.4" />
+                      <circle cx="130" cy="208" r="5" fill="#C85A32" stroke="#5C2612" strokeWidth="1.4" />
                     </g>
 
-                    {/* Capsule Exit Chute Door (Bottom Center) */}
+                    {/* Square Capsule Exit Chute (Lower-Left of Cabinet) */}
                     <rect
-                      x="86"
-                      y="245"
-                      width="88"
-                      height="33"
-                      rx="5"
+                      x="63"
+                      y="237"
+                      width="52"
+                      height="32"
+                      rx="3"
                       fill="url(#gachaMetalGrad)"
                       stroke="#5C3A24"
                       strokeWidth="1.8"
                     />
                     <rect
-                      x="92"
-                      y="250"
-                      width="76"
+                      x="67"
+                      y="241"
+                      width="44"
                       height="24"
-                      rx="3"
+                      rx="2"
                       fill="#1B1612"
                       stroke="#4A2D1F"
                       strokeWidth="1.4"
                     />
 
-                    {/* Dispensed Capsule Dropping Into Chute */}
+                    {/* Dispensed Capsule Dropping Into Lower-Left Square Chute */}
                     {gachaAnimating && (
-                      <g className="gacha-capsule-drop" style={{ transformOrigin: '130px 262px' }}>
-                        <circle cx="130" cy="262" r="10.5" fill="#FFFDF9" stroke="#78350F" strokeWidth="1.6" />
-                        <path d="M119.5 262 A10.5 10.5 0 0 0 140.5 262 Z" fill="#F59E0B" />
-                        <line x1="119.5" y1="262" x2="140.5" y2="262" stroke="#78350F" strokeWidth="1.5" />
+                      <g className="gacha-capsule-drop" style={{ transformOrigin: '89px 253px' }}>
+                        <circle cx="89" cy="253" r="9.5" fill="#FFFDF9" stroke="#78350F" strokeWidth="1.6" />
+                        <path d="M79.5 253 A9.5 9.5 0 0 0 98.5 253 Z" fill="#C85A32" />
+                        <line x1="79.5" y1="253" x2="98.5" y2="253" stroke="#78350F" strokeWidth="1.5" />
                       </g>
                     )}
 
-                    {/* Translucent Hinged Flap Lines Over Chute */}
+                    {/* Translucent Hinged Flap Over Square Chute */}
                     <rect
-                      x="93"
-                      y="251"
-                      width="74"
-                      height="11"
-                      rx="2"
+                      x="68"
+                      y="242"
+                      width="42"
+                      height="9.5"
+                      rx="1.5"
                       fill="#FFFFFF"
-                      opacity="0.12"
+                      opacity="0.14"
                     />
+
+                    {/* Lower-Right Classic Cabinet Louver Accent */}
+                    <rect
+                      x="130"
+                      y="242"
+                      width="66"
+                      height="22"
+                      rx="3"
+                      fill="url(#gachaBodyGrad)"
+                      fillOpacity="0.12"
+                      stroke="#9C7A54"
+                      strokeWidth="1.2"
+                    />
+                    <line x1="138" y1="248.5" x2="188" y2="248.5" stroke="#9C7A54" strokeWidth="1.6" strokeLinecap="round" />
+                    <line x1="138" y1="253" x2="188" y2="253" stroke="#9C7A54" strokeWidth="1.6" strokeLinecap="round" />
+                    <line x1="138" y1="257.5" x2="188" y2="257.5" stroke="#9C7A54" strokeWidth="1.6" strokeLinecap="round" />
                   </svg>
                 </div>
               </div>
 
-              {/* 2 Round Knob Spin Buttons */}
+              {/* 2 Round Knob Spin Buttons (Pressed button spins 360° with dial crank) */}
               <div className="flex items-center justify-center gap-5 sm:gap-8">
                 <button
                   type="button"
@@ -1270,7 +1354,9 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                     wallet.play_coins < config.gacha_cost_single
                   }
                   onClick={() => void handleSpin(1)}
-                  className={`relative w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-[#C85A32] hover:bg-[#B24E29] disabled:opacity-45 text-white border-[3px] flex flex-col items-center justify-center overflow-hidden shadow-md transition-all active:scale-95 cursor-pointer touch-manipulation ${
+                  className={`relative w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-[#C85A32] hover:bg-[#B24E29] disabled:opacity-45 text-white border-[3px] flex flex-col items-center justify-center overflow-hidden shadow-md transition-colors active:scale-95 cursor-pointer touch-manipulation ${
+                    gachaAnimating && spinningButtonCount === 1 ? 'gacha-knob-button-spin' : ''
+                  } ${
                     isDark
                       ? 'border-[#FDE68A]/35 ring-4 ring-[#C85A32]/25'
                       : 'border-[#FFFDF9]/65 ring-4 ring-[#78350F]/15'
@@ -1297,7 +1383,9 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                     wallet.play_coins < config.gacha_cost_multi
                   }
                   onClick={() => void handleSpin(5)}
-                  className={`relative w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-[#D97706] hover:bg-[#B45309] disabled:opacity-45 text-white border-[3px] flex flex-col items-center justify-center overflow-hidden shadow-md transition-all active:scale-95 cursor-pointer touch-manipulation ${
+                  className={`relative w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-[#D97706] hover:bg-[#B45309] disabled:opacity-45 text-white border-[3px] flex flex-col items-center justify-center overflow-hidden shadow-md transition-colors active:scale-95 cursor-pointer touch-manipulation ${
+                    gachaAnimating && spinningButtonCount === 5 ? 'gacha-knob-button-spin' : ''
+                  } ${
                     isDark
                       ? 'border-[#FDE68A]/35 ring-4 ring-[#D97706]/25'
                       : 'border-[#FFFDF9]/65 ring-4 ring-[#78350F]/15'

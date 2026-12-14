@@ -74,6 +74,8 @@ function evaluateWordieGuess(guess: string, target: string): LetterState[] {
   return result;
 }
 
+const WORDIE_DURATION_SEC = 90;
+
 export const WordieArena: React.FC<NotoplayArenaProps> = ({
   isDark,
   muted,
@@ -85,15 +87,24 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
   const [target, setTarget] = useState<string>(() => pickRandomWordieTarget());
   const [guesses, setGuesses] = useState<string[]>([]);
   const [currentGuess, setCurrentGuess] = useState<string>('');
+  const [timeLeft, setTimeLeft] = useState<number>(WORDIE_DURATION_SEC);
+  const [timedOut, setTimedOut] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [phase, setPhase] = useState<'playing' | 'won' | 'lost'>('playing');
   const [rewardOutcome, setRewardOutcome] = useState<RecordGameSessionOutcome | null>(null);
+
   const recordedRef = useRef(false);
+  const guessesRef = useRef<string[]>([]);
+  const currentGuessRef = useRef<string>('');
 
   const resetGame = useCallback(() => {
     setTarget((prev) => pickRandomWordieTarget(prev));
+    guessesRef.current = [];
+    currentGuessRef.current = '';
     setGuesses([]);
     setCurrentGuess('');
+    setTimeLeft(WORDIE_DURATION_SEC);
+    setTimedOut(false);
     setStatusMessage(null);
     setPhase('playing');
     setRewardOutcome(null);
@@ -101,9 +112,10 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
   }, []);
 
   const finishRound = useCallback(
-    async (won: boolean, attemptsUsed: number) => {
+    async (won: boolean, attemptsUsed: number, isTimeout = false) => {
       if (recordedRef.current) return;
       recordedRef.current = true;
+      setTimedOut(isTimeout);
       setPhase(won ? 'won' : 'lost');
       playNotoplaySound(won ? 'win' : 'lose', muted);
       const score = won ? Math.max(20, (7 - attemptsUsed) * 20) : 10;
@@ -117,32 +129,52 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
     [muted, onRecordSession]
   );
 
+  // 90-second countdown timer when arena is unlocked & active
+  useEffect(() => {
+    if (locked || phase !== 'playing') return;
+    const interval = window.setInterval(() => {
+      setTimeLeft((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [locked, phase]);
+
+  // End round cleanly as loss when countdown hits 00:00
+  useEffect(() => {
+    if (locked || phase !== 'playing' || timeLeft > 0) return;
+    void finishRound(false, guessesRef.current.length, true);
+  }, [finishRound, locked, phase, timeLeft]);
+
   const handleKeyInput = useCallback(
     (key: string) => {
       if (locked || phase !== 'playing') return;
 
       if (key === 'BACK' || key === 'BACKSPACE') {
-        setCurrentGuess((prev) => prev.slice(0, -1));
+        const nextVal = currentGuessRef.current.slice(0, -1);
+        currentGuessRef.current = nextVal;
+        setCurrentGuess(nextVal);
         setStatusMessage(null);
         return;
       }
 
       if (key === 'ENTER') {
-        if (currentGuess.length < 5) {
+        const guessWord = currentGuessRef.current;
+        if (guessWord.length < 5) {
           setStatusMessage('Masukkan 5 huruf lengkap.');
           return;
         }
-        if (!isValidWordieGuess(currentGuess)) {
-          setStatusMessage(`Kata "${currentGuess}" tidak ditemukan di kamus 5 huruf.`);
+        if (!isValidWordieGuess(guessWord)) {
+          setStatusMessage(`Kata "${guessWord}" tidak valid. Gunakan minimal 1 vokal.`);
           return;
         }
 
-        const nextGuesses = [...guesses, currentGuess];
+        const nextGuesses = [...guessesRef.current, guessWord];
+        guessesRef.current = nextGuesses;
+        currentGuessRef.current = '';
         setGuesses(nextGuesses);
         setCurrentGuess('');
         setStatusMessage(null);
 
-        if (currentGuess === target) {
+        if (guessWord === target) {
           void finishRound(true, nextGuesses.length);
         } else if (nextGuesses.length >= 6) {
           void finishRound(false, nextGuesses.length);
@@ -152,13 +184,15 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
         return;
       }
 
-      if (/^[A-Z]$/.test(key) && currentGuess.length < 5) {
+      if (/^[A-Z]$/.test(key) && currentGuessRef.current.length < 5) {
         playNotoplaySound('tap', muted);
-        setCurrentGuess((prev) => `${prev}${key}`);
+        const nextVal = `${currentGuessRef.current}${key}`;
+        currentGuessRef.current = nextVal;
+        setCurrentGuess(nextVal);
         setStatusMessage(null);
       }
     },
-    [currentGuess, finishRound, guesses, muted, phase, target]
+    [finishRound, locked, muted, phase, target]
   );
 
   useEffect(() => {
@@ -230,8 +264,46 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
       : 'bg-[#FAF7F2] border-[#D9CEBF] text-[#2B241E]';
   };
 
+  const formattedTime = `${String(Math.floor(timeLeft / 60)).padStart(2, '0')}:${String(
+    timeLeft % 60
+  ).padStart(2, '0')}`;
+  const isLowTime = timeLeft <= 15;
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
+      {/* Countdown Timer Only (No Score/Points Label) */}
+      <div className="flex items-center justify-center">
+        <div
+          aria-label={`Sisa waktu ${formattedTime}`}
+          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-[2px] border text-sm font-bold tabular-nums transition-colors ${
+            isLowTime
+              ? isDark
+                ? 'border-rose-800/80 bg-rose-950/40 text-rose-400'
+                : 'border-rose-300 bg-rose-50 text-rose-600'
+              : isDark
+              ? 'border-[#262626] bg-[#141414] text-[#F5F5F5]'
+              : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E]'
+          }`}
+        >
+          <Timer className="w-4 h-4 shrink-0" />
+          <span>{formattedTime}</span>
+        </div>
+      </div>
+
+      {/* Inline Validation Message directly above the 6x5 board */}
+      {statusMessage && (
+        <div
+          className={`px-3 py-2 rounded-[2px] border text-xs font-medium flex items-center justify-center gap-1.5 ${
+            isDark
+              ? 'border-amber-800/70 bg-[#1F150C] text-amber-200'
+              : 'border-amber-300 bg-amber-50 text-amber-900'
+          }`}
+        >
+          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+          <span>{statusMessage}</span>
+        </div>
+      )}
+
       {/* 6 x 5 Grid */}
       <div className="grid grid-rows-6 gap-1.5 max-w-[290px] mx-auto">
         {Array.from({ length: 6 }).map((_, rowIdx) => {
@@ -265,20 +337,6 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
         })}
       </div>
 
-      {/* Inline Validation Message */}
-      {statusMessage && (
-        <div
-          className={`px-3 py-2 rounded-[2px] border text-xs font-medium flex items-center justify-center gap-1.5 ${
-            isDark
-              ? 'border-amber-800/70 bg-[#1F150C] text-amber-200'
-              : 'border-amber-300 bg-amber-50 text-amber-900'
-          }`}
-        >
-          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-          <span>{statusMessage}</span>
-        </div>
-      )}
-
       {/* Round Result Card */}
       {phase !== 'playing' && (
         <div
@@ -301,6 +359,8 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
             <span>
               {phase === 'won'
                 ? `Hebat! Kata "${target}" tertebak dalam ${guesses.length} percobaan.`
+                : timedOut
+                ? `Waktu habis! Kata jawabannya adalah "${target}".`
                 : `Percobaan habis! Kata jawabannya adalah "${target}".`}
             </span>
           </div>

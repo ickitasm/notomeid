@@ -745,49 +745,84 @@ export function playNotoplaySound(
     const ctx = sharedAudioCtx;
     const now = ctx.currentTime;
 
-    const scheduleNote = (freq: number, startOffset: number, duration: number, gainPeak = 0.05) => {
+    // Gentle output limiter/compressor prevents mobile speaker clipping on stacked chord voices
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.setValueAtTime(-12, now);
+    compressor.knee.setValueAtTime(10, now);
+    compressor.ratio.setValueAtTime(6, now);
+    compressor.attack.setValueAtTime(0.003, now);
+    compressor.release.setValueAtTime(0.14, now);
+    compressor.connect(ctx.destination);
+
+    const scheduleNote = (
+      freq: number,
+      startOffset: number,
+      duration: number,
+      gainPeak = 0.11,
+      waveType: OscillatorType = effect === 'lose' ? 'triangle' : 'sine'
+    ) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = effect === 'lose' ? 'triangle' : 'sine';
+      osc.type = waveType;
       osc.frequency.setValueAtTime(freq, now + startOffset);
       gain.gain.setValueAtTime(0.0001, now + startOffset);
       gain.gain.exponentialRampToValueAtTime(gainPeak, now + startOffset + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + duration);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(compressor);
       osc.start(now + startOffset);
       osc.stop(now + startOffset + duration + 0.02);
     };
 
     switch (effect) {
       case 'tap':
-        scheduleNote(520, 0, 0.06, 0.035);
+        scheduleNote(520, 0, 0.06, 0.085);
         break;
       case 'match':
-        scheduleNote(587.33, 0, 0.08, 0.045);
-        scheduleNote(783.99, 0.06, 0.11, 0.05);
+        scheduleNote(587.33, 0, 0.08, 0.1);
+        scheduleNote(783.99, 0.06, 0.11, 0.115);
         break;
       case 'win':
-        scheduleNote(523.25, 0, 0.12, 0.05);
-        scheduleNote(659.25, 0.09, 0.12, 0.05);
-        scheduleNote(783.99, 0.18, 0.14, 0.055);
-        scheduleNote(1046.5, 0.28, 0.24, 0.06);
+        scheduleNote(523.25, 0, 0.12, 0.11);
+        scheduleNote(659.25, 0.09, 0.12, 0.115);
+        scheduleNote(783.99, 0.18, 0.14, 0.13);
+        scheduleNote(1046.5, 0.28, 0.24, 0.15);
         break;
       case 'lose':
-        scheduleNote(349.23, 0, 0.12, 0.045);
-        scheduleNote(293.66, 0.12, 0.18, 0.045);
+        scheduleNote(349.23, 0, 0.12, 0.105, 'triangle');
+        scheduleNote(293.66, 0.12, 0.18, 0.105, 'triangle');
         break;
       case 'gacha':
-        scheduleNote(440, 0, 0.08, 0.04);
-        scheduleNote(554.37, 0.08, 0.08, 0.045);
-        scheduleNote(659.25, 0.16, 0.12, 0.05);
+        scheduleNote(440, 0, 0.08, 0.095);
+        scheduleNote(554.37, 0.08, 0.08, 0.11);
+        scheduleNote(659.25, 0.16, 0.12, 0.13);
         break;
-      case 'rare':
-        scheduleNote(587.33, 0, 0.09, 0.05);
-        scheduleNote(739.99, 0.08, 0.09, 0.055);
-        scheduleNote(880, 0.16, 0.12, 0.06);
-        scheduleNote(1174.66, 0.26, 0.25, 0.065);
+      case 'rare': {
+        // Fast ascending chime arpeggio with crisp bell overtones (instrumental only)
+        const arpeggioNotes = [
+          { freq: 587.33, offset: 0.0, dur: 0.14, peak: 0.09 }, // D5
+          { freq: 739.99, offset: 0.06, dur: 0.14, peak: 0.095 }, // F#5
+          { freq: 880.0, offset: 0.12, dur: 0.15, peak: 0.1 }, // A5
+          { freq: 1108.73, offset: 0.18, dur: 0.16, peak: 0.105 }, // C#6
+          { freq: 1174.66, offset: 0.24, dur: 0.22, peak: 0.115 }, // D6
+        ];
+
+        arpeggioNotes.forEach(({ freq, offset, dur, peak }) => {
+          scheduleNote(freq, offset, dur, peak, 'sine');
+          // Bell harmonic overtone (2x octave + subtle 3x shimmer)
+          scheduleNote(freq * 2, offset, dur * 0.72, peak * 0.34, 'sine');
+          scheduleNote(freq * 3, offset + 0.004, dur * 0.45, peak * 0.14, 'triangle');
+        });
+
+        // Celebratory bright high D-major chord shimmer (combined peak well within headroom)
+        const chordOffset = 0.31;
+        scheduleNote(587.33, chordOffset, 0.38, 0.065, 'sine'); // D5 anchor
+        scheduleNote(1174.66, chordOffset, 0.44, 0.09, 'sine'); // D6
+        scheduleNote(1479.98, chordOffset + 0.015, 0.44, 0.075, 'sine'); // F#6
+        scheduleNote(1760.0, chordOffset + 0.03, 0.46, 0.075, 'sine'); // A6
+        scheduleNote(2349.32, chordOffset + 0.045, 0.48, 0.048, 'triangle'); // D7 sparkle
         break;
+      }
     }
   } catch {
     // Ignore audio context restrictions silently
