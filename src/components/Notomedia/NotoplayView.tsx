@@ -291,7 +291,8 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
     setIsSessionStarted(false);
     setIsPlayConfirmOpen(false);
     setGameSessionSeq((prev) => prev + 1);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ left: 0 });
+    window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
   };
 
   const handlePrevPage = () => {
@@ -313,21 +314,36 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
   };
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (activePage === 'trade') return;
+    if (activePage === 'trade' || isPlayConfirmOpen || isCollectionModalOpen) {
+      touchStartRef.current = null;
+      return;
+    }
+    const targetEl = e.target as HTMLElement | null;
+    if (
+      targetEl &&
+      (targetEl.closest('input, textarea, select') || targetEl.isContentEditable)
+    ) {
+      touchStartRef.current = null;
+      return;
+    }
     const touch = e.touches[0];
     if (!touch) return;
+    if (touch.clientX < 20 || touch.clientX > window.innerWidth - 20) {
+      touchStartRef.current = null;
+      return;
+    }
     touchStartRef.current = { x: touch.clientX, y: touch.clientY };
   };
 
   const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
     const start = touchStartRef.current;
     touchStartRef.current = null;
-    if (!start || activePage === 'trade') return;
+    if (!start || activePage === 'trade' || isPlayConfirmOpen || isCollectionModalOpen) return;
     const touch = e.changedTouches[0];
     if (!touch) return;
     const dx = touch.clientX - start.x;
     const dy = touch.clientY - start.y;
-    if (Math.abs(dx) >= 65 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+    if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.35) {
       if (dx < 0) {
         handleNextPage();
       } else {
@@ -788,7 +804,8 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
 
   return (
     <div
-      className="font-sans pb-28"
+      className="font-sans pb-28 overflow-x-hidden w-full max-w-full"
+      style={{ touchAction: 'pan-y' }}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
@@ -800,33 +817,18 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
         }`}
       >
         {activePage === 'trade' ? (
-          <div className="flex items-stretch gap-2">
-            <button
-              type="button"
-              onClick={() => navigateToPage('account', 'left')}
-              className={`min-h-[46px] px-3.5 rounded-[2px] border inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold transition-colors active:scale-95 cursor-pointer touch-manipulation shrink-0 ${
-                isDark
-                  ? 'border-[#262626] bg-[#0A0A0A] text-[#F5F5F5] hover:border-[#C85A32]'
-                  : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] hover:border-[#C85A32]'
-              }`}
-            >
-              <ArrowLeft className="w-4 h-4 text-[#C85A32]" />
-              <span>Kembali</span>
-            </button>
-
-            <div
-              className="flex-1 min-w-0 rounded-[2px] border px-3.5 py-2.5 flex items-center justify-center gap-2"
-              style={{
-                backgroundColor: '#C85A32',
-                borderColor: '#A84824',
-                color: '#FFFFFF',
-              }}
-            >
-              <ArrowLeftRight className="w-4 h-4 shrink-0 text-white" />
-              <h1 className="text-base sm:text-lg font-bold tracking-wider uppercase leading-tight truncate text-white">
-                PLAY TRADE
-              </h1>
-            </div>
+          <div
+            className="w-full rounded-[2px] border px-3.5 py-2.5 flex items-center justify-center gap-2"
+            style={{
+              backgroundColor: '#C85A32',
+              borderColor: '#A84824',
+              color: '#FFFFFF',
+            }}
+          >
+            <ArrowLeftRight className="w-4 h-4 shrink-0 text-white" />
+            <h1 className="text-base sm:text-lg font-bold tracking-wider uppercase leading-tight truncate text-white">
+              PLAY TRADE
+            </h1>
           </div>
         ) : (
           /* To Center-Style Left/Right Bar (Title Only, CAPSLOCK) */
@@ -905,7 +907,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
       {/* Directional Animated Sub-Page Body */}
       <div
         key={`${activePage}-${animSeq}`}
-        className={`px-4 sm:px-5 pt-4 ${
+        className={`px-4 sm:px-5 pt-4 w-full max-w-full ${
           slideDir === 'right' ? 'tocenter-enter-right' : 'tocenter-enter-left'
         }`}
       >
@@ -2059,6 +2061,21 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                     entry.rewardType === 'item' && entry.itemId
                       ? getNotoplayItemById(entry.itemId)
                       : null;
+                  const rarityBorderColor =
+                    entry.rewardType === 'item' && rewardItem
+                      ? NOTOPLAY_RARITY_META[rewardItem.rarity].colorHex
+                      : undefined;
+                  const diffDays = isFutureLocked
+                    ? Math.max(
+                        1,
+                        Math.round(
+                          (Date.parse(`${entry.dateWib}T00:00:00Z`) -
+                            Date.parse(`${wibDateToday}T00:00:00Z`)) /
+                            86_400_000
+                        )
+                      )
+                    : 0;
+                  const futureCountdownLabel = `in ${diffDays} ${diffDays === 1 ? 'Day' : 'Days'}`;
                   const isBusy = claimingAdventDay === entry.day;
                   const canClick = !isClaimed && !isFutureLocked && claimingAdventDay === null;
 
@@ -2068,27 +2085,36 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                       type="button"
                       disabled={!canClick}
                       onClick={() => void handleClaimAdventDay(entry.day)}
-                      className={`min-h-[116px] p-2.5 rounded-[2px] border flex flex-col items-center justify-between gap-1.5 text-center transition-all touch-manipulation ${
+                      style={rarityBorderColor ? { borderColor: rarityBorderColor } : undefined}
+                      className={`min-h-[116px] p-2.5 rounded-[2px] ${
+                        rarityBorderColor ? 'border-2' : 'border'
+                      } flex flex-col items-center justify-between gap-1.5 text-center transition-all touch-manipulation ${
                         isClaimed
                           ? isDark
-                            ? 'border-emerald-800/70 bg-emerald-950/25 text-[#F5F5F5]'
-                            : 'border-emerald-300 bg-emerald-50/75 text-[#2B241E]'
+                            ? `${rarityBorderColor ? '' : 'border-emerald-800/70 '}bg-emerald-950/25 text-[#F5F5F5]`
+                            : `${rarityBorderColor ? '' : 'border-emerald-300 '}bg-emerald-50/75 text-[#2B241E]`
                           : isToday
                           ? isDark
-                            ? 'border-[#F59E0B] bg-[#7F1D1D]/45 text-white ring-1 ring-[#F59E0B]/50 hover:bg-[#991B1B]/60 cursor-pointer active:scale-[0.98]'
-                            : 'border-[#B91C1C] bg-[#FEE2E2] text-[#7F1D1D] ring-1 ring-[#F59E0B]/60 hover:bg-[#FECACA] cursor-pointer active:scale-[0.98]'
+                            ? `${rarityBorderColor ? '' : 'border-[#F59E0B] '}bg-[#7F1D1D]/45 text-white ring-1 ring-[#F59E0B]/50 hover:bg-[#991B1B]/60 cursor-pointer active:scale-[0.98]`
+                            : `${rarityBorderColor ? '' : 'border-[#B91C1C] '}bg-[#FEE2E2] text-[#7F1D1D] ring-1 ring-[#F59E0B]/60 hover:bg-[#FECACA] cursor-pointer active:scale-[0.98]`
                           : isPastMissed
                           ? isDark
-                            ? 'border-[#C85A32]/70 bg-[#1A120E] text-[#F5F5F5] hover:border-[#C85A32] cursor-pointer active:scale-[0.98]'
-                            : 'border-[#D97706]/70 bg-[#FFFBEB] text-[#2B241E] hover:border-[#C85A32] cursor-pointer active:scale-[0.98]'
+                            ? `${rarityBorderColor ? '' : 'border-[#C85A32]/70 '}bg-[#1A120E] text-[#F5F5F5] hover:border-[#C85A32] cursor-pointer active:scale-[0.98]`
+                            : `${rarityBorderColor ? '' : 'border-[#D97706]/70 '}bg-[#FFFBEB] text-[#2B241E] hover:border-[#C85A32] cursor-pointer active:scale-[0.98]`
                           : isDark
-                          ? 'border-[#262626] bg-[#111111] text-[#737373] opacity-70 cursor-not-allowed'
-                          : 'border-[#EAE2D8] bg-[#F5F0E8] text-[#8F8275] opacity-75 cursor-not-allowed'
+                          ? `${rarityBorderColor ? '' : 'border-[#262626] '}bg-[#111111] text-[#A8A8A8] ${
+                              rarityBorderColor ? 'opacity-90' : 'opacity-70'
+                            } cursor-not-allowed`
+                          : `${rarityBorderColor ? '' : 'border-[#EAE2D8] '}bg-[#F5F0E8] text-[#594E44] ${
+                              rarityBorderColor ? 'opacity-95' : 'opacity-75'
+                            } cursor-not-allowed`
                       }`}
                     >
-                      <span className="text-[11px] font-extrabold uppercase tracking-wide tabular-nums">
-                        {entry.label}
-                      </span>
+                      {!isFutureLocked && (
+                        <span className="text-[11px] font-extrabold uppercase tracking-wide tabular-nums">
+                          {entry.label}
+                        </span>
+                      )}
 
                       <div className="flex-1 flex flex-col items-center justify-center py-0.5">
                         {isClaimed ? (
@@ -2108,7 +2134,9 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                             </div>
                           )
                         ) : isFutureLocked ? (
-                          <Lock className="w-5 h-5 opacity-75" />
+                          <span className="text-base sm:text-lg font-black uppercase tracking-wide tabular-nums leading-tight">
+                            {entry.label}
+                          </span>
                         ) : (
                           <div className="flex flex-col items-center gap-0.5">
                             <Gift
@@ -2126,7 +2154,9 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                       </div>
 
                       <span
-                        className={`w-full py-1 px-1.5 rounded-[2px] text-[10px] font-bold uppercase tracking-tight leading-none truncate ${
+                        className={`w-full py-1 px-1.5 rounded-[2px] text-[10px] font-bold tracking-tight leading-none truncate ${
+                          isFutureLocked ? '' : 'uppercase'
+                        } ${
                           isClaimed
                             ? isDark
                               ? 'bg-emerald-900/60 text-emerald-200'
@@ -2136,19 +2166,19 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                             : isPastMissed
                             ? 'bg-[#C85A32] text-white'
                             : isDark
-                            ? 'bg-[#1D1D1D] text-[#737373]'
-                            : 'bg-[#E7DFD3] text-[#7D7064]'
+                            ? 'bg-[#1D1D1D] text-[#A8A8A8]'
+                            : 'bg-[#E7DFD3] text-[#594E44]'
                         }`}
                       >
                         {isBusy
                           ? 'Membuka...'
                           : isClaimed
-                          ? 'Sudah Dibuka'
+                          ? 'UNWRAPPED'
                           : isToday
                           ? 'Buka Gratis'
                           : isPastMissed
                           ? `Susulan ${ADVENT_CATCHUP_COST_PC} PC`
-                          : 'Terkunci'}
+                          : futureCountdownLabel}
                       </span>
                     </button>
                   );
@@ -2164,7 +2194,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
         {activePage === 'trade' && (
           <div className="space-y-4">
             <div
-              className={`grid grid-cols-2 rounded-[2px] border overflow-hidden ${
+              className={`flex items-stretch rounded-[2px] border overflow-hidden ${
                 isDark ? 'border-[#262626] bg-[#0A0A0A]' : 'border-[#D9CEBF] bg-[#FFFDF9]'
               }`}
               role="tablist"
@@ -2175,7 +2205,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                 role="tab"
                 aria-selected={tradeTab === 'create'}
                 onClick={() => setTradeTab('create')}
-                className={`min-h-[44px] px-3 py-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+                className={`flex-1 min-w-0 min-h-[44px] px-3 py-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
                   tradeTab === 'create'
                     ? 'bg-[#C85A32] text-white'
                     : isDark
@@ -2185,32 +2215,50 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
               >
                 Buat Penawaran
               </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tradeTab === 'inbox'}
-                onClick={() => setTradeTab('inbox')}
-                className={`min-h-[44px] px-3 py-2 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                  tradeTab === 'inbox'
-                    ? 'bg-[#C85A32] text-white'
-                    : isDark
-                    ? 'text-[#A8A8A8] hover:text-[#F5F5F5]'
-                    : 'text-[#6F645A] hover:text-[#2B241E]'
-                }`}
-              >
-                <span>Penawaran</span>
-                {pendingIncomingTradesCount > 0 && (
-                  <span
-                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums ${
-                      tradeTab === 'inbox'
-                        ? 'bg-white text-[#C85A32]'
-                        : 'bg-[#DC2626] text-white'
-                    }`}
-                  >
-                    {pendingIncomingTradesCount}
-                  </span>
-                )}
-              </button>
+              <div className="flex-1 min-w-0 flex items-stretch">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tradeTab === 'inbox'}
+                  onClick={() => setTradeTab('inbox')}
+                  className={`flex-1 min-w-0 min-h-[44px] px-2.5 py-2 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                    tradeTab === 'inbox'
+                      ? 'bg-[#C85A32] text-white'
+                      : isDark
+                      ? 'text-[#A8A8A8] hover:text-[#F5F5F5]'
+                      : 'text-[#6F645A] hover:text-[#2B241E]'
+                  }`}
+                >
+                  <span className="truncate">Penawaran</span>
+                  {pendingIncomingTradesCount > 0 && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums shrink-0 ${
+                        tradeTab === 'inbox'
+                          ? 'bg-white text-[#C85A32]'
+                          : 'bg-[#DC2626] text-white'
+                      }`}
+                    >
+                      {pendingIncomingTradesCount}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void onRefresh()}
+                  disabled={loading}
+                  aria-label="Segarkan data Play Trade"
+                  title="Segarkan data Play Trade"
+                  className={`w-11 shrink-0 min-h-[44px] border-l flex items-center justify-center transition-colors cursor-pointer touch-manipulation ${
+                    isDark
+                      ? 'border-[#262626] bg-[#121212] text-[#A8A8A8] hover:text-[#F5F5F5]'
+                      : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#6F645A] hover:text-[#2B241E]'
+                  }`}
+                >
+                  <RefreshCw
+                    className={`w-4 h-4 ${loading ? 'animate-spin text-[#C85A32]' : ''}`}
+                  />
+                </button>
+              </div>
             </div>
 
             {tradeTab === 'create' ? (
@@ -2219,7 +2267,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                 <section className={`p-4 rounded-[2px] border space-y-3 ${surfaceCardClass}`}>
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider">
-                      1. Pilih Anggota Tujuan
+                      1. TRADE WITH
                     </h2>
                     <span className={`text-[11px] tabular-nums ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
                       Maks. {NOTOPLAY_TRADE_MAX_ITEMS_PER_SIDE} item/sisi
@@ -2317,7 +2365,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                     <section className={`p-4 rounded-[2px] border space-y-2.5 ${surfaceCardClass}`}>
                       <div className="flex items-center justify-between gap-2">
                         <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider truncate">
-                          2. Minta dari @{selectedPartnerProfile.username}
+                          2. ASK @{selectedPartnerProfile.username}
                         </h2>
                         <span className="text-xs font-bold tabular-nums text-[#C85A32] shrink-0">
                           {requestedItemIds.length}/{NOTOPLAY_TRADE_MAX_ITEMS_PER_SIDE}
@@ -2389,7 +2437,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                     <section className={`p-4 rounded-[2px] border space-y-3 ${surfaceCardClass}`}>
                       <div className="flex items-center justify-between gap-2">
                         <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider">
-                          3. Tawarkan Milikmu
+                          3. YOUR OFFER
                         </h2>
                         <span className="text-xs font-bold tabular-nums text-[#C85A32] shrink-0">
                           {offeredItemIds.length}/{NOTOPLAY_TRADE_MAX_ITEMS_PER_SIDE}
@@ -2466,7 +2514,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                             Tambah Play Coins (Opsional)
                           </label>
                           <span className={`tabular-nums ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
-                            Tersedia: {availableTradeCoins.toLocaleString('id-ID')} PC
+                            PC: {availableTradeCoins.toLocaleString('id-ID')}
                           </span>
                         </div>
                         <input
@@ -2690,25 +2738,60 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                           trade.status === 'accepted'
                             ? 'text-emerald-600 dark:text-emerald-400'
                             : 'text-[#8F8275]';
+                        const offeredNames = trade.offered_item_ids.map(
+                          (id) => getNotoplayItemById(id)?.name || id
+                        );
+                        const offeredWithCoins = [
+                          ...offeredNames,
+                          ...(trade.offered_coins > 0
+                            ? [`+ ${trade.offered_coins.toLocaleString('id-ID')} PC`]
+                            : []),
+                        ];
+                        const requestedNames = trade.requested_item_ids.map(
+                          (id) => getNotoplayItemById(id)?.name || id
+                        );
+                        const offeredText =
+                          offeredWithCoins.length > 0 ? offeredWithCoins.join(', ') : '-';
+                        const requestedText =
+                          requestedNames.length > 0 ? requestedNames.join(', ') : '-';
+
                         return (
                           <div
                             key={trade.id}
-                            className={`p-2.5 rounded-[2px] border flex items-center justify-between gap-2 text-xs ${
+                            className={`p-2.5 rounded-[2px] border flex items-start justify-between gap-2 text-xs ${
                               isDark
                                 ? 'border-[#262626] bg-[#111111]'
                                 : 'border-[#EAE2D8] bg-[#FAF7F2]'
                             }`}
                           >
-                            <div className="min-w-0">
+                            <div className="min-w-0 flex-1 space-y-1">
                               <p className="font-bold truncate">
                                 {isSender ? 'Ke' : 'Dari'}{' '}
                                 {partner ? `@${partner.username}` : 'Anggota'}
                               </p>
-                              <p className={`text-[11px] truncate tabular-nums ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
-                                {trade.offered_item_ids.length} item
-                                {trade.offered_coins > 0 ? ` + ${trade.offered_coins} PC` : ''} ↔{' '}
-                                {trade.requested_item_ids.length} item
-                              </p>
+                              {isSender ? (
+                                <div className={`text-[11px] leading-relaxed space-y-0.5 tabular-nums ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
+                                  <p>
+                                    <span className="font-semibold text-[#C85A32]">Beri:</span>{' '}
+                                    {offeredText}
+                                  </p>
+                                  <p>
+                                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">Terima:</span>{' '}
+                                    {requestedText}
+                                  </p>
+                                </div>
+                              ) : (
+                                <div className={`text-[11px] leading-relaxed space-y-0.5 tabular-nums ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
+                                  <p>
+                                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">Terima:</span>{' '}
+                                    {offeredText}
+                                  </p>
+                                  <p>
+                                    <span className="font-semibold text-[#C85A32]">Beri:</span>{' '}
+                                    {requestedText}
+                                  </p>
+                                </div>
+                              )}
                             </div>
                             <span className={`font-bold shrink-0 ${statusClass}`}>
                               {statusLabel}
@@ -2721,6 +2804,16 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                 )}
               </div>
             )}
+
+            <button
+              type="button"
+              onClick={() => navigateToPage('account', 'left')}
+              aria-label="Kembali ke Play Account"
+              title="Kembali ke Play Account"
+              className="fixed right-4 bottom-24 z-30 w-12 h-12 rounded-full bg-[#C85A32] hover:bg-[#B24E29] text-white shadow-lg flex items-center justify-center transition-transform active:scale-95 cursor-pointer touch-manipulation"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
           </div>
         )}
       </div>

@@ -106,6 +106,7 @@ html,
 body {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
+  overflow-x: clip;
 }
 
 /* Horizontal scroll utility */
@@ -860,6 +861,11 @@ html[data-theme="christmas"] .tocenter-dot-grid {
     opacity: 1;
     transform: translate3d(0, 0, 0);
   }
+}
+
+.notomedia-portal {
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 .tocenter-enter-right {

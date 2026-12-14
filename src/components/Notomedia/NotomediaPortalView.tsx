@@ -1062,7 +1062,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
   return (
     <div
-      className={`notomedia-portal font-sans min-h-screen w-full flex flex-col transition-colors duration-200 ${
+      className={`notomedia-portal font-sans min-h-screen w-full max-w-full overflow-x-clip flex flex-col transition-colors duration-200 ${
         isDark ? 'bg-[#000000] text-[#F5F5F5]' : 'bg-[#FAF7F2] text-[#2B241E]'
       }`}
     >
@@ -1333,13 +1333,13 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
       {/* Centered Vertical Column (max-w-[680px]) From Below Header to Bottom of Screen */}
       <div
-        className={`flex-1 flex flex-col max-w-[680px] w-full mx-auto md:border-x transition-colors duration-200 ${
+        className={`flex-1 flex flex-col max-w-[680px] w-full mx-auto overflow-x-hidden md:border-x transition-colors duration-200 ${
           isDark
             ? 'bg-[#000000] md:border-[#262626]'
             : 'bg-[#FAF7F2] md:border-[#D9CEBF]'
         }`}
       >
-        <main className="flex-1 w-full">
+        <main className="flex-1 w-full max-w-full overflow-x-hidden">
           {composerOpen ? (
             <PostComposerView
               isDark={isDark}

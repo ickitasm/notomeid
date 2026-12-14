@@ -176,10 +176,20 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
     very_rare: notoplayConfig.drop_rates.very_rare ?? 0,
   });
 
+  const [savingOverrides, setSavingOverrides] = useState(false);
+  const [savingDropRates, setSavingDropRates] = useState(false);
+
   useEffect(() => {
     setWordieOverride(notoplayConfig.wordie_override);
     setMemoryOverride(notoplayConfig.memory_override);
     setMathOverride(notoplayConfig.math_override);
+  }, [
+    notoplayConfig.wordie_override,
+    notoplayConfig.memory_override,
+    notoplayConfig.math_override,
+  ]);
+
+  useEffect(() => {
     setGachaCostSingle(notoplayConfig.gacha_cost_single);
     setGachaCostMulti(notoplayConfig.gacha_cost_multi);
     setDropRatesDraft({
@@ -189,7 +199,15 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
       rare: notoplayConfig.drop_rates.rare ?? 0,
       very_rare: notoplayConfig.drop_rates.very_rare ?? 0,
     });
-  }, [notoplayConfig]);
+  }, [
+    notoplayConfig.gacha_cost_single,
+    notoplayConfig.gacha_cost_multi,
+    notoplayConfig.drop_rates.zonk,
+    notoplayConfig.drop_rates.common,
+    notoplayConfig.drop_rates.uncommon,
+    notoplayConfig.drop_rates.rare,
+    notoplayConfig.drop_rates.very_rare,
+  ]);
 
   const dropRateSum =
     Math.round(dropRatesDraft.zonk ?? 0) +
@@ -204,20 +222,57 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
     }
   }, [currentUserId, pcTargetUserId]);
 
-  const handleSaveNotoplayAdmin = async () => {
-    if (!onUpdateNotoplayConfig || dropRateSum !== 100 || savingNotoplayConfig) return;
-    const res = await onUpdateNotoplayConfig({
-      wordie_override: wordieOverride,
-      memory_override: memoryOverride,
-      math_override: mathOverride,
-      gacha_cost_single: gachaCostSingle,
-      gacha_cost_multi: gachaCostMulti,
-      drop_rates: dropRatesDraft,
-    });
-    if (res.success) {
-      onShowToast('success', 'Pengaturan Notoplay & drop rate Gachapon berhasil disimpan.');
-    } else {
-      onShowToast('error', res.error || 'Gagal menyimpan pengaturan Notoplay.');
+  const handleSaveGameOverrides = async () => {
+    if (!onUpdateNotoplayConfig || savingOverrides || savingDropRates || savingNotoplayConfig) {
+      return;
+    }
+    setSavingOverrides(true);
+    try {
+      const res = await onUpdateNotoplayConfig({
+        wordie_override: wordieOverride,
+        memory_override: memoryOverride,
+        math_override: mathOverride,
+        gacha_cost_single: notoplayConfig.gacha_cost_single,
+        gacha_cost_multi: notoplayConfig.gacha_cost_multi,
+        drop_rates: notoplayConfig.drop_rates,
+      });
+      if (res.success) {
+        onShowToast('success', 'Status & override 3 game utama berhasil disimpan.');
+      } else {
+        onShowToast('error', res.error || 'Gagal menyimpan status game.');
+      }
+    } finally {
+      setSavingOverrides(false);
+    }
+  };
+
+  const handleSaveDropRates = async () => {
+    if (
+      !onUpdateNotoplayConfig ||
+      dropRateSum !== 100 ||
+      savingDropRates ||
+      savingOverrides ||
+      savingNotoplayConfig
+    ) {
+      return;
+    }
+    setSavingDropRates(true);
+    try {
+      const res = await onUpdateNotoplayConfig({
+        wordie_override: notoplayConfig.wordie_override,
+        memory_override: notoplayConfig.memory_override,
+        math_override: notoplayConfig.math_override,
+        gacha_cost_single: gachaCostSingle,
+        gacha_cost_multi: gachaCostMulti,
+        drop_rates: dropRatesDraft,
+      });
+      if (res.success) {
+        onShowToast('success', 'Drop rate & biaya Gachapon berhasil disimpan.');
+      } else {
+        onShowToast('error', res.error || 'Gagal menyimpan drop rate & biaya Gachapon.');
+      }
+    } finally {
+      setSavingDropRates(false);
     }
   };
 
@@ -459,7 +514,11 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
 
   const totalQuarantineCount = quarantinedPosts.length + quarantinedComments.length;
   const isRefreshLoading =
-    activeTab === 'quota' ? loading : activeTab === 'quarantine' ? loadingQuarantine : savingNotoplayConfig;
+    activeTab === 'quota'
+      ? loading
+      : activeTab === 'quarantine'
+      ? loadingQuarantine
+      : savingNotoplayConfig || savingOverrides || savingDropRates;
 
   return (
     <div className="font-sans pb-16">
@@ -738,6 +797,29 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
                 );
               })}
             </div>
+
+            <div
+              className={`p-3.5 rounded-[2px] border flex flex-wrap items-center justify-between gap-3 ${
+                isDark ? 'border-[#262626] bg-[#0A0A0A]' : 'border-[#D9CEBF] bg-[#FFFDF9]'
+              }`}
+            >
+              <p className={`text-xs ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
+                Simpan perubahan status buka/tutup untuk 3 game utama ke notoplay_config.
+              </p>
+              <button
+                type="button"
+                disabled={savingOverrides || savingDropRates || savingNotoplayConfig}
+                onClick={() => void handleSaveGameOverrides()}
+                className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] disabled:opacity-45 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer shrink-0"
+              >
+                {savingOverrides ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Check className="w-4 h-4" />
+                )}
+                <span>{savingOverrides ? 'Menyimpan...' : 'Simpan Status Game'}</span>
+              </button>
+            </div>
           </section>
 
           {/* 2. Gachapon Drop Rate & Cost Editor */}
@@ -886,16 +968,21 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
                 </p>
                 <button
                   type="button"
-                  disabled={dropRateSum !== 100 || savingNotoplayConfig}
-                  onClick={() => void handleSaveNotoplayAdmin()}
+                  disabled={
+                    dropRateSum !== 100 ||
+                    savingDropRates ||
+                    savingOverrides ||
+                    savingNotoplayConfig
+                  }
+                  onClick={() => void handleSaveDropRates()}
                   className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] disabled:opacity-45 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer shrink-0"
                 >
-                  {savingNotoplayConfig ? (
+                  {savingDropRates ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
                   ) : (
                     <Check className="w-4 h-4" />
                   )}
-                  <span>{savingNotoplayConfig ? 'Menyimpan...' : 'Simpan Pengaturan'}</span>
+                  <span>{savingDropRates ? 'Menyimpan...' : 'Simpan Drop Rate & Biaya'}</span>
                 </button>
               </div>
             </div>
