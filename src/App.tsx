@@ -347,6 +347,11 @@ export default function App() {
     return raw;
   }, [storage.preferences.enabledModules]);
 
+  const enabledModulesRef = useRef<ModuleId[]>(enabledModules);
+  enabledModulesRef.current = enabledModules;
+  const notomeeTutorialStepRef = useRef<NotomeeTutorialStepId | null>(notomeeTutorialStep);
+  notomeeTutorialStepRef.current = notomeeTutorialStep;
+
   // Ensure activeTab always points to an enabled module
   useEffect(() => {
     const currentModuleId = TAB_TO_MODULE[activeTab];
@@ -533,6 +538,7 @@ export default function App() {
       !(maintenance.isMaintenance && !auth.isPrimaryAdmin);
 
     if (!canAutoStart || !auth.user?.id || launchedWithDeepLinkRef.current) return;
+    if (notomeeTutorialStepRef.current !== null) return;
 
     const disabled = isTutorialPermanentlyDisabled(auth.user.id, auth.user.tutorialDisabled);
     const shouldStart = evaluateAndConsumeLoginTutorialTrigger({
@@ -552,7 +558,7 @@ export default function App() {
     setIsAdminOpen(false);
     setIsToCenterOpen(false);
     setIsEventInboxOpen(false);
-    if (enabledModules.includes('notes')) {
+    if (enabledModulesRef.current.includes('notes')) {
       setActiveTab('notes');
     }
     setIsTutorialProfileOpen(false);
@@ -570,7 +576,6 @@ export default function App() {
     auth.isPrimaryAdmin,
     isUserAuthorized,
     maintenance.isMaintenance,
-    enabledModules,
   ]);
 
   const handleNotomeeTutorialNext = useCallback(() => {

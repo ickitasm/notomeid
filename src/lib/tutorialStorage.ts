@@ -134,6 +134,19 @@ export function clearAllTutorialSessionState(userId?: string | null): void {
   }
 }
 
+export function resetAllTutorialFlagsForUser(userId: string): void {
+  if (!userId) return;
+  try {
+    sessionStorage.removeItem(`${SESSION_SIG_KEY_PREFIX}${userId}`);
+    sessionStorage.removeItem(`${NOTOMEE_DONE_KEY_PREFIX}${userId}`);
+    sessionStorage.removeItem(`${NOTOMEDIA_DONE_KEY_PREFIX}${userId}`);
+    localStorage.removeItem(`${DISABLED_KEY_PREFIX}${userId}`);
+    resetSettingsModulesSpotlight(userId);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function evaluateAndConsumeLoginTutorialTrigger(params: {
   userId: string;
   sessionToken?: string | null;
@@ -159,6 +172,13 @@ export function evaluateAndConsumeLoginTutorialTrigger(params: {
         sessionStorage.setItem(sigKey, currentSig);
       }
       return false;
+    }
+
+    if (authEvent === 'SIGNED_IN' && !isTutorialPortalDone(userId, 'notomee')) {
+      sessionStorage.setItem(sigKey, currentSig);
+      sessionStorage.removeItem(`${NOTOMEE_DONE_KEY_PREFIX}${userId}`);
+      sessionStorage.removeItem(`${NOTOMEDIA_DONE_KEY_PREFIX}${userId}`);
+      return true;
     }
 
     // Same login session across page refresh (F5) or redundant focus emission

@@ -9,6 +9,7 @@ import { InvitedUser } from '../types';
 import {
   clearAllTutorialSessionState,
   persistTutorialDisabledLocal,
+  resetAllTutorialFlagsForUser,
 } from '../lib/tutorialStorage';
 
 export const PRIMARY_ADMIN_EMAIL = 'mike777rafael@gmail.com';
@@ -49,6 +50,7 @@ export interface AccessDeniedState {
 
 const LOCAL_AUTH_KEY = 'notome_session_user_v1';
 const LOCAL_INVITED_USERS_KEY = 'notome_invited_users_v1';
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const INITIAL_INVITED_USERS: InvitedUser[] = [
   {
@@ -229,8 +231,8 @@ export function useAuth() {
       if (dbError) {
         console.warn('Supabase fetch invited_users note:', dbError.message);
         setInvitedUsers(loadLocalInvitedUsers());
-      } else if (data && data.length > 0) {
-        const mapped: InvitedUser[] = data.map((d: any) => ({
+      } else {
+        const mapped: InvitedUser[] = (data || []).map((d: any) => ({
           id: d.id,
           email: d.email,
           fullName: d.full_name ?? undefined,
@@ -244,10 +246,6 @@ export function useAuth() {
         const finalUsers = ensurePermanentAdminsInInviteList(mapped);
         setInvitedUsers(finalUsers);
         saveLocalInvitedUsers(finalUsers);
-      } else {
-        // Table exists but has 0 rows, maintain local members instead of clearing
-        const local = loadLocalInvitedUsers();
-        setInvitedUsers(local);
       }
     } catch (err) {
       console.error('Error fetching invited users:', err);
@@ -261,7 +259,8 @@ export function useAuth() {
   }, [fetchInvitedUsers]);
 
   const revokeAndSignOut = useCallback(
-    async (targetEmail: string, reason: 'revoked' | 'not_invited') => {
+    async (targetEmail: string, reason: 'revoked' | 'not_invited', targetUserId?: string) => {
+      const previousUserId = targetUserId || userRef.current?.id;
       const message =
         reason === 'revoked'
           ? 'Akses akun Anda telah dinonaktifkan oleh admin. Silakan hubungi Primary Admin apabila Anda memerlukan pemulihan akses.'
@@ -277,6 +276,15 @@ export function useAuth() {
         reason,
         message,
       });
+      if (previousUserId) {
+        clearAllTutorialSessionState(previousUserId);
+        resetAllTutorialFlagsForUser(previousUserId);
+        try {
+          localStorage.removeItem(`notomee_tutorial_disabled_${previousUserId}`);
+        } catch {
+          // ignore storage errors
+        }
+      }
       userRef.current = null;
       setUser(null);
       localStorage.removeItem(LOCAL_AUTH_KEY);
@@ -369,17 +377,17 @@ export function useAuth() {
               if (alreadyVerified) {
                 return true;
               }
-              await revokeAndSignOut(cleanEmail, 'not_invited');
+              await revokeAndSignOut(cleanEmail, 'not_invited', targetUser.id);
               return false;
             }
 
             if (!data) {
-              await revokeAndSignOut(cleanEmail, 'not_invited');
+              await revokeAndSignOut(cleanEmail, 'not_invited', targetUser.id);
               return false;
             }
 
             if (data.status !== 'active') {
-              await revokeAndSignOut(cleanEmail, 'revoked');
+              await revokeAndSignOut(cleanEmail, 'revoked', targetUser.id);
               return false;
             }
 
@@ -420,7 +428,7 @@ export function useAuth() {
             if (alreadyVerified) {
               return true;
             }
-            await revokeAndSignOut(cleanEmail, 'not_invited');
+            await revokeAndSignOut(cleanEmail, 'not_invited', targetUser.id);
             return false;
           } finally {
             inFlightVerifyRef.current = null;
@@ -436,11 +444,11 @@ export function useAuth() {
       const local = loadLocalInvitedUsers();
       const found = local.find((u) => u.email.toLowerCase().trim() === cleanEmail);
       if (!found) {
-        await revokeAndSignOut(cleanEmail, 'not_invited');
+        await revokeAndSignOut(cleanEmail, 'not_invited', targetUser.id);
         return false;
       }
       if (found.status !== 'active') {
-        await revokeAndSignOut(cleanEmail, 'revoked');
+        await revokeAndSignOut(cleanEmail, 'revoked', targetUser.id);
         return false;
       }
 
@@ -490,6 +498,29 @@ export function useAuth() {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [verifyMemberAccess]);
+
+  // Real-time synchronization on invited_users for Primary Admins
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase || !isPrimaryAdmin) {
+      return;
+    }
+
+    const client = supabase;
+    const channel = client
+      .channel('invited-users-realtime-admin')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'invited_users' },
+        () => {
+          void fetchInvitedUsers();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void client.removeChannel(channel);
+    };
+  }, [isPrimaryAdmin, fetchInvitedUsers]);
 
   // Sync Supabase Auth state if configured
   useEffect(() => {
@@ -815,7 +846,7 @@ export function useAuth() {
       }
 
       const actorAdminEmail = userRef.current?.email?.toLowerCase().trim() || PRIMARY_ADMIN_EMAIL;
-      const newRecord: InvitedUser = {
+      let persistedRecord: InvitedUser = {
         id: `inv-${Date.now()}`,
         email: cleanEmail,
         fullName: fullName?.trim() || '',
@@ -828,20 +859,38 @@ export function useAuth() {
 
       if (isSupabaseConfigured && supabase) {
         try {
-          const { error: insertError } = await supabase.from('invited_users').upsert(
-            {
-              email: cleanEmail,
-              full_name: fullName?.trim() || null,
-              notes: notes?.trim() || null,
-              role: 'member',
-              status: 'active',
-              invited_by: actorAdminEmail,
-            },
-            { onConflict: 'email' }
-          );
+          const { data: upsertedRow, error: insertError } = await supabase
+            .from('invited_users')
+            .upsert(
+              {
+                email: cleanEmail,
+                full_name: fullName?.trim() || null,
+                notes: notes?.trim() || null,
+                role: 'member',
+                status: 'active',
+                invited_by: actorAdminEmail,
+              },
+              { onConflict: 'email' }
+            )
+            .select('*')
+            .single();
 
           if (insertError) {
             return { success: false, error: insertError.message };
+          }
+
+          if (upsertedRow) {
+            persistedRecord = {
+              id: upsertedRow.id,
+              email: upsertedRow.email,
+              fullName: upsertedRow.full_name ?? undefined,
+              notes: upsertedRow.notes ?? undefined,
+              role: upsertedRow.role === 'primary_admin' ? 'primary_admin' : 'member',
+              status: upsertedRow.status === 'active' ? 'active' : 'revoked',
+              invitedBy: upsertedRow.invited_by ?? undefined,
+              createdAt: upsertedRow.created_at,
+              lastLoginAt: upsertedRow.last_login_at ?? undefined,
+            };
           }
         } catch (err) {
           const msg = err instanceof Error ? err.message : 'Gagal mendaftarkan anggota.';
@@ -855,37 +904,60 @@ export function useAuth() {
         const exists = prev.some((u) => u.email.toLowerCase() === cleanEmail);
         const next = exists
           ? prev.map((u) =>
-              u.email.toLowerCase() === cleanEmail
-                ? {
-                    ...u,
-                    fullName: fullName?.trim() || u.fullName,
-                    notes: notes?.trim() || u.notes,
-                    status: 'active' as const,
-                  }
-                : u
+              u.email.toLowerCase() === cleanEmail ? persistedRecord : u
             )
-          : [newRecord, ...prev];
+          : [persistedRecord, ...prev];
         saveLocalInvitedUsers(next);
         return next;
       });
 
+      if (isSupabaseConfigured && supabase) {
+        await fetchInvitedUsers();
+      }
+
       return { success: true };
     },
-    []
+    [fetchInvitedUsers]
   );
 
   // 6. Admin: Toggle/Update user status (active / revoked)
   const updateInvitedUserStatus = useCallback(
-    async (id: string, newStatus: 'active' | 'revoked'): Promise<{ success: boolean; error?: string }> => {
+    async (
+      id: string,
+      newStatus: 'active' | 'revoked',
+      email?: string
+    ): Promise<{ success: boolean; error?: string }> => {
+      const cleanEmail = email?.trim().toLowerCase();
+      const isValidUuid = UUID_REGEX.test(id);
+
       if (isSupabaseConfigured && supabase) {
         try {
-          const { error: updateError } = await supabase
-            .from('invited_users')
-            .update({ status: newStatus })
-            .eq('id', id);
+          let query = supabase.from('invited_users').update({ status: newStatus });
+
+          if (isValidUuid && cleanEmail) {
+            const safeEmail = cleanEmail.replace(/[,()]/g, '');
+            query = query.or(`id.eq.${id},email.ilike.${safeEmail}`);
+          } else if (isValidUuid) {
+            query = query.eq('id', id);
+          } else if (cleanEmail) {
+            query = query.ilike('email', cleanEmail);
+          } else {
+            return {
+              success: false,
+              error: 'Gagal memodifikasi akun di database. Pastikan skrip SQL RLS Primary Admin sudah dijalankan di Supabase.',
+            };
+          }
+
+          const { data, error: updateError } = await query.select('id, email');
 
           if (updateError) {
             return { success: false, error: updateError.message };
+          }
+          if (!data || data.length === 0) {
+            return {
+              success: false,
+              error: 'Gagal memodifikasi akun di database. Pastikan skrip SQL RLS Primary Admin sudah dijalankan di Supabase.',
+            };
           }
         } catch (err) {
           const msg = err instanceof Error ? err.message : 'Gagal memperbarui status anggota.';
@@ -895,28 +967,58 @@ export function useAuth() {
       }
 
       setInvitedUsers((prev) => {
-        const next = prev.map((u) => (u.id === id ? { ...u, status: newStatus } : u));
+        const next = prev.map((u) =>
+          u.id === id || (cleanEmail && u.email.toLowerCase().trim() === cleanEmail)
+            ? { ...u, status: newStatus }
+            : u
+        );
         saveLocalInvitedUsers(next);
         return next;
       });
 
+      if (isSupabaseConfigured && supabase) {
+        await fetchInvitedUsers();
+      }
+
       return { success: true };
     },
-    []
+    [fetchInvitedUsers]
   );
 
   // 7. Admin: Delete invited user
   const deleteInvitedUser = useCallback(
-    async (id: string): Promise<{ success: boolean; error?: string }> => {
+    async (id: string, email?: string): Promise<{ success: boolean; error?: string }> => {
+      const cleanEmail = email?.trim().toLowerCase();
+      const isValidUuid = UUID_REGEX.test(id);
+
       if (isSupabaseConfigured && supabase) {
         try {
-          const { error: deleteError } = await supabase
-            .from('invited_users')
-            .delete()
-            .eq('id', id);
+          let query = supabase.from('invited_users').delete();
+
+          if (isValidUuid && cleanEmail) {
+            const safeEmail = cleanEmail.replace(/[,()]/g, '');
+            query = query.or(`id.eq.${id},email.ilike.${safeEmail}`);
+          } else if (isValidUuid) {
+            query = query.eq('id', id);
+          } else if (cleanEmail) {
+            query = query.ilike('email', cleanEmail);
+          } else {
+            return {
+              success: false,
+              error: 'Gagal memodifikasi akun di database. Pastikan skrip SQL RLS Primary Admin sudah dijalankan di Supabase.',
+            };
+          }
+
+          const { data, error: deleteError } = await query.select('id, email');
 
           if (deleteError) {
             return { success: false, error: deleteError.message };
+          }
+          if (!data || data.length === 0) {
+            return {
+              success: false,
+              error: 'Gagal memodifikasi akun di database. Pastikan skrip SQL RLS Primary Admin sudah dijalankan di Supabase.',
+            };
           }
         } catch (err) {
           const msg = err instanceof Error ? err.message : 'Gagal menghapus anggota.';
@@ -926,14 +1028,20 @@ export function useAuth() {
       }
 
       setInvitedUsers((prev) => {
-        const next = prev.filter((u) => u.id !== id);
+        const next = prev.filter(
+          (u) => !(u.id === id || (cleanEmail && u.email.toLowerCase().trim() === cleanEmail))
+        );
         saveLocalInvitedUsers(next);
         return next;
       });
 
+      if (isSupabaseConfigured && supabase) {
+        await fetchInvitedUsers();
+      }
+
       return { success: true };
     },
-    []
+    [fetchInvitedUsers]
   );
 
   // 8. Sign Out

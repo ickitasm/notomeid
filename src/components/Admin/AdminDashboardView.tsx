@@ -41,8 +41,8 @@ export interface AdminDashboardViewProps {
   previousTabName?: string;
   invitedUsers: InvitedUser[];
   onAddUser: (email: string, fullName?: string, notes?: string) => Promise<{ success: boolean; error?: string }>;
-  onUpdateStatus: (id: string, status: 'active' | 'revoked') => Promise<{ success: boolean; error?: string }>;
-  onDeleteUser: (id: string) => Promise<{ success: boolean; error?: string }>;
+  onUpdateStatus: (id: string, status: 'active' | 'revoked', email?: string) => Promise<{ success: boolean; error?: string }>;
+  onDeleteUser: (id: string, email?: string) => Promise<{ success: boolean; error?: string }>;
   onRefresh?: () => Promise<void>;
   language: Language;
   isMaintenance?: boolean;
@@ -87,6 +87,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [customReason, setCustomReason] = useState(maintenanceReason);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
 
   // Form states for adding user
   const [newEmail, setNewEmail] = useState('');
@@ -114,19 +117,23 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const revokedMembers = invitedUsers.filter((u) => u.status === 'revoked').length;
 
   useEffect(() => {
-    if (tab === 'feedback' && onRefreshFeedback) {
+    if (tab === 'members' && onRefresh) {
+      void onRefresh();
+    } else if (tab === 'feedback' && onRefreshFeedback) {
       void onRefreshFeedback();
     }
-  }, [tab, onRefreshFeedback]);
+  }, [tab, onRefresh, onRefreshFeedback]);
 
   const handleRefreshData = async () => {
     if (!onRefresh && !onRefreshFeedback) return;
     setIsRefreshing(true);
+    setActionError(null);
     try {
       await Promise.all([onRefresh?.(), onRefreshFeedback?.()]);
       setStatusMessage(isId ? 'Data anggota & inbox berhasil disinkronkan live.' : 'Member data successfully refreshed.');
     } catch {
-      setStatusMessage(isId ? 'Gagal menyinkronkan data.' : 'Failed to refresh data.');
+      setStatusMessage(null);
+      setActionError(isId ? 'Gagal menyinkronkan data.' : 'Failed to refresh data.');
     } finally {
       setTimeout(() => setIsRefreshing(false), 500);
       setTimeout(() => setStatusMessage(null), 3000);
@@ -138,6 +145,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     if (!newEmail.trim()) return;
     setSubmitting(true);
     setErrorMsg(null);
+    setActionError(null);
 
     const emailTrimmed = newEmail.trim();
     const nameTrimmed = newName.trim() || undefined;
@@ -158,33 +166,46 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   };
 
   const handleConfirmDelete = async () => {
-    if (!deletionCandidate) return;
+    if (!deletionCandidate || isDeleting) return;
     const { id, email } = deletionCandidate;
+    setIsDeleting(true);
+    setActionError(null);
+    setStatusMessage(null);
 
-    const res = await onDeleteUser(id);
-    if (res.success) {
-      setStatusMessage(`Akses untuk ${email} telah dihapus permanen.`);
-      setTimeout(() => setStatusMessage(null), 3500);
-    } else if (res.error) {
-      setStatusMessage(res.error);
-      setTimeout(() => setStatusMessage(null), 4000);
+    try {
+      const res = await onDeleteUser(id, email);
+      if (res.success) {
+        setStatusMessage(`Akses untuk ${email} telah dihapus permanen.`);
+        setTimeout(() => setStatusMessage(null), 3500);
+      } else {
+        setActionError(res.error || `Gagal menghapus akses untuk ${email}.`);
+      }
+    } finally {
+      setIsDeleting(false);
+      setDeletionCandidate(null);
     }
-
-    setDeletionCandidate(null);
   };
 
   const handleToggleStatus = async (id: string, email: string, nextStatus: 'active' | 'revoked') => {
-    const res = await onUpdateStatus(id, nextStatus);
-    if (res.success) {
-      setStatusMessage(
-        nextStatus === 'revoked'
-          ? `Akses untuk ${email} telah dinonaktifkan.`
-          : `Akses untuk ${email} telah diaktifkan kembali.`
-      );
-      setTimeout(() => setStatusMessage(null), 3500);
-    } else if (res.error) {
-      setStatusMessage(res.error);
-      setTimeout(() => setStatusMessage(null), 4000);
+    if (updatingUserId) return;
+    setUpdatingUserId(id);
+    setActionError(null);
+    setStatusMessage(null);
+
+    try {
+      const res = await onUpdateStatus(id, nextStatus, email);
+      if (res.success) {
+        setStatusMessage(
+          nextStatus === 'revoked'
+            ? `Akses untuk ${email} telah dinonaktifkan.`
+            : `Akses untuk ${email} telah diaktifkan kembali.`
+        );
+        setTimeout(() => setStatusMessage(null), 3500);
+      } else {
+        setActionError(res.error || `Gagal mengubah status akses untuk ${email}.`);
+      }
+    } finally {
+      setUpdatingUserId(null);
     }
   };
 
@@ -583,6 +604,27 @@ ${TO_CENTER_SQL_SCRIPT}`;
         </div>
       )}
 
+      {/* Action Error Banner */}
+      {actionError && (
+        <div
+          role="alert"
+          className="p-3.5 rounded-[2px] border border-rose-300 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 text-sm flex items-center justify-between gap-2.5 shadow-xs animate-in fade-in duration-150"
+        >
+          <div className="flex items-center gap-2.5">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
+            <span className="font-medium">{actionError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            aria-label="Tutup pesan error"
+            className="p-1 opacity-70 hover:opacity-100 cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* 3. Executive KPI Metric Strip (4 Cards) */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
         {/* Metric 1: Total Registered */}
@@ -891,6 +933,7 @@ ${TO_CENTER_SQL_SCRIPT}`;
                                 {/* Toggle Active / Revoked */}
                                 <button
                                   type="button"
+                                  disabled={updatingUserId === u.id || isDeleting}
                                   onClick={() =>
                                     handleToggleStatus(
                                       u.id,
@@ -898,19 +941,24 @@ ${TO_CENTER_SQL_SCRIPT}`;
                                       u.status === 'active' ? 'revoked' : 'active'
                                     )
                                   }
-                                  className={`min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] p-2.5 sm:p-2 rounded-[2px] border text-xs font-semibold flex items-center justify-center cursor-pointer transition-colors shadow-2xs touch-manipulation ${
+                                  className={`min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] p-2.5 sm:p-2 rounded-[2px] border text-xs font-semibold flex items-center justify-center cursor-pointer transition-colors shadow-2xs touch-manipulation disabled:opacity-50 ${
                                     u.status === 'active'
                                       ? 'border-amber-200 dark:border-amber-900/50 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30'
                                       : 'border-emerald-200 dark:border-emerald-900/50 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30'
                                   }`}
                                   title={u.status === 'active' ? 'Nonaktifkan akses anggota' : 'Aktifkan kembali akses anggota'}
                                 >
-                                  <Power className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                                  {updatingUserId === u.id ? (
+                                    <RefreshCw className="w-4 h-4 sm:w-3.5 sm:h-3.5 animate-spin" />
+                                  ) : (
+                                    <Power className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                                  )}
                                 </button>
 
                                 {/* Permanent Deletion */}
                                 <button
                                   type="button"
+                                  disabled={updatingUserId === u.id || isDeleting}
                                   onClick={() => {
                                     setDeletionCandidate({
                                       id: u.id,
@@ -918,7 +966,7 @@ ${TO_CENTER_SQL_SCRIPT}`;
                                       name: u.fullName,
                                     });
                                   }}
-                                  className="min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] p-2.5 sm:p-2 rounded-[2px] border border-rose-200 dark:border-rose-900/40 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center justify-center cursor-pointer transition-colors shadow-2xs touch-manipulation"
+                                  className="min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] p-2.5 sm:p-2 rounded-[2px] border border-rose-200 dark:border-rose-900/40 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center justify-center cursor-pointer transition-colors shadow-2xs touch-manipulation disabled:opacity-50"
                                   title="Hapus akun dari whitelist"
                                 >
                                   <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
@@ -1444,18 +1492,24 @@ ${TO_CENTER_SQL_SCRIPT}`;
             <div className="flex items-center gap-2.5 pt-2">
               <button
                 type="button"
+                disabled={isDeleting}
                 onClick={() => setDeletionCandidate(null)}
-                className="flex-1 min-h-[44px] py-2.5 px-4 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-semibold text-[#594E44] dark:text-[#C5B8AA] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] transition-colors cursor-pointer"
+                className="flex-1 min-h-[44px] py-2.5 px-4 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] text-xs sm:text-sm font-semibold text-[#594E44] dark:text-[#C5B8AA] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] transition-colors cursor-pointer disabled:opacity-50"
               >
                 Batal
               </button>
               <button
                 type="button"
+                disabled={isDeleting}
                 onClick={handleConfirmDelete}
-                className="flex-1 min-h-[44px] py-2.5 px-4 rounded-[2px] bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
+                className="flex-1 min-h-[44px] py-2.5 px-4 rounded-[2px] bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs disabled:opacity-50"
               >
-                <Trash2 className="w-4 h-4" />
-                <span>Hapus Permanen</span>
+                {isDeleting ? (
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Trash2 className="w-4 h-4" />
+                )}
+                <span>{isDeleting ? 'Menghapus...' : 'Hapus Permanen'}</span>
               </button>
             </div>
           </div>
