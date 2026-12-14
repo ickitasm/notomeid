@@ -38,7 +38,8 @@ import {
   sanitizeRoutePoints,
 } from '../lib/sportUtils';
 
-const STORAGE_KEYS = {
+const BASE_STORAGE_KEYS = {
+  PREFS: 'chronolife_prefs_v1',
   MEDIA: 'chronolife_media_v1',
   NUTRITION: 'chronolife_nutrition_v1',
   PETS: 'chronolife_pets_v1',
@@ -50,7 +51,10 @@ const STORAGE_KEYS = {
   DREAMS: 'chronolife_dreams_v1',
   MUSIC: 'chronolife_music_v1',
   SPORTS: 'chronolife_sports_v1',
-};
+} as const;
+
+const LRU_ACCOUNTS_KEY = 'notomee_cached_accounts_lru_v1';
+const MAX_CACHED_ACCOUNTS = 2;
 
 export const ALL_MODULE_IDS: ModuleId[] = [
   'notes',
@@ -80,9 +84,31 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   weightUnit: 'kg',
 };
 
-export function getPrefsStorageKey(userId?: string | null): string {
+function normalizeUserScope(userId?: string | null): string {
   const normalized = typeof userId === 'string' ? userId.trim() : '';
-  return normalized ? `chronolife_prefs_v1_${normalized}` : 'chronolife_prefs_v1_guest';
+  return normalized || 'guest';
+}
+
+export function getScopedStorageKeys(userId?: string | null) {
+  const suffix = normalizeUserScope(userId);
+  return {
+    PREFS: `${BASE_STORAGE_KEYS.PREFS}_${suffix}`,
+    MEDIA: `${BASE_STORAGE_KEYS.MEDIA}_${suffix}`,
+    NUTRITION: `${BASE_STORAGE_KEYS.NUTRITION}_${suffix}`,
+    PETS: `${BASE_STORAGE_KEYS.PETS}_${suffix}`,
+    MEDICAL: `${BASE_STORAGE_KEYS.MEDICAL}_${suffix}`,
+    MEDS: `${BASE_STORAGE_KEYS.MEDS}_${suffix}`,
+    EVENTS: `${BASE_STORAGE_KEYS.EVENTS}_${suffix}`,
+    EVENT_REMINDERS: `${BASE_STORAGE_KEYS.EVENT_REMINDERS}_${suffix}`,
+    NOTES: `${BASE_STORAGE_KEYS.NOTES}_${suffix}`,
+    DREAMS: `${BASE_STORAGE_KEYS.DREAMS}_${suffix}`,
+    MUSIC: `${BASE_STORAGE_KEYS.MUSIC}_${suffix}`,
+    SPORTS: `${BASE_STORAGE_KEYS.SPORTS}_${suffix}`,
+  };
+}
+
+export function getPrefsStorageKey(userId?: string | null): string {
+  return getScopedStorageKeys(userId).PREFS;
 }
 
 function normalizePreferences(raw: Partial<UserPreferences> | null | undefined): UserPreferences {
@@ -112,6 +138,96 @@ function normalizePreferences(raw: Partial<UserPreferences> | null | undefined):
   };
 }
 
+function readLruAccountIds(): string[] {
+  try {
+    const raw = localStorage.getItem(LRU_ACCOUNTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return Array.from(
+      new Set(
+        parsed
+          .map((id) => (typeof id === 'string' ? id.trim() : ''))
+          .filter((id) => Boolean(id) && id !== 'guest')
+      )
+    );
+  } catch {
+    return [];
+  }
+}
+
+function removeScopedCacheForAccount(accountId: string) {
+  const cleanId = accountId.trim();
+  if (!cleanId) return;
+  const scoped = getScopedStorageKeys(cleanId);
+  for (const key of Object.values(scoped)) {
+    try {
+      localStorage.removeItem(key);
+    } catch (e) {
+      console.warn(`Failed to remove cached key: ${key}`, e);
+    }
+  }
+}
+
+function removeLegacyGlobalCache() {
+  for (const legacyKey of Object.values(BASE_STORAGE_KEYS)) {
+    try {
+      localStorage.removeItem(legacyKey);
+    } catch {
+      // Ignore legacy cleanup failures
+    }
+  }
+}
+
+function registerAccountCacheLru(activeUserId: string) {
+  const cleanId = typeof activeUserId === 'string' ? activeUserId.trim() : '';
+  if (!cleanId || cleanId === 'guest') return;
+
+  removeLegacyGlobalCache();
+
+  const currentList = readLruAccountIds();
+  const nextList = [cleanId, ...currentList.filter((id) => id !== cleanId)];
+  const keptIds = nextList.slice(0, MAX_CACHED_ACCOUNTS);
+  const evictedIds = nextList.slice(MAX_CACHED_ACCOUNTS);
+
+  try {
+    localStorage.setItem(LRU_ACCOUNTS_KEY, JSON.stringify(keptIds));
+  } catch (e) {
+    console.error(`Failed to persist LRU account list: ${LRU_ACCOUNTS_KEY}`, e);
+  }
+
+  for (const evictedId of evictedIds) {
+    removeScopedCacheForAccount(evictedId);
+  }
+}
+
+function evictOldestCachedAccount(activeUserId?: string | null): boolean {
+  const cleanActive = typeof activeUserId === 'string' ? activeUserId.trim() : '';
+  const currentList = readLruAccountIds();
+  const oldestOtherId = [...currentList].reverse().find((id) => id !== cleanActive);
+  if (!oldestOtherId) return false;
+
+  removeScopedCacheForAccount(oldestOtherId);
+  const remaining = currentList.filter((id) => id !== oldestOtherId);
+  try {
+    localStorage.setItem(LRU_ACCOUNTS_KEY, JSON.stringify(remaining));
+  } catch {
+    // Ignore LRU metadata write failure during quota cleanup
+  }
+  return true;
+}
+
+function isQuotaExceededError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { name?: string; code?: number };
+  return (
+    e.name === 'QuotaExceededError' ||
+    e.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+    e.code === 22 ||
+    e.code === 1014
+  );
+}
+
 function loadStored<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
@@ -123,10 +239,30 @@ function loadStored<T>(key: string, fallback: T): T {
   }
 }
 
-function saveStored<T>(key: string, value: T) {
+function saveStored<T>(key: string, value: T, activeUserId?: string | null) {
+  let serialized: string;
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    serialized = JSON.stringify(value);
   } catch (e) {
+    console.error(`Failed to serialize key: ${key}`, e);
+    return;
+  }
+
+  try {
+    localStorage.setItem(key, serialized);
+  } catch (e) {
+    if (isQuotaExceededError(e)) {
+      const evicted = evictOldestCachedAccount(activeUserId);
+      if (evicted) {
+        try {
+          localStorage.setItem(key, serialized);
+          return;
+        } catch (retryErr) {
+          console.error(`Failed to persist key after LRU eviction: ${key}`, retryErr);
+          return;
+        }
+      }
+    }
     console.error(`Failed to persist key: ${key}`, e);
   }
 }
@@ -373,18 +509,26 @@ function mapMedicationRow(row: any): PetMedication {
   };
 }
 
-function loadEventRemindersMap(): Record<string, number | null> {
-  return loadStored<Record<string, number | null>>(STORAGE_KEYS.EVENT_REMINDERS, {});
+function loadEventRemindersMap(userId?: string | null): Record<string, number | null> {
+  return loadStored<Record<string, number | null>>(
+    getScopedStorageKeys(userId).EVENT_REMINDERS,
+    {}
+  );
 }
 
-function saveEventReminder(eventId: string, reminderMinutes: number | null | undefined) {
-  const map = loadEventRemindersMap();
+function saveEventReminder(
+  eventId: string,
+  reminderMinutes: number | null | undefined,
+  userId?: string | null
+) {
+  const key = getScopedStorageKeys(userId).EVENT_REMINDERS;
+  const map = loadEventRemindersMap(userId);
   if (reminderMinutes === undefined) {
     delete map[eventId];
   } else {
     map[eventId] = reminderMinutes;
   }
-  saveStored(STORAGE_KEYS.EVENT_REMINDERS, map);
+  saveStored(key, map, userId);
 }
 
 function mapEventRow(row: any, remindersMap?: Record<string, number | null>): CalendarEvent {
@@ -875,49 +1019,51 @@ function toSportActivityDbRow(act: SportActivity, userId: string) {
 }
 
 export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
-  const prefsStorageKey = getPrefsStorageKey(userId);
+  const activeAccountScope = normalizeUserScope(userId);
+  const scopedKeys = getScopedStorageKeys(userId);
+
   const [preferences, setPreferencesState] = useState<UserPreferences>(() =>
-    normalizePreferences(loadStored<Partial<UserPreferences>>(prefsStorageKey, DEFAULT_PREFERENCES))
+    normalizePreferences(loadStored<Partial<UserPreferences>>(scopedKeys.PREFS, DEFAULT_PREFERENCES))
   );
 
   const [mediaItems, setMediaItemsState] = useState<MediaItem[]>(() =>
-    loadStored<MediaItem[]>(STORAGE_KEYS.MEDIA, [])
+    loadStored<MediaItem[]>(scopedKeys.MEDIA, [])
   );
 
   const [nutritionLogs, setNutritionLogsState] = useState<DailyNutritionLog[]>(() =>
-    loadStored<DailyNutritionLog[]>(STORAGE_KEYS.NUTRITION, [])
+    loadStored<DailyNutritionLog[]>(scopedKeys.NUTRITION, [])
   );
 
   const [pets, setPetsState] = useState<PetProfile[]>(() =>
-    loadStored<PetProfile[]>(STORAGE_KEYS.PETS, [])
+    loadStored<PetProfile[]>(scopedKeys.PETS, [])
   );
 
   const [medicalRecords, setMedicalRecordsState] = useState<PetMedicalRecord[]>(() =>
-    loadStored<PetMedicalRecord[]>(STORAGE_KEYS.MEDICAL, [])
+    loadStored<PetMedicalRecord[]>(scopedKeys.MEDICAL, [])
   );
 
   const [medications, setMedicationsState] = useState<PetMedication[]>(() =>
-    loadStored<PetMedication[]>(STORAGE_KEYS.MEDS, [])
+    loadStored<PetMedication[]>(scopedKeys.MEDS, [])
   );
 
   const [calendarEvents, setCalendarEventsState] = useState<CalendarEvent[]>(() =>
-    loadStored<CalendarEvent[]>(STORAGE_KEYS.EVENTS, [])
+    loadStored<CalendarEvent[]>(scopedKeys.EVENTS, [])
   );
 
   const [notes, setNotesState] = useState<NoteItem[]>(() =>
-    loadStored<any[]>(STORAGE_KEYS.NOTES, []).map(normalizeLocalNoteItem)
+    loadStored<any[]>(scopedKeys.NOTES, []).map(normalizeLocalNoteItem)
   );
 
   const [dreamLogs, setDreamLogsState] = useState<DreamLog[]>(() =>
-    loadStored<any[]>(STORAGE_KEYS.DREAMS, []).map(normalizeLocalDreamLog)
+    loadStored<any[]>(scopedKeys.DREAMS, []).map(normalizeLocalDreamLog)
   );
 
   const [musicTracks, setMusicTracksState] = useState<MusicTrack[]>(() =>
-    loadStored<MusicTrack[]>(STORAGE_KEYS.MUSIC, [])
+    loadStored<MusicTrack[]>(scopedKeys.MUSIC, [])
   );
 
   const [sportActivities, setSportActivitiesState] = useState<SportActivity[]>(() =>
-    loadStored<any[]>(STORAGE_KEYS.SPORTS, []).map(normalizeLocalSportActivity)
+    loadStored<any[]>(scopedKeys.SPORTS, []).map(normalizeLocalSportActivity)
   );
 
   const prefsRef = useRef(preferences);
@@ -1029,11 +1175,81 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
     [resolveCloudSession, showCloudToast]
   );
 
+  const loadedAccountScopeRef = useRef<string>(activeAccountScope);
+
+  // Register active account in LRU cache (keep max 2 accounts and clean up legacy global keys)
+  useEffect(() => {
+    const cleanId = typeof userId === 'string' ? userId.trim() : '';
+    if (cleanId && cleanId !== 'guest') {
+      registerAccountCacheLru(cleanId);
+    }
+  }, [userId]);
+
+  // Sync theme with HTML data-theme attribute and dark class (allow non-destructive Warm Paper lock)
+  useEffect(() => {
+    if (loadedAccountScopeRef.current !== activeAccountScope) return;
+    const effectiveTheme: ThemeMode = forceWarmPaperDom ? 'light' : preferences.theme;
+    document.documentElement.setAttribute('data-theme', effectiveTheme);
+    if (effectiveTheme === 'dark-coffee' || effectiveTheme === 'christmas') {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+    saveStored(scopedKeys.PREFS, preferences, userId);
+  }, [preferences, forceWarmPaperDom, scopedKeys.PREFS, activeAccountScope, userId]);
+
+  // Immediately reset and reload all per-account states & refs when userId changes
+  useEffect(() => {
+    if (loadedAccountScopeRef.current === activeAccountScope) return;
+    loadedAccountScopeRef.current = activeAccountScope;
+
+    const nextKeys = getScopedStorageKeys(userId);
+    const nextPrefs = normalizePreferences(
+      loadStored<Partial<UserPreferences>>(nextKeys.PREFS, DEFAULT_PREFERENCES)
+    );
+    const nextMedia = loadStored<MediaItem[]>(nextKeys.MEDIA, []);
+    const nextNutrition = loadStored<DailyNutritionLog[]>(nextKeys.NUTRITION, []);
+    const nextPets = loadStored<PetProfile[]>(nextKeys.PETS, []);
+    const nextMedical = loadStored<PetMedicalRecord[]>(nextKeys.MEDICAL, []);
+    const nextMeds = loadStored<PetMedication[]>(nextKeys.MEDS, []);
+    const nextEvents = loadStored<CalendarEvent[]>(nextKeys.EVENTS, []);
+    const nextNotes = loadStored<any[]>(nextKeys.NOTES, []).map(normalizeLocalNoteItem);
+    const nextDreams = loadStored<any[]>(nextKeys.DREAMS, []).map(normalizeLocalDreamLog);
+    const nextMusic = loadStored<MusicTrack[]>(nextKeys.MUSIC, []);
+    const nextSports = loadStored<any[]>(nextKeys.SPORTS, []).map(normalizeLocalSportActivity);
+
+    prefsRef.current = nextPrefs;
+    mediaItemsRef.current = nextMedia;
+    nutritionLogsRef.current = nextNutrition;
+    petsRef.current = nextPets;
+    medicalRecordsRef.current = nextMedical;
+    medicationsRef.current = nextMeds;
+    calendarEventsRef.current = nextEvents;
+    notesRef.current = nextNotes;
+    dreamLogsRef.current = nextDreams;
+    musicTracksRef.current = nextMusic;
+    sportActivitiesRef.current = nextSports;
+
+    setPreferencesState(nextPrefs);
+    setMediaItemsState(nextMedia);
+    setNutritionLogsState(nextNutrition);
+    setPetsState(nextPets);
+    setMedicalRecordsState(nextMedical);
+    setMedicationsState(nextMeds);
+    setCalendarEventsState(nextEvents);
+    setNotesState(nextNotes);
+    setDreamLogsState(nextDreams);
+    setMusicTracksState(nextMusic);
+    setSportActivitiesState(nextSports);
+  }, [activeAccountScope, userId]);
+
   // Hydrate all user tables from Supabase when authenticated
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase || !userId) return;
 
     const client = supabase;
+    const targetUserId = userId;
+    const targetKeys = getScopedStorageKeys(targetUserId);
     let cancelled = false;
 
     (async () => {
@@ -1051,17 +1267,17 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           musicRes,
           sportsRes,
         ] = await Promise.all([
-          client.from('media_items').select('*').eq('user_id', userId).order('updated_at', { ascending: false }),
-          client.from('daily_nutrition_logs').select('*').eq('user_id', userId).order('date', { ascending: false }),
-          client.from('meal_items').select('*').eq('user_id', userId).order('created_at', { ascending: true }),
-          client.from('pet_profiles').select('*').eq('user_id', userId).order('created_at', { ascending: true }),
-          client.from('pet_medical_records').select('*').eq('user_id', userId).order('date', { ascending: false }),
-          client.from('pet_medications').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
-          client.from('calendar_events').select('*').eq('user_id', userId).order('date', { ascending: true }),
-          client.from('notes').select('*').eq('user_id', userId).order('updated_at', { ascending: false }),
-          client.from('dreams').select('*').eq('user_id', userId).order('dream_date', { ascending: false, nullsFirst: false }),
-          client.from('music_tracks').select('*').eq('user_id', userId).order('updated_at', { ascending: false }),
-          client.from('sport_activities').select('*').eq('user_id', userId).order('activity_date', { ascending: false }).order('created_at', { ascending: false }),
+          client.from('media_items').select('*').eq('user_id', targetUserId).order('updated_at', { ascending: false }),
+          client.from('daily_nutrition_logs').select('*').eq('user_id', targetUserId).order('date', { ascending: false }),
+          client.from('meal_items').select('*').eq('user_id', targetUserId).order('created_at', { ascending: true }),
+          client.from('pet_profiles').select('*').eq('user_id', targetUserId).order('created_at', { ascending: true }),
+          client.from('pet_medical_records').select('*').eq('user_id', targetUserId).order('date', { ascending: false }),
+          client.from('pet_medications').select('*').eq('user_id', targetUserId).order('created_at', { ascending: false }),
+          client.from('calendar_events').select('*').eq('user_id', targetUserId).order('date', { ascending: true }),
+          client.from('notes').select('*').eq('user_id', targetUserId).order('updated_at', { ascending: false }),
+          client.from('dreams').select('*').eq('user_id', targetUserId).order('dream_date', { ascending: false, nullsFirst: false }),
+          client.from('music_tracks').select('*').eq('user_id', targetUserId).order('updated_at', { ascending: false }),
+          client.from('sport_activities').select('*').eq('user_id', targetUserId).order('activity_date', { ascending: false }).order('created_at', { ascending: false }),
         ]);
 
         if (cancelled) return;
@@ -1072,7 +1288,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           const mapped = mediaRes.data.map(mapMediaRow);
           mediaItemsRef.current = mapped;
           setMediaItemsState(mapped);
-          saveStored(STORAGE_KEYS.MEDIA, mapped);
+          saveStored(targetKeys.MEDIA, mapped, targetUserId);
         }
 
         if (nutritionRes.error) {
@@ -1088,7 +1304,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           );
           nutritionLogsRef.current = mapped;
           setNutritionLogsState(mapped);
-          saveStored(STORAGE_KEYS.NUTRITION, mapped);
+          saveStored(targetKeys.NUTRITION, mapped, targetUserId);
         }
 
         if (petsRes.error) {
@@ -1097,7 +1313,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           const mapped = petsRes.data.map(mapPetRow);
           petsRef.current = mapped;
           setPetsState(mapped);
-          saveStored(STORAGE_KEYS.PETS, mapped);
+          saveStored(targetKeys.PETS, mapped, targetUserId);
         }
 
         if (medicalRes.error) {
@@ -1106,7 +1322,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           const mapped = medicalRes.data.map(mapMedicalRecordRow);
           medicalRecordsRef.current = mapped;
           setMedicalRecordsState(mapped);
-          saveStored(STORAGE_KEYS.MEDICAL, mapped);
+          saveStored(targetKeys.MEDICAL, mapped, targetUserId);
         }
 
         if (medsRes.error) {
@@ -1115,17 +1331,17 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           const mapped = medsRes.data.map(mapMedicationRow);
           medicationsRef.current = mapped;
           setMedicationsState(mapped);
-          saveStored(STORAGE_KEYS.MEDS, mapped);
+          saveStored(targetKeys.MEDS, mapped, targetUserId);
         }
 
         if (eventsRes.error) {
           console.warn('Supabase fetch calendar_events note:', eventsRes.error.message);
         } else if (eventsRes.data) {
-          const remindersMap = loadEventRemindersMap();
+          const remindersMap = loadEventRemindersMap(targetUserId);
           const mapped = eventsRes.data.map((row: any) => mapEventRow(row, remindersMap));
           calendarEventsRef.current = mapped;
           setCalendarEventsState(mapped);
-          saveStored(STORAGE_KEYS.EVENTS, mapped);
+          saveStored(targetKeys.EVENTS, mapped, targetUserId);
         }
 
         if (notesRes.error) {
@@ -1134,7 +1350,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           const mapped = notesRes.data.map(mapNoteRow);
           notesRef.current = mapped;
           setNotesState(mapped);
-          saveStored(STORAGE_KEYS.NOTES, mapped);
+          saveStored(targetKeys.NOTES, mapped, targetUserId);
         }
 
         if (dreamsRes.error) {
@@ -1143,7 +1359,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           const mapped = dreamsRes.data.map(mapDreamRow);
           dreamLogsRef.current = mapped;
           setDreamLogsState(mapped);
-          saveStored(STORAGE_KEYS.DREAMS, mapped);
+          saveStored(targetKeys.DREAMS, mapped, targetUserId);
         }
 
         if (musicRes.error) {
@@ -1152,7 +1368,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           const mapped = musicRes.data.map(mapMusicRow);
           musicTracksRef.current = mapped;
           setMusicTracksState(mapped);
-          saveStored(STORAGE_KEYS.MUSIC, mapped);
+          saveStored(targetKeys.MUSIC, mapped, targetUserId);
         }
 
         if (sportsRes.error) {
@@ -1161,7 +1377,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           const mapped = sportsRes.data.map(mapSportActivityRow);
           sportActivitiesRef.current = mapped;
           setSportActivitiesState(mapped);
-          saveStored(STORAGE_KEYS.SPORTS, mapped);
+          saveStored(targetKeys.SPORTS, mapped, targetUserId);
         }
       } catch (err) {
         console.error('Supabase hydration exception:', err);
@@ -1173,40 +1389,14 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
     };
   }, [userId]);
 
-  const activePrefsKeyRef = useRef<string>(prefsStorageKey);
-
-  // Sync theme with HTML data-theme attribute and dark class (allow non-destructive Warm Paper lock)
-  useEffect(() => {
-    if (activePrefsKeyRef.current !== prefsStorageKey) return;
-    const effectiveTheme: ThemeMode = forceWarmPaperDom ? 'light' : preferences.theme;
-    document.documentElement.setAttribute('data-theme', effectiveTheme);
-    if (effectiveTheme === 'dark-coffee' || effectiveTheme === 'christmas') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-    saveStored(prefsStorageKey, preferences);
-  }, [preferences, forceWarmPaperDom, prefsStorageKey]);
-
-  // Reload per-account preferences whenever userId changes
-  useEffect(() => {
-    const nextKey = getPrefsStorageKey(userId);
-    if (activePrefsKeyRef.current === nextKey) return;
-    activePrefsKeyRef.current = nextKey;
-    const nextPrefs = normalizePreferences(
-      loadStored<Partial<UserPreferences>>(nextKey, DEFAULT_PREFERENCES)
-    );
-    prefsRef.current = nextPrefs;
-    setPreferencesState(nextPrefs);
-  }, [userId]);
-
   // Persist handlers
   const updatePreferences = useCallback(
     (updates: Partial<UserPreferences>) => {
-      const storageKey = getPrefsStorageKey(userId);
+      const targetUserId = userId;
+      const storageKey = getScopedStorageKeys(targetUserId).PREFS;
       setPreferencesState((prev) => {
         const next = normalizePreferences({ ...prev, ...updates });
-        saveStored(storageKey, next);
+        saveStored(storageKey, next, targetUserId);
         return next;
       });
     },
@@ -1215,10 +1405,11 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
 
   const setTheme = useCallback(
     (newTheme: ThemeMode) => {
-      const storageKey = getPrefsStorageKey(userId);
+      const targetUserId = userId;
+      const storageKey = getScopedStorageKeys(targetUserId).PREFS;
       setPreferencesState((prev) => {
         const next = normalizePreferences({ ...prev, theme: newTheme });
-        saveStored(storageKey, next);
+        saveStored(storageKey, next, targetUserId);
         return next;
       });
     },
@@ -1226,13 +1417,14 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
   );
 
   const toggleTheme = useCallback(() => {
-    const storageKey = getPrefsStorageKey(userId);
+    const targetUserId = userId;
+    const storageKey = getScopedStorageKeys(targetUserId).PREFS;
     setPreferencesState((prev) => {
       const themes: ThemeMode[] = ['light', 'dark-coffee', 'christmas'];
       const currentIndex = themes.indexOf(prev.theme);
       const nextTheme = themes[(currentIndex + 1) % themes.length];
       const next = normalizePreferences({ ...prev, theme: nextTheme });
-      saveStored(storageKey, next);
+      saveStored(storageKey, next, targetUserId);
       return next;
     });
   }, [userId]);
@@ -1240,6 +1432,8 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
   // --- MEDIA OPERATIONS ---
   const addMediaItem = useCallback(
     async (item: Omit<MediaItem, 'id' | 'updatedAt'>): Promise<CloudSyncResult<MediaItem>> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const newItem: MediaItem = {
         ...item,
         id: generateClientId('media'),
@@ -1256,14 +1450,16 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       const next = [newItem, ...mediaItemsRef.current];
       mediaItemsRef.current = next;
       setMediaItemsState(next);
-      saveStored(STORAGE_KEYS.MEDIA, next);
+      saveStored(targetKeys.MEDIA, next, targetUserId);
       return { success: true, data: newItem };
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const updateMediaItem = useCallback(
     async (id: string, updates: Partial<MediaItem>): Promise<CloudSyncResult<MediaItem>> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const existing = mediaItemsRef.current.find((item) => item.id === id);
       if (!existing) {
         return { success: false, error: 'Entri media tidak ditemukan.' };
@@ -1284,19 +1480,21 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       const next = mediaItemsRef.current.map((item) => (item.id === id ? updatedItem : item));
       mediaItemsRef.current = next;
       setMediaItemsState(next);
-      saveStored(STORAGE_KEYS.MEDIA, next);
+      saveStored(targetKeys.MEDIA, next, targetUserId);
       return { success: true, data: updatedItem };
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const deleteMediaItem = useCallback(
     async (id: string): Promise<CloudSyncResult> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = mediaItemsRef.current;
       const next = prev.filter((item) => item.id !== id);
       mediaItemsRef.current = next;
       setMediaItemsState(next);
-      saveStored(STORAGE_KEYS.MEDIA, next);
+      saveStored(targetKeys.MEDIA, next, targetUserId);
 
       const res = await executeCloudWrite('delete media_items', ({ client, uid }) =>
         client.from('media_items').delete().eq('id', id).eq('user_id', uid)
@@ -1304,15 +1502,17 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         mediaItemsRef.current = prev;
         setMediaItemsState(prev);
-        saveStored(STORAGE_KEYS.MEDIA, prev);
+        saveStored(targetKeys.MEDIA, prev, targetUserId);
       }
       return res;
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const incrementEpisode = useCallback(
     async (id: string): Promise<CloudSyncResult> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = mediaItemsRef.current;
       let updatedItem: MediaItem | null = null;
       const next = prev.map((item) => {
@@ -1338,7 +1538,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
 
       mediaItemsRef.current = next;
       setMediaItemsState(next);
-      saveStored(STORAGE_KEYS.MEDIA, next);
+      saveStored(targetKeys.MEDIA, next, targetUserId);
 
       const res = await executeCloudWrite('upsert media_items incrementEpisode', ({ client, uid }) =>
         client.from('media_items').upsert([toMediaDbRow(target, uid)], { onConflict: 'id' })
@@ -1346,15 +1546,17 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         mediaItemsRef.current = prev;
         setMediaItemsState(prev);
-        saveStored(STORAGE_KEYS.MEDIA, prev);
+        saveStored(targetKeys.MEDIA, prev, targetUserId);
       }
       return res;
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const decrementEpisode = useCallback(
     async (id: string): Promise<CloudSyncResult> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = mediaItemsRef.current;
       let updatedItem: MediaItem | null = null;
       const next = prev.map((item) => {
@@ -1382,7 +1584,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
 
       mediaItemsRef.current = next;
       setMediaItemsState(next);
-      saveStored(STORAGE_KEYS.MEDIA, next);
+      saveStored(targetKeys.MEDIA, next, targetUserId);
 
       const res = await executeCloudWrite('upsert media_items decrementEpisode', ({ client, uid }) =>
         client.from('media_items').upsert([toMediaDbRow(target, uid)], { onConflict: 'id' })
@@ -1390,11 +1592,11 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         mediaItemsRef.current = prev;
         setMediaItemsState(prev);
-        saveStored(STORAGE_KEYS.MEDIA, prev);
+        saveStored(targetKeys.MEDIA, prev, targetUserId);
       }
       return res;
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   // --- NUTRITION OPERATIONS ---
@@ -1417,6 +1619,8 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
 
   const addMealToDate = useCallback(
     async (dateStr: string, meal: Omit<MealItem, 'id'>): Promise<CloudSyncResult> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const newMeal: MealItem = {
         ...meal,
         id: generateClientId('meal'),
@@ -1453,7 +1657,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
 
       nutritionLogsRef.current = nextLogs;
       setNutritionLogsState(nextLogs);
-      saveStored(STORAGE_KEYS.NUTRITION, nextLogs);
+      saveStored(targetKeys.NUTRITION, nextLogs, targetUserId);
 
       const res = await executeCloudWrite('addMealToDate', async ({ client, uid }) => {
         const logRes = await client
@@ -1469,15 +1673,17 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         nutritionLogsRef.current = prev;
         setNutritionLogsState(prev);
-        saveStored(STORAGE_KEYS.NUTRITION, prev);
+        saveStored(targetKeys.NUTRITION, prev, targetUserId);
       }
       return res;
     },
-    [executeCloudWrite, preferences.defaultCalorieGoal, preferences.defaultSugarLimit]
+    [executeCloudWrite, preferences.defaultCalorieGoal, preferences.defaultSugarLimit, userId]
   );
 
   const deleteMealFromDate = useCallback(
     async (dateStr: string, mealId: string): Promise<CloudSyncResult> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = nutritionLogsRef.current;
       let targetLog: DailyNutritionLog | null = null;
       const nextLogs = prev.map((log) => {
@@ -1495,7 +1701,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       });
       nutritionLogsRef.current = nextLogs;
       setNutritionLogsState(nextLogs);
-      saveStored(STORAGE_KEYS.NUTRITION, nextLogs);
+      saveStored(targetKeys.NUTRITION, nextLogs, targetUserId);
 
       const res = await executeCloudWrite('deleteMealFromDate', async ({ client, uid }) => {
         const delRes = await client
@@ -1516,15 +1722,17 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         nutritionLogsRef.current = prev;
         setNutritionLogsState(prev);
-        saveStored(STORAGE_KEYS.NUTRITION, prev);
+        saveStored(targetKeys.NUTRITION, prev, targetUserId);
       }
       return res;
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const updateMealInDate = useCallback(
     async (dateStr: string, mealId: string, updates: Partial<MealItem>): Promise<CloudSyncResult> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = nutritionLogsRef.current;
       let targetLog: DailyNutritionLog | null = null;
       let targetMeal: MealItem | null = null;
@@ -1547,7 +1755,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       });
       nutritionLogsRef.current = nextLogs;
       setNutritionLogsState(nextLogs);
-      saveStored(STORAGE_KEYS.NUTRITION, nextLogs);
+      saveStored(targetKeys.NUTRITION, nextLogs, targetUserId);
 
       const res = await executeCloudWrite('updateMealInDate', async ({ client, uid }) => {
         if (targetMeal) {
@@ -1568,15 +1776,17 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         nutritionLogsRef.current = prev;
         setNutritionLogsState(prev);
-        saveStored(STORAGE_KEYS.NUTRITION, prev);
+        saveStored(targetKeys.NUTRITION, prev, targetUserId);
       }
       return res;
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const updateWeightForDate = useCallback(
     async (dateStr: string, weightKg: number): Promise<CloudSyncResult> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = nutritionLogsRef.current;
       const existing = prev.find((l) => l.date === dateStr);
       let targetLog: DailyNutritionLog;
@@ -1599,7 +1809,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       }
       nutritionLogsRef.current = nextLogs;
       setNutritionLogsState(nextLogs);
-      saveStored(STORAGE_KEYS.NUTRITION, nextLogs);
+      saveStored(targetKeys.NUTRITION, nextLogs, targetUserId);
 
       const res = await executeCloudWrite('updateWeightForDate', ({ client, uid }) =>
         client
@@ -1609,15 +1819,17 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         nutritionLogsRef.current = prev;
         setNutritionLogsState(prev);
-        saveStored(STORAGE_KEYS.NUTRITION, prev);
+        saveStored(targetKeys.NUTRITION, prev, targetUserId);
       }
       return res;
     },
-    [executeCloudWrite, preferences.defaultCalorieGoal, preferences.defaultSugarLimit]
+    [executeCloudWrite, preferences.defaultCalorieGoal, preferences.defaultSugarLimit, userId]
   );
 
   const updateWaterForDate = useCallback(
     async (dateStr: string, amountDeltaMl: number): Promise<CloudSyncResult> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = nutritionLogsRef.current;
       const existing = prev.find((l) => l.date === dateStr);
       let targetLog: DailyNutritionLog;
@@ -1639,7 +1851,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       }
       nutritionLogsRef.current = nextLogs;
       setNutritionLogsState(nextLogs);
-      saveStored(STORAGE_KEYS.NUTRITION, nextLogs);
+      saveStored(targetKeys.NUTRITION, nextLogs, targetUserId);
 
       const res = await executeCloudWrite('updateWaterForDate', ({ client, uid }) =>
         client
@@ -1649,16 +1861,18 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         nutritionLogsRef.current = prev;
         setNutritionLogsState(prev);
-        saveStored(STORAGE_KEYS.NUTRITION, prev);
+        saveStored(targetKeys.NUTRITION, prev, targetUserId);
       }
       return res;
     },
-    [executeCloudWrite, preferences.defaultCalorieGoal, preferences.defaultSugarLimit]
+    [executeCloudWrite, preferences.defaultCalorieGoal, preferences.defaultSugarLimit, userId]
   );
 
   // --- PET OPERATIONS ---
   const addPet = useCallback(
     (pet: Omit<PetProfile, 'id'>): PetProfile => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = petsRef.current;
       const newPet: PetProfile = {
         ...pet,
@@ -1667,7 +1881,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       const next = [...prev, newPet];
       petsRef.current = next;
       setPetsState(next);
-      saveStored(STORAGE_KEYS.PETS, next);
+      saveStored(targetKeys.PETS, next, targetUserId);
 
       void (async () => {
         const res = await executeCloudWrite('insert pet_profiles', ({ client, uid }) =>
@@ -1676,17 +1890,19 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
         if (!res.success) {
           petsRef.current = prev;
           setPetsState(prev);
-          saveStored(STORAGE_KEYS.PETS, prev);
+          saveStored(targetKeys.PETS, prev, targetUserId);
         }
       })();
 
       return newPet;
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const updatePet = useCallback(
     async (id: string, updates: Partial<PetProfile>): Promise<CloudSyncResult> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = petsRef.current;
       let updatedPet: PetProfile | null = null;
       const next = prev.map((p) => {
@@ -1699,7 +1915,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
 
       petsRef.current = next;
       setPetsState(next);
-      saveStored(STORAGE_KEYS.PETS, next);
+      saveStored(targetKeys.PETS, next, targetUserId);
 
       const res = await executeCloudWrite('upsert pet_profiles', ({ client, uid }) =>
         client.from('pet_profiles').upsert([toPetDbRow(target, uid)], { onConflict: 'id' })
@@ -1707,15 +1923,17 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         petsRef.current = prev;
         setPetsState(prev);
-        saveStored(STORAGE_KEYS.PETS, prev);
+        saveStored(targetKeys.PETS, prev, targetUserId);
       }
       return res;
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const deletePet = useCallback(
     async (id: string): Promise<CloudSyncResult> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prevPets = petsRef.current;
       const prevRecords = medicalRecordsRef.current;
       const prevMeds = medicationsRef.current;
@@ -1723,17 +1941,17 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       const nextPets = prevPets.filter((p) => p.id !== id);
       petsRef.current = nextPets;
       setPetsState(nextPets);
-      saveStored(STORAGE_KEYS.PETS, nextPets);
+      saveStored(targetKeys.PETS, nextPets, targetUserId);
 
       const nextRecords = prevRecords.filter((r) => r.petId !== id);
       medicalRecordsRef.current = nextRecords;
       setMedicalRecordsState(nextRecords);
-      saveStored(STORAGE_KEYS.MEDICAL, nextRecords);
+      saveStored(targetKeys.MEDICAL, nextRecords, targetUserId);
 
       const nextMeds = prevMeds.filter((m) => m.petId !== id);
       medicationsRef.current = nextMeds;
       setMedicationsState(nextMeds);
-      saveStored(STORAGE_KEYS.MEDS, nextMeds);
+      saveStored(targetKeys.MEDS, nextMeds, targetUserId);
 
       const res = await executeCloudWrite('delete pet_profiles', ({ client, uid }) =>
         client.from('pet_profiles').delete().eq('id', id).eq('user_id', uid)
@@ -1741,22 +1959,24 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         petsRef.current = prevPets;
         setPetsState(prevPets);
-        saveStored(STORAGE_KEYS.PETS, prevPets);
+        saveStored(targetKeys.PETS, prevPets, targetUserId);
         medicalRecordsRef.current = prevRecords;
         setMedicalRecordsState(prevRecords);
-        saveStored(STORAGE_KEYS.MEDICAL, prevRecords);
+        saveStored(targetKeys.MEDICAL, prevRecords, targetUserId);
         medicationsRef.current = prevMeds;
         setMedicationsState(prevMeds);
-        saveStored(STORAGE_KEYS.MEDS, prevMeds);
+        saveStored(targetKeys.MEDS, prevMeds, targetUserId);
       }
       return res;
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   // --- MEDICAL RECORDS ---
   const addMedicalRecord = useCallback(
     (record: Omit<PetMedicalRecord, 'id'>): PetMedicalRecord => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = medicalRecordsRef.current;
       const newRecord: PetMedicalRecord = {
         ...record,
@@ -1765,7 +1985,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       const next = [newRecord, ...prev];
       medicalRecordsRef.current = next;
       setMedicalRecordsState(next);
-      saveStored(STORAGE_KEYS.MEDICAL, next);
+      saveStored(targetKeys.MEDICAL, next, targetUserId);
 
       void (async () => {
         const res = await executeCloudWrite('insert pet_medical_records', ({ client, uid }) =>
@@ -1774,17 +1994,19 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
         if (!res.success) {
           medicalRecordsRef.current = prev;
           setMedicalRecordsState(prev);
-          saveStored(STORAGE_KEYS.MEDICAL, prev);
+          saveStored(targetKeys.MEDICAL, prev, targetUserId);
         }
       })();
 
       return newRecord;
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const updateMedicalRecord = useCallback(
     async (id: string, updates: Partial<PetMedicalRecord>): Promise<CloudSyncResult> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = medicalRecordsRef.current;
       let updatedRecord: PetMedicalRecord | null = null;
       const next = prev.map((r) => {
@@ -1797,7 +2019,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
 
       medicalRecordsRef.current = next;
       setMedicalRecordsState(next);
-      saveStored(STORAGE_KEYS.MEDICAL, next);
+      saveStored(targetKeys.MEDICAL, next, targetUserId);
 
       const res = await executeCloudWrite('upsert pet_medical_records', ({ client, uid }) =>
         client
@@ -1807,20 +2029,22 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         medicalRecordsRef.current = prev;
         setMedicalRecordsState(prev);
-        saveStored(STORAGE_KEYS.MEDICAL, prev);
+        saveStored(targetKeys.MEDICAL, prev, targetUserId);
       }
       return res;
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const deleteMedicalRecord = useCallback(
     async (id: string): Promise<CloudSyncResult> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = medicalRecordsRef.current;
       const next = prev.filter((r) => r.id !== id);
       medicalRecordsRef.current = next;
       setMedicalRecordsState(next);
-      saveStored(STORAGE_KEYS.MEDICAL, next);
+      saveStored(targetKeys.MEDICAL, next, targetUserId);
 
       const res = await executeCloudWrite('delete pet_medical_records', ({ client, uid }) =>
         client.from('pet_medical_records').delete().eq('id', id).eq('user_id', uid)
@@ -1828,16 +2052,18 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         medicalRecordsRef.current = prev;
         setMedicalRecordsState(prev);
-        saveStored(STORAGE_KEYS.MEDICAL, prev);
+        saveStored(targetKeys.MEDICAL, prev, targetUserId);
       }
       return res;
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   // --- MEDICATIONS ---
   const addMedication = useCallback(
     (med: Omit<PetMedication, 'id'>): PetMedication => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = medicationsRef.current;
       const newMed: PetMedication = {
         ...med,
@@ -1846,7 +2072,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       const next = [newMed, ...prev];
       medicationsRef.current = next;
       setMedicationsState(next);
-      saveStored(STORAGE_KEYS.MEDS, next);
+      saveStored(targetKeys.MEDS, next, targetUserId);
 
       void (async () => {
         const res = await executeCloudWrite('insert pet_medications', ({ client, uid }) =>
@@ -1855,17 +2081,19 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
         if (!res.success) {
           medicationsRef.current = prev;
           setMedicationsState(prev);
-          saveStored(STORAGE_KEYS.MEDS, prev);
+          saveStored(targetKeys.MEDS, prev, targetUserId);
         }
       })();
 
       return newMed;
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const updateMedication = useCallback(
     async (id: string, updates: Partial<PetMedication>): Promise<CloudSyncResult> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = medicationsRef.current;
       let updatedMed: PetMedication | null = null;
       const next = prev.map((m) => {
@@ -1878,7 +2106,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
 
       medicationsRef.current = next;
       setMedicationsState(next);
-      saveStored(STORAGE_KEYS.MEDS, next);
+      saveStored(targetKeys.MEDS, next, targetUserId);
 
       const res = await executeCloudWrite('upsert pet_medications', ({ client, uid }) =>
         client.from('pet_medications').upsert([toMedicationDbRow(target, uid)], { onConflict: 'id' })
@@ -1886,20 +2114,22 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         medicationsRef.current = prev;
         setMedicationsState(prev);
-        saveStored(STORAGE_KEYS.MEDS, prev);
+        saveStored(targetKeys.MEDS, prev, targetUserId);
       }
       return res;
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const deleteMedication = useCallback(
     async (id: string): Promise<CloudSyncResult> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = medicationsRef.current;
       const next = prev.filter((m) => m.id !== id);
       medicationsRef.current = next;
       setMedicationsState(next);
-      saveStored(STORAGE_KEYS.MEDS, next);
+      saveStored(targetKeys.MEDS, next, targetUserId);
 
       const res = await executeCloudWrite('delete pet_medications', ({ client, uid }) =>
         client.from('pet_medications').delete().eq('id', id).eq('user_id', uid)
@@ -1907,16 +2137,18 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         medicationsRef.current = prev;
         setMedicationsState(prev);
-        saveStored(STORAGE_KEYS.MEDS, prev);
+        saveStored(targetKeys.MEDS, prev, targetUserId);
       }
       return res;
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   // --- CALENDAR EVENTS ---
   const addCalendarEvent = useCallback(
     async (event: Omit<CalendarEvent, 'id'>): Promise<CloudSyncResult<CalendarEvent>> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = calendarEventsRef.current;
       const newEvent: CalendarEvent = {
         ...event,
@@ -1925,8 +2157,8 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       const next = [newEvent, ...prev];
       calendarEventsRef.current = next;
       setCalendarEventsState(next);
-      saveStored(STORAGE_KEYS.EVENTS, next);
-      saveEventReminder(newEvent.id, newEvent.reminderMinutes);
+      saveStored(targetKeys.EVENTS, next, targetUserId);
+      saveEventReminder(newEvent.id, newEvent.reminderMinutes, targetUserId);
 
       const res = await executeCloudWrite('insert calendar_events', ({ client, uid }) =>
         client.from('calendar_events').insert([toEventDbRow(newEvent, uid)])
@@ -1934,18 +2166,20 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         calendarEventsRef.current = prev;
         setCalendarEventsState(prev);
-        saveStored(STORAGE_KEYS.EVENTS, prev);
-        saveEventReminder(newEvent.id, undefined);
+        saveStored(targetKeys.EVENTS, prev, targetUserId);
+        saveEventReminder(newEvent.id, undefined, targetUserId);
         return { success: false, error: res.error, code: res.code };
       }
 
       return { success: true, data: newEvent };
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const updateCalendarEvent = useCallback(
     async (id: string, updates: Partial<CalendarEvent>): Promise<CloudSyncResult> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = calendarEventsRef.current;
       let prevReminder: number | null | undefined = undefined;
       let updatedEvent: CalendarEvent | null = null;
@@ -1960,9 +2194,9 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
 
       calendarEventsRef.current = next;
       setCalendarEventsState(next);
-      saveStored(STORAGE_KEYS.EVENTS, next);
+      saveStored(targetKeys.EVENTS, next, targetUserId);
       if (Object.prototype.hasOwnProperty.call(updates, 'reminderMinutes')) {
-        saveEventReminder(id, target.reminderMinutes);
+        saveEventReminder(id, target.reminderMinutes, targetUserId);
       }
 
       const res = await executeCloudWrite('upsert calendar_events', ({ client, uid }) =>
@@ -1971,25 +2205,27 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         calendarEventsRef.current = prev;
         setCalendarEventsState(prev);
-        saveStored(STORAGE_KEYS.EVENTS, prev);
+        saveStored(targetKeys.EVENTS, prev, targetUserId);
         if (Object.prototype.hasOwnProperty.call(updates, 'reminderMinutes')) {
-          saveEventReminder(id, prevReminder);
+          saveEventReminder(id, prevReminder, targetUserId);
         }
       }
       return res;
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const deleteCalendarEvent = useCallback(
     async (id: string): Promise<CloudSyncResult> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = calendarEventsRef.current;
       const deletedTarget = prev.find((e) => e.id === id);
       const next = prev.filter((e) => e.id !== id);
       calendarEventsRef.current = next;
       setCalendarEventsState(next);
-      saveStored(STORAGE_KEYS.EVENTS, next);
-      saveEventReminder(id, undefined);
+      saveStored(targetKeys.EVENTS, next, targetUserId);
+      saveEventReminder(id, undefined, targetUserId);
 
       const res = await executeCloudWrite('delete calendar_events', ({ client, uid }) =>
         client.from('calendar_events').delete().eq('id', id).eq('user_id', uid)
@@ -1997,14 +2233,14 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         calendarEventsRef.current = prev;
         setCalendarEventsState(prev);
-        saveStored(STORAGE_KEYS.EVENTS, prev);
+        saveStored(targetKeys.EVENTS, prev, targetUserId);
         if (deletedTarget) {
-          saveEventReminder(id, deletedTarget.reminderMinutes);
+          saveEventReminder(id, deletedTarget.reminderMinutes, targetUserId);
         }
       }
       return res;
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   // --- NOTES OPERATIONS ---
@@ -2013,6 +2249,8 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       note: Omit<NoteItem, 'id' | 'createdAt' | 'updatedAt'>,
       options?: { silentSuccessToast?: boolean }
     ): Promise<CloudSyncResult<NoteItem>> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const now = new Date().toISOString();
       const newNote: NoteItem = normalizeLocalNoteItem({
         ...note,
@@ -2033,14 +2271,16 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       const next = [newNote, ...notesRef.current];
       notesRef.current = next;
       setNotesState(next);
-      saveStored(STORAGE_KEYS.NOTES, next);
+      saveStored(targetKeys.NOTES, next, targetUserId);
       return { success: true, data: newNote };
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const updateNote = useCallback(
     async (id: string, updates: Partial<NoteItem>): Promise<CloudSyncResult<NoteItem>> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const existing = notesRef.current.find((item) => item.id === id);
       if (!existing) return { success: false, error: 'Catatan tidak ditemukan.' };
       const cleanId = normalizeEntityUuid(existing.id);
@@ -2062,19 +2302,21 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       const next = notesRef.current.map((item) => (item.id === id ? target : item));
       notesRef.current = next;
       setNotesState(next);
-      saveStored(STORAGE_KEYS.NOTES, next);
+      saveStored(targetKeys.NOTES, next, targetUserId);
       return { success: true, data: target };
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const deleteNote = useCallback(
     async (id: string): Promise<CloudSyncResult> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = notesRef.current;
       const next = prev.filter((item) => item.id !== id);
       notesRef.current = next;
       setNotesState(next);
-      saveStored(STORAGE_KEYS.NOTES, next);
+      saveStored(targetKeys.NOTES, next, targetUserId);
 
       const cleanId = normalizeEntityUuid(id);
       const res = await executeCloudWrite('delete notes', ({ client, uid }) =>
@@ -2083,15 +2325,17 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         notesRef.current = prev;
         setNotesState(prev);
-        saveStored(STORAGE_KEYS.NOTES, prev);
+        saveStored(targetKeys.NOTES, prev, targetUserId);
       }
       return res;
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const togglePinNote = useCallback(
     async (id: string): Promise<CloudSyncResult<NoteItem>> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = notesRef.current;
       let updatedNote: NoteItem | null = null;
       const next = prev.map((item) => {
@@ -2109,7 +2353,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
 
       notesRef.current = next;
       setNotesState(next);
-      saveStored(STORAGE_KEYS.NOTES, next);
+      saveStored(targetKeys.NOTES, next, targetUserId);
 
       const res = await executeCloudWrite('togglePinNote', ({ client, uid }) =>
         client.from('notes').upsert([toNoteDbRow(target, uid)], { onConflict: 'id' })
@@ -2117,17 +2361,19 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         notesRef.current = prev;
         setNotesState(prev);
-        saveStored(STORAGE_KEYS.NOTES, prev);
+        saveStored(targetKeys.NOTES, prev, targetUserId);
         return { success: false, error: res.error, code: res.code };
       }
       return { success: true, data: target };
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   // --- DREAM CATCHER OPERATIONS ---
   const addDreamLog = useCallback(
     async (log: Omit<DreamLog, 'id' | 'createdAt' | 'updatedAt'>): Promise<CloudSyncResult<DreamLog>> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const now = new Date().toISOString();
       const newLog: DreamLog = normalizeLocalDreamLog({
         ...log,
@@ -2146,14 +2392,16 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       const next = [newLog, ...dreamLogsRef.current];
       dreamLogsRef.current = next;
       setDreamLogsState(next);
-      saveStored(STORAGE_KEYS.DREAMS, next);
+      saveStored(targetKeys.DREAMS, next, targetUserId);
       return { success: true, data: newLog };
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const updateDreamLog = useCallback(
     async (id: string, updates: Partial<DreamLog>): Promise<CloudSyncResult<DreamLog>> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const existing = dreamLogsRef.current.find((item) => item.id === id);
       if (!existing) return { success: false, error: 'Catatan mimpi tidak ditemukan.' };
       const cleanId = normalizeEntityUuid(existing.id);
@@ -2175,19 +2423,21 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       const next = dreamLogsRef.current.map((item) => (item.id === id ? target : item));
       dreamLogsRef.current = next;
       setDreamLogsState(next);
-      saveStored(STORAGE_KEYS.DREAMS, next);
+      saveStored(targetKeys.DREAMS, next, targetUserId);
       return { success: true, data: target };
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const deleteDreamLog = useCallback(
     async (id: string): Promise<CloudSyncResult> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = dreamLogsRef.current;
       const next = prev.filter((item) => item.id !== id);
       dreamLogsRef.current = next;
       setDreamLogsState(next);
-      saveStored(STORAGE_KEYS.DREAMS, next);
+      saveStored(targetKeys.DREAMS, next, targetUserId);
 
       const cleanId = normalizeEntityUuid(id);
       const res = await executeCloudWrite('delete dreams', ({ client, uid }) =>
@@ -2196,16 +2446,18 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         dreamLogsRef.current = prev;
         setDreamLogsState(prev);
-        saveStored(STORAGE_KEYS.DREAMS, prev);
+        saveStored(targetKeys.DREAMS, prev, targetUserId);
       }
       return res;
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   // --- MUSIC VAULT OPERATIONS ---
   const addMusicTrack = useCallback(
     async (track: Omit<MusicTrack, 'id' | 'createdAt' | 'updatedAt'>): Promise<CloudSyncResult<MusicTrack>> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = musicTracksRef.current;
       const now = new Date().toISOString();
       const normalizedUri = normalizeSpotifyTrackUri(track.trackUri || track.spotifyUrl);
@@ -2222,7 +2474,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       const next = [newTrack, ...prev];
       musicTracksRef.current = next;
       setMusicTracksState(next);
-      saveStored(STORAGE_KEYS.MUSIC, next);
+      saveStored(targetKeys.MUSIC, next, targetUserId);
 
       const res = await executeCloudWrite('insert music_tracks', ({ client, uid }) =>
         client.from('music_tracks').insert([toMusicDbRow(newTrack, uid)])
@@ -2230,17 +2482,19 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         musicTracksRef.current = prev;
         setMusicTracksState(prev);
-        saveStored(STORAGE_KEYS.MUSIC, prev);
+        saveStored(targetKeys.MUSIC, prev, targetUserId);
         return { success: false, error: res.error, code: res.code };
       }
 
       return { success: true, data: newTrack };
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const updateMusicTrack = useCallback(
     async (id: string, updates: Partial<MusicTrack>): Promise<CloudSyncResult> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = musicTracksRef.current;
       let updatedTrack: MusicTrack | null = null;
       const next = prev.map((item) => {
@@ -2261,7 +2515,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
 
       musicTracksRef.current = next;
       setMusicTracksState(next);
-      saveStored(STORAGE_KEYS.MUSIC, next);
+      saveStored(targetKeys.MUSIC, next, targetUserId);
 
       const res = await executeCloudWrite('upsert music_tracks', ({ client, uid }) =>
         client.from('music_tracks').upsert([toMusicDbRow(target, uid)], { onConflict: 'id' })
@@ -2269,20 +2523,22 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         musicTracksRef.current = prev;
         setMusicTracksState(prev);
-        saveStored(STORAGE_KEYS.MUSIC, prev);
+        saveStored(targetKeys.MUSIC, prev, targetUserId);
       }
       return res;
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const deleteMusicTrack = useCallback(
     async (id: string): Promise<CloudSyncResult> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = musicTracksRef.current;
       const next = prev.filter((item) => item.id !== id);
       musicTracksRef.current = next;
       setMusicTracksState(next);
-      saveStored(STORAGE_KEYS.MUSIC, next);
+      saveStored(targetKeys.MUSIC, next, targetUserId);
 
       const res = await executeCloudWrite('delete music_tracks', ({ client, uid }) =>
         client.from('music_tracks').delete().eq('id', id).eq('user_id', uid)
@@ -2290,15 +2546,17 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         musicTracksRef.current = prev;
         setMusicTracksState(prev);
-        saveStored(STORAGE_KEYS.MUSIC, prev);
+        saveStored(targetKeys.MUSIC, prev, targetUserId);
       }
       return res;
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const togglePinMusicTrack = useCallback(
     async (id: string): Promise<CloudSyncResult> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prev = musicTracksRef.current;
       let updatedTrack: MusicTrack | null = null;
       const next = prev.map((item) => {
@@ -2311,7 +2569,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
 
       musicTracksRef.current = next;
       setMusicTracksState(next);
-      saveStored(STORAGE_KEYS.MUSIC, next);
+      saveStored(targetKeys.MUSIC, next, targetUserId);
 
       const res = await executeCloudWrite('togglePinMusicTrack', ({ client, uid }) =>
         client.from('music_tracks').upsert([toMusicDbRow(target, uid)], { onConflict: 'id' })
@@ -2319,15 +2577,17 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         musicTracksRef.current = prev;
         setMusicTracksState(prev);
-        saveStored(STORAGE_KEYS.MUSIC, prev);
+        saveStored(targetKeys.MUSIC, prev, targetUserId);
       }
       return res;
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const importMusicTracksBatch = useCallback(
     (parsedFiles: ParsedExportifyFileResult[]): MusicBatchImportSummary => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const now = new Date().toISOString();
       const prevAll = [...musicTracksRef.current];
       const existingList = [...prevAll];
@@ -2433,7 +2693,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       const nextAll = [...newItems, ...existingList];
       musicTracksRef.current = nextAll;
       setMusicTracksState(nextAll);
-      saveStored(STORAGE_KEYS.MUSIC, nextAll);
+      saveStored(targetKeys.MUSIC, nextAll, targetUserId);
 
       if (changedIds.size > 0) {
         const changedTracks = nextAll.filter((t) => changedIds.has(t.id));
@@ -2453,7 +2713,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           if (!res.success) {
             musicTracksRef.current = prevAll;
             setMusicTracksState(prevAll);
-            saveStored(STORAGE_KEYS.MUSIC, prevAll);
+            saveStored(targetKeys.MUSIC, prevAll, targetUserId);
           }
         })();
       }
@@ -2465,7 +2725,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
         skippedFiles,
       };
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   // --- SPORT ACTIVITIES OPERATIONS (with Automatic Calendar Sync) ---
@@ -2473,6 +2733,8 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
     async (
       activity: Omit<SportActivity, 'id' | 'createdAt' | 'updatedAt'>
     ): Promise<CloudSyncResult<SportActivity>> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prevSports = sportActivitiesRef.current;
       const prevEvents = calendarEventsRef.current;
       const now = new Date().toISOString();
@@ -2498,11 +2760,11 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
 
       sportActivitiesRef.current = nextSports;
       setSportActivitiesState(nextSports);
-      saveStored(STORAGE_KEYS.SPORTS, nextSports);
+      saveStored(targetKeys.SPORTS, nextSports, targetUserId);
 
       calendarEventsRef.current = nextEvents;
       setCalendarEventsState(nextEvents);
-      saveStored(STORAGE_KEYS.EVENTS, nextEvents);
+      saveStored(targetKeys.EVENTS, nextEvents, targetUserId);
 
       const res = await executeCloudWrite('insert sport_activities', async ({ client, uid }) => {
         const { error: sportErr } = await client
@@ -2521,17 +2783,17 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         sportActivitiesRef.current = prevSports;
         setSportActivitiesState(prevSports);
-        saveStored(STORAGE_KEYS.SPORTS, prevSports);
+        saveStored(targetKeys.SPORTS, prevSports, targetUserId);
 
         calendarEventsRef.current = prevEvents;
         setCalendarEventsState(prevEvents);
-        saveStored(STORAGE_KEYS.EVENTS, prevEvents);
+        saveStored(targetKeys.EVENTS, prevEvents, targetUserId);
         return { success: false, error: res.error, code: res.code };
       }
 
       return { success: true, data: newActivity };
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const updateSportActivity = useCallback(
@@ -2539,6 +2801,8 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       id: string,
       updates: Partial<SportActivity>
     ): Promise<CloudSyncResult<SportActivity>> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prevSports = sportActivitiesRef.current;
       const prevEvents = calendarEventsRef.current;
       const existing = prevSports.find((item) => item.id === id);
@@ -2574,11 +2838,11 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
 
       sportActivitiesRef.current = nextSports;
       setSportActivitiesState(nextSports);
-      saveStored(STORAGE_KEYS.SPORTS, nextSports);
+      saveStored(targetKeys.SPORTS, nextSports, targetUserId);
 
       calendarEventsRef.current = nextEvents;
       setCalendarEventsState(nextEvents);
-      saveStored(STORAGE_KEYS.EVENTS, nextEvents);
+      saveStored(targetKeys.EVENTS, nextEvents, targetUserId);
 
       const res = await executeCloudWrite('upsert sport_activities', async ({ client, uid }) => {
         const { error: sportErr } = await client
@@ -2597,21 +2861,23 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         sportActivitiesRef.current = prevSports;
         setSportActivitiesState(prevSports);
-        saveStored(STORAGE_KEYS.SPORTS, prevSports);
+        saveStored(targetKeys.SPORTS, prevSports, targetUserId);
 
         calendarEventsRef.current = prevEvents;
         setCalendarEventsState(prevEvents);
-        saveStored(STORAGE_KEYS.EVENTS, prevEvents);
+        saveStored(targetKeys.EVENTS, prevEvents, targetUserId);
         return { success: false, error: res.error, code: res.code };
       }
 
       return { success: true, data: updatedActivity };
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   const deleteSportActivity = useCallback(
     async (id: string): Promise<CloudSyncResult> => {
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
       const prevSports = sportActivitiesRef.current;
       const prevEvents = calendarEventsRef.current;
       const linkedEvents = prevEvents.filter((e) => e.relatedId === id);
@@ -2621,12 +2887,12 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
 
       sportActivitiesRef.current = nextSports;
       setSportActivitiesState(nextSports);
-      saveStored(STORAGE_KEYS.SPORTS, nextSports);
+      saveStored(targetKeys.SPORTS, nextSports, targetUserId);
 
       calendarEventsRef.current = nextEvents;
       setCalendarEventsState(nextEvents);
-      saveStored(STORAGE_KEYS.EVENTS, nextEvents);
-      linkedEvents.forEach((evt) => saveEventReminder(evt.id, undefined));
+      saveStored(targetKeys.EVENTS, nextEvents, targetUserId);
+      linkedEvents.forEach((evt) => saveEventReminder(evt.id, undefined, targetUserId));
 
       const res = await executeCloudWrite('delete sport_activities', async ({ client, uid }) => {
         const { error: sportErr } = await client
@@ -2649,17 +2915,17 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       if (!res.success) {
         sportActivitiesRef.current = prevSports;
         setSportActivitiesState(prevSports);
-        saveStored(STORAGE_KEYS.SPORTS, prevSports);
+        saveStored(targetKeys.SPORTS, prevSports, targetUserId);
 
         calendarEventsRef.current = prevEvents;
         setCalendarEventsState(prevEvents);
-        saveStored(STORAGE_KEYS.EVENTS, prevEvents);
-        linkedEvents.forEach((evt) => saveEventReminder(evt.id, evt.reminderMinutes));
+        saveStored(targetKeys.EVENTS, prevEvents, targetUserId);
+        linkedEvents.forEach((evt) => saveEventReminder(evt.id, evt.reminderMinutes, targetUserId));
       }
 
       return res;
     },
-    [executeCloudWrite]
+    [executeCloudWrite, userId]
   );
 
   // --- CLOUD BULK SYNC HELPERS (for import / reset / wipe) ---
@@ -2985,7 +3251,9 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           return { success: false, error: formatted, code };
         }
 
-        const remindersMap = loadEventRemindersMap();
+        const targetUid = exportUid ?? userId;
+        const targetKeys = getScopedStorageKeys(targetUid);
+        const remindersMap = loadEventRemindersMap(targetUid);
         latestNotes = notesRes.data.map(mapNoteRow);
         latestCalendarEvents = eventsRes.data.map((row: any) => mapEventRow(row, remindersMap));
         latestMedia = mediaRes.data.map(mapMediaRow);
@@ -3005,43 +3273,43 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
         // Keep local cache & state aligned with fresh cloud snapshot
         notesRef.current = latestNotes;
         setNotesState(latestNotes);
-        saveStored(STORAGE_KEYS.NOTES, latestNotes);
+        saveStored(targetKeys.NOTES, latestNotes, targetUid);
 
         calendarEventsRef.current = latestCalendarEvents;
         setCalendarEventsState(latestCalendarEvents);
-        saveStored(STORAGE_KEYS.EVENTS, latestCalendarEvents);
+        saveStored(targetKeys.EVENTS, latestCalendarEvents, targetUid);
 
         mediaItemsRef.current = latestMedia;
         setMediaItemsState(latestMedia);
-        saveStored(STORAGE_KEYS.MEDIA, latestMedia);
+        saveStored(targetKeys.MEDIA, latestMedia, targetUid);
 
         nutritionLogsRef.current = latestNutritionLogs;
         setNutritionLogsState(latestNutritionLogs);
-        saveStored(STORAGE_KEYS.NUTRITION, latestNutritionLogs);
+        saveStored(targetKeys.NUTRITION, latestNutritionLogs, targetUid);
 
         petsRef.current = latestPets;
         setPetsState(latestPets);
-        saveStored(STORAGE_KEYS.PETS, latestPets);
+        saveStored(targetKeys.PETS, latestPets, targetUid);
 
         medicalRecordsRef.current = latestMedicalRecords;
         setMedicalRecordsState(latestMedicalRecords);
-        saveStored(STORAGE_KEYS.MEDICAL, latestMedicalRecords);
+        saveStored(targetKeys.MEDICAL, latestMedicalRecords, targetUid);
 
         medicationsRef.current = latestMedications;
         setMedicationsState(latestMedications);
-        saveStored(STORAGE_KEYS.MEDS, latestMedications);
+        saveStored(targetKeys.MEDS, latestMedications, targetUid);
 
         dreamLogsRef.current = latestDreamLogs;
         setDreamLogsState(latestDreamLogs);
-        saveStored(STORAGE_KEYS.DREAMS, latestDreamLogs);
+        saveStored(targetKeys.DREAMS, latestDreamLogs, targetUid);
 
         musicTracksRef.current = latestMusicTracks;
         setMusicTracksState(latestMusicTracks);
-        saveStored(STORAGE_KEYS.MUSIC, latestMusicTracks);
+        saveStored(targetKeys.MUSIC, latestMusicTracks, targetUid);
 
         sportActivitiesRef.current = latestSportActivities;
         setSportActivitiesState(latestSportActivities);
-        saveStored(STORAGE_KEYS.SPORTS, latestSportActivities);
+        saveStored(targetKeys.SPORTS, latestSportActivities, targetUid);
       } catch (err) {
         const { formatted, code } = formatSupabaseError(err);
         showCloudToast('error', 'Gagal mengunduh cadangan cloud', formatted);
@@ -3105,7 +3373,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       showCloudToast('error', 'Gagal membuat file cadangan', formatted);
       return { success: false, error: formatted, code };
     }
-  }, [resolveCloudSession, showCloudToast]);
+  }, [resolveCloudSession, showCloudToast, userId]);
 
   const importAllData = useCallback(
     async (jsonStr: string): Promise<CloudSyncResult> => {
@@ -3740,33 +4008,36 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       }
 
       // Update local state and localStorage after cloud sync succeeds (or immediately in offline mode)
+      const targetUserId = userId;
+      const targetKeys = getScopedStorageKeys(targetUserId);
+
       prefsRef.current = nextPrefs;
       setPreferencesState(nextPrefs);
-      saveStored(getPrefsStorageKey(userId), nextPrefs);
+      saveStored(targetKeys.PREFS, nextPrefs, targetUserId);
 
       mediaItemsRef.current = normalizedMedia;
       setMediaItemsState(normalizedMedia);
-      saveStored(STORAGE_KEYS.MEDIA, normalizedMedia);
+      saveStored(targetKeys.MEDIA, normalizedMedia, targetUserId);
 
       nutritionLogsRef.current = normalizedNutrition;
       setNutritionLogsState(normalizedNutrition);
-      saveStored(STORAGE_KEYS.NUTRITION, normalizedNutrition);
+      saveStored(targetKeys.NUTRITION, normalizedNutrition, targetUserId);
 
       petsRef.current = normalizedPets;
       setPetsState(normalizedPets);
-      saveStored(STORAGE_KEYS.PETS, normalizedPets);
+      saveStored(targetKeys.PETS, normalizedPets, targetUserId);
 
       medicalRecordsRef.current = normalizedMedicalRecords;
       setMedicalRecordsState(normalizedMedicalRecords);
-      saveStored(STORAGE_KEYS.MEDICAL, normalizedMedicalRecords);
+      saveStored(targetKeys.MEDICAL, normalizedMedicalRecords, targetUserId);
 
       medicationsRef.current = normalizedMedications;
       setMedicationsState(normalizedMedications);
-      saveStored(STORAGE_KEYS.MEDS, normalizedMedications);
+      saveStored(targetKeys.MEDS, normalizedMedications, targetUserId);
 
       calendarEventsRef.current = normalizedEvents;
       setCalendarEventsState(normalizedEvents);
-      saveStored(STORAGE_KEYS.EVENTS, normalizedEvents);
+      saveStored(targetKeys.EVENTS, normalizedEvents, targetUserId);
 
       const importedReminders: Record<string, number | null> = {};
       normalizedEvents.forEach((evt) => {
@@ -3774,23 +4045,23 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
           importedReminders[evt.id] = evt.reminderMinutes;
         }
       });
-      saveStored(STORAGE_KEYS.EVENT_REMINDERS, importedReminders);
+      saveStored(targetKeys.EVENT_REMINDERS, importedReminders, targetUserId);
 
       notesRef.current = normalizedNotes;
       setNotesState(normalizedNotes);
-      saveStored(STORAGE_KEYS.NOTES, normalizedNotes);
+      saveStored(targetKeys.NOTES, normalizedNotes, targetUserId);
 
       dreamLogsRef.current = normalizedDreams;
       setDreamLogsState(normalizedDreams);
-      saveStored(STORAGE_KEYS.DREAMS, normalizedDreams);
+      saveStored(targetKeys.DREAMS, normalizedDreams, targetUserId);
 
       musicTracksRef.current = normalizedMusic;
       setMusicTracksState(normalizedMusic);
-      saveStored(STORAGE_KEYS.MUSIC, normalizedMusic);
+      saveStored(targetKeys.MUSIC, normalizedMusic, targetUserId);
 
       sportActivitiesRef.current = normalizedSports;
       setSportActivitiesState(normalizedSports);
-      saveStored(STORAGE_KEYS.SPORTS, normalizedSports);
+      saveStored(targetKeys.SPORTS, normalizedSports, targetUserId);
 
       if (!canSyncCloud || !ctx) {
         showCloudToast('success', 'Data berhasil dipulihkan ke penyimpanan lokal');
@@ -3802,6 +4073,9 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
   );
 
   const clearAllData = useCallback(() => {
+    const targetUserId = userId;
+    const targetKeys = getScopedStorageKeys(targetUserId);
+
     // Clean Wipe: empty all content records without injecting sample data
     mediaItemsRef.current = [];
     nutritionLogsRef.current = [];
@@ -3825,17 +4099,17 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
     setMusicTracksState([]);
     setSportActivitiesState([]);
 
-    saveStored(STORAGE_KEYS.MEDIA, []);
-    saveStored(STORAGE_KEYS.NUTRITION, []);
-    saveStored(STORAGE_KEYS.PETS, []);
-    saveStored(STORAGE_KEYS.MEDICAL, []);
-    saveStored(STORAGE_KEYS.MEDS, []);
-    saveStored(STORAGE_KEYS.EVENTS, []);
-    saveStored(STORAGE_KEYS.EVENT_REMINDERS, {});
-    saveStored(STORAGE_KEYS.NOTES, []);
-    saveStored(STORAGE_KEYS.DREAMS, []);
-    saveStored(STORAGE_KEYS.MUSIC, []);
-    saveStored(STORAGE_KEYS.SPORTS, []);
+    saveStored(targetKeys.MEDIA, [], targetUserId);
+    saveStored(targetKeys.NUTRITION, [], targetUserId);
+    saveStored(targetKeys.PETS, [], targetUserId);
+    saveStored(targetKeys.MEDICAL, [], targetUserId);
+    saveStored(targetKeys.MEDS, [], targetUserId);
+    saveStored(targetKeys.EVENTS, [], targetUserId);
+    saveStored(targetKeys.EVENT_REMINDERS, {}, targetUserId);
+    saveStored(targetKeys.NOTES, [], targetUserId);
+    saveStored(targetKeys.DREAMS, [], targetUserId);
+    saveStored(targetKeys.MUSIC, [], targetUserId);
+    saveStored(targetKeys.SPORTS, [], targetUserId);
 
     if (canSyncCloud) {
       void syncBundleToCloud({
@@ -3851,7 +4125,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
         sportActivities: [],
       });
     }
-  }, [canSyncCloud, syncBundleToCloud]);
+  }, [canSyncCloud, syncBundleToCloud, userId]);
 
   const resetToSeed = useCallback(() => {
     clearAllData();
