@@ -73,6 +73,56 @@ export const NotoplayAvatarFrame: React.FC<NotoplayAvatarFrameProps> = ({
         'bg-gradient-to-br from-[#166534] via-[#B91C1C] to-[#15803D] ring-1 ring-[#FDE047] shadow-md';
       cornerDotClass = 'bg-[#EF4444] ring-1 ring-[#FDE047]';
       break;
+    case 'frame_rose_quartz':
+      frameStyleClass =
+        'bg-gradient-to-br from-[#FCE7F3] via-[#F472B6] to-[#DB2777] ring-1 ring-[#FDF2F8] shadow-sm';
+      cornerDotClass = 'bg-[#FCE7F3]';
+      break;
+    case 'frame_jade_stone':
+      frameStyleClass =
+        'bg-gradient-to-br from-[#A7F3D0] via-[#10B981] to-[#047857] ring-1 ring-[#D1FAE5] shadow-sm';
+      cornerDotClass = 'bg-[#D1FAE5]';
+      break;
+    case 'frame_amber_honey':
+      frameStyleClass =
+        'bg-gradient-to-br from-[#FEF3C7] via-[#F59E0B] to-[#B45309] ring-1 ring-[#FFFBEB] shadow-sm';
+      cornerDotClass = 'bg-[#FEF3C7]';
+      break;
+    case 'frame_amethyst':
+      frameStyleClass =
+        'bg-gradient-to-br from-[#E9D5FF] via-[#9333EA] to-[#581C87] ring-1 ring-[#F3E8FF] shadow-sm';
+      cornerDotClass = 'bg-[#F3E8FF]';
+      break;
+    case 'frame_turquoise':
+      frameStyleClass =
+        'bg-gradient-to-br from-[#CFFAFE] via-[#06B6D4] to-[#0E7490] ring-1 ring-[#ECFEFF] shadow-sm';
+      cornerDotClass = 'bg-[#CFFAFE]';
+      break;
+    case 'frame_citrine_sun':
+      frameStyleClass =
+        'bg-gradient-to-br from-[#FEF9C3] via-[#EAB308] to-[#A16207] ring-1 ring-[#FEF08A] shadow-sm';
+      cornerDotClass = 'bg-[#FEF9C3]';
+      break;
+    case 'frame_opal_prism':
+      frameStyleClass =
+        'bg-[linear-gradient(135deg,#BAE6FD_0%,#FBCFE8_35%,#DDD6FE_68%,#A7F3D0_100%)] ring-1 ring-[#FFFFFF] shadow-[0_0_12px_rgba(56,189,248,0.45)]';
+      cornerDotClass = 'bg-[#FFFFFF] ring-1 ring-[#38BDF8]';
+      break;
+    case 'frame_obsidian_flame':
+      frameStyleClass =
+        'bg-[linear-gradient(135deg,#18181B_0%,#EA580C_45%,#DC2626_70%,#27272A_100%)] ring-1 ring-[#FB923C] shadow-[0_0_12px_rgba(234,88,12,0.5)]';
+      cornerDotClass = 'bg-[#FBBF24] ring-1 ring-[#EA580C]';
+      break;
+    case 'frame_alexandrite':
+      frameStyleClass =
+        'bg-[linear-gradient(135deg,#2DD4BF_0%,#7C3AED_50%,#C084FC_100%)] ring-2 ring-[#E9D5FF] shadow-[0_0_14px_rgba(124,58,237,0.55)]';
+      cornerDotClass = 'bg-[#5EEAD4] ring-1 ring-[#FFFFFF]';
+      break;
+    case 'frame_diamond_crown':
+      frameStyleClass =
+        'bg-[linear-gradient(135deg,#FFFFFF_0%,#BAE6FD_32%,#E0F2FE_65%,#38BDF8_100%)] ring-2 ring-[#FFFFFF] shadow-[0_0_15px_rgba(14,165,233,0.6)]';
+      cornerDotClass = 'bg-[#FFFFFF] ring-1 ring-[#0EA5E9]';
+      break;
     default:
       return <>{children}</>;
   }
@@ -233,6 +283,129 @@ export const NotoplayMiniBadge: React.FC<NotoplayMiniBadgeProps> = ({
             <circle cx="12" cy="12" r="1.8" fill="#FFFFFF" stroke="#0284C7" strokeWidth="1.2" />
           </svg>
         );
+      case 'badge_star_spark':
+        return (
+          <svg viewBox="0 0 24 24" fill="none" className={dim} aria-hidden="true">
+            <path
+              d="M12 3L14.6 8.4L20.5 9.2L16.2 13.4L17.2 19.3L12 16.5L6.8 19.3L7.8 13.4L3.5 9.2L9.4 8.4L12 3Z"
+              fill="#FBBF24"
+              stroke="#B45309"
+              strokeWidth="1.4"
+              strokeLinejoin="round"
+            />
+            <circle cx="19.5" cy="4.5" r="1.3" fill="#FDE047" />
+            <circle cx="4.5" cy="18.5" r="1.1" fill="#F59E0B" />
+          </svg>
+        );
+      case 'badge_clover_leaf':
+        return (
+          <svg viewBox="0 0 24 24" fill="none" className={dim} aria-hidden="true">
+            <circle cx="9.2" cy="8.2" r="3.4" fill="#22C55E" stroke="#15803D" strokeWidth="1.3" />
+            <circle cx="14.8" cy="8.2" r="3.4" fill="#22C55E" stroke="#15803D" strokeWidth="1.3" />
+            <circle cx="9.2" cy="13.8" r="3.4" fill="#16A34A" stroke="#15803D" strokeWidth="1.3" />
+            <circle cx="14.8" cy="13.8" r="3.4" fill="#16A34A" stroke="#15803D" strokeWidth="1.3" />
+            <path d="M12 14.5C12 17.5 13.5 19.5 15.5 21" stroke="#15803D" strokeWidth="1.8" strokeLinecap="round" />
+            <circle cx="12" cy="11" r="1.4" fill="#BBF7D0" />
+          </svg>
+        );
+      case 'badge_music_note':
+        return (
+          <svg viewBox="0 0 24 24" fill="none" className={dim} aria-hidden="true">
+            <path d="M9.5 16.5V6.5L19 4.5V14.5" stroke="#BE185D" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M9.5 9.2L19 7.2" stroke="#EC4899" strokeWidth="2" strokeLinecap="round" />
+            <ellipse cx="7.2" cy="17" rx="3" ry="2.3" fill="#EC4899" stroke="#9D174D" strokeWidth="1.3" />
+            <ellipse cx="16.7" cy="15" rx="3" ry="2.3" fill="#F472B6" stroke="#9D174D" strokeWidth="1.3" />
+          </svg>
+        );
+      case 'badge_rocket_launch':
+        return (
+          <svg viewBox="0 0 24 24" fill="none" className={dim} aria-hidden="true">
+            <path
+              d="M14.5 3.5C17.8 3.5 20.5 6.2 20.5 9.5C18.5 13 15.5 15.8 11.8 17.2L6.8 12.2C8.2 8.5 11 5.5 14.5 3.5Z"
+              fill="#FFF7ED"
+              stroke="#C85A32"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+            <circle cx="14.5" cy="9.5" r="2.1" fill="#38BDF8" stroke="#0284C7" strokeWidth="1.2" />
+            <path d="M6.8 12.2L3.5 13L6.2 15.6" fill="#EA580C" />
+            <path d="M11.8 17.2L11 20.5L8.4 17.8" fill="#EA580C" />
+            <path d="M5 19L8.2 15.8" stroke="#F59E0B" strokeWidth="2.2" strokeLinecap="round" />
+          </svg>
+        );
+      case 'badge_lightning_bolt':
+        return (
+          <svg viewBox="0 0 24 24" fill="none" className={dim} aria-hidden="true">
+            <path
+              d="M13.5 2.5L5.5 13H11.5L10.5 21.5L18.5 11H12.5L13.5 2.5Z"
+              fill="#FACC15"
+              stroke="#A16207"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+          </svg>
+        );
+      case 'badge_boba_cup':
+        return (
+          <svg viewBox="0 0 24 24" fill="none" className={dim} aria-hidden="true">
+            <path d="M13.5 3L12 8" stroke="#EA580C" strokeWidth="2" strokeLinecap="round" />
+            <path d="M6.5 8H17.5L16.1 20.5H7.9L6.5 8Z" fill="#F5E6D3" stroke="#78350F" strokeWidth="1.4" strokeLinejoin="round" />
+            <rect x="5.5" y="6.8" width="13" height="2.2" rx="1" fill="#D97706" stroke="#78350F" strokeWidth="1.2" />
+            <circle cx="10" cy="17.5" r="1.2" fill="#451A03" />
+            <circle cx="14" cy="17.5" r="1.2" fill="#451A03" />
+            <circle cx="12" cy="15.2" r="1.2" fill="#451A03" />
+          </svg>
+        );
+      case 'badge_flame_streak':
+        return (
+          <svg viewBox="0 0 24 24" fill="none" className={dim} aria-hidden="true">
+            <path
+              d="M12.5 2.5C13.5 6 18 8 18 13.5C18 17.5 15.2 20.5 12 20.5C8.5 20.5 6 17.8 6 14C6 11.2 7.6 9.1 9 7.8C9 9.8 10.4 10.5 11.2 9.4C11.8 8.3 11.4 5.2 12.5 2.5Z"
+              fill="#EF4444"
+              stroke="#991B1B"
+              strokeWidth="1.4"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M12 11.5C13.5 13 14.5 14.5 14.5 16.5C14.5 18 13.4 19.2 12 19.2C10.6 19.2 9.5 18 9.5 16.5C9.5 14.8 10.7 13.2 12 11.5Z"
+              fill="#FDE047"
+            />
+          </svg>
+        );
+      case 'badge_cyber_visor':
+        return (
+          <svg viewBox="0 0 24 24" fill="none" className={dim} aria-hidden="true">
+            <rect x="2.5" y="7.5" width="19" height="8.5" rx="3" fill="#0F172A" stroke="#06B6D4" strokeWidth="1.6" />
+            <path d="M5.5 10.5H18.5" stroke="#22D3EE" strokeWidth="2.2" strokeLinecap="round" />
+            <path d="M6.5 13.2H11.5" stroke="#A5F3FC" strokeWidth="1.3" strokeLinecap="round" />
+            <circle cx="17.2" cy="13.2" r="1.1" fill="#F43F5E" />
+          </svg>
+        );
+      case 'badge_celestial_halo':
+        return (
+          <svg viewBox="0 0 24 24" fill="none" className={dim} aria-hidden="true">
+            <ellipse cx="12" cy="9.5" rx="8.5" ry="3.4" stroke="#F59E0B" strokeWidth="2.4" />
+            <ellipse cx="12" cy="9.5" rx="8.5" ry="3.4" stroke="#FEF08A" strokeWidth="1" />
+            <path d="M12 13.5L13 16.5L16 17.5L13 18.5L12 21.5L11 18.5L8 17.5L11 16.5L12 13.5Z" fill="#C084FC" stroke="#7E22CE" strokeWidth="1" strokeLinejoin="round" />
+            <circle cx="5.2" cy="14.5" r="1.1" fill="#FDE047" />
+            <circle cx="18.8" cy="14.5" r="1.1" fill="#FDE047" />
+          </svg>
+        );
+      case 'badge_royal_dragon':
+        return (
+          <svg viewBox="0 0 24 24" fill="none" className={dim} aria-hidden="true">
+            <path
+              d="M6 17.5C6 11.5 9.5 7 13.5 6L15.5 3.5L16 6.8L19 5.5L17.2 9.2C18.5 10.5 19.2 12.2 19 14.5C18.6 18 15.6 20 11.5 20C8.5 20 6 19 6 17.5Z"
+              fill="#DC2626"
+              stroke="#7F1D1D"
+              strokeWidth="1.4"
+              strokeLinejoin="round"
+            />
+            <path d="M8.5 5.5L10.5 3.5L12 5.5" stroke="#FBBF24" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx="14.2" cy="11.2" r="1.3" fill="#FDE047" />
+            <path d="M10.5 15.5C12.2 16.8 14.8 16.6 16.5 15" stroke="#FBBF24" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
+        );
       default:
         return null;
     }
@@ -272,6 +445,16 @@ const PET_LINES: Record<string, string[]> = {
   pet_sapi_perah: ['Mooo~ Susu hangat dulu!', 'Moo! Kuat dan konsisten!', 'Ayo raih rekor baru!'],
   pet_kuda_poni: ['Hiha! Melaju cepat!', 'Langkah mantap menuju menang!', 'Kuda Poni bersamamu!'],
   pet_snowman: ['Brrr~ Salju turun manis!', 'Syal merahku hangat sekali!', 'Selamat Natal & semangat terus!'],
+  cat_tabby: ['Meong~ Mau dielus kepalanya!', 'Purrr... Ayo tulis catatan seru!', 'Kucing Tabby siap menemanimu!'],
+  rabbit_lop: ['Lompat tinggi hari ini!', 'Telinga jatuhku lucu kan~', 'Nyem wortel dulu yuk!'],
+  puppy_golden: ['Guk guk! Senang bertemu kamu!', 'Ekor bergoyang penuh semangat!', 'Ayo kejar target hari ini!'],
+  hedgehog_mini: ['Krusuk~ Jangan kaget sama duriku!', 'Landak Mini sedang cari camilan!', 'Tetap tenang & fokus ya!'],
+  turtle_shell: ['Pelan tapi pasti menang!', 'Tempurungku kuat melindungi ide!', 'Santai saja, satu langkah demi satu!'],
+  owl_barn: ['Hoo hoo~ Ide cemerlang di malam sunyi!', 'Mataku tajam mencari kata!', 'Tetap bijak dan fokus!'],
+  penguin_chilly: ['Brrr~ Dingin tapi hati hangat!', 'Ayo meluncur di atas es!', 'Syal biruku keren kan!'],
+  fox_red: ['Yip yip! Trik cerdas siap dipakai!', 'Ekor lebatku menjaga semangat!', 'Ayo pecahkan tantangan baru!'],
+  red_panda: ['Panda Merah mode menggemaskan!', 'Istirahat sejenak dengan bambu manis~', 'Kamu luar biasa hari ini!'],
+  axolotl_pink: ['Bloop bloop~ Senyum terus ya!', 'Axolotl membawa keberuntungan langka!', 'Segar dan ceria seperti air jernih!'],
 };
 
 export const NotoplayVirtualPet: React.FC<NotoplayVirtualPetProps> = ({
@@ -516,6 +699,198 @@ export const NotoplayVirtualPet: React.FC<NotoplayVirtualPetProps> = ({
             <rect x="22" y="34.5" width="20" height="4.8" rx="2.2" fill="#DC2626" stroke="#7F1D1D" strokeWidth="1.3" />
             <path d="M35.5 38.5H40.5L39.5 47H35Z" fill="#B91C1C" stroke="#7F1D1D" strokeWidth="1.2" strokeLinejoin="round" />
             <path d="M26 36.8H38" stroke="#FDE047" strokeWidth="1.2" strokeLinecap="round" strokeDasharray="2 2" />
+          </svg>
+        );
+      case 'cat_tabby':
+        return (
+          <svg viewBox="0 0 64 64" fill="none" className="w-full h-full" aria-hidden="true">
+            <path d="M46 53C55 51 58 41 53 35" stroke="#EA580C" strokeWidth="4.5" strokeLinecap="round" />
+            <path d="M18 24L16 11L27 18Z" fill="#FB923C" stroke="#7C2D12" strokeWidth="1.8" strokeLinejoin="round" />
+            <path d="M46 24L48 11L37 18Z" fill="#FB923C" stroke="#7C2D12" strokeWidth="1.8" strokeLinejoin="round" />
+            <path d="M19.5 21L18.5 14L24.5 18Z" fill="#FBCFE8" />
+            <path d="M44.5 21L45.5 14L39.5 18Z" fill="#FBCFE8" />
+            <ellipse cx="32" cy="48" rx="14.5" ry="10.5" fill="#FDBA74" stroke="#7C2D12" strokeWidth="1.8" />
+            <ellipse cx="32" cy="50" rx="8.5" ry="7" fill="#FFF7ED" />
+            <ellipse cx="32" cy="31" rx="16" ry="13.5" fill="#FB923C" stroke="#7C2D12" strokeWidth="1.8" />
+            <path d="M28 18.5L29 24M32 17.5V23.5M36 18.5L35 24" stroke="#9A3412" strokeWidth="2" strokeLinecap="round" />
+            <path d="M17 29H21M43 29H47" stroke="#9A3412" strokeWidth="1.8" strokeLinecap="round" />
+            <ellipse cx="32" cy="35" rx="9" ry="6.5" fill="#FFF7ED" />
+            <circle cx="25.5" cy="29.5" r="2.2" fill="#1E293B" />
+            <circle cx="26.2" cy="28.8" r="0.7" fill="#FFFFFF" />
+            <circle cx="38.5" cy="29.5" r="2.2" fill="#1E293B" />
+            <circle cx="39.2" cy="28.8" r="0.7" fill="#FFFFFF" />
+            <path d="M30 33.5H34L32 36Z" fill="#FB7185" />
+            <path d="M29.5 37C30.8 38.2 33.2 38.2 34.5 37" stroke="#7C2D12" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+        );
+      case 'rabbit_lop':
+        return (
+          <svg viewBox="0 0 64 64" fill="none" className="w-full h-full" aria-hidden="true">
+            <ellipse cx="14" cy="34" rx="5.5" ry="12" transform="rotate(14 14 34)" fill="#FDE8EE" stroke="#9D174D" strokeWidth="1.8" />
+            <ellipse cx="50" cy="34" rx="5.5" ry="12" transform="rotate(-14 50 34)" fill="#FDE8EE" stroke="#9D174D" strokeWidth="1.8" />
+            <ellipse cx="14.5" cy="35" rx="2.7" ry="7.5" transform="rotate(14 14.5 35)" fill="#FBCFE8" />
+            <ellipse cx="49.5" cy="35" rx="2.7" ry="7.5" transform="rotate(-14 49.5 35)" fill="#FBCFE8" />
+            <ellipse cx="32" cy="48" rx="14.5" ry="10.5" fill="#FFFDF9" stroke="#9D174D" strokeWidth="1.8" />
+            <ellipse cx="32" cy="30" rx="15" ry="13.5" fill="#FFFDF9" stroke="#9D174D" strokeWidth="1.8" />
+            <circle cx="26" cy="28.5" r="2.2" fill="#1E293B" />
+            <circle cx="26.7" cy="27.8" r="0.75" fill="#FFFFFF" />
+            <circle cx="38" cy="28.5" r="2.2" fill="#1E293B" />
+            <circle cx="38.7" cy="27.8" r="0.75" fill="#FFFFFF" />
+            <ellipse cx="21" cy="32.5" rx="2.8" ry="1.6" fill="#F9A8D4" opacity="0.85" />
+            <ellipse cx="43" cy="32.5" rx="2.8" ry="1.6" fill="#F9A8D4" opacity="0.85" />
+            <ellipse cx="32" cy="32" rx="2.1" ry="1.4" fill="#EC4899" />
+            <path d="M29.5 35C30.8 36.4 33.2 36.4 34.5 35" stroke="#9D174D" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+        );
+      case 'puppy_golden':
+        return (
+          <svg viewBox="0 0 64 64" fill="none" className="w-full h-full" aria-hidden="true">
+            <ellipse cx="14.5" cy="29" rx="5.5" ry="10" transform="rotate(15 14.5 29)" fill="#B45309" stroke="#78350F" strokeWidth="1.8" />
+            <ellipse cx="49.5" cy="29" rx="5.5" ry="10" transform="rotate(-15 49.5 29)" fill="#B45309" stroke="#78350F" strokeWidth="1.8" />
+            <ellipse cx="32" cy="48" rx="15" ry="10.5" fill="#FBBF24" stroke="#78350F" strokeWidth="1.8" />
+            <rect x="23" y="40" width="18" height="3.5" rx="1.7" fill="#DC2626" />
+            <circle cx="32" cy="44" r="2" fill="#FDE047" stroke="#92400E" strokeWidth="1" />
+            <ellipse cx="32" cy="29.5" rx="15.5" ry="13.5" fill="#FCD34D" stroke="#78350F" strokeWidth="1.8" />
+            <ellipse cx="32" cy="34" rx="9.5" ry="7" fill="#FEF3C7" />
+            <circle cx="25.5" cy="27.5" r="2.2" fill="#1E293B" />
+            <circle cx="26.2" cy="26.8" r="0.7" fill="#FFFFFF" />
+            <circle cx="38.5" cy="27.5" r="2.2" fill="#1E293B" />
+            <circle cx="39.2" cy="26.8" r="0.7" fill="#FFFFFF" />
+            <ellipse cx="32" cy="32" rx="3" ry="2" fill="#2B241E" />
+            <path d="M30.2 35.5H33.8V38C33.8 39 30.2 39 30.2 38V35.5Z" fill="#FB7185" />
+          </svg>
+        );
+      case 'hedgehog_mini':
+        return (
+          <svg viewBox="0 0 64 64" fill="none" className="w-full h-full" aria-hidden="true">
+            <path
+              d="M12 40L9 32L15 28L14 19L22 19L26 12L32 16L38 12L42 19L50 19L49 28L55 32L52 40C52 50 43 56 32 56C21 56 12 50 12 40Z"
+              fill="#78350F"
+              stroke="#451A03"
+              strokeWidth="1.8"
+              strokeLinejoin="round"
+            />
+            <ellipse cx="32" cy="38" rx="14" ry="13" fill="#FEF3C7" stroke="#78350F" strokeWidth="1.7" />
+            <circle cx="26" cy="34" r="2.2" fill="#1E293B" />
+            <circle cx="26.7" cy="33.3" r="0.7" fill="#FFFFFF" />
+            <circle cx="38" cy="34" r="2.2" fill="#1E293B" />
+            <circle cx="38.7" cy="33.3" r="0.7" fill="#FFFFFF" />
+            <ellipse cx="21.5" cy="37.5" rx="2.5" ry="1.4" fill="#FDA4AF" opacity="0.8" />
+            <ellipse cx="42.5" cy="37.5" rx="2.5" ry="1.4" fill="#FDA4AF" opacity="0.8" />
+            <circle cx="32" cy="37.5" r="2.3" fill="#2B241E" />
+            <path d="M29.8 41.2C31 42.3 33 42.3 34.2 41.2" stroke="#78350F" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+        );
+      case 'turtle_shell':
+        return (
+          <svg viewBox="0 0 64 64" fill="none" className="w-full h-full" aria-hidden="true">
+            <ellipse cx="18" cy="52" rx="4.5" ry="4" fill="#4ADE80" stroke="#166534" strokeWidth="1.7" />
+            <ellipse cx="46" cy="52" rx="4.5" ry="4" fill="#4ADE80" stroke="#166534" strokeWidth="1.7" />
+            <path d="M14 45C14 29 22 21 32 21C42 21 50 29 50 45C50 49 44 52 32 52C20 52 14 49 14 45Z" fill="#16A34A" stroke="#14532D" strokeWidth="1.9" />
+            <path d="M26 27H38L42 36L32 43L22 36L26 27Z" fill="#22C55E" stroke="#14532D" strokeWidth="1.4" strokeLinejoin="round" />
+            <rect x="13" y="44" width="38" height="5" rx="2.5" fill="#FDE047" stroke="#854D0E" strokeWidth="1.4" />
+            <circle cx="32" cy="19" r="9.5" fill="#86EFAC" stroke="#166534" strokeWidth="1.8" />
+            <circle cx="28" cy="18" r="1.9" fill="#0F172A" />
+            <circle cx="36" cy="18" r="1.9" fill="#0F172A" />
+            <path d="M29.5 22C31 23.2 33 23.2 34.5 22" stroke="#166534" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+        );
+      case 'owl_barn':
+        return (
+          <svg viewBox="0 0 64 64" fill="none" className="w-full h-full" aria-hidden="true">
+            <path d="M19 20L16 12L26 17Z" fill="#92400E" stroke="#451A03" strokeWidth="1.7" strokeLinejoin="round" />
+            <path d="M45 20L48 12L38 17Z" fill="#92400E" stroke="#451A03" strokeWidth="1.7" strokeLinejoin="round" />
+            <ellipse cx="32" cy="40" rx="18" ry="18.5" fill="#B45309" stroke="#451A03" strokeWidth="1.9" />
+            <ellipse cx="32" cy="45" rx="11" ry="11" fill="#FEF3C7" />
+            <path d="M27 43L29 45M35 43L37 45M31 48L33 50" stroke="#92400E" strokeWidth="1.4" strokeLinecap="round" />
+            <circle cx="25" cy="27" r="6.5" fill="#FFFBEB" stroke="#78350F" strokeWidth="1.5" />
+            <circle cx="39" cy="27" r="6.5" fill="#FFFBEB" stroke="#78350F" strokeWidth="1.5" />
+            <circle cx="25.5" cy="27" r="2.7" fill="#1E293B" />
+            <circle cx="26.3" cy="26.2" r="0.9" fill="#FFFFFF" />
+            <circle cx="38.5" cy="27" r="2.7" fill="#1E293B" />
+            <circle cx="39.3" cy="26.2" r="0.9" fill="#FFFFFF" />
+            <path d="M30 30.5H34L32 34.5Z" fill="#F59E0B" stroke="#92400E" strokeWidth="1.2" strokeLinejoin="round" />
+          </svg>
+        );
+      case 'penguin_chilly':
+        return (
+          <svg viewBox="0 0 64 64" fill="none" className="w-full h-full" aria-hidden="true">
+            <ellipse cx="22" cy="56" rx="5" ry="2.6" fill="#F97316" stroke="#9A3412" strokeWidth="1.3" />
+            <ellipse cx="42" cy="56" rx="5" ry="2.6" fill="#F97316" stroke="#9A3412" strokeWidth="1.3" />
+            <ellipse cx="32" cy="36" rx="17" ry="20" fill="#1E293B" stroke="#0F172A" strokeWidth="1.9" />
+            <ellipse cx="32" cy="40" rx="12" ry="14" fill="#F8FAFC" />
+            <circle cx="26" cy="26" r="4.5" fill="#F8FAFC" />
+            <circle cx="38" cy="26" r="4.5" fill="#F8FAFC" />
+            <circle cx="26" cy="26" r="2" fill="#0F172A" />
+            <circle cx="26.6" cy="25.3" r="0.7" fill="#FFFFFF" />
+            <circle cx="38" cy="26" r="2" fill="#0F172A" />
+            <circle cx="38.6" cy="25.3" r="0.7" fill="#FFFFFF" />
+            <path d="M28.5 29.5H35.5L32 33.5Z" fill="#F59E0B" stroke="#B45309" strokeWidth="1.2" strokeLinejoin="round" />
+            <rect x="20" y="34" width="24" height="5" rx="2.5" fill="#0284C7" stroke="#075985" strokeWidth="1.3" />
+            <path d="M36 38.5H41L39.5 47H35Z" fill="#0EA5E9" stroke="#075985" strokeWidth="1.2" strokeLinejoin="round" />
+          </svg>
+        );
+      case 'fox_red':
+        return (
+          <svg viewBox="0 0 64 64" fill="none" className="w-full h-full" aria-hidden="true">
+            <path d="M45 53C56 50 59 37 52 29C47 32 45 42 45 53Z" fill="#EA580C" stroke="#7C2D12" strokeWidth="1.8" strokeLinejoin="round" />
+            <path d="M52 29C55 31 56 35 55 38L49 35Z" fill="#FFFDF9" />
+            <path d="M17 26L14 10L28 19Z" fill="#DC2626" stroke="#7F1D1D" strokeWidth="1.8" strokeLinejoin="round" />
+            <path d="M47 26L50 10L36 19Z" fill="#DC2626" stroke="#7F1D1D" strokeWidth="1.8" strokeLinejoin="round" />
+            <path d="M15 16L14 10L20 14Z" fill="#1E293B" />
+            <path d="M49 16L50 10L44 14Z" fill="#1E293B" />
+            <ellipse cx="32" cy="48" rx="14" ry="10.5" fill="#EA580C" stroke="#7C2D12" strokeWidth="1.8" />
+            <ellipse cx="32" cy="49" rx="7.5" ry="7" fill="#FFF7ED" />
+            <path d="M15 31C15 22 22 17 32 17C42 17 49 22 49 31C49 39 39 43 32 43C25 43 15 39 15 31Z" fill="#EA580C" stroke="#7C2D12" strokeWidth="1.8" />
+            <path d="M16 33C21 32 27 36 32 42.5C24 42.5 17 38.5 16 33Z" fill="#FFF7ED" />
+            <path d="M48 33C43 32 37 36 32 42.5C40 42.5 47 38.5 48 33Z" fill="#FFF7ED" />
+            <circle cx="25.5" cy="29.5" r="2.2" fill="#1E293B" />
+            <circle cx="26.2" cy="28.8" r="0.7" fill="#FFFFFF" />
+            <circle cx="38.5" cy="29.5" r="2.2" fill="#1E293B" />
+            <circle cx="39.2" cy="28.8" r="0.7" fill="#FFFFFF" />
+            <circle cx="32" cy="37" r="2.3" fill="#0F172A" />
+          </svg>
+        );
+      case 'red_panda':
+        return (
+          <svg viewBox="0 0 64 64" fill="none" className="w-full h-full" aria-hidden="true">
+            <path d="M45 53C57 52 60 39 53 31C47 34 45 43 45 53Z" fill="#B91C1C" stroke="#450A0A" strokeWidth="1.8" strokeLinejoin="round" />
+            <path d="M48 41L55 38M49 46L56 44" stroke="#FDBA74" strokeWidth="2.4" strokeLinecap="round" />
+            <circle cx="17" cy="18" r="6" fill="#FFF7ED" stroke="#7C2D12" strokeWidth="1.8" />
+            <circle cx="47" cy="18" r="6" fill="#FFF7ED" stroke="#7C2D12" strokeWidth="1.8" />
+            <ellipse cx="32" cy="48" rx="14.5" ry="10.5" fill="#451A03" stroke="#290F02" strokeWidth="1.8" />
+            <ellipse cx="32" cy="31" rx="16.5" ry="13.5" fill="#C2410C" stroke="#450A0A" strokeWidth="1.8" />
+            <ellipse cx="24" cy="24.5" rx="3" ry="1.8" fill="#FFFBEB" />
+            <ellipse cx="40" cy="24.5" rx="3" ry="1.8" fill="#FFFBEB" />
+            <ellipse cx="21" cy="33.5" rx="4.5" ry="3.2" fill="#FFFBEB" />
+            <ellipse cx="43" cy="33.5" rx="4.5" ry="3.2" fill="#FFFBEB" />
+            <ellipse cx="32" cy="35.5" rx="6.5" ry="5" fill="#FFFBEB" />
+            <path d="M24 31L26 36M40 31L38 36" stroke="#7F1D1D" strokeWidth="2.4" strokeLinecap="round" />
+            <circle cx="25.5" cy="29.5" r="2.2" fill="#0F172A" />
+            <circle cx="26.2" cy="28.8" r="0.7" fill="#FFFFFF" />
+            <circle cx="38.5" cy="29.5" r="2.2" fill="#0F172A" />
+            <circle cx="39.2" cy="28.8" r="0.7" fill="#FFFFFF" />
+            <circle cx="32" cy="34.5" r="2.1" fill="#0F172A" />
+            <circle cx="11" cy="12" r="1.6" fill="#FDE047" />
+          </svg>
+        );
+      case 'axolotl_pink':
+        return (
+          <svg viewBox="0 0 64 64" fill="none" className="w-full h-full" aria-hidden="true">
+            <path d="M16 25L8 20M15 30L6 29M16 35L9 38" stroke="#E11D48" strokeWidth="3.2" strokeLinecap="round" />
+            <path d="M48 25L56 20M49 30L58 29M48 35L55 38" stroke="#E11D48" strokeWidth="3.2" strokeLinecap="round" />
+            <ellipse cx="32" cy="48" rx="13.5" ry="10.5" fill="#FBCFE8" stroke="#BE185D" strokeWidth="1.8" />
+            <ellipse cx="32" cy="49" rx="8" ry="7" fill="#FCE7F3" />
+            <ellipse cx="32" cy="30" rx="16.5" ry="13.5" fill="#F9A8D4" stroke="#BE185D" strokeWidth="1.8" />
+            <circle cx="24.5" cy="28.5" r="2.2" fill="#1E293B" />
+            <circle cx="25.2" cy="27.8" r="0.75" fill="#FFFFFF" />
+            <circle cx="39.5" cy="28.5" r="2.2" fill="#1E293B" />
+            <circle cx="40.2" cy="27.8" r="0.75" fill="#FFFFFF" />
+            <ellipse cx="20.5" cy="32.5" rx="2.6" ry="1.5" fill="#F43F5E" opacity="0.65" />
+            <ellipse cx="43.5" cy="32.5" rx="2.6" ry="1.5" fill="#F43F5E" opacity="0.65" />
+            <path d="M27.5 34.5C30 37 34 37 36.5 34.5" stroke="#9D174D" strokeWidth="1.7" strokeLinecap="round" />
+            <circle cx="53" cy="14" r="1.8" fill="#BAE6FD" stroke="#38BDF8" strokeWidth="1" />
+            <circle cx="11" cy="13" r="1.3" fill="#BAE6FD" stroke="#38BDF8" strokeWidth="1" />
           </svg>
         );
       default:

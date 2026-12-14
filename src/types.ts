@@ -325,7 +325,17 @@ export type NoteBackgroundId =
   | 'retro_blueprint'
   | 'aurora_silk'
   | 'obsidian_gold_foil'
-  | 'winter_frost';
+  | 'winter_frost'
+  | 'vanilla_cream'
+  | 'mint_breeze'
+  | 'peach_sorbet'
+  | 'lavender_mist'
+  | 'pistachio_gelato'
+  | 'caramel_macchiato'
+  | 'sunset_rose'
+  | 'starlight_indigo'
+  | 'velvet_crimson'
+  | 'hologram_pearl';
 
 export type AchievementBadgeId =
   | 'notomee'
