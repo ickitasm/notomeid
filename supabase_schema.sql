@@ -928,11 +928,21 @@ CREATE TABLE IF NOT EXISTS public.notoplay_config (
     wordie_override TEXT NOT NULL DEFAULT 'schedule' CHECK (wordie_override IN ('schedule', 'force_open', 'force_closed')),
     memory_override TEXT NOT NULL DEFAULT 'schedule' CHECK (memory_override IN ('schedule', 'force_open', 'force_closed')),
     math_override TEXT NOT NULL DEFAULT 'schedule' CHECK (math_override IN ('schedule', 'force_open', 'force_closed')),
+    crossword_override TEXT NOT NULL DEFAULT 'schedule' CHECK (crossword_override IN ('schedule', 'force_open', 'force_closed')),
     gacha_cost_single INTEGER NOT NULL DEFAULT 25,
     gacha_cost_multi INTEGER NOT NULL DEFAULT 100,
     drop_rates JSONB NOT NULL DEFAULT '{"zonk":30,"common":35,"uncommon":20,"rare":10,"very_rare":5}'::jsonb,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.notoplay_config
+    ADD COLUMN IF NOT EXISTS crossword_override TEXT NOT NULL DEFAULT 'schedule';
+
+ALTER TABLE public.notoplay_config
+    DROP CONSTRAINT IF EXISTS notoplay_config_crossword_override_check;
+ALTER TABLE public.notoplay_config
+    ADD CONSTRAINT notoplay_config_crossword_override_check
+    CHECK (crossword_override IN ('schedule', 'force_open', 'force_closed'));
 
 INSERT INTO public.notoplay_config (id)
 VALUES ('global')
@@ -997,13 +1007,19 @@ CREATE POLICY "Primary Admin can manage any notoplay wallet" ON public.notoplay_
 CREATE TABLE IF NOT EXISTS public.notoplay_sessions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid(),
-    game_type TEXT NOT NULL CHECK (game_type IN ('wordie', 'memory', 'math')),
+    game_type TEXT NOT NULL CHECK (game_type IN ('wordie', 'memory', 'math', 'crossword')),
     score INTEGER NOT NULL DEFAULT 0,
     won BOOLEAN NOT NULL DEFAULT FALSE,
     coins_earned INTEGER NOT NULL DEFAULT 0,
     play_date_wib TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.notoplay_sessions
+    DROP CONSTRAINT IF EXISTS notoplay_sessions_game_type_check;
+ALTER TABLE public.notoplay_sessions
+    ADD CONSTRAINT notoplay_sessions_game_type_check
+    CHECK (game_type IN ('wordie', 'memory', 'math', 'crossword'));
 
 CREATE INDEX IF NOT EXISTS idx_notoplay_sessions_user_date
     ON public.notoplay_sessions(user_id, play_date_wib, game_type);

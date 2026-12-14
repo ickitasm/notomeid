@@ -22,11 +22,20 @@ import {
   Timer,
   CheckCircle2,
   AlertCircle,
+  Lightbulb,
+  ArrowLeftRight,
+  Check,
 } from 'lucide-react';
 import { NotoplayDifficulty, NotoplayGameType } from '../../types';
 import { NOTOPLAY_DIFFICULTY_META } from '../../lib/notoplayCatalog';
 import { playNotoplaySfx } from '../../lib/notomediaAudioManager';
 import { isValidWordieGuess, pickRandomWordieTarget } from '../../lib/notoplayWordieWords';
+import {
+  CrosswordDirection,
+  CrosswordEntry,
+  CrosswordPuzzle,
+  pickRandomCrosswordPuzzle,
+} from '../../lib/notoplayCrosswordPuzzles';
 import { RecordGameSessionOutcome } from '../../hooks/useNotoplay';
 
 export interface NotoplayArenaProps {
@@ -42,6 +51,7 @@ export interface NotoplayArenaProps {
     score: number;
     won: boolean;
     moves?: number;
+    elapsedSec?: number;
     difficulty: NotoplayDifficulty;
     performanceBonusRatio: number;
   }) => Promise<RecordGameSessionOutcome>;
@@ -1507,6 +1517,1104 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
           </button>
         ))}
       </div>
+    </div>
+  );
+};
+
+// =========================================================================
+// 4. Teka-Teki Silang (CrosswordArena)
+// =========================================================================
+
+const CROSSWORD_QWERTY_ROWS = [
+  ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+  ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
+  ['Z', 'X', 'C', 'V', 'B', 'N', 'M'],
+];
+
+function getEntryCellCoords(entry: CrosswordEntry): Array<{ row: number; col: number; key: string }> {
+  const coords: Array<{ row: number; col: number; key: string }> = [];
+  for (let i = 0; i < entry.answer.length; i += 1) {
+    const r = entry.direction === 'across' ? entry.row : entry.row + i;
+    const c = entry.direction === 'across' ? entry.col + i : entry.col;
+    coords.push({ row: r, col: c, key: `${r},${c}` });
+  }
+  return coords;
+}
+
+function buildPuzzleDerivedMaps(puzzle: CrosswordPuzzle) {
+  const solutionGrid: (string | null)[][] = Array.from({ length: puzzle.size }, () =>
+    Array<string | null>(puzzle.size).fill(null)
+  );
+  const cellNumberMap = new Map<string, number>();
+  const cellEntriesMap = new Map<
+    string,
+    { across?: CrosswordEntry; down?: CrosswordEntry }
+  >();
+
+  const acrossEntries = puzzle.entries
+    .filter((e) => e.direction === 'across')
+    .slice()
+    .sort((a, b) => a.number - b.number);
+  const downEntries = puzzle.entries
+    .filter((e) => e.direction === 'down')
+    .slice()
+    .sort((a, b) => a.number - b.number);
+
+  puzzle.entries.forEach((entry) => {
+    const startKey = `${entry.row},${entry.col}`;
+    const existingNum = cellNumberMap.get(startKey);
+    if (existingNum === undefined || entry.number < existingNum) {
+      cellNumberMap.set(startKey, entry.number);
+    }
+    for (let i = 0; i < entry.answer.length; i += 1) {
+      const r = entry.direction === 'across' ? entry.row : entry.row + i;
+      const c = entry.direction === 'across' ? entry.col + i : entry.col;
+      if (r >= 0 && r < puzzle.size && c >= 0 && c < puzzle.size) {
+        solutionGrid[r][c] = entry.answer[i];
+        const key = `${r},${c}`;
+        const prev = cellEntriesMap.get(key) || {};
+        cellEntriesMap.set(key, {
+          ...prev,
+          [entry.direction]: entry,
+        });
+      }
+    }
+  });
+
+  const activeCells: Array<{ row: number; col: number; key: string; answer: string }> = [];
+  for (let r = 0; r < puzzle.size; r += 1) {
+    for (let c = 0; c < puzzle.size; c += 1) {
+      const ch = solutionGrid[r][c];
+      if (ch) {
+        activeCells.push({ row: r, col: c, key: `${r},${c}`, answer: ch });
+      }
+    }
+  }
+
+  const firstEntry = acrossEntries[0] || downEntries[0] || puzzle.entries[0];
+
+  return {
+    solutionGrid,
+    cellNumberMap,
+    cellEntriesMap,
+    acrossEntries,
+    downEntries,
+    activeCells,
+    firstEntry,
+  };
+}
+
+export const CrosswordArena: React.FC<NotoplayArenaProps> = ({
+  isDark,
+  muted,
+  isPractice,
+  difficulty = 'normal',
+  locked = false,
+  onRequestNewSession,
+  onRecordSession,
+}) => {
+  const diffMeta = NOTOPLAY_DIFFICULTY_META[difficulty];
+  const cwCfg = diffMeta.crossword;
+
+  const [puzzle, setPuzzle] = useState<CrosswordPuzzle>(() => pickRandomCrosswordPuzzle(difficulty));
+  const derived = React.useMemo(() => buildPuzzleDerivedMaps(puzzle), [puzzle]);
+
+  const [userGrid, setUserGrid] = useState<Record<string, string>>({});
+  const [selectedCell, setSelectedCell] = useState<{ row: number; col: number }>(() => ({
+    row: derived.firstEntry.row,
+    col: derived.firstEntry.col,
+  }));
+  const [direction, setDirection] = useState<CrosswordDirection>(derived.firstEntry.direction);
+  const [clueTab, setClueTab] = useState<CrosswordDirection>(derived.firstEntry.direction);
+  const [timeLeft, setTimeLeft] = useState<number>(cwCfg.durationSec);
+  const [timedOut, setTimedOut] = useState(false);
+  const [phase, setPhase] = useState<'playing' | 'won' | 'lost'>('playing');
+  const [hintsUsed, setHintsUsed] = useState(0);
+  const [lockedHintKeys, setLockedHintKeys] = useState<string[]>([]);
+  const [wordChecksUsed, setWordChecksUsed] = useState(0);
+  const [cellFeedback, setCellFeedback] = useState<Record<string, 'correct' | 'wrong'>>({});
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [rewardOutcome, setRewardOutcome] = useState<RecordGameSessionOutcome | null>(null);
+
+  const recordedRef = useRef(false);
+  const timeLeftRef = useRef(cwCfg.durationSec);
+  const solvedWordsRef = useRef<Set<string>>(new Set());
+  const lastFullErrorSigRef = useRef<string>('');
+
+  useEffect(() => {
+    timeLeftRef.current = timeLeft;
+  }, [timeLeft]);
+
+  const resetGame = useCallback(
+    (nextDifficulty: NotoplayDifficulty = difficulty) => {
+      const nextCfg = NOTOPLAY_DIFFICULTY_META[nextDifficulty].crossword;
+      const nextPuzzle = pickRandomCrosswordPuzzle(nextDifficulty, puzzle.id);
+      const nextDerived = buildPuzzleDerivedMaps(nextPuzzle);
+      setPuzzle(nextPuzzle);
+      setUserGrid({});
+      setSelectedCell({
+        row: nextDerived.firstEntry.row,
+        col: nextDerived.firstEntry.col,
+      });
+      setDirection(nextDerived.firstEntry.direction);
+      setClueTab(nextDerived.firstEntry.direction);
+      setTimeLeft(nextCfg.durationSec);
+      timeLeftRef.current = nextCfg.durationSec;
+      setTimedOut(false);
+      setPhase('playing');
+      setHintsUsed(0);
+      setLockedHintKeys([]);
+      setWordChecksUsed(0);
+      setCellFeedback({});
+      setStatusMessage(null);
+      setRewardOutcome(null);
+      recordedRef.current = false;
+      solvedWordsRef.current = new Set();
+      lastFullErrorSigRef.current = '';
+    },
+    [difficulty, puzzle.id]
+  );
+
+  useEffect(() => {
+    if (locked) {
+      resetGame(difficulty);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [difficulty, locked]);
+
+  const lockedHintSet = React.useMemo(() => new Set(lockedHintKeys), [lockedHintKeys]);
+
+  const activeEntry = React.useMemo(() => {
+    const key = `${selectedCell.row},${selectedCell.col}`;
+    const cellEntries = derived.cellEntriesMap.get(key);
+    if (cellEntries?.[direction]) return cellEntries[direction]!;
+    if (cellEntries?.across) return cellEntries.across;
+    if (cellEntries?.down) return cellEntries.down;
+    return derived.firstEntry;
+  }, [derived, direction, selectedCell.col, selectedCell.row]);
+
+  const activeEntryKeySet = React.useMemo(() => {
+    return new Set(getEntryCellCoords(activeEntry).map((c) => c.key));
+  }, [activeEntry]);
+
+  const completedWordCount = React.useMemo(() => {
+    return puzzle.entries.filter((entry) =>
+      getEntryCellCoords(entry).every((c, idx) => (userGrid[c.key] || '') === entry.answer[idx])
+    ).length;
+  }, [puzzle.entries, userGrid]);
+
+  // Countdown timer
+  useEffect(() => {
+    if (locked || phase !== 'playing') return;
+    const interval = window.setInterval(() => {
+      setTimeLeft((prev) => {
+        const next = prev <= 1 ? 0 : prev - 1;
+        timeLeftRef.current = next;
+        return next;
+      });
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [locked, phase]);
+
+  // Timeout -> transition to lost
+  useEffect(() => {
+    if (locked || phase !== 'playing' || timeLeft > 0) return;
+    setTimedOut(true);
+    setPhase('lost');
+    playNotoplaySfx('lose', { muted });
+  }, [locked, muted, phase, timeLeft]);
+
+  // Word completion SFX + automatic board verification when all cells are filled
+  useEffect(() => {
+    if (locked || phase !== 'playing') return;
+
+    let newlySolvedWord = false;
+    puzzle.entries.forEach((entry) => {
+      const entryId = `${entry.number}-${entry.direction}`;
+      const isWordCorrect = getEntryCellCoords(entry).every(
+        (c, idx) => (userGrid[c.key] || '') === entry.answer[idx]
+      );
+      if (isWordCorrect) {
+        if (!solvedWordsRef.current.has(entryId)) {
+          solvedWordsRef.current.add(entryId);
+          newlySolvedWord = true;
+        }
+      } else {
+        solvedWordsRef.current.delete(entryId);
+      }
+    });
+
+    const allFilled = derived.activeCells.every((c) => (userGrid[c.key] || '').length === 1);
+    if (!allFilled) {
+      lastFullErrorSigRef.current = '';
+      if (newlySolvedWord) {
+        playNotoplaySfx('match', { muted, streak: solvedWordsRef.current.size });
+      }
+      return;
+    }
+
+    const mismatchedKeys: string[] = [];
+    derived.activeCells.forEach((c) => {
+      if ((userGrid[c.key] || '') !== c.answer) {
+        mismatchedKeys.push(c.key);
+      }
+    });
+
+    if (mismatchedKeys.length === 0) {
+      setCellFeedback({});
+      setStatusMessage(null);
+      setPhase('won');
+      playNotoplaySfx('win', { muted });
+      return;
+    }
+
+    const sig = derived.activeCells.map((c) => userGrid[c.key] || '_').join('');
+    if (lastFullErrorSigRef.current !== sig) {
+      lastFullErrorSigRef.current = sig;
+      const wrongFeedback: Record<string, 'correct' | 'wrong'> = {};
+      mismatchedKeys.forEach((k) => {
+        wrongFeedback[k] = 'wrong';
+      });
+      setCellFeedback(wrongFeedback);
+      setStatusMessage(
+        `Semua kotak sudah terisi, masih ada ${mismatchedKeys.length} huruf yang keliru.`
+      );
+      playNotoplaySfx('error', { muted });
+    }
+  }, [derived.activeCells, locked, muted, phase, puzzle.entries, userGrid]);
+
+  // Single-fire session recording effect
+  useEffect(() => {
+    if (locked || (phase !== 'won' && phase !== 'lost') || recordedRef.current) return;
+    recordedRef.current = true;
+
+    const won = phase === 'won';
+    const remainingSec = won ? timeLeftRef.current : 0;
+    const elapsedSec = Math.max(1, cwCfg.durationSec - remainingSec);
+    const correctCount = derived.activeCells.filter(
+      (c) => (userGrid[c.key] || '') === c.answer
+    ).length;
+    const totalCells = Math.max(1, derived.activeCells.length);
+
+    const timeRatio = won ? Math.min(1, Math.max(0, remainingSec / cwCfg.durationSec)) : 0;
+    const hintPenalty = hintsUsed * 0.15;
+    const performanceBonusRatio = won ? Math.max(0, Math.min(1, timeRatio - hintPenalty)) : 0;
+
+    const score = won
+      ? Math.round(100 + timeRatio * 60 - hintsUsed * 10)
+      : Math.max(5, Math.round((correctCount / totalCells) * 45));
+
+    void onRecordSession({
+      gameType: 'crossword',
+      score,
+      won,
+      elapsedSec,
+      difficulty,
+      performanceBonusRatio,
+    }).then((outcome) => {
+      setRewardOutcome(outcome);
+    });
+  }, [cwCfg.durationSec, derived.activeCells, difficulty, hintsUsed, locked, onRecordSession, phase, userGrid]);
+
+  const handleSelectCell = useCallback(
+    (row: number, col: number) => {
+      if (locked || phase !== 'playing') return;
+      const key = `${row},${col}`;
+      const cellEntries = derived.cellEntriesMap.get(key);
+      if (!cellEntries) return;
+
+      playNotoplaySfx('tap', { muted });
+      const isSameCell = selectedCell.row === row && selectedCell.col === col;
+
+      if (isSameCell && cellEntries.across && cellEntries.down) {
+        const nextDir: CrosswordDirection = direction === 'across' ? 'down' : 'across';
+        setDirection(nextDir);
+        setClueTab(nextDir);
+        return;
+      }
+
+      let nextDir = direction;
+      if (!cellEntries[nextDir]) {
+        nextDir = cellEntries.across ? 'across' : 'down';
+      }
+      setSelectedCell({ row, col });
+      setDirection(nextDir);
+      setClueTab(nextDir);
+    },
+    [derived.cellEntriesMap, direction, locked, muted, phase, selectedCell.col, selectedCell.row]
+  );
+
+  const handleToggleDirection = useCallback(() => {
+    if (locked || phase !== 'playing') return;
+    const key = `${selectedCell.row},${selectedCell.col}`;
+    const cellEntries = derived.cellEntriesMap.get(key);
+    const desiredDir: CrosswordDirection = direction === 'across' ? 'down' : 'across';
+
+    playNotoplaySfx('tap', { muted });
+    if (cellEntries?.[desiredDir]) {
+      setDirection(desiredDir);
+      setClueTab(desiredDir);
+      return;
+    }
+
+    const fallbackList = desiredDir === 'across' ? derived.acrossEntries : derived.downEntries;
+    const firstTarget = fallbackList[0];
+    if (firstTarget) {
+      const coords = getEntryCellCoords(firstTarget);
+      const firstEmpty = coords.find((c) => !(userGrid[c.key] || ''));
+      const dest = firstEmpty || coords[0];
+      setDirection(desiredDir);
+      setClueTab(desiredDir);
+      setSelectedCell({ row: dest.row, col: dest.col });
+    }
+  }, [
+    derived.acrossEntries,
+    derived.cellEntriesMap,
+    derived.downEntries,
+    direction,
+    locked,
+    muted,
+    phase,
+    selectedCell.col,
+    selectedCell.row,
+    userGrid,
+  ]);
+
+  const handleSelectEntry = useCallback(
+    (entry: CrosswordEntry) => {
+      if (locked || phase !== 'playing') return;
+      playNotoplaySfx('tap', { muted });
+      const coords = getEntryCellCoords(entry);
+      const firstEmpty = coords.find((c) => !(userGrid[c.key] || ''));
+      const target = firstEmpty || coords[0];
+      setDirection(entry.direction);
+      setClueTab(entry.direction);
+      setSelectedCell({ row: target.row, col: target.col });
+    },
+    [locked, muted, phase, userGrid]
+  );
+
+  const handleTypeLetter = useCallback(
+    (rawLetter: string) => {
+      if (locked || phase !== 'playing') return;
+      const letter = rawLetter.toUpperCase();
+      if (!/^[A-Z]$/.test(letter)) return;
+
+      const coords = getEntryCellCoords(activeEntry);
+      const currentKey = `${selectedCell.row},${selectedCell.col}`;
+      const curIdx = Math.max(
+        0,
+        coords.findIndex((c) => c.key === currentKey)
+      );
+
+      let nextGrid = userGrid;
+      if (!lockedHintSet.has(currentKey)) {
+        nextGrid = { ...userGrid, [currentKey]: letter };
+        setUserGrid(nextGrid);
+        setCellFeedback((prev) => {
+          if (!prev[currentKey]) return prev;
+          const copy = { ...prev };
+          delete copy[currentKey];
+          return copy;
+        });
+        setStatusMessage(null);
+      }
+
+      playNotoplaySfx('key', { muted, step: curIdx });
+
+      // Auto-advance cursor to next empty cell within the active word
+      let nextCoord: { row: number; col: number; key: string } | undefined;
+      for (let i = curIdx + 1; i < coords.length; i += 1) {
+        if (!(nextGrid[coords[i].key] || '') && !lockedHintSet.has(coords[i].key)) {
+          nextCoord = coords[i];
+          break;
+        }
+      }
+      if (!nextCoord) {
+        for (let i = 0; i < curIdx; i += 1) {
+          if (!(nextGrid[coords[i].key] || '') && !lockedHintSet.has(coords[i].key)) {
+            nextCoord = coords[i];
+            break;
+          }
+        }
+      }
+      if (!nextCoord && curIdx + 1 < coords.length) {
+        nextCoord = coords[curIdx + 1];
+      }
+      if (nextCoord) {
+        setSelectedCell({ row: nextCoord.row, col: nextCoord.col });
+      }
+    },
+    [activeEntry, locked, lockedHintSet, muted, phase, selectedCell.col, selectedCell.row, userGrid]
+  );
+
+  const handleBackspace = useCallback(() => {
+    if (locked || phase !== 'playing') return;
+    const coords = getEntryCellCoords(activeEntry);
+    const currentKey = `${selectedCell.row},${selectedCell.col}`;
+    const curIdx = Math.max(
+      0,
+      coords.findIndex((c) => c.key === currentKey)
+    );
+
+    playNotoplaySfx('tap', { muted });
+    setStatusMessage(null);
+
+    if ((userGrid[currentKey] || '') && !lockedHintSet.has(currentKey)) {
+      setUserGrid((prev) => {
+        const copy = { ...prev };
+        delete copy[currentKey];
+        return copy;
+      });
+      setCellFeedback((prev) => {
+        if (!prev[currentKey]) return prev;
+        const copy = { ...prev };
+        delete copy[currentKey];
+        return copy;
+      });
+      return;
+    }
+
+    for (let i = curIdx - 1; i >= 0; i -= 1) {
+      const prevCoord = coords[i];
+      setSelectedCell({ row: prevCoord.row, col: prevCoord.col });
+      if (!lockedHintSet.has(prevCoord.key)) {
+        if (userGrid[prevCoord.key]) {
+          setUserGrid((prev) => {
+            const copy = { ...prev };
+            delete copy[prevCoord.key];
+            return copy;
+          });
+        }
+        setCellFeedback((prev) => {
+          if (!prev[prevCoord.key]) return prev;
+          const copy = { ...prev };
+          delete copy[prevCoord.key];
+          return copy;
+        });
+        break;
+      }
+    }
+  }, [activeEntry, locked, lockedHintSet, muted, phase, selectedCell.col, selectedCell.row, userGrid]);
+
+  const wordCheckAllowed =
+    cwCfg.maxWordChecks === null || wordChecksUsed < cwCfg.maxWordChecks;
+  const wordChecksRemaining =
+    cwCfg.maxWordChecks === null ? null : Math.max(0, cwCfg.maxWordChecks - wordChecksUsed);
+
+  const handleCheckActiveWord = useCallback(() => {
+    if (locked || phase !== 'playing') return;
+    if (cwCfg.maxWordChecks === 0) {
+      playNotoplaySfx('error', { muted });
+      setStatusMessage('Cek Kata nonaktif pada mode Kyawthuite. Papan dicek otomatis saat penuh.');
+      return;
+    }
+    if (!wordCheckAllowed) {
+      playNotoplaySfx('error', { muted });
+      setStatusMessage('Kesempatan Cek Kata untuk ronde ini sudah habis.');
+      return;
+    }
+
+    const coords = getEntryCellCoords(activeEntry);
+    const hasAnyTyped = coords.some((c) => (userGrid[c.key] || '').length === 1);
+    if (!hasAnyTyped) {
+      playNotoplaySfx('error', { muted });
+      setStatusMessage('Isi minimal satu huruf pada kata aktif sebelum memeriksa.');
+      return;
+    }
+
+    const nextFeedback: Record<string, 'correct' | 'wrong'> = { ...cellFeedback };
+    let wrongCount = 0;
+    let filledCount = 0;
+
+    coords.forEach((c, idx) => {
+      const typed = userGrid[c.key] || '';
+      if (!typed) {
+        delete nextFeedback[c.key];
+        return;
+      }
+      filledCount += 1;
+      if (typed === activeEntry.answer[idx]) {
+        nextFeedback[c.key] = 'correct';
+      } else {
+        nextFeedback[c.key] = 'wrong';
+        wrongCount += 1;
+      }
+    });
+
+    setCellFeedback(nextFeedback);
+    if (cwCfg.maxWordChecks !== null) {
+      setWordChecksUsed((prev) => prev + 1);
+    }
+
+    if (wrongCount > 0) {
+      playNotoplaySfx('error', { muted });
+      setStatusMessage(`${wrongCount} huruf pada kata ini belum tepat.`);
+    } else if (filledCount === coords.length) {
+      playNotoplaySfx('match', { muted, streak: solvedWordsRef.current.size + 1 });
+      setStatusMessage('Kata aktif sudah tepat!');
+    } else {
+      playNotoplaySfx('tap', { muted });
+      setStatusMessage('Huruf yang sudah diisi sudah tepat.');
+    }
+  }, [
+    activeEntry,
+    cellFeedback,
+    cwCfg.maxWordChecks,
+    locked,
+    muted,
+    phase,
+    userGrid,
+    wordCheckAllowed,
+  ]);
+
+  const hintsRemaining = Math.max(0, cwCfg.maxHints - hintsUsed);
+
+  const handleRevealHint = useCallback(() => {
+    if (locked || phase !== 'playing' || cwCfg.maxHints <= 0) return;
+    if (hintsUsed >= cwCfg.maxHints) {
+      playNotoplaySfx('error', { muted });
+      setStatusMessage('Bantuan Buka 1 Huruf sudah habis (maks 2×).');
+      return;
+    }
+
+    const activeCoords = getEntryCellCoords(activeEntry);
+    const targetInActive =
+      activeCoords.find(
+        (c, idx) =>
+          !lockedHintSet.has(c.key) && (userGrid[c.key] || '') !== activeEntry.answer[idx]
+      ) || null;
+
+    let revealTarget: { row: number; col: number; key: string; answer: string } | null = null;
+    if (targetInActive) {
+      const cellAns = derived.solutionGrid[targetInActive.row][targetInActive.col];
+      if (cellAns) {
+        revealTarget = { ...targetInActive, answer: cellAns };
+      }
+    } else {
+      revealTarget =
+        derived.activeCells.find(
+          (c) => !lockedHintSet.has(c.key) && (userGrid[c.key] || '') !== c.answer
+        ) || null;
+    }
+
+    if (!revealTarget) return;
+
+    playNotoplaySfx('tap', { muted });
+    setUserGrid((prev) => ({ ...prev, [revealTarget!.key]: revealTarget!.answer }));
+    setLockedHintKeys((prev) =>
+      prev.includes(revealTarget!.key) ? prev : [...prev, revealTarget!.key]
+    );
+    setCellFeedback((prev) => ({ ...prev, [revealTarget!.key]: 'correct' }));
+    setHintsUsed((prev) => prev + 1);
+    setSelectedCell({ row: revealTarget.row, col: revealTarget.col });
+    setStatusMessage(
+      `1 huruf dibuka di (${revealTarget.row + 1}, ${revealTarget.col + 1}).`
+    );
+  }, [
+    activeEntry,
+    cwCfg.maxHints,
+    derived.activeCells,
+    derived.solutionGrid,
+    hintsUsed,
+    locked,
+    lockedHintSet,
+    muted,
+    phase,
+    userGrid,
+  ]);
+
+  // Desktop physical keyboard support
+  useEffect(() => {
+    if (locked || phase !== 'playing') return;
+
+    const moveSelection = (dr: number, dc: number) => {
+      let nr = selectedCell.row + dr;
+      let nc = selectedCell.col + dc;
+      while (nr >= 0 && nr < puzzle.size && nc >= 0 && nc < puzzle.size) {
+        if (derived.solutionGrid[nr][nc]) {
+          handleSelectCell(nr, nc);
+          return;
+        }
+        nr += dr;
+        nc += dc;
+      }
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      if (/^[a-zA-Z]$/.test(e.key)) {
+        e.preventDefault();
+        handleTypeLetter(e.key.toUpperCase());
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        handleBackspace();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        handleCheckActiveWord();
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        handleToggleDirection();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        moveSelection(0, 1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        moveSelection(0, -1);
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        moveSelection(1, 0);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        moveSelection(-1, 0);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    derived.solutionGrid,
+    handleBackspace,
+    handleCheckActiveWord,
+    handleSelectCell,
+    handleToggleDirection,
+    handleTypeLetter,
+    locked,
+    phase,
+    puzzle.size,
+    selectedCell.col,
+    selectedCell.row,
+  ]);
+
+  const timePct = Math.max(0, Math.round((timeLeft / cwCfg.durationSec) * 100));
+  const timerMins = Math.floor(timeLeft / 60);
+  const timerSecs = timeLeft % 60;
+  const timerFormatted = `${String(timerMins).padStart(2, '0')}:${String(timerSecs).padStart(2, '0')}`;
+  const elapsedOnFinish = Math.max(1, cwCfg.durationSec - timeLeft);
+
+  const visibleClues = clueTab === 'across' ? derived.acrossEntries : derived.downEntries;
+
+  return (
+    <div className="space-y-4">
+      {/* Header Timer + Progress */}
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold tabular-nums">
+          <span>
+            {diffMeta.label} · {puzzle.title}
+          </span>
+          <span
+            className={`font-bold ${
+              timeLeft <= 15 && phase === 'playing' ? 'text-rose-500' : ''
+            }`}
+          >
+            Sisa Waktu: {timerFormatted}
+          </span>
+          <span className={isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}>
+            Kata: {completedWordCount}/{puzzle.entries.length}
+          </span>
+        </div>
+        <div
+          className={`h-1.5 w-full rounded-[2px] overflow-hidden ${
+            isDark ? 'bg-[#262626]' : 'bg-[#EAE2D8]'
+          }`}
+        >
+          <div
+            style={{ width: `${timePct}%` }}
+            className={`h-full transition-all duration-300 ${
+              timeLeft <= 15 ? 'bg-rose-500' : 'bg-[#0F766E]'
+            }`}
+          />
+        </div>
+      </div>
+
+      {/* Active Clue Banner Above Grid */}
+      <div
+        className={`p-3 rounded-[2px] border space-y-1 ${
+          isDark
+            ? 'border-[#0F766E]/60 bg-[#0B1F1D] text-[#F5F5F5]'
+            : 'border-[#0F766E]/40 bg-[#F0FDFA] text-[#134E4A]'
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider">
+          <span>
+            {activeEntry.number} {activeEntry.direction === 'across' ? 'Mendatar' : 'Menurun'}
+          </span>
+          <span className="tabular-nums opacity-85">{activeEntry.answer.length} Huruf</span>
+        </div>
+        <p className="text-xs sm:text-sm font-medium leading-snug">{activeEntry.clue}</p>
+      </div>
+
+      {/* Status Toast / Feedback */}
+      {statusMessage && phase === 'playing' && (
+        <div
+          className={`px-3 py-2 rounded-[2px] border text-xs font-medium flex items-center gap-1.5 ${
+            isDark
+              ? 'border-[#333333] bg-[#141414] text-[#F5F5F5]'
+              : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E]'
+          }`}
+        >
+          <AlertCircle className="w-3.5 h-3.5 text-[#0F766E] shrink-0" />
+          <span>{statusMessage}</span>
+        </div>
+      )}
+
+      {/* Crossword Grid */}
+      <div className="w-full flex justify-center">
+        <div
+          className={`grid gap-1 p-1.5 rounded-[2px] border w-full ${
+            puzzle.size <= 5
+              ? 'max-w-[290px]'
+              : puzzle.size === 6
+              ? 'max-w-[330px]'
+              : 'max-w-[360px]'
+          } ${
+            isDark ? 'border-[#262626] bg-[#141414]' : 'border-[#D9CEBF] bg-[#E6DDD1]'
+          }`}
+          style={{ gridTemplateColumns: `repeat(${puzzle.size}, minmax(0, 1fr))` }}
+          role="grid"
+          aria-label="Papan Teka-Teki Silang"
+        >
+          {derived.solutionGrid.map((rowArr, r) =>
+            rowArr.map((solutionChar, c) => {
+              const key = `${r},${c}`;
+              if (!solutionChar) {
+                return (
+                  <div
+                    key={key}
+                    aria-hidden="true"
+                    className={`aspect-square rounded-[2px] ${
+                      isDark ? 'bg-[#050505]' : 'bg-[#2B241E]/85'
+                    }`}
+                  />
+                );
+              }
+
+              const isSelected = selectedCell.row === r && selectedCell.col === c;
+              const isInActiveWord = activeEntryKeySet.has(key);
+              const cellNum = derived.cellNumberMap.get(key);
+              const letter = phase === 'lost' ? userGrid[key] || '' : userGrid[key] || '';
+              const feedback = cellFeedback[key];
+              const isHintLocked = lockedHintSet.has(key);
+
+              let cellClasses = isDark
+                ? 'border-[#2E2E2E] bg-[#0A0A0A] text-[#F5F5F5]'
+                : 'border-[#CFC3B4] bg-[#FFFDF9] text-[#2B241E]';
+
+              if (phase === 'won') {
+                cellClasses = isDark
+                  ? 'border-emerald-700 bg-emerald-950/50 text-emerald-200'
+                  : 'border-emerald-500 bg-emerald-50 text-emerald-900';
+              } else if (feedback === 'wrong') {
+                cellClasses = isDark
+                  ? 'border-rose-500 bg-rose-950/60 text-rose-200'
+                  : 'border-rose-500 bg-rose-50 text-rose-800';
+              } else if (feedback === 'correct' || isHintLocked) {
+                cellClasses = isDark
+                  ? 'border-emerald-600 bg-emerald-950/40 text-emerald-200'
+                  : 'border-emerald-500 bg-emerald-50 text-emerald-900';
+              } else if (isSelected) {
+                cellClasses = isDark
+                  ? 'border-[#0F766E] bg-[#0F766E] text-white ring-2 ring-[#2DD4BF]/50'
+                  : 'border-[#0F766E] bg-[#0F766E] text-white ring-2 ring-[#0F766E]/35';
+              } else if (isInActiveWord) {
+                cellClasses = isDark
+                  ? 'border-[#0F766E]/70 bg-[#0F766E]/25 text-[#F5F5F5]'
+                  : 'border-[#0F766E]/60 bg-[#CCFBF1]/60 text-[#134E4A]';
+              }
+
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  disabled={locked || phase !== 'playing'}
+                  onClick={() => handleSelectCell(r, c)}
+                  aria-label={`Kotak baris ${r + 1} kolom ${c + 1}${
+                    cellNum ? ` nomor ${cellNum}` : ''
+                  }${letter ? ` huruf ${letter}` : ' kosong'}`}
+                  className={`relative aspect-square rounded-[2px] border flex items-center justify-center font-bold uppercase transition-colors cursor-pointer touch-manipulation select-none ${
+                    puzzle.size >= 7 ? 'text-sm sm:text-base' : 'text-base sm:text-lg'
+                  } ${cellClasses}`}
+                >
+                  {cellNum !== undefined && (
+                    <span
+                      className={`absolute top-0.5 left-1 text-[9px] sm:text-[10px] font-bold leading-none tabular-nums ${
+                        isSelected
+                          ? 'text-white/90'
+                          : isDark
+                          ? 'text-[#A8A8A8]'
+                          : 'text-[#6F645A]'
+                      }`}
+                    >
+                      {cellNum}
+                    </span>
+                  )}
+                  <span>{letter}</span>
+                </button>
+              );
+            })
+          )}
+        </div>
+      </div>
+
+      {/* End-of-Round Summary OR Action Controls + QWERTY + Clue Tabs */}
+      {phase !== 'playing' ? (
+        <div
+          className={`p-4 rounded-[2px] border text-center space-y-2.5 ${
+            phase === 'won'
+              ? isDark
+                ? 'border-emerald-800 bg-emerald-950/35 text-emerald-200'
+                : 'border-emerald-300 bg-emerald-50 text-emerald-900'
+              : isDark
+              ? 'border-rose-900 bg-rose-950/35 text-rose-200'
+              : 'border-rose-300 bg-rose-50 text-rose-900'
+          }`}
+        >
+          <p className="text-sm font-bold flex items-center justify-center gap-1.5">
+            {phase === 'won' ? (
+              <>
+                <CheckCircle2 className="w-4 h-4 text-[#10B981]" />
+                <span>Teka-Teki Silang tuntas dalam {elapsedOnFinish} detik!</span>
+              </>
+            ) : (
+              <>
+                <AlertCircle className="w-4 h-4 text-rose-500" />
+                <span>
+                  {timedOut ? 'Waktu habis!' : 'Permainan selesai!'} ({completedWordCount}/
+                  {puzzle.entries.length} kata benar)
+                </span>
+              </>
+            )}
+          </p>
+          <p className="text-xs font-semibold tabular-nums leading-relaxed">
+            {renderRewardSummaryText(rewardOutcome, isPractice, phase === 'won')}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              if (onRequestNewSession) {
+                onRequestNewSession();
+              } else {
+                resetGame(difficulty);
+              }
+            }}
+            className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer touch-manipulation"
+          >
+            <RotateCcw className="w-4 h-4" />
+            <span>Main Lagi</span>
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {/* Tool Row: Arah | Cek Kata | Buka 1 Huruf (Quartz only) | Hapus */}
+          <div
+            className={`grid gap-1.5 ${
+              cwCfg.maxHints > 0 ? 'grid-cols-4' : 'grid-cols-3'
+            }`}
+          >
+            <button
+              type="button"
+              disabled={locked}
+              onClick={handleToggleDirection}
+              className={`min-h-[42px] px-2 py-1.5 rounded-[2px] border text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer touch-manipulation transition-colors ${
+                isDark
+                  ? 'border-[#262626] bg-[#161616] text-[#F5F5F5] hover:border-[#0F766E]'
+                  : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E] hover:border-[#0F766E]'
+              }`}
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5 text-[#0F766E] shrink-0" />
+              <span className="truncate">
+                {direction === 'across' ? 'Mendatar' : 'Menurun'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={locked || cwCfg.maxWordChecks === 0 || !wordCheckAllowed}
+              onClick={handleCheckActiveWord}
+              title={
+                cwCfg.maxWordChecks === 0
+                  ? 'Nonaktif pada mode Kyawthuite (cek otomatis saat penuh)'
+                  : wordChecksRemaining !== null
+                  ? `Sisa Cek Kata: ${wordChecksRemaining}`
+                  : 'Periksa huruf pada kata aktif'
+              }
+              className={`min-h-[42px] px-2 py-1.5 rounded-[2px] border text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer touch-manipulation transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
+                cwCfg.maxWordChecks === 0 || !wordCheckAllowed
+                  ? isDark
+                    ? 'border-[#262626] bg-[#121212] text-[#737373]'
+                    : 'border-[#D9CEBF] bg-[#F2ECE3] text-[#8F8275]'
+                  : isDark
+                  ? 'border-[#0F766E] bg-[#0F766E]/20 text-[#5EEAD4] hover:bg-[#0F766E]/35'
+                  : 'border-[#0F766E]/60 bg-[#F0FDFA] text-[#0F766E] hover:bg-[#CCFBF1]'
+              }`}
+            >
+              <Check className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">
+                {cwCfg.maxWordChecks === 0
+                  ? 'Cek Off'
+                  : wordChecksRemaining !== null
+                  ? `Cek (${wordChecksRemaining})`
+                  : 'Cek Kata'}
+              </span>
+            </button>
+
+            {cwCfg.maxHints > 0 && (
+              <button
+                type="button"
+                disabled={locked || hintsRemaining <= 0}
+                onClick={handleRevealHint}
+                title="Buka 1 huruf benar pada kotak"
+                className={`min-h-[42px] px-2 py-1.5 rounded-[2px] border text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer touch-manipulation transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
+                  isDark
+                    ? 'border-amber-700/70 bg-amber-950/30 text-amber-300 hover:bg-amber-950/50'
+                    : 'border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                }`}
+              >
+                <Lightbulb className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate tabular-nums">Huruf ({hintsRemaining})</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              disabled={locked}
+              onClick={handleBackspace}
+              className={`min-h-[42px] px-2 py-1.5 rounded-[2px] border text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer touch-manipulation transition-colors ${
+                isDark
+                  ? 'border-[#262626] bg-[#161616] text-[#F5F5F5] hover:border-rose-500'
+                  : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E] hover:border-rose-500'
+              }`}
+            >
+              <Delete className="w-3.5 h-3.5 shrink-0" />
+              <span>Hapus</span>
+            </button>
+          </div>
+
+          {/* On-Screen QWERTY Keyboard */}
+          <div className="space-y-1.5 select-none">
+            {CROSSWORD_QWERTY_ROWS.map((rowKeys, rIdx) => (
+              <div key={rIdx} className="flex justify-center gap-1">
+                {rowKeys.map((keyLabel) => (
+                  <button
+                    key={keyLabel}
+                    type="button"
+                    disabled={locked}
+                    onClick={() => handleTypeLetter(keyLabel)}
+                    className={`min-h-[42px] min-w-[28px] sm:min-w-[32px] flex-1 max-w-[38px] rounded-[2px] border text-xs sm:text-sm font-bold flex items-center justify-center transition-colors cursor-pointer touch-manipulation active:scale-95 ${
+                      isDark
+                        ? 'border-[#2E2E2E] bg-[#171717] text-[#F5F5F5] hover:bg-[#242424]'
+                        : 'border-[#D9CEBF] bg-[#EFE8DD] text-[#2B241E] hover:bg-[#E4DACB]'
+                    }`}
+                  >
+                    {keyLabel}
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
+
+          {/* Clue List Tabs (Mendatar | Menurun) Below Keyboard */}
+          <div
+            className={`rounded-[2px] border overflow-hidden ${
+              isDark ? 'border-[#262626] bg-[#0D0D0D]' : 'border-[#D9CEBF] bg-[#FAF7F2]'
+            }`}
+          >
+            <div
+              role="tablist"
+              aria-label="Daftar Petunjuk Teka-Teki Silang"
+              className={`grid grid-cols-2 border-b ${
+                isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'
+              }`}
+            >
+              {(
+                [
+                  { id: 'across', label: `Mendatar (${derived.acrossEntries.length})` },
+                  { id: 'down', label: `Menurun (${derived.downEntries.length})` },
+                ] as const
+              ).map((tab, idx) => {
+                const isTabActive = clueTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isTabActive}
+                    onClick={() => setClueTab(tab.id)}
+                    className={`min-h-[40px] px-3 py-2 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                      idx === 0
+                        ? isDark
+                          ? 'border-r border-[#262626]'
+                          : 'border-r border-[#D9CEBF]'
+                        : ''
+                    } ${
+                      isTabActive
+                        ? 'bg-[#0F766E] text-white'
+                        : isDark
+                        ? 'bg-[#121212] text-[#A8A8A8] hover:text-[#F5F5F5]'
+                        : 'bg-[#F2ECE3] text-[#6F645A] hover:text-[#2B241E]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div
+              className={`divide-y max-h-[210px] overflow-y-auto ${
+                isDark ? 'divide-[#262626]' : 'divide-[#EAE2D8]'
+              }`}
+            >
+              {visibleClues.map((entry) => {
+                const isCurrentEntry =
+                  activeEntry.number === entry.number &&
+                  activeEntry.direction === entry.direction;
+                const coords = getEntryCellCoords(entry);
+                const isFilledComplete = coords.every((c) => (userGrid[c.key] || '').length === 1);
+
+                return (
+                  <button
+                    key={`${entry.number}-${entry.direction}`}
+                    type="button"
+                    onClick={() => handleSelectEntry(entry)}
+                    className={`w-full text-left px-3 py-2.5 flex items-start justify-between gap-2.5 transition-colors cursor-pointer ${
+                      isCurrentEntry
+                        ? isDark
+                          ? 'bg-[#0F766E]/20 text-[#F5F5F5]'
+                          : 'bg-[#CCFBF1]/50 text-[#134E4A]'
+                        : isDark
+                        ? 'hover:bg-[#161616] text-[#D4D4D4]'
+                        : 'hover:bg-[#EFE8DD]/60 text-[#2B241E]'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1 text-xs leading-relaxed">
+                      <span className="font-bold tabular-nums mr-1.5 text-[#0F766E]">
+                        {entry.number}.
+                      </span>
+                      <span>{entry.clue}</span>
+                    </div>
+                    <span
+                      className={`shrink-0 text-[11px] font-bold tabular-nums ${
+                        isFilledComplete
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : isDark
+                          ? 'text-[#8C8C8C]'
+                          : 'text-[#8F8275]'
+                      }`}
+                    >
+                      {isFilledComplete ? '✓ ' : ''}
+                      {entry.answer.length}h
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

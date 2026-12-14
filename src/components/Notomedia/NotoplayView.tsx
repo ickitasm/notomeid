@@ -55,7 +55,12 @@ import {
   RecordGameSessionOutcome,
   SpinGachaOutcome,
 } from '../../hooks/useNotoplay';
-import { FastMathArena, MemoryCardArena, WordieArena } from './NotoplayGames';
+import {
+  CrosswordArena,
+  FastMathArena,
+  MemoryCardArena,
+  WordieArena,
+} from './NotoplayGames';
 import { PlayCoinsCard } from './NotoplayCosmetics';
 import { NotoplayGachaTab } from './NotoplayGachaTab';
 import {
@@ -75,6 +80,7 @@ export type NotoplayPageId =
   | 'wordie'
   | 'memory'
   | 'math'
+  | 'crossword'
   | 'advent'
   | 'trade';
 
@@ -117,6 +123,12 @@ const NOTOPLAY_PAGES: NotoplayPageMeta[] = [
     border: '#1D4ED8',
   },
   {
+    id: 'crossword',
+    label: 'TEKA-TEKI SILANG',
+    accent: '#0F766E',
+    border: '#115E59',
+  },
+  {
     id: 'advent',
     label: 'ADVENT CALENDAR',
     accent: '#B91C1C',
@@ -128,6 +140,7 @@ const GAME_PAGE_TITLES: Record<NotoplayGameType, string> = {
   wordie: 'WORDIE',
   memory: 'MEMORY CARDS',
   math: 'QUICK MATH',
+  crossword: 'TEKA-TEKI SILANG',
 };
 
 interface NotoplayViewProps {
@@ -149,6 +162,7 @@ interface NotoplayViewProps {
     score: number;
     won: boolean;
     moves?: number;
+    elapsedSec?: number;
     difficulty?: NotoplayDifficulty;
     performanceBonusRatio?: number;
   }) => Promise<RecordGameSessionOutcome>;
@@ -210,6 +224,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
     wordie: 'normal',
     memory: 'normal',
     math: 'normal',
+    crossword: 'normal',
   });
   const [gameSessionSeq, setGameSessionSeq] = useState(0);
   const [isCollectionModalOpen, setIsCollectionModalOpen] = useState(false);
@@ -285,7 +300,12 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
   const isLastPage = safeCarouselIndex === NOTOPLAY_PAGES.length - 1;
 
   useEffect(() => {
-    if (activePage === 'wordie' || activePage === 'memory' || activePage === 'math') {
+    if (
+      activePage === 'wordie' ||
+      activePage === 'memory' ||
+      activePage === 'math' ||
+      activePage === 'crossword'
+    ) {
       const avail = evaluateGameAvailability(activePage, config);
       if (!avail.isOpen) {
         setIsSessionStarted(false);
@@ -593,8 +613,13 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
 
   // KPI & Play Collection calculations (Event-only items hidden until unlocked)
   const stats = wallet.game_stats;
-  const totalPlayed = stats.wordie_played + stats.memory_played + stats.math_played;
-  const totalWon = stats.wordie_won + stats.memory_won + stats.math_won;
+  const totalPlayed =
+    stats.wordie_played +
+    stats.memory_played +
+    stats.math_played +
+    stats.crossword_played;
+  const totalWon =
+    stats.wordie_won + stats.memory_won + stats.math_won + stats.crossword_won;
   const winRatePct = totalPlayed > 0 ? Math.round((totalWon / totalPlayed) * 100) : 0;
   const visibleAllCatalog = useMemo(
     () => getVisibleCollectionItems(wallet.unlocked_items, 'all'),
@@ -820,7 +845,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                 }}
                 onRecordSession={onRecordGameSession}
               />
-            ) : (
+            ) : gameId === 'math' ? (
               <FastMathArena
                 key={`math-${gameSessionSeq}`}
                 isDark={isDark}
@@ -829,6 +854,20 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                 difficulty={activeDifficulty}
                 locked={isArenaLocked}
                 autoStart={!isArenaLocked}
+                onRequestNewSession={() => {
+                  setIsSessionStarted(false);
+                  setGameSessionSeq((prev) => prev + 1);
+                }}
+                onRecordSession={onRecordGameSession}
+              />
+            ) : (
+              <CrosswordArena
+                key={`crossword-${gameSessionSeq}`}
+                isDark={isDark}
+                muted={muted}
+                isPractice={isPractice}
+                difficulty={activeDifficulty}
+                locked={isArenaLocked}
                 onRequestNewSession={() => {
                   setIsSessionStarted(false);
                   setGameSessionSeq((prev) => prev + 1);
@@ -1135,7 +1174,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                   <p className="text-2xl font-bold tabular-nums">{totalPlayed}</p>
                   <p className={`text-[11px] tabular-nums ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
                     Wordie {stats.wordie_played} · Memory {stats.memory_played} · Math{' '}
-                    {stats.math_played}
+                    {stats.math_played} · TTS {stats.crossword_played}
                   </p>
                 </div>
 
@@ -1155,6 +1194,9 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                     {totalWon} menang · Skor Math: {stats.math_high_score}
                     {stats.memory_best_moves !== null
                       ? ` · Memory: ${stats.memory_best_moves} lkh`
+                      : ''}
+                    {stats.crossword_best_time_sec !== null
+                      ? ` · TTS: ${stats.crossword_best_time_sec}d`
                       : ''}
                   </p>
                 </div>
@@ -1221,9 +1263,12 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
         )}
 
         {/* ===============================================================
-            HALAMAN 3, 4, 5: WORDIE | MEMORY CARDS | QUICK MATH (FULL PAGE)
+            HALAMAN 3, 4, 5, 6: WORDIE | MEMORY CARDS | QUICK MATH | TEKA-TEKI SILANG
            =============================================================== */}
-        {(activePage === 'wordie' || activePage === 'memory' || activePage === 'math') &&
+        {(activePage === 'wordie' ||
+          activePage === 'memory' ||
+          activePage === 'math' ||
+          activePage === 'crossword') &&
           renderGameSubPage(activePage)}
 
         {/* ===============================================================
@@ -1293,7 +1338,10 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
       </div>
 
       {/* Modal Konfirmasi PLAY Sebelum Membuka Arena Game */}
-      {(activePage === 'wordie' || activePage === 'memory' || activePage === 'math') && (() => {
+      {(activePage === 'wordie' ||
+        activePage === 'memory' ||
+        activePage === 'math' ||
+        activePage === 'crossword') && (() => {
         const confirmGameId: NotoplayGameType = activePage;
         const confirmQuota = quotaByGame[confirmGameId];
         const hasQuota = confirmQuota.remaining > 0;
@@ -1305,7 +1353,9 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
             ? diffMeta.wordie.ruleSummary
             : confirmGameId === 'memory'
             ? diffMeta.memory.ruleSummary
-            : diffMeta.math.ruleSummary;
+            : confirmGameId === 'math'
+            ? diffMeta.math.ruleSummary
+            : diffMeta.crossword.ruleSummary;
 
         const specBadges =
           confirmGameId === 'wordie'
@@ -1320,10 +1370,21 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                 diffMeta.memory.durationSec ? `Waktu ${diffMeta.memory.durationSec}d` : 'Tanpa Timer',
                 diffMeta.memory.flipDelayMs <= 450 ? 'Tutup Cepat 400ms' : 'Tutup Standar',
               ]
-            : [
+            : confirmGameId === 'math'
+            ? [
                 `Waktu ${diffMeta.math.durationSec}d`,
                 `Target ${diffMeta.math.winTargetScore} Poin`,
                 `Maks ${diffMeta.math.maxWrong}× Salah`,
+              ]
+            : [
+                `Grid ${diffMeta.crossword.size}×${diffMeta.crossword.size}`,
+                `Waktu ${diffMeta.crossword.durationSec}d`,
+                diffMeta.crossword.clueStyleLabel,
+                diffMeta.crossword.maxHints > 0
+                  ? `Cek Bebas · ${diffMeta.crossword.maxHints}× Huruf`
+                  : diffMeta.crossword.maxWordChecks === 2
+                  ? 'Cek Kata Maks 2×'
+                  : 'Cek Kata Nonaktif',
               ];
 
         return (

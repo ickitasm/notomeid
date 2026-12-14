@@ -130,7 +130,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     code: 'pg',
     category: 'notoplay',
     title: 'Pemain Pemula',
-    description: 'Mainkan 1 sesi game apa saja (Wordie, Memory Cards, atau Quick Math) di Notoplay.',
+    description: 'Mainkan 1 sesi game apa saja (Wordie, Memory Cards, Quick Math, atau Teka-Teki Silang) di Notoplay.',
     target: 1,
     metric: 'notoplay_total_played',
     accentColor: '#64748B',
@@ -200,7 +200,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     code: 'ac',
     category: 'notoplay',
     title: 'Juara Arena',
-    description: 'Memenangkan total 10 ronde permainan Wordie atau Memory Cards di Notoplay.',
+    description: 'Memenangkan total 10 ronde permainan Wordie, Memory Cards, atau Teka-Teki Silang di Notoplay.',
     target: 10,
     metric: 'arena_total_wins',
     accentColor: '#DC2626',
@@ -347,8 +347,8 @@ export function getAchievementProgress(
       : `Skor terbaik saat ini ${rawCurrent} dari target ${target} poin`;
   } else if (badge.metric === 'arena_total_wins') {
     statusText = unlocked
-      ? `Tercapai — ${rawCurrent} ronde Wordie & Memory Cards dimenangkan`
-      : `Sudah menang ${rawCurrent} dari ${target} ronde Wordie & Memory Cards`;
+      ? `Tercapai — ${rawCurrent} ronde Wordie, Memory Cards & TTS dimenangkan`
+      : `Sudah menang ${rawCurrent} dari ${target} ronde Wordie, Memory Cards & TTS`;
   } else {
     statusText = unlocked
       ? `Tercapai — ${rawCurrent} item Gachapon unik terkumpul`

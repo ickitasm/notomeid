@@ -86,6 +86,7 @@ interface NotomediaAdminQuotaViewProps {
     wordie_override: NotoplayOverrideMode;
     memory_override: NotoplayOverrideMode;
     math_override: NotoplayOverrideMode;
+    crossword_override: NotoplayOverrideMode;
     gacha_cost_single: number;
     gacha_cost_multi: number;
     drop_rates: NotoplayDropRates;
@@ -162,6 +163,9 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
   const [mathOverride, setMathOverride] = useState<NotoplayOverrideMode>(
     notoplayConfig.math_override
   );
+  const [crosswordOverride, setCrosswordOverride] = useState<NotoplayOverrideMode>(
+    notoplayConfig.crossword_override
+  );
   const [gachaCostSingle, setGachaCostSingle] = useState<number>(
     notoplayConfig.gacha_cost_single
   );
@@ -183,10 +187,12 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
     setWordieOverride(notoplayConfig.wordie_override);
     setMemoryOverride(notoplayConfig.memory_override);
     setMathOverride(notoplayConfig.math_override);
+    setCrosswordOverride(notoplayConfig.crossword_override);
   }, [
     notoplayConfig.wordie_override,
     notoplayConfig.memory_override,
     notoplayConfig.math_override,
+    notoplayConfig.crossword_override,
   ]);
 
   useEffect(() => {
@@ -232,12 +238,13 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
         wordie_override: wordieOverride,
         memory_override: memoryOverride,
         math_override: mathOverride,
+        crossword_override: crosswordOverride,
         gacha_cost_single: notoplayConfig.gacha_cost_single,
         gacha_cost_multi: notoplayConfig.gacha_cost_multi,
         drop_rates: notoplayConfig.drop_rates,
       });
       if (res.success) {
-        onShowToast('success', 'Status & override 3 game utama berhasil disimpan.');
+        onShowToast('success', 'Status & override 4 game Notoplay berhasil disimpan.');
       } else {
         onShowToast('error', res.error || 'Gagal menyimpan status game.');
       }
@@ -262,6 +269,7 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
         wordie_override: notoplayConfig.wordie_override,
         memory_override: notoplayConfig.memory_override,
         math_override: notoplayConfig.math_override,
+        crossword_override: notoplayConfig.crossword_override,
         gacha_cost_single: gachaCostSingle,
         gacha_cost_multi: gachaCostMulti,
         drop_rates: dropRatesDraft,
@@ -710,7 +718,7 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
           {/* 1. Game Schedule Overrides */}
           <section className="space-y-3">
             <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider">
-              Status &amp; Override 3 Game Utama
+              Status &amp; Override 4 Game Notoplay
             </h2>
 
             <div className="space-y-2.5">
@@ -720,19 +728,24 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
                     ? wordieOverride
                     : game.id === 'memory'
                     ? memoryOverride
-                    : mathOverride;
+                    : game.id === 'math'
+                    ? mathOverride
+                    : crosswordOverride;
                 const setValue =
                   game.id === 'wordie'
                     ? setWordieOverride
                     : game.id === 'memory'
                     ? setMemoryOverride
-                    : setMathOverride;
+                    : game.id === 'math'
+                    ? setMathOverride
+                    : setCrosswordOverride;
 
                 const previewEval = evaluateGameAvailability(game.id, {
                   ...notoplayConfig,
                   wordie_override: wordieOverride,
                   memory_override: memoryOverride,
                   math_override: mathOverride,
+                  crossword_override: crosswordOverride,
                 });
 
                 return (
@@ -804,7 +817,7 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
               }`}
             >
               <p className={`text-xs ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
-                Simpan perubahan status buka/tutup untuk 3 game utama ke notoplay_config.
+                Simpan perubahan status buka/tutup untuk seluruh game Notoplay ke notoplay_config.
               </p>
               <button
                 type="button"
@@ -2210,7 +2223,7 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
             >
               <li>Saldo Play Coins dikembalikan ke 0 PC</li>
               <li>Seluruh item koleksi &amp; kosmetik terpasang dihapus</li>
-              <li>Statistik Wordie, Memory Cards, Quick Math &amp; riwayat sesi dihapus</li>
+              <li>Statistik Wordie, Memory Cards, Quick Math, Teka-Teki Silang &amp; riwayat sesi dihapus</li>
             </ul>
             <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">
               Tindakan ini tidak dapat dibatalkan.

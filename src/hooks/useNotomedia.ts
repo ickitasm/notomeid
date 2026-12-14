@@ -439,8 +439,10 @@ function extractNotoplayAchievementMetrics(walletRow: any) {
   const wordiePlayed = Math.max(0, Math.round(Number(stats.wordie_played ?? 0)) || 0);
   const memoryPlayed = Math.max(0, Math.round(Number(stats.memory_played ?? 0)) || 0);
   const mathPlayed = Math.max(0, Math.round(Number(stats.math_played ?? 0)) || 0);
+  const crosswordPlayed = Math.max(0, Math.round(Number(stats.crossword_played ?? 0)) || 0);
   const wordieWins = Math.max(0, Math.round(Number(stats.wordie_won ?? 0)) || 0);
   const memoryWins = Math.max(0, Math.round(Number(stats.memory_won ?? 0)) || 0);
+  const crosswordWins = Math.max(0, Math.round(Number(stats.crossword_won ?? 0)) || 0);
   const mathHighScore = Math.max(0, Math.round(Number(stats.math_high_score ?? 0)) || 0);
   const gachaSpins = Math.max(0, Math.round(Number(stats.gacha_spins ?? 0)) || 0);
   const gachaUnlockedCount = Array.isArray(walletRow.unlocked_items)
@@ -449,13 +451,13 @@ function extractNotoplayAchievementMetrics(walletRow: any) {
     : 0;
 
   return {
-    notoplayTotalPlayed: wordiePlayed + memoryPlayed + mathPlayed,
+    notoplayTotalPlayed: wordiePlayed + memoryPlayed + mathPlayed + crosswordPlayed,
     wordieWins,
     gachaSpins,
     memoryWins,
     mathHighScore,
     gachaUnlockedCount,
-    arenaTotalWins: wordieWins + memoryWins,
+    arenaTotalWins: wordieWins + memoryWins + crosswordWins,
   };
 }
 

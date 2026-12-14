@@ -52,6 +52,14 @@ export interface NotoplayDifficultyMeta {
     winTargetScore: number;
     ruleSummary: string;
   };
+  crossword: {
+    size: number;
+    durationSec: number;
+    maxHints: number;
+    maxWordChecks: number | null;
+    clueStyleLabel: string;
+    ruleSummary: string;
+  };
 }
 
 export const NOTOPLAY_DIFFICULTY_ORDER: NotoplayDifficulty[] = ['easy', 'normal', 'hard'];
@@ -86,6 +94,15 @@ export const NOTOPLAY_DIFFICULTY_META: Record<NotoplayDifficulty, NotoplayDiffic
       ruleSummary:
         'Operasi + dan − bilangan kecil selama 50 detik. Target menang 60 poin, batas maksimal 7× salah (salah ke-8 langsung kalah).',
     },
+    crossword: {
+      size: 5,
+      durationSec: 120,
+      maxHints: 2,
+      maxWordChecks: null,
+      clueStyleLabel: 'Definisi Langsung',
+      ruleSummary:
+        'Lengkapi teka-teki silang 5×5 Bahasa Indonesia dalam 120 detik dengan petunjuk definisi langsung. Cek Kata bebas digunakan dan tersedia Buka 1 Huruf (maks 2×).',
+    },
   },
   normal: {
     id: 'normal',
@@ -116,6 +133,15 @@ export const NOTOPLAY_DIFFICULTY_META: Record<NotoplayDifficulty, NotoplayDiffic
       ruleSummary:
         'Operasi +, −, ×, ÷ selama 45 detik dengan kombo hingga 3×. Target menang 80 poin, batas maksimal 5× salah (salah ke-6 langsung kalah).',
     },
+    crossword: {
+      size: 6,
+      durationSec: 105,
+      maxHints: 0,
+      maxWordChecks: 2,
+      clueStyleLabel: 'Definisi & Sinonim',
+      ruleSummary:
+        'Lengkapi teka-teki silang 6×6 Bahasa Indonesia dalam 105 detik dengan petunjuk definisi & sinonim. Tombol Cek Kata dibatasi maksimal 2× per ronde.',
+    },
   },
   hard: {
     id: 'hard',
@@ -145,6 +171,15 @@ export const NOTOPLAY_DIFFICULTY_META: Record<NotoplayDifficulty, NotoplayDiffic
       winTargetScore: 110,
       ruleSummary:
         'Operasi campuran angka lebih besar (×, ÷, +, − 2 digit) selama 35 detik. Target menang 110 poin, batas maksimal 3× salah (salah ke-4 langsung kalah).',
+    },
+    crossword: {
+      size: 7,
+      durationSec: 90,
+      maxHints: 0,
+      maxWordChecks: 0,
+      clueStyleLabel: 'Teka-Teki & Asosiasi',
+      ruleSummary:
+        'Mode Kyawthuite 7×7 dalam 90 detik dengan petunjuk teka-teki & asosiasi kata. Cek Kata dinonaktifkan — pengecekan dilakukan otomatis saat seluruh papan penuh.',
     },
   },
 };
@@ -188,6 +223,7 @@ export const DEFAULT_NOTOPLAY_CONFIG: NotoplayConfig = {
   wordie_override: 'schedule',
   memory_override: 'schedule',
   math_override: 'schedule',
+  crossword_override: 'schedule',
   gacha_cost_single: 25,
   gacha_cost_multi: 100,
   drop_rates: { ...DEFAULT_NOTOPLAY_DROP_RATES },
@@ -204,6 +240,9 @@ export function getDefaultNotoplayGameStats(): NotoplayGameStats {
     math_played: 0,
     math_won: 0,
     math_high_score: 0,
+    crossword_played: 0,
+    crossword_won: 0,
+    crossword_best_time_sec: null,
     gacha_spins: 0,
   };
 }
@@ -1072,6 +1111,14 @@ export const NOTOPLAY_GAMES: NotoplayGameScheduleInfo[] = [
     scheduleLabel: 'Kam · Sab · Min',
     rewardSummary: '+10–15 PC (+bonus menang & cepat/cerdas)',
   },
+  {
+    id: 'crossword',
+    title: 'Teka-Teki Silang',
+    subtitle: 'Isi papan kata silang Bahasa Indonesia 5×5 hingga 7×7 sesuai tingkat kesulitan.',
+    openWeekdays: [0, 1, 2, 3, 4, 5, 6], // Sen - Min (Setiap Hari)
+    scheduleLabel: 'Sen – Min (Setiap Hari)',
+    rewardSummary: '+10–15 PC (+bonus menang & cepat/cerdas)',
+  },
 ];
 
 const WEEKDAY_NAMES_ID = [
@@ -1143,7 +1190,8 @@ export function getGameOverrideFromConfig(
 ): NotoplayOverrideMode {
   if (gameType === 'wordie') return config.wordie_override;
   if (gameType === 'memory') return config.memory_override;
-  return config.math_override;
+  if (gameType === 'math') return config.math_override;
+  return config.crossword_override;
 }
 
 export function evaluateGameAvailability(

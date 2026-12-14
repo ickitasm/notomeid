@@ -1795,13 +1795,15 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
               const wordiePlayed = gs?.wordie_played ?? 0;
               const memoryPlayed = gs?.memory_played ?? 0;
               const mathPlayed = gs?.math_played ?? 0;
+              const crosswordPlayed = gs?.crossword_played ?? 0;
               const wordieWins = gs?.wordie_won ?? 0;
               const memoryWins = gs?.memory_won ?? 0;
+              const crosswordWins = gs?.crossword_won ?? 0;
               const mergedMetrics = {
                 ...baseMetrics,
                 notoplayTotalPlayed: Math.max(
                   baseMetrics.notoplayTotalPlayed ?? 0,
-                  wordiePlayed + memoryPlayed + mathPlayed
+                  wordiePlayed + memoryPlayed + mathPlayed + crosswordPlayed
                 ),
                 wordieWins: Math.max(baseMetrics.wordieWins ?? 0, wordieWins),
                 gachaSpins: Math.max(baseMetrics.gachaSpins ?? 0, gs?.gacha_spins ?? 0),
@@ -1813,7 +1815,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                 ),
                 arenaTotalWins: Math.max(
                   baseMetrics.arenaTotalWins ?? 0,
-                  wordieWins + memoryWins
+                  wordieWins + memoryWins + crosswordWins
                 ),
               };
               return (

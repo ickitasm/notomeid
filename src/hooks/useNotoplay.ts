@@ -54,6 +54,10 @@ const LOCAL_SOCIAL_PROFILES_KEY = 'notomedia_profiles_v1';
 const WALLET_BASE_COLUMNS =
   'user_id, play_coins, unlocked_items, equipped_frame, equipped_note_theme, equipped_mini_badge, equipped_pet, game_stats';
 const WALLET_FULL_COLUMNS = `${WALLET_BASE_COLUMNS}, daily_streak, last_daily_claim_wib, advent_claimed_days`;
+const CONFIG_BASE_COLUMNS =
+  'id, wordie_override, memory_override, math_override, gacha_cost_single, gacha_cost_multi, drop_rates';
+const CONFIG_FULL_COLUMNS =
+  'id, wordie_override, memory_override, math_override, crossword_override, gacha_cost_single, gacha_cost_multi, drop_rates';
 const TRADE_COLUMNS =
   'id, sender_id, receiver_id, offered_item_ids, requested_item_ids, offered_coins, status, created_at, responded_at';
 
@@ -112,6 +116,12 @@ function normalizeGameStats(raw: unknown): NotoplayGameStats {
     math_played: Math.max(0, Math.round(Number(r.math_played ?? 0)) || 0),
     math_won: Math.max(0, Math.round(Number(r.math_won ?? 0)) || 0),
     math_high_score: Math.max(0, Math.round(Number(r.math_high_score ?? 0)) || 0),
+    crossword_played: Math.max(0, Math.round(Number(r.crossword_played ?? 0)) || 0),
+    crossword_won: Math.max(0, Math.round(Number(r.crossword_won ?? 0)) || 0),
+    crossword_best_time_sec:
+      typeof r.crossword_best_time_sec === 'number' && Number.isFinite(r.crossword_best_time_sec)
+        ? Math.max(1, Math.round(r.crossword_best_time_sec))
+        : null,
     gacha_spins: Math.max(0, Math.round(Number(r.gacha_spins ?? 0)) || 0),
   };
 }
@@ -123,6 +133,7 @@ function mapConfigRow(row: any): NotoplayConfig {
     wordie_override: normalizeOverrideMode(row.wordie_override),
     memory_override: normalizeOverrideMode(row.memory_override),
     math_override: normalizeOverrideMode(row.math_override),
+    crossword_override: normalizeOverrideMode(row.crossword_override),
     gacha_cost_single: Math.max(1, Math.round(Number(row.gacha_cost_single ?? 25)) || 25),
     gacha_cost_multi: Math.max(1, Math.round(Number(row.gacha_cost_multi ?? 100)) || 100),
     drop_rates: normalizeDropRates(row.drop_rates),
@@ -405,12 +416,10 @@ export function useNotoplay(
 
     setLoading(true);
     try {
-      const [configRes, allWalletsInitialRes, sessionsRes, tradesRes] = await Promise.all([
+      const [configInitialRes, allWalletsInitialRes, sessionsRes, tradesRes] = await Promise.all([
         supabase
           .from('notoplay_config')
-          .select(
-            'id, wordie_override, memory_override, math_override, gacha_cost_single, gacha_cost_multi, drop_rates'
-          )
+          .select(CONFIG_FULL_COLUMNS)
           .eq('id', 'global')
           .maybeSingle(),
         supabase.from('notoplay_wallets').select(WALLET_FULL_COLUMNS),
@@ -427,6 +436,15 @@ export function useNotoplay(
           .limit(60),
       ]);
 
+      let configRes = configInitialRes;
+      if (configInitialRes.error && /column|crossword_override/i.test(configInitialRes.error.message)) {
+        configRes = (await supabase
+          .from('notoplay_config')
+          .select(CONFIG_BASE_COLUMNS)
+          .eq('id', 'global')
+          .maybeSingle()) as typeof configInitialRes;
+      }
+
       // Fallback gracefully if remote schema has not yet run ALTER TABLE for new wallet columns
       let allWalletsRes = allWalletsInitialRes;
       if (
@@ -441,7 +459,14 @@ export function useNotoplay(
       }
 
       if (!configRes.error && configRes.data) {
-        const mappedCfg = mapConfigRow(configRes.data);
+        const cachedCfg = loadLocal<Partial<NotoplayConfig>>(LOCAL_NOTOPLAY_CONFIG_KEY, {});
+        const mappedCfg = mapConfigRow({
+          ...configRes.data,
+          crossword_override:
+            (configRes.data as any).crossword_override !== undefined
+              ? (configRes.data as any).crossword_override
+              : cachedCfg.crossword_override,
+        });
         setConfig(mappedCfg);
         saveLocal(LOCAL_NOTOPLAY_CONFIG_KEY, mappedCfg);
       }
@@ -538,6 +563,7 @@ export function useNotoplay(
       wordie: 0,
       memory: 0,
       math: 0,
+      crossword: 0,
     };
 
     todaySessions.forEach((s) => {
@@ -562,6 +588,11 @@ export function useNotoplay(
         remaining: Math.max(0, NOTOPLAY_DAILY_QUOTA_PER_GAME - counts.math),
         limit: NOTOPLAY_DAILY_QUOTA_PER_GAME,
       },
+      crossword: {
+        used: Math.min(NOTOPLAY_DAILY_QUOTA_PER_GAME, counts.crossword),
+        remaining: Math.max(0, NOTOPLAY_DAILY_QUOTA_PER_GAME - counts.crossword),
+        limit: NOTOPLAY_DAILY_QUOTA_PER_GAME,
+      },
     };
   }, [todaySessions, wibDateToday]);
 
@@ -571,6 +602,7 @@ export function useNotoplay(
       score: number;
       won: boolean;
       moves?: number;
+      elapsedSec?: number;
       difficulty?: NotoplayDifficulty;
       performanceBonusRatio?: number;
     }): Promise<RecordGameSessionOutcome> => {
@@ -645,6 +677,18 @@ export function useNotoplay(
         nextStats.math_played += 1;
         if (input.won) nextStats.math_won += 1;
         nextStats.math_high_score = Math.max(nextStats.math_high_score, newSession.score);
+      } else if (input.gameType === 'crossword') {
+        nextStats.crossword_played += 1;
+        if (input.won) {
+          nextStats.crossword_won += 1;
+          if (typeof input.elapsedSec === 'number' && input.elapsedSec > 0) {
+            const cleanSec = Math.max(1, Math.round(input.elapsedSec));
+            nextStats.crossword_best_time_sec =
+              nextStats.crossword_best_time_sec === null
+                ? cleanSec
+                : Math.min(nextStats.crossword_best_time_sec, cleanSec);
+          }
+        }
       }
 
       const nextBalance = prevWallet.play_coins + coinsEarned;
@@ -1543,6 +1587,7 @@ export function useNotoplay(
       wordie_override: NotoplayOverrideMode;
       memory_override: NotoplayOverrideMode;
       math_override: NotoplayOverrideMode;
+      crossword_override: NotoplayOverrideMode;
       gacha_cost_single: number;
       gacha_cost_multi: number;
       drop_rates: NotoplayDropRates;
@@ -1575,6 +1620,7 @@ export function useNotoplay(
         wordie_override: normalizeOverrideMode(nextInput.wordie_override),
         memory_override: normalizeOverrideMode(nextInput.memory_override),
         math_override: normalizeOverrideMode(nextInput.math_override),
+        crossword_override: normalizeOverrideMode(nextInput.crossword_override),
         gacha_cost_single: Math.max(1, Math.round(nextInput.gacha_cost_single) || 25),
         gacha_cost_multi: Math.max(1, Math.round(nextInput.gacha_cost_multi) || 100),
         drop_rates: cleanRates || DEFAULT_NOTOPLAY_DROP_RATES,
@@ -1584,7 +1630,7 @@ export function useNotoplay(
       try {
         if (isSupabaseConfigured && supabase) {
           const targetId = config.id || 'global';
-          const { data: savedRow, error } = await supabase
+          let { data: savedRow, error } = await supabase
             .from('notoplay_config')
             .upsert(
               {
@@ -1594,10 +1640,28 @@ export function useNotoplay(
               },
               { onConflict: 'id' }
             )
-            .select(
-              'id, wordie_override, memory_override, math_override, gacha_cost_single, gacha_cost_multi, drop_rates'
-            )
+            .select(CONFIG_FULL_COLUMNS)
             .single();
+
+          if (error && /column|crossword_override/i.test(error.message)) {
+            const { crossword_override: _omit, ...legacyPayload } = payload;
+            const fallbackRes = await supabase
+              .from('notoplay_config')
+              .upsert(
+                {
+                  id: targetId,
+                  ...legacyPayload,
+                  updated_at: new Date().toISOString(),
+                },
+                { onConflict: 'id' }
+              )
+              .select(CONFIG_BASE_COLUMNS)
+              .single();
+            savedRow = fallbackRes.data
+              ? ({ ...fallbackRes.data, crossword_override: payload.crossword_override } as any)
+              : null;
+            error = fallbackRes.error;
+          }
 
           if (error || !savedRow) {
             return {

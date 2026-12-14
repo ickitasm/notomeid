@@ -578,7 +578,7 @@ export interface AdminQuarantinedComment {
 // Notoplay Mini-Games, Gachapon & Cosmetics Types
 // =========================================================================
 
-export type NotoplayGameType = 'wordie' | 'memory' | 'math';
+export type NotoplayGameType = 'wordie' | 'memory' | 'math' | 'crossword';
 export type NotoplayDifficulty = 'easy' | 'normal' | 'hard';
 export type NotoplayOverrideMode = 'schedule' | 'force_open' | 'force_closed';
 export type NotoplayRarity = 'common' | 'uncommon' | 'rare' | 'very_rare';
@@ -597,6 +597,7 @@ export interface NotoplayConfig {
   wordie_override: NotoplayOverrideMode;
   memory_override: NotoplayOverrideMode;
   math_override: NotoplayOverrideMode;
+  crossword_override: NotoplayOverrideMode;
   gacha_cost_single: number;
   gacha_cost_multi: number;
   drop_rates: NotoplayDropRates;
@@ -612,6 +613,9 @@ export interface NotoplayGameStats {
   math_played: number;
   math_won: number;
   math_high_score: number;
+  crossword_played: number;
+  crossword_won: number;
+  crossword_best_time_sec: number | null;
   gacha_spins: number;
 }
 
