@@ -450,9 +450,49 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
   const [error, setError] = useState<string | null>(null);
 
   const [typeFilter, setTypeFilter] = useState<'all' | SocialPostType>('all');
-  const [tagFilter, setTagFilter] = useState<SocialNoteTag | null>(null);
-  const [youtubeFilter, setYoutubeFilter] = useState<boolean>(false);
+  const [tagFilter, setTagFilterState] = useState<SocialNoteTag | null>(null);
+  const [youtubeFilter, setYoutubeFilterState] = useState<boolean>(false);
+  const [botFilter, setBotFilterState] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  const setTagFilter: React.Dispatch<React.SetStateAction<SocialNoteTag | null>> = useCallback(
+    (updater) => {
+      setTagFilterState((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        if (next) {
+          setYoutubeFilterState(false);
+          setBotFilterState(false);
+        }
+        return next;
+      });
+    },
+    []
+  );
+
+  const setYoutubeFilter: React.Dispatch<React.SetStateAction<boolean>> = useCallback(
+    (updater) => {
+      setYoutubeFilterState((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        if (next) {
+          setTagFilterState(null);
+          setBotFilterState(false);
+        }
+        return next;
+      });
+    },
+    []
+  );
+
+  const setBotFilter: React.Dispatch<React.SetStateAction<boolean>> = useCallback((updater) => {
+    setBotFilterState((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      if (next) {
+        setTagFilterState(null);
+        setYoutubeFilterState(false);
+      }
+      return next;
+    });
+  }, []);
 
   const [primaryAdminUserIds, setPrimaryAdminUserIds] = useState<string[]>(() => {
     const stored = loadLocal<string[] | string | null>(LOCAL_PRIMARY_ADMIN_UID_KEY, null);
@@ -977,6 +1017,29 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         const start = reset ? 0 : offsetRef.current;
         const end = start + PAGE_SIZE - 1;
 
+        let botUserIds: string[] | null = null;
+        if (botFilter) {
+          const { data: botProfiles } = await supabase
+            .from('social_profiles')
+            .select('id, username')
+            .or('username.eq.notobot,username.ilike.%_bot');
+          botUserIds = (botProfiles || [])
+            .filter((p: any) => {
+              const uname = String(p.username || '').trim().toLowerCase();
+              return uname === 'notobot' || uname.endsWith('_bot');
+            })
+            .map((p: any) => String(p.id));
+
+          if (botUserIds.length === 0) {
+            if (reset) {
+              setPosts([]);
+              offsetRef.current = 0;
+            }
+            setHasMore(false);
+            return;
+          }
+        }
+
         const buildFeedQuery = (filterModeration: boolean, filterYoutubeCol: boolean) => {
           let q = supabase!
             .from('social_posts')
@@ -995,6 +1058,9 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           }
           if (youtubeFilter && filterYoutubeCol) {
             q = q.not('youtube_video_id', 'is', null);
+          }
+          if (botUserIds && botUserIds.length > 0) {
+            q = q.in('user_id', botUserIds);
           }
           return q;
         };
@@ -1062,7 +1128,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         setLoadingMore(false);
       }
     },
-    [hydratePosts, isCloudReady, tagFilter, typeFilter, user, youtubeFilter]
+    [botFilter, hydratePosts, isCloudReady, tagFilter, typeFilter, user, youtubeFilter]
   );
 
   // Record personal action log (upload or delete post) locally per user
@@ -3752,6 +3818,12 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       );
       if (!hasYt) return false;
     }
+    if (botFilter) {
+      const authorUsername = (post.author.username || '').trim().toLowerCase();
+      if (authorUsername !== 'notobot' && !authorUsername.endsWith('_bot')) {
+        return false;
+      }
+    }
     const q = searchQuery.toLowerCase().trim();
     if (!q) return true;
     const plainBody = stripNotomediaHtmlToPlainText(post.content).toLowerCase();
@@ -5214,6 +5286,8 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     setTagFilter,
     youtubeFilter,
     setYoutubeFilter,
+    botFilter,
+    setBotFilter,
     searchQuery,
     setSearchQuery,
     loadMore: () => loadFeed(false),

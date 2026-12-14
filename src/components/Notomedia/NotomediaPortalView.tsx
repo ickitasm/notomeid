@@ -626,6 +626,7 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
   const handleTagFilterClick = (tag: SocialNoteTag) => {
     notomedia.setYoutubeFilter(false);
+    notomedia.setBotFilter(false);
     notomedia.setTagFilter((prev) => (prev === tag ? null : tag));
     if (portalTab !== 'feed' || composerOpen || moderatingPost) {
       setComposerOpen(false);
@@ -640,7 +641,23 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 
   const handleYoutubeFilterClick = () => {
     notomedia.setTagFilter(null);
+    notomedia.setBotFilter(false);
     notomedia.setYoutubeFilter((prev) => !prev);
+    if (portalTab !== 'feed' || composerOpen || moderatingPost) {
+      setComposerOpen(false);
+      setModeratingPost(null);
+      setViewedProfile(null);
+      setProfileSubView('overview');
+      setSelectedProfilePostId(null);
+      setSelectedBadgeId(null);
+      setPortalTab('feed');
+    }
+  };
+
+  const handleBotFilterClick = () => {
+    notomedia.setTagFilter(null);
+    notomedia.setYoutubeFilter(false);
+    notomedia.setBotFilter((prev) => !prev);
     if (portalTab !== 'feed' || composerOpen || moderatingPost) {
       setComposerOpen(false);
       setModeratingPost(null);
@@ -1515,12 +1532,28 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                     YOUTUBE
                   </button>
 
-                  {(notomedia.tagFilter || notomedia.youtubeFilter) && (
+                  <button
+                    type="button"
+                    onClick={handleBotFilterClick}
+                    aria-pressed={notomedia.botFilter}
+                    className={`shrink-0 whitespace-nowrap px-2.5 py-1 rounded-[2px] border text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                      notomedia.botFilter
+                        ? 'border-[#C85A32] bg-[#C85A32] text-white'
+                        : isDark
+                        ? 'border-[#262626] bg-[#000000] text-[#A8A8A8] hover:border-[#C85A32]/60 hover:text-[#F5F5F5]'
+                        : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#6F645A] hover:border-[#C85A32]/60 hover:text-[#2B241E]'
+                    }`}
+                  >
+                    BOT
+                  </button>
+
+                  {(notomedia.tagFilter || notomedia.youtubeFilter || notomedia.botFilter) && (
                     <button
                       type="button"
                       onClick={() => {
                         notomedia.setTagFilter(null);
                         notomedia.setYoutubeFilter(false);
+                        notomedia.setBotFilter(false);
                       }}
                       className="shrink-0 whitespace-nowrap px-2 py-1 text-xs font-medium text-[#C85A32] hover:underline cursor-pointer"
                     >
@@ -1632,18 +1665,25 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
                       isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'
                     }`}
                   >
-                    {notomedia.searchQuery || notomedia.tagFilter || notomedia.youtubeFilter
+                    {notomedia.searchQuery ||
+                    notomedia.tagFilter ||
+                    notomedia.youtubeFilter ||
+                    notomedia.botFilter
                       ? 'Ubah filter atau kata kunci pencarian untuk melihat postingan lain.'
                       : 'Jadilah yang pertama membagikan momen foto atau kartu catatan di ruang Notomedia.'}
                   </p>
                   <div className="pt-1 flex items-center justify-center gap-2">
-                    {(notomedia.searchQuery || notomedia.tagFilter || notomedia.youtubeFilter) && (
+                    {(notomedia.searchQuery ||
+                      notomedia.tagFilter ||
+                      notomedia.youtubeFilter ||
+                      notomedia.botFilter) && (
                       <button
                         type="button"
                         onClick={() => {
                           notomedia.setSearchQuery('');
                           notomedia.setTagFilter(null);
                           notomedia.setYoutubeFilter(false);
+                          notomedia.setBotFilter(false);
                         }}
                         className={`min-h-[44px] px-4 py-2 rounded-[2px] border text-sm font-medium cursor-pointer ${
                           isDark

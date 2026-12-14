@@ -160,6 +160,9 @@ export const PostCard: React.FC<PostCardProps> = ({
   };
 
   const username = post.author.username || 'anggota';
+  const normalizedUsername = username.trim().toLowerCase();
+  const isBotAuthor =
+    normalizedUsername === 'notobot' || normalizedUsername.endsWith('_bot');
   const initials = username.charAt(0).toUpperCase();
 
   const parsedContent = parseNotomediaContent(post.content, post.postType);
@@ -342,6 +345,11 @@ export const PostCard: React.FC<PostCardProps> = ({
                   >
                     @{username}
                   </button>
+                  {isBotAuthor && (
+                    <span className="rounded-[2px] border border-[#C85A32]/50 bg-[#C85A32]/15 text-[#C85A32] text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5">
+                      BOT
+                    </span>
+                  )}
                   <NotoplayMiniBadge badgeId={authorCosmetics?.equipped_mini_badge} size="xs" />
                   <span className={isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'}>·</span>
                   <time
