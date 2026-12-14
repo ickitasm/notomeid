@@ -1010,7 +1010,7 @@ CREATE TABLE IF NOT EXISTS public.notoplay_sessions (
     game_type TEXT NOT NULL CHECK (game_type IN ('wordie', 'memory', 'math', 'crossword')),
     score INTEGER NOT NULL DEFAULT 0,
     won BOOLEAN NOT NULL DEFAULT FALSE,
-    coins_earned INTEGER NOT NULL DEFAULT 0,
+    coins_earned INTEGER NOT NULL DEFAULT 0 CHECK (coins_earned >= 0 AND coins_earned <= 100),
     play_date_wib TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -1020,6 +1020,12 @@ ALTER TABLE public.notoplay_sessions
 ALTER TABLE public.notoplay_sessions
     ADD CONSTRAINT notoplay_sessions_game_type_check
     CHECK (game_type IN ('wordie', 'memory', 'math', 'crossword'));
+
+ALTER TABLE public.notoplay_sessions
+    DROP CONSTRAINT IF EXISTS notoplay_sessions_coins_earned_check;
+ALTER TABLE public.notoplay_sessions
+    ADD CONSTRAINT notoplay_sessions_coins_earned_check
+    CHECK (coins_earned >= 0 AND coins_earned <= 100);
 
 CREATE INDEX IF NOT EXISTS idx_notoplay_sessions_user_date
     ON public.notoplay_sessions(user_id, play_date_wib, game_type);

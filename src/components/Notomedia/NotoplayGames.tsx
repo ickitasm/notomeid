@@ -57,6 +57,24 @@ export interface NotoplayArenaProps {
   }) => Promise<RecordGameSessionOutcome>;
 }
 
+function formatSessionSaveError(rawError?: string): string {
+  const msg = String(rawError || '').trim();
+  if (!msg) {
+    return 'Gagal menyimpan sesi ke server, hadiah dibatalkan sementara. Silakan coba lagi.';
+  }
+  if (
+    /violates check constraint|check constraint|row-level security|permission|postgres|supabase|sql|relation|column|duplicate key|foreign key|syntax|pgrst|jwt|timeout|failed to fetch|network/i.test(
+      msg
+    )
+  ) {
+    return 'Gagal menyimpan sesi ke server, hadiah dibatalkan sementara. Silakan coba lagi.';
+  }
+  if (/^Masuk terlebih dahulu/i.test(msg)) {
+    return msg;
+  }
+  return 'Gagal menyimpan sesi ke server, hadiah dibatalkan sementara. Silakan coba lagi.';
+}
+
 function renderRewardSummaryText(
   rewardOutcome: RecordGameSessionOutcome | null,
   isPractice: boolean,
@@ -67,7 +85,7 @@ function renderRewardSummaryText(
     return isPractice ? 'Mode Latihan (0 PC)' : savingLabel;
   }
   if (!rewardOutcome.success) {
-    return rewardOutcome.error || 'Gagal menyimpan hasil permainan.';
+    return formatSessionSaveError(rewardOutcome.error);
   }
   if (rewardOutcome.isPracticeMode || rewardOutcome.coinsEarned <= 0) {
     return 'Mode Latihan selesai (0 PC — kuota hadiah harian telah terpakai).';
