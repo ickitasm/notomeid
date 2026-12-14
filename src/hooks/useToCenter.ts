@@ -588,7 +588,11 @@ export function useToCenter(
 
       if (canUseCloud && supabase && !id.startsWith('seed-')) {
         try {
-          const { error } = await supabase.from('app_logs').delete().eq('id', id);
+          const { data, error } = await supabase
+            .from('app_logs')
+            .delete()
+            .eq('id', id)
+            .select('id');
           if (error) {
             onToast?.(
               'error',
@@ -596,6 +600,14 @@ export function useToCenter(
               `[${error.code || 'ERR'}] ${error.message}`
             );
             return { success: false, error: error.message };
+          }
+          if (!data || data.length === 0) {
+            onToast?.(
+              'error',
+              'Penghapusan ditolak database.',
+              'Pastikan kebijakan RLS DELETE pada tabel app_logs sudah dijalankan di Supabase.'
+            );
+            return { success: false, error: 'Tidak ada baris yang terhapus di database.' };
           }
         } catch (err: any) {
           const msg = err?.message || 'Gagal menghapus log.';
@@ -789,7 +801,11 @@ export function useToCenter(
 
       if (canUseCloud && supabase) {
         try {
-          const { error } = await supabase.from('app_feedback').delete().eq('id', id);
+          const { data, error } = await supabase
+            .from('app_feedback')
+            .delete()
+            .eq('id', id)
+            .select('id');
           if (error) {
             onToast?.(
               'error',
@@ -797,6 +813,14 @@ export function useToCenter(
               `[${error.code || 'ERR'}] ${error.message}`
             );
             return { success: false, error: error.message };
+          }
+          if (!data || data.length === 0) {
+            onToast?.(
+              'error',
+              'Penghapusan ditolak database.',
+              'Pastikan kebijakan RLS DELETE pada tabel app_feedback sudah dijalankan di Supabase.'
+            );
+            return { success: false, error: 'Tidak ada baris yang terhapus di database.' };
           }
         } catch (err: any) {
           const msg = err?.message || 'Gagal menghapus masukan.';

@@ -39,7 +39,6 @@ import {
 } from '../lib/sportUtils';
 
 const STORAGE_KEYS = {
-  PREFS: 'chronolife_prefs_v1',
   MEDIA: 'chronolife_media_v1',
   NUTRITION: 'chronolife_nutrition_v1',
   PETS: 'chronolife_pets_v1',
@@ -80,6 +79,11 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   defaultSugarLimit: 36,
   weightUnit: 'kg',
 };
+
+export function getPrefsStorageKey(userId?: string | null): string {
+  const normalized = typeof userId === 'string' ? userId.trim() : '';
+  return normalized ? `chronolife_prefs_v1_${normalized}` : 'chronolife_prefs_v1_guest';
+}
 
 function normalizePreferences(raw: Partial<UserPreferences> | null | undefined): UserPreferences {
   const rawTheme = raw?.theme as string | undefined;
@@ -871,8 +875,9 @@ function toSportActivityDbRow(act: SportActivity, userId: string) {
 }
 
 export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
+  const prefsStorageKey = getPrefsStorageKey(userId);
   const [preferences, setPreferencesState] = useState<UserPreferences>(() =>
-    normalizePreferences(loadStored<Partial<UserPreferences>>(STORAGE_KEYS.PREFS, DEFAULT_PREFERENCES))
+    normalizePreferences(loadStored<Partial<UserPreferences>>(prefsStorageKey, DEFAULT_PREFERENCES))
   );
 
   const [mediaItems, setMediaItemsState] = useState<MediaItem[]>(() =>
@@ -1168,8 +1173,11 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
     };
   }, [userId]);
 
+  const activePrefsKeyRef = useRef<string>(prefsStorageKey);
+
   // Sync theme with HTML data-theme attribute and dark class (allow non-destructive Warm Paper lock)
   useEffect(() => {
+    if (activePrefsKeyRef.current !== prefsStorageKey) return;
     const effectiveTheme: ThemeMode = forceWarmPaperDom ? 'light' : preferences.theme;
     document.documentElement.setAttribute('data-theme', effectiveTheme);
     if (effectiveTheme === 'dark-coffee' || effectiveTheme === 'christmas') {
@@ -1177,36 +1185,57 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
     } else {
       document.documentElement.classList.remove('dark');
     }
-    saveStored(STORAGE_KEYS.PREFS, preferences);
-  }, [preferences, forceWarmPaperDom]);
+    saveStored(prefsStorageKey, preferences);
+  }, [preferences, forceWarmPaperDom, prefsStorageKey]);
+
+  // Reload per-account preferences whenever userId changes
+  useEffect(() => {
+    const nextKey = getPrefsStorageKey(userId);
+    if (activePrefsKeyRef.current === nextKey) return;
+    activePrefsKeyRef.current = nextKey;
+    const nextPrefs = normalizePreferences(
+      loadStored<Partial<UserPreferences>>(nextKey, DEFAULT_PREFERENCES)
+    );
+    prefsRef.current = nextPrefs;
+    setPreferencesState(nextPrefs);
+  }, [userId]);
 
   // Persist handlers
-  const updatePreferences = useCallback((updates: Partial<UserPreferences>) => {
-    setPreferencesState((prev) => {
-      const next = normalizePreferences({ ...prev, ...updates });
-      saveStored(STORAGE_KEYS.PREFS, next);
-      return next;
-    });
-  }, []);
+  const updatePreferences = useCallback(
+    (updates: Partial<UserPreferences>) => {
+      const storageKey = getPrefsStorageKey(userId);
+      setPreferencesState((prev) => {
+        const next = normalizePreferences({ ...prev, ...updates });
+        saveStored(storageKey, next);
+        return next;
+      });
+    },
+    [userId]
+  );
 
-  const setTheme = useCallback((newTheme: ThemeMode) => {
-    setPreferencesState((prev) => {
-      const next = normalizePreferences({ ...prev, theme: newTheme });
-      saveStored(STORAGE_KEYS.PREFS, next);
-      return next;
-    });
-  }, []);
+  const setTheme = useCallback(
+    (newTheme: ThemeMode) => {
+      const storageKey = getPrefsStorageKey(userId);
+      setPreferencesState((prev) => {
+        const next = normalizePreferences({ ...prev, theme: newTheme });
+        saveStored(storageKey, next);
+        return next;
+      });
+    },
+    [userId]
+  );
 
   const toggleTheme = useCallback(() => {
+    const storageKey = getPrefsStorageKey(userId);
     setPreferencesState((prev) => {
       const themes: ThemeMode[] = ['light', 'dark-coffee', 'christmas'];
       const currentIndex = themes.indexOf(prev.theme);
       const nextTheme = themes[(currentIndex + 1) % themes.length];
       const next = normalizePreferences({ ...prev, theme: nextTheme });
-      saveStored(STORAGE_KEYS.PREFS, next);
+      saveStored(storageKey, next);
       return next;
     });
-  }, []);
+  }, [userId]);
 
   // --- MEDIA OPERATIONS ---
   const addMediaItem = useCallback(
@@ -3713,7 +3742,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
       // Update local state and localStorage after cloud sync succeeds (or immediately in offline mode)
       prefsRef.current = nextPrefs;
       setPreferencesState(nextPrefs);
-      saveStored(STORAGE_KEYS.PREFS, nextPrefs);
+      saveStored(getPrefsStorageKey(userId), nextPrefs);
 
       mediaItemsRef.current = normalizedMedia;
       setMediaItemsState(normalizedMedia);
@@ -3769,7 +3798,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
 
       return { success: true };
     },
-    [canSyncCloud, resolveCloudSession, showCloudToast, syncBundleToCloud]
+    [canSyncCloud, resolveCloudSession, showCloudToast, syncBundleToCloud, userId]
   );
 
   const clearAllData = useCallback(() => {
