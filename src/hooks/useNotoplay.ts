@@ -7,6 +7,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   NotoplayCatalogItem,
   NotoplayConfig,
+  NotoplayDifficulty,
   NotoplayDropRates,
   NotoplayGameStats,
   NotoplayGameType,
@@ -27,11 +28,10 @@ import {
   DEFAULT_NOTOPLAY_CONFIG,
   DEFAULT_NOTOPLAY_DROP_RATES,
   GachaPullResultItem,
-  NOTOPLAY_BASE_REWARD_PC,
   NOTOPLAY_DAILY_QUOTA_PER_GAME,
+  NOTOPLAY_DIFFICULTY_META,
   NOTOPLAY_DUPLICATE_REFUND_PC,
   NOTOPLAY_TRADE_MAX_ITEMS_PER_SIDE,
-  NOTOPLAY_WIN_BONUS_PC,
   getDefaultNotoplayGameStats,
   getNotoplayItemById,
   getWibDateString,
@@ -253,6 +253,9 @@ export interface NotoplayGameQuota {
 export interface RecordGameSessionOutcome {
   success: boolean;
   coinsEarned: number;
+  basePc: number;
+  winPc: number;
+  bonusPc: number;
   isPracticeMode: boolean;
   newBalance: number;
   remainingQuota: number;
@@ -511,7 +514,7 @@ export function useNotoplay(
     void syncNotoplayData();
   }, [syncNotoplayData, wibDateToday]);
 
-  // Compute daily per-game quota (3 rewarded sessions per game per WIB day)
+  // Compute daily per-game quota (5 rewarded sessions per game per WIB day)
   const quotaByGame = useMemo<Record<NotoplayGameType, NotoplayGameQuota>>(() => {
     const counts: Record<NotoplayGameType, number> = {
       wordie: 0,
@@ -550,11 +553,16 @@ export function useNotoplay(
       score: number;
       won: boolean;
       moves?: number;
+      difficulty?: NotoplayDifficulty;
+      performanceBonusRatio?: number;
     }): Promise<RecordGameSessionOutcome> => {
       if (!user?.id) {
         return {
           success: false,
           coinsEarned: 0,
+          basePc: 0,
+          winPc: 0,
+          bonusPc: 0,
           isPracticeMode: true,
           newBalance: 0,
           remainingQuota: 0,
@@ -571,9 +579,17 @@ export function useNotoplay(
       ).length;
 
       const isPracticeMode = currentQuotaUsed >= NOTOPLAY_DAILY_QUOTA_PER_GAME;
-      const coinsEarned = isPracticeMode
-        ? 0
-        : NOTOPLAY_BASE_REWARD_PC + (input.won ? NOTOPLAY_WIN_BONUS_PC : 0);
+      const difficulty: NotoplayDifficulty = input.difficulty || 'normal';
+      const diffMeta = NOTOPLAY_DIFFICULTY_META[difficulty] || NOTOPLAY_DIFFICULTY_META.normal;
+      const clampedRatio = input.won
+        ? Math.min(1, Math.max(0, Number(input.performanceBonusRatio ?? 0) || 0))
+        : 0;
+
+      const basePc = isPracticeMode ? 0 : diffMeta.basePc;
+      const winPc = !isPracticeMode && input.won ? diffMeta.winPc : 0;
+      const bonusPc =
+        !isPracticeMode && input.won ? Math.round(diffMeta.maxBonusPc * clampedRatio) : 0;
+      const coinsEarned = basePc + winPc + bonusPc;
 
       const newSession: NotoplaySession = {
         user_id: user.id,
@@ -633,6 +649,9 @@ export function useNotoplay(
         return {
           success: true,
           coinsEarned,
+          basePc,
+          winPc,
+          bonusPc,
           isPracticeMode,
           newBalance: nextBalance,
           remainingQuota: Math.max(0, NOTOPLAY_DAILY_QUOTA_PER_GAME - (currentQuotaUsed + (isPracticeMode ? 0 : 1))),
@@ -668,6 +687,9 @@ export function useNotoplay(
           return {
             success: false,
             coinsEarned,
+            basePc,
+            winPc,
+            bonusPc,
             isPracticeMode,
             newBalance: nextBalance,
             remainingQuota: Math.max(0, NOTOPLAY_DAILY_QUOTA_PER_GAME - (currentQuotaUsed + (isPracticeMode ? 0 : 1))),
@@ -678,6 +700,9 @@ export function useNotoplay(
         return {
           success: false,
           coinsEarned,
+          basePc,
+          winPc,
+          bonusPc,
           isPracticeMode,
           newBalance: nextBalance,
           remainingQuota: Math.max(0, NOTOPLAY_DAILY_QUOTA_PER_GAME - (currentQuotaUsed + (isPracticeMode ? 0 : 1))),
@@ -688,6 +713,9 @@ export function useNotoplay(
       return {
         success: true,
         coinsEarned,
+        basePc,
+        winPc,
+        bonusPc,
         isPracticeMode,
         newBalance: nextBalance,
         remainingQuota: Math.max(0, NOTOPLAY_DAILY_QUOTA_PER_GAME - (currentQuotaUsed + (isPracticeMode ? 0 : 1))),

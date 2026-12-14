@@ -14,6 +14,8 @@ import {
   Star,
   Flame,
   Sparkles,
+  Sun,
+  Moon,
   Delete,
   CornerDownLeft,
   Trophy,
@@ -21,8 +23,8 @@ import {
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
-import { NotoplayGameType } from '../../types';
-import { playNotoplaySound } from '../../lib/notoplayCatalog';
+import { NotoplayDifficulty, NotoplayGameType } from '../../types';
+import { NOTOPLAY_DIFFICULTY_META, playNotoplaySound } from '../../lib/notoplayCatalog';
 import { isValidWordieGuess, pickRandomWordieTarget } from '../../lib/notoplayWordieWords';
 import { RecordGameSessionOutcome } from '../../hooks/useNotoplay';
 
@@ -30,6 +32,7 @@ export interface NotoplayArenaProps {
   isDark: boolean;
   muted: boolean;
   isPractice: boolean;
+  difficulty?: NotoplayDifficulty;
   locked?: boolean;
   autoStart?: boolean;
   onRequestNewSession?: () => void;
@@ -38,7 +41,27 @@ export interface NotoplayArenaProps {
     score: number;
     won: boolean;
     moves?: number;
+    difficulty: NotoplayDifficulty;
+    performanceBonusRatio: number;
   }) => Promise<RecordGameSessionOutcome>;
+}
+
+function renderRewardSummaryText(
+  rewardOutcome: RecordGameSessionOutcome | null,
+  isPractice: boolean,
+  won: boolean,
+  savingLabel = 'Menyimpan hasil...'
+): string {
+  if (!rewardOutcome) {
+    return isPractice ? 'Mode Latihan (0 PC)' : savingLabel;
+  }
+  if (rewardOutcome.isPracticeMode || rewardOutcome.coinsEarned <= 0) {
+    return 'Mode Latihan selesai (0 PC — kuota hadiah harian telah terpakai).';
+  }
+  if (won) {
+    return `+${rewardOutcome.basePc} PC selesai + ${rewardOutcome.winPc} PC menang + ${rewardOutcome.bonusPc} PC bonus cepat/cerdas = +${rewardOutcome.coinsEarned} Play Coins`;
+  }
+  return `+${rewardOutcome.basePc} PC selesai = +${rewardOutcome.coinsEarned} Play Coins`;
 }
 
 type LetterState = 'empty' | 'typing' | 'correct' | 'present' | 'absent';
@@ -74,20 +97,65 @@ function evaluateWordieGuess(guess: string, target: string): LetterState[] {
   return result;
 }
 
-const WORDIE_DURATION_SEC = 90;
+function validateWordieHardMode(
+  guessWord: string,
+  priorGuesses: string[],
+  target: string
+): string | null {
+  const guessChars = guessWord.split('');
+  const guessCounts: Record<string, number> = {};
+  guessChars.forEach((ch) => {
+    guessCounts[ch] = (guessCounts[ch] || 0) + 1;
+  });
+
+  // 1. All green hints must remain in their exact positions
+  for (const prev of priorGuesses) {
+    const states = evaluateWordieGuess(prev, target);
+    for (let i = 0; i < 5; i += 1) {
+      if (states[i] === 'correct' && guessChars[i] !== prev[i]) {
+        return `Mode Sulit: Huruf ke-${i + 1} harus tetap "${prev[i]}".`;
+      }
+    }
+  }
+
+  // 2. All yellow/green hints discovered in any previous guess must be included
+  for (const prev of priorGuesses) {
+    const states = evaluateWordieGuess(prev, target);
+    const revealedCounts: Record<string, number> = {};
+    for (let i = 0; i < 5; i += 1) {
+      if (states[i] === 'correct' || states[i] === 'present') {
+        const ch = prev[i];
+        revealedCounts[ch] = (revealedCounts[ch] || 0) + 1;
+      }
+    }
+    for (const [ch, needed] of Object.entries(revealedCounts)) {
+      if ((guessCounts[ch] || 0) < needed) {
+        return needed > 1
+          ? `Mode Sulit: Kata wajib menyertakan ${needed}× huruf "${ch}".`
+          : `Mode Sulit: Kata wajib menyertakan huruf "${ch}".`;
+      }
+    }
+  }
+
+  return null;
+}
 
 export const WordieArena: React.FC<NotoplayArenaProps> = ({
   isDark,
   muted,
   isPractice,
+  difficulty = 'normal',
   locked = false,
   onRequestNewSession,
   onRecordSession,
 }) => {
+  const diffMeta = NOTOPLAY_DIFFICULTY_META[difficulty];
+  const wordieCfg = diffMeta.wordie;
+
   const [target, setTarget] = useState<string>(() => pickRandomWordieTarget());
   const [guesses, setGuesses] = useState<string[]>([]);
   const [currentGuess, setCurrentGuess] = useState<string>('');
-  const [timeLeft, setTimeLeft] = useState<number>(WORDIE_DURATION_SEC);
+  const [timeLeft, setTimeLeft] = useState<number>(wordieCfg.durationSec);
   const [timedOut, setTimedOut] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [phase, setPhase] = useState<'playing' | 'won' | 'lost'>('playing');
@@ -96,44 +164,77 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
   const recordedRef = useRef(false);
   const guessesRef = useRef<string[]>([]);
   const currentGuessRef = useRef<string>('');
+  const timeLeftRef = useRef<number>(wordieCfg.durationSec);
+
+  useEffect(() => {
+    timeLeftRef.current = timeLeft;
+  }, [timeLeft]);
 
   const resetGame = useCallback(() => {
     setTarget((prev) => pickRandomWordieTarget(prev));
     guessesRef.current = [];
     currentGuessRef.current = '';
+    timeLeftRef.current = wordieCfg.durationSec;
     setGuesses([]);
     setCurrentGuess('');
-    setTimeLeft(WORDIE_DURATION_SEC);
+    setTimeLeft(wordieCfg.durationSec);
     setTimedOut(false);
     setStatusMessage(null);
     setPhase('playing');
     setRewardOutcome(null);
     recordedRef.current = false;
-  }, []);
+  }, [wordieCfg.durationSec]);
+
+  useEffect(() => {
+    if (locked) {
+      resetGame();
+    }
+  }, [difficulty, locked, resetGame]);
 
   const finishRound = useCallback(
-    async (won: boolean, attemptsUsed: number, isTimeout = false) => {
+    async (won: boolean, attemptsUsed: number, isTimeout = false, remainingSec = 0) => {
       if (recordedRef.current) return;
       recordedRef.current = true;
       setTimedOut(isTimeout);
       setPhase(won ? 'won' : 'lost');
       playNotoplaySound(won ? 'win' : 'lose', muted);
-      const score = won ? Math.max(20, (7 - attemptsUsed) * 20) : 10;
+
+      const timeRatio = won
+        ? Math.min(1, Math.max(0, remainingSec / wordieCfg.durationSec))
+        : 0;
+      const attemptRatio = won
+        ? Math.min(
+            1,
+            Math.max(
+              0,
+              (wordieCfg.maxAttempts - attemptsUsed) / Math.max(1, wordieCfg.maxAttempts - 1)
+            )
+          )
+        : 0;
+      const performanceBonusRatio = won ? 0.5 * timeRatio + 0.5 * attemptRatio : 0;
+
+      const score = won ? Math.max(20, (wordieCfg.maxAttempts + 1 - attemptsUsed) * 20) : 10;
       const outcome = await onRecordSession({
         gameType: 'wordie',
         score,
         won,
+        difficulty,
+        performanceBonusRatio,
       });
       setRewardOutcome(outcome);
     },
-    [muted, onRecordSession]
+    [difficulty, muted, onRecordSession, wordieCfg.durationSec, wordieCfg.maxAttempts]
   );
 
-  // 90-second countdown timer when arena is unlocked & active
+  // Countdown timer when arena is unlocked & active
   useEffect(() => {
     if (locked || phase !== 'playing') return;
     const interval = window.setInterval(() => {
-      setTimeLeft((prev) => (prev <= 1 ? 0 : prev - 1));
+      setTimeLeft((prev) => {
+        const next = prev <= 1 ? 0 : prev - 1;
+        timeLeftRef.current = next;
+        return next;
+      });
     }, 1000);
     return () => window.clearInterval(interval);
   }, [locked, phase]);
@@ -141,7 +242,7 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
   // End round cleanly as loss when countdown hits 00:00
   useEffect(() => {
     if (locked || phase !== 'playing' || timeLeft > 0) return;
-    void finishRound(false, guessesRef.current.length, true);
+    void finishRound(false, guessesRef.current.length, true, 0);
   }, [finishRound, locked, phase, timeLeft]);
 
   const handleKeyInput = useCallback(
@@ -167,6 +268,14 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
           return;
         }
 
+        if (wordieCfg.hardMode && guessesRef.current.length > 0) {
+          const hardErr = validateWordieHardMode(guessWord, guessesRef.current, target);
+          if (hardErr) {
+            setStatusMessage(hardErr);
+            return;
+          }
+        }
+
         const nextGuesses = [...guessesRef.current, guessWord];
         guessesRef.current = nextGuesses;
         currentGuessRef.current = '';
@@ -175,9 +284,9 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
         setStatusMessage(null);
 
         if (guessWord === target) {
-          void finishRound(true, nextGuesses.length);
-        } else if (nextGuesses.length >= 6) {
-          void finishRound(false, nextGuesses.length);
+          void finishRound(true, nextGuesses.length, false, timeLeftRef.current);
+        } else if (nextGuesses.length >= wordieCfg.maxAttempts) {
+          void finishRound(false, nextGuesses.length, false, timeLeftRef.current);
         } else {
           playNotoplaySound('tap', muted);
         }
@@ -192,7 +301,7 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
         setStatusMessage(null);
       }
     },
-    [finishRound, locked, muted, phase, target]
+    [finishRound, locked, muted, phase, target, wordieCfg.hardMode, wordieCfg.maxAttempts]
   );
 
   useEffect(() => {
@@ -271,8 +380,23 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
 
   return (
     <div className="space-y-3.5">
-      {/* Countdown Timer Only (No Score/Points Label) */}
-      <div className="flex items-center justify-center">
+      {/* Countdown Timer + Active Difficulty Indicator */}
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className={`px-2.5 py-1 rounded-[2px] border text-[11px] font-bold uppercase tracking-wider ${
+            wordieCfg.hardMode
+              ? isDark
+                ? 'border-rose-800/80 bg-rose-950/40 text-rose-300'
+                : 'border-rose-300 bg-rose-50 text-rose-800'
+              : isDark
+              ? 'border-[#262626] bg-[#141414] text-[#D4D4D4]'
+              : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#594E44]'
+          }`}
+        >
+          {diffMeta.label} · {wordieCfg.maxAttempts} Baris
+          {wordieCfg.hardMode ? ' · Hard Mode' : ''}
+        </span>
+
         <div
           aria-label={`Sisa waktu ${formattedTime}`}
           className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-[2px] border text-sm font-bold tabular-nums transition-colors ${
@@ -290,7 +414,7 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
         </div>
       </div>
 
-      {/* Inline Validation Message directly above the 6x5 board */}
+      {/* Inline Validation Message directly above the board */}
       {statusMessage && (
         <div
           className={`px-3 py-2 rounded-[2px] border text-xs font-medium flex items-center justify-center gap-1.5 ${
@@ -304,9 +428,13 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
         </div>
       )}
 
-      {/* 6 x 5 Grid */}
-      <div className="grid grid-rows-6 gap-1.5 max-w-[290px] mx-auto">
-        {Array.from({ length: 6 }).map((_, rowIdx) => {
+      {/* Wordie Grid (6x5 or 5x5 on Hard) */}
+      <div
+        className={`grid ${
+          wordieCfg.maxAttempts === 5 ? 'grid-rows-5' : 'grid-rows-6'
+        } gap-1.5 max-w-[290px] mx-auto`}
+      >
+        {Array.from({ length: wordieCfg.maxAttempts }).map((_, rowIdx) => {
           const submitted = guesses[rowIdx];
           const isCurrent = rowIdx === guesses.length && phase === 'playing';
           const rowWord = submitted ?? (isCurrent ? currentGuess : '');
@@ -365,14 +493,8 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
             </span>
           </div>
 
-          <p className="text-xs font-semibold tabular-nums">
-            {rewardOutcome
-              ? rewardOutcome.coinsEarned > 0
-                ? `+${rewardOutcome.coinsEarned} Play Coins ditambahkan ke dompet Anda!`
-                : 'Mode Latihan selesai (0 PC — kuota hadiah harian telah terpakai).'
-              : isPractice
-              ? 'Mode Latihan (0 PC)'
-              : 'Menyimpan hasil...'}
+          <p className="text-xs font-semibold tabular-nums leading-relaxed">
+            {renderRewardSummaryText(rewardOutcome, isPractice, phase === 'won')}
           </p>
 
           <button
@@ -445,7 +567,7 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
 };
 
 // =========================================================================
-// 2. MEMORY CARD (4x4 Coffee & Notomee Icon Matching)
+// 2. MEMORY CARD (Icon-Only 3x4 / 4x4 / 4x5 Matching with Optional Timer)
 // =========================================================================
 
 const MEMORY_SYMBOLS = [
@@ -457,6 +579,8 @@ const MEMORY_SYMBOLS = [
   { id: 'star', label: 'Bintang', Icon: Star, color: '#D97706' },
   { id: 'flame', label: 'Hangat', Icon: Flame, color: '#DC2626' },
   { id: 'sparkles', label: 'Inspirasi', Icon: Sparkles, color: '#7C3AED' },
+  { id: 'sun', label: 'Matahari', Icon: Sun, color: '#EAB308' },
+  { id: 'moon', label: 'Bulan', Icon: Moon, color: '#0EA5E9' },
 ];
 
 interface MemoryCardSlot {
@@ -466,8 +590,14 @@ interface MemoryCardSlot {
   matched: boolean;
 }
 
-function createShuffledDeck(): MemoryCardSlot[] {
-  const paired = [...MEMORY_SYMBOLS, ...MEMORY_SYMBOLS].map((item, idx) => ({
+function createShuffledDeck(pairsCount: number): MemoryCardSlot[] {
+  const pool = [...MEMORY_SYMBOLS];
+  for (let i = pool.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const chosen = pool.slice(0, Math.min(pairsCount, pool.length));
+  const paired = [...chosen, ...chosen].map((item, idx) => ({
     uid: idx,
     symbolId: item.id,
     flipped: false,
@@ -484,18 +614,31 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
   isDark,
   muted,
   isPractice,
+  difficulty = 'normal',
   locked: externalLocked = false,
   onRequestNewSession,
   onRecordSession,
 }) => {
-  const [cards, setCards] = useState<MemoryCardSlot[]>(() => createShuffledDeck());
+  const diffMeta = NOTOPLAY_DIFFICULTY_META[difficulty];
+  const memCfg = diffMeta.memory;
+
+  const [cards, setCards] = useState<MemoryCardSlot[]>(() => createShuffledDeck(memCfg.pairs));
   const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
   const [moves, setMoves] = useState(0);
   const [locked, setLocked] = useState(false);
-  const [completed, setCompleted] = useState(false);
+  const [phase, setPhase] = useState<'playing' | 'won' | 'lost'>('playing');
+  const [timeLeft, setTimeLeft] = useState<number>(memCfg.durationSec ?? 0);
   const [rewardOutcome, setRewardOutcome] = useState<RecordGameSessionOutcome | null>(null);
+
   const timerRef = useRef<number | null>(null);
   const recordedRef = useRef(false);
+  const timeLeftRef = useRef<number>(memCfg.durationSec ?? 0);
+  const matchedPairsRef = useRef<number>(0);
+  const movesRef = useRef<number>(0);
+
+  useEffect(() => {
+    timeLeftRef.current = timeLeft;
+  }, [timeLeft]);
 
   useEffect(() => {
     return () => {
@@ -503,19 +646,65 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
     };
   }, []);
 
-  const resetDeck = () => {
+  const resetDeck = useCallback(() => {
     if (timerRef.current) window.clearTimeout(timerRef.current);
-    setCards(createShuffledDeck());
+    setCards(createShuffledDeck(memCfg.pairs));
     setSelectedIndices([]);
     setMoves(0);
+    movesRef.current = 0;
+    matchedPairsRef.current = 0;
     setLocked(false);
-    setCompleted(false);
+    setPhase('playing');
+    const initialDuration = memCfg.durationSec ?? 0;
+    setTimeLeft(initialDuration);
+    timeLeftRef.current = initialDuration;
     setRewardOutcome(null);
     recordedRef.current = false;
-  };
+  }, [memCfg.durationSec, memCfg.pairs]);
+
+  useEffect(() => {
+    if (externalLocked) {
+      resetDeck();
+    }
+  }, [difficulty, externalLocked, resetDeck]);
+
+  // Countdown timer for timed difficulties (Normal: 75s, Hard: 55s)
+  useEffect(() => {
+    if (memCfg.durationSec === null || externalLocked || phase !== 'playing') return;
+    const interval = window.setInterval(() => {
+      setTimeLeft((prev) => {
+        const next = prev <= 1 ? 0 : prev - 1;
+        timeLeftRef.current = next;
+        return next;
+      });
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [externalLocked, memCfg.durationSec, phase]);
+
+  // Timeout loss handler
+  useEffect(() => {
+    if (memCfg.durationSec === null || externalLocked || phase !== 'playing' || timeLeft > 0) {
+      return;
+    }
+    if (recordedRef.current) return;
+    recordedRef.current = true;
+    if (timerRef.current) window.clearTimeout(timerRef.current);
+    setLocked(true);
+    setPhase('lost');
+    playNotoplaySound('lose', muted);
+    const partialScore = Math.max(10, matchedPairsRef.current * 8);
+    void onRecordSession({
+      gameType: 'memory',
+      score: partialScore,
+      won: false,
+      moves: movesRef.current,
+      difficulty,
+      performanceBonusRatio: 0,
+    }).then((outcome) => setRewardOutcome(outcome));
+  }, [difficulty, externalLocked, memCfg.durationSec, muted, onRecordSession, phase, timeLeft]);
 
   const handleCardTap = (idx: number) => {
-    if (externalLocked || locked || completed) return;
+    if (externalLocked || locked || phase !== 'playing') return;
     const card = cards[idx];
     if (!card || card.flipped || card.matched) return;
 
@@ -529,6 +718,7 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
     if (nextSelected.length === 2) {
       const [firstIdx, secondIdx] = nextSelected;
       const nextMoves = moves + 1;
+      movesRef.current = nextMoves;
       setMoves(nextMoves);
       setLocked(true);
 
@@ -542,24 +732,40 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
             const updated = prev.map((c, i) =>
               i === firstIdx || i === secondIdx ? { ...c, matched: true, flipped: true } : c
             );
+            const matchedNow = updated.filter((c) => c.matched).length / 2;
+            matchedPairsRef.current = matchedNow;
             const allMatched = updated.every((c) => c.matched);
             if (allMatched && !recordedRef.current) {
               recordedRef.current = true;
-              setCompleted(true);
+              setPhase('won');
               playNotoplaySound('win', muted);
-              const score = Math.max(40, 220 - nextMoves * 6);
+
+              const movesRatio = Math.min(
+                1,
+                Math.max(0, (memCfg.pairs * 2.5 - nextMoves) / (memCfg.pairs * 1.5))
+              );
+              const timeRatio =
+                memCfg.durationSec !== null
+                  ? Math.min(1, Math.max(0, timeLeftRef.current / memCfg.durationSec))
+                  : null;
+              const performanceBonusRatio =
+                timeRatio !== null ? 0.5 * movesRatio + 0.5 * timeRatio : movesRatio;
+
+              const score = Math.max(40, memCfg.pairs * 28 - nextMoves * 6);
               void onRecordSession({
                 gameType: 'memory',
                 score,
                 won: true,
                 moves: nextMoves,
+                difficulty,
+                performanceBonusRatio,
               }).then((outcome) => setRewardOutcome(outcome));
             }
             return updated;
           });
           setSelectedIndices([]);
           setLocked(false);
-        }, 220);
+        }, 200);
       } else {
         timerRef.current = window.setTimeout(() => {
           setCards((prev) =>
@@ -569,7 +775,7 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
           );
           setSelectedIndices([]);
           setLocked(false);
-        }, 620);
+        }, memCfg.flipDelayMs);
       }
     }
   };
@@ -578,14 +784,40 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2 text-xs font-semibold tabular-nums">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold tabular-nums">
         <span
           className={`px-2.5 py-1 rounded-[2px] border ${
             isDark ? 'border-[#262626] bg-[#141414]' : 'border-[#D9CEBF] bg-[#FAF7F2]'
           }`}
         >
-          Pasangan: {matchedPairs}/8
+          Pasangan: {matchedPairs}/{memCfg.pairs}
         </span>
+
+        {memCfg.durationSec !== null ? (
+          <span
+            className={`px-2.5 py-1 rounded-[2px] border inline-flex items-center gap-1 ${
+              timeLeft <= 15
+                ? isDark
+                  ? 'border-rose-800/80 bg-rose-950/40 text-rose-400'
+                  : 'border-rose-300 bg-rose-50 text-rose-600'
+                : isDark
+                ? 'border-[#262626] bg-[#141414]'
+                : 'border-[#D9CEBF] bg-[#FAF7F2]'
+            }`}
+          >
+            <Timer className="w-3.5 h-3.5 shrink-0" />
+            <span>{timeLeft}d</span>
+          </span>
+        ) : (
+          <span
+            className={`px-2.5 py-1 rounded-[2px] border ${
+              isDark ? 'border-[#262626] bg-[#141414] text-[#A8A8A8]' : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#6F645A]'
+            }`}
+          >
+            Tanpa Timer
+          </span>
+        )}
+
         <span
           className={`px-2.5 py-1 rounded-[2px] border ${
             isDark ? 'border-[#262626] bg-[#141414]' : 'border-[#D9CEBF] bg-[#FAF7F2]'
@@ -595,7 +827,7 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
         </span>
       </div>
 
-      {/* 4x4 Grid */}
+      {/* 4-Column Grid (3x4 = 12 cards, 4x4 = 16 cards, 4x5 = 20 cards) */}
       <div className="grid grid-cols-4 gap-2 sm:gap-2.5 max-w-[340px] mx-auto">
         {cards.map((card, idx) => {
           const sym = MEMORY_SYMBOLS.find((s) => s.id === card.symbolId) || MEMORY_SYMBOLS[0];
@@ -607,9 +839,9 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
               key={card.uid}
               type="button"
               onClick={() => handleCardTap(idx)}
-              disabled={externalLocked || isOpen || locked}
+              disabled={externalLocked || isOpen || locked || phase !== 'playing'}
               aria-label={isOpen ? sym.label : `Kartu memori ${idx + 1}`}
-              className={`aspect-square rounded-[2px] border flex flex-col items-center justify-center gap-1 transition-all duration-150 cursor-pointer touch-manipulation active:scale-95 ${
+              className={`aspect-square rounded-[2px] border flex items-center justify-center transition-all duration-150 cursor-pointer touch-manipulation active:scale-95 ${
                 card.matched
                   ? isDark
                     ? 'border-emerald-700 bg-emerald-950/50'
@@ -624,10 +856,7 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
               }`}
             >
               {isOpen ? (
-                <>
-                  <IconComp className="w-6 h-6 sm:w-7 sm:h-7" style={{ color: sym.color }} />
-                  <span className="text-[10px] font-semibold opacity-80">{sym.label}</span>
-                </>
+                <IconComp className="w-7 h-7 sm:w-8 sm:h-8" style={{ color: sym.color }} />
               ) : (
                 <span className="text-base font-bold text-[#C85A32]/50 select-none">N</span>
               )}
@@ -636,26 +865,32 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
         })}
       </div>
 
-      {completed && (
+      {phase !== 'playing' && (
         <div
           className={`p-3.5 rounded-[2px] border text-center space-y-2.5 ${
-            isDark
-              ? 'border-emerald-800 bg-emerald-950/35 text-emerald-200'
-              : 'border-emerald-300 bg-emerald-50 text-emerald-900'
+            phase === 'won'
+              ? isDark
+                ? 'border-emerald-800 bg-emerald-950/35 text-emerald-200'
+                : 'border-emerald-300 bg-emerald-50 text-emerald-900'
+              : isDark
+              ? 'border-[#262626] bg-[#141414] text-[#F5F5F5]'
+              : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E]'
           }`}
         >
           <div className="flex items-center justify-center gap-2 text-sm font-bold">
-            <CheckCircle2 className="w-4 h-4 text-[#10B981]" />
-            <span>Semua 8 pasangan selesai dalam {moves} langkah!</span>
+            {phase === 'won' ? (
+              <CheckCircle2 className="w-4 h-4 text-[#10B981]" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-rose-500" />
+            )}
+            <span>
+              {phase === 'won'
+                ? `Semua ${memCfg.pairs} pasangan selesai dalam ${moves} langkah!`
+                : `Waktu habis! Terbuka ${matchedPairs}/${memCfg.pairs} pasangan.`}
+            </span>
           </div>
-          <p className="text-xs font-semibold tabular-nums">
-            {rewardOutcome
-              ? rewardOutcome.coinsEarned > 0
-                ? `+${rewardOutcome.coinsEarned} Play Coins ditambahkan!`
-                : 'Mode Latihan selesai (0 PC).'
-              : isPractice
-              ? 'Mode Latihan (0 PC)'
-              : 'Menyimpan hasil...'}
+          <p className="text-xs font-semibold tabular-nums leading-relaxed">
+            {renderRewardSummaryText(rewardOutcome, isPractice, phase === 'won')}
           </p>
           <button
             type="button"
@@ -678,7 +913,7 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
 };
 
 // =========================================================================
-// 3. MATEMATIKA CEPAT (45s Rapid Arithmetic + Combo Multiplier)
+// 3. MATEMATIKA CEPAT (Difficulty-Scaled Arithmetic + Mistake Limit + Anti-Spam)
 // =========================================================================
 
 interface MathProblem {
@@ -687,36 +922,71 @@ interface MathProblem {
   options: number[];
 }
 
-function generateMathProblem(): MathProblem {
-  const ops = ['+', '-', '×', '÷'] as const;
+function generateMathProblem(difficulty: NotoplayDifficulty): MathProblem {
+  const ops =
+    difficulty === 'easy'
+      ? (['+', '-'] as const)
+      : (['+', '-', '×', '÷'] as const);
   const op = ops[Math.floor(Math.random() * ops.length)];
 
   let a = 2;
   let b = 2;
   let answer = 4;
 
-  if (op === '+') {
-    a = 4 + Math.floor(Math.random() * 35);
-    b = 3 + Math.floor(Math.random() * 35);
-    answer = a + b;
-  } else if (op === '-') {
-    b = 3 + Math.floor(Math.random() * 25);
-    answer = 2 + Math.floor(Math.random() * 30);
-    a = b + answer;
-  } else if (op === '×') {
-    a = 2 + Math.floor(Math.random() * 11);
-    b = 2 + Math.floor(Math.random() * 11);
-    answer = a * b;
+  if (difficulty === 'easy') {
+    if (op === '+') {
+      a = 2 + Math.floor(Math.random() * 18);
+      b = 2 + Math.floor(Math.random() * 18);
+      answer = a + b;
+    } else {
+      b = 1 + Math.floor(Math.random() * 14);
+      answer = 1 + Math.floor(Math.random() * 16);
+      a = b + answer;
+    }
+  } else if (difficulty === 'normal') {
+    if (op === '+') {
+      a = 4 + Math.floor(Math.random() * 35);
+      b = 3 + Math.floor(Math.random() * 35);
+      answer = a + b;
+    } else if (op === '-') {
+      b = 3 + Math.floor(Math.random() * 25);
+      answer = 2 + Math.floor(Math.random() * 30);
+      a = b + answer;
+    } else if (op === '×') {
+      a = 2 + Math.floor(Math.random() * 11);
+      b = 2 + Math.floor(Math.random() * 11);
+      answer = a * b;
+    } else {
+      b = 2 + Math.floor(Math.random() * 10);
+      answer = 2 + Math.floor(Math.random() * 11);
+      a = b * answer;
+    }
   } else {
-    b = 2 + Math.floor(Math.random() * 10);
-    answer = 2 + Math.floor(Math.random() * 11);
-    a = b * answer;
+    // Hard: larger 2-digit additions/subtractions and bigger × / ÷
+    if (op === '+') {
+      a = 15 + Math.floor(Math.random() * 75);
+      b = 14 + Math.floor(Math.random() * 75);
+      answer = a + b;
+    } else if (op === '-') {
+      b = 14 + Math.floor(Math.random() * 55);
+      answer = 12 + Math.floor(Math.random() * 68);
+      a = b + answer;
+    } else if (op === '×') {
+      a = 4 + Math.floor(Math.random() * 13);
+      b = 3 + Math.floor(Math.random() * 12);
+      answer = a * b;
+    } else {
+      b = 3 + Math.floor(Math.random() * 13);
+      answer = 4 + Math.floor(Math.random() * 13);
+      a = b * answer;
+    }
   }
 
   const wrongSet = new Set<number>();
+  const spread = difficulty === 'easy' ? 6 : difficulty === 'hard' ? 12 : 8;
   while (wrongSet.size < 3) {
     const delta =
-      (Math.random() > 0.5 ? 1 : -1) * (1 + Math.floor(Math.random() * 8));
+      (Math.random() > 0.5 ? 1 : -1) * (1 + Math.floor(Math.random() * spread));
     const candidate = Math.max(0, answer + delta);
     if (candidate !== answer) wrongSet.add(candidate);
   }
@@ -734,48 +1004,96 @@ function generateMathProblem(): MathProblem {
   };
 }
 
-const MATH_DURATION_SEC = 45;
-const MATH_WIN_THRESHOLD_SCORE = 80;
-
 export const FastMathArena: React.FC<NotoplayArenaProps> = ({
   isDark,
   muted,
   isPractice,
+  difficulty = 'normal',
   locked = false,
   autoStart = false,
   onRequestNewSession,
   onRecordSession,
 }) => {
+  const diffMeta = NOTOPLAY_DIFFICULTY_META[difficulty];
+  const mathCfg = diffMeta.math;
+
   const [phase, setPhase] = useState<'ready' | 'playing' | 'finished'>(() =>
     autoStart && !locked ? 'playing' : 'ready'
   );
-  const [timeLeft, setTimeLeft] = useState(MATH_DURATION_SEC);
-  const [problem, setProblem] = useState<MathProblem>(() => generateMathProblem());
+  const [timeLeft, setTimeLeft] = useState(mathCfg.durationSec);
+  const [problem, setProblem] = useState<MathProblem>(() => generateMathProblem(difficulty));
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
+  const [wrongCount, setWrongCount] = useState(0);
+  const [didWin, setDidWin] = useState(false);
+  const [lostByMistakes, setLostByMistakes] = useState(false);
+  const [answerPaused, setAnswerPaused] = useState(false);
   const [feedback, setFeedback] = useState<'correct' | 'wrong' | null>(null);
   const [rewardOutcome, setRewardOutcome] = useState<RecordGameSessionOutcome | null>(null);
 
   const scoreRef = useRef(0);
+  const wrongCountRef = useRef(0);
   const recordedRef = useRef(false);
+  const countdownIntervalRef = useRef<number | null>(null);
+  const cooldownTimerRef = useRef<number | null>(null);
+  const feedbackTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     scoreRef.current = score;
   }, [score]);
 
+  useEffect(() => {
+    return () => {
+      if (countdownIntervalRef.current) window.clearInterval(countdownIntervalRef.current);
+      if (cooldownTimerRef.current) window.clearTimeout(cooldownTimerRef.current);
+      if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current);
+    };
+  }, []);
+
   const startSession = useCallback(() => {
-    setTimeLeft(MATH_DURATION_SEC);
-    setProblem(generateMathProblem());
+    if (countdownIntervalRef.current) window.clearInterval(countdownIntervalRef.current);
+    if (cooldownTimerRef.current) window.clearTimeout(cooldownTimerRef.current);
+    if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current);
+    setTimeLeft(mathCfg.durationSec);
+    setProblem(generateMathProblem(difficulty));
     setScore(0);
     scoreRef.current = 0;
     setStreak(0);
     setCorrectCount(0);
+    setWrongCount(0);
+    wrongCountRef.current = 0;
+    setDidWin(false);
+    setLostByMistakes(false);
+    setAnswerPaused(false);
     setFeedback(null);
     setRewardOutcome(null);
     recordedRef.current = false;
     setPhase('playing');
-  }, []);
+  }, [difficulty, mathCfg.durationSec]);
+
+  useEffect(() => {
+    if (locked) {
+      if (countdownIntervalRef.current) window.clearInterval(countdownIntervalRef.current);
+      if (cooldownTimerRef.current) window.clearTimeout(cooldownTimerRef.current);
+      if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current);
+      setTimeLeft(mathCfg.durationSec);
+      setProblem(generateMathProblem(difficulty));
+      setScore(0);
+      scoreRef.current = 0;
+      setStreak(0);
+      setCorrectCount(0);
+      setWrongCount(0);
+      wrongCountRef.current = 0;
+      setDidWin(false);
+      setLostByMistakes(false);
+      setAnswerPaused(false);
+      setFeedback(null);
+      setRewardOutcome(null);
+      recordedRef.current = false;
+      setPhase('ready');
+    }
+  }, [difficulty, locked, mathCfg.durationSec]);
 
   useEffect(() => {
     if (autoStart && !locked && phase === 'ready') {
@@ -784,21 +1102,47 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
   }, [autoStart, locked, phase, startSession]);
 
   useEffect(() => {
-    if (phase !== 'playing') return;
-    const interval = window.setInterval(() => {
+    if (phase !== 'playing' || locked) return;
+    countdownIntervalRef.current = window.setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
-          window.clearInterval(interval);
-          setPhase('finished');
+          if (countdownIntervalRef.current) {
+            window.clearInterval(countdownIntervalRef.current);
+            countdownIntervalRef.current = null;
+          }
           if (!recordedRef.current) {
             recordedRef.current = true;
             const finalScore = scoreRef.current;
-            const won = finalScore >= MATH_WIN_THRESHOLD_SCORE;
-            playNotoplaySound(won ? 'win' : 'tap', muted);
+            const finalWrong = wrongCountRef.current;
+            const won =
+              finalWrong <= mathCfg.maxWrong && finalScore >= mathCfg.winTargetScore;
+            setDidWin(won);
+            setLostByMistakes(false);
+            setPhase('finished');
+            playNotoplaySound(won ? 'win' : 'lose', muted);
+
+            const accuracyFactor = Math.max(
+              0,
+              1 - finalWrong / (mathCfg.maxWrong + 1)
+            );
+            const scoreMarginFactor = Math.min(
+              1,
+              Math.max(
+                0,
+                (finalScore - mathCfg.winTargetScore) /
+                  Math.max(30, Math.round(mathCfg.winTargetScore * 0.6))
+              )
+            );
+            const performanceBonusRatio = won
+              ? 0.5 * accuracyFactor + 0.5 * scoreMarginFactor
+              : 0;
+
             void onRecordSession({
               gameType: 'math',
               score: finalScore,
               won,
+              difficulty,
+              performanceBonusRatio,
             }).then((outcome) => setRewardOutcome(outcome));
           }
           return 0;
@@ -806,11 +1150,27 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
         return prev - 1;
       });
     }, 1000);
-    return () => window.clearInterval(interval);
-  }, [muted, onRecordSession, phase]);
+    return () => {
+      if (countdownIntervalRef.current) {
+        window.clearInterval(countdownIntervalRef.current);
+        countdownIntervalRef.current = null;
+      }
+    };
+  }, [
+    difficulty,
+    locked,
+    mathCfg.maxWrong,
+    mathCfg.winTargetScore,
+    muted,
+    onRecordSession,
+    phase,
+  ]);
 
   const handleSelectOption = (chosen: number) => {
-    if (locked || phase !== 'playing') return;
+    if (locked || phase !== 'playing' || answerPaused || recordedRef.current) return;
+
+    if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current);
+
     if (chosen === problem.answer) {
       const nextStreak = streak + 1;
       const multiplier = nextStreak >= 6 ? 3 : nextStreak >= 3 ? 2 : 1;
@@ -824,25 +1184,57 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
       setCorrectCount((prev) => prev + 1);
       setFeedback('correct');
       playNotoplaySound('match', muted);
+      setProblem(generateMathProblem(difficulty));
+      feedbackTimerRef.current = window.setTimeout(() => setFeedback(null), 200);
     } else {
+      const nextWrong = wrongCountRef.current + 1;
+      wrongCountRef.current = nextWrong;
+      setWrongCount(nextWrong);
       setStreak(0);
       setFeedback('wrong');
       playNotoplaySound('lose', muted);
+
+      if (nextWrong > mathCfg.maxWrong) {
+        if (countdownIntervalRef.current) {
+          window.clearInterval(countdownIntervalRef.current);
+          countdownIntervalRef.current = null;
+        }
+        recordedRef.current = true;
+        setDidWin(false);
+        setLostByMistakes(true);
+        setPhase('finished');
+        void onRecordSession({
+          gameType: 'math',
+          score: scoreRef.current,
+          won: false,
+          difficulty,
+          performanceBonusRatio: 0,
+        }).then((outcome) => setRewardOutcome(outcome));
+        return;
+      }
+
+      // Brief 150ms anti-spam cooldown after a wrong answer
+      setAnswerPaused(true);
+      cooldownTimerRef.current = window.setTimeout(() => {
+        setAnswerPaused(false);
+        setFeedback(null);
+        setProblem(generateMathProblem(difficulty));
+      }, 150);
     }
-    setProblem(generateMathProblem());
-    window.setTimeout(() => setFeedback(null), 220);
   };
 
   const multiplier = streak >= 6 ? 3 : streak >= 3 ? 2 : 1;
+  const isNearMistakeLimit = wrongCount >= Math.max(1, mathCfg.maxWrong - 1);
 
   if (phase === 'ready') {
     if (locked) {
       return (
         <div className="space-y-4">
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs font-bold tabular-nums">
-              <span>Waktu: {MATH_DURATION_SEC}d</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold tabular-nums">
+              <span>Waktu: {mathCfg.durationSec}d</span>
               <span className="text-[#C85A32]">Kombo ×1</span>
+              <span>Salah: 0/{mathCfg.maxWrong}</span>
               <span>Skor: 0</span>
             </div>
             <div
@@ -894,11 +1286,11 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
           <Timer className="w-7 h-7" />
         </div>
         <div className="space-y-1.5 max-w-sm mx-auto">
-          <h3 className="text-base font-bold">Siap Hitung Cepat 45 Detik?</h3>
+          <h3 className="text-base font-bold">
+            Siap Hitung Cepat {mathCfg.durationSec} Detik ({diffMeta.label})?
+          </h3>
           <p className={`text-xs leading-relaxed ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
-            Jawab soal penjumlahan, pengurangan, perkalian, dan pembagian secepat mungkin.
-            Pertahankan kombo untuk pengganda skor hingga <strong>3×</strong>! Raih minimal{' '}
-            <strong>{MATH_WIN_THRESHOLD_SCORE} poin</strong> untuk bonus +5 PC.
+            {mathCfg.ruleSummary}
           </p>
         </div>
         <button
@@ -913,11 +1305,10 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
   }
 
   if (phase === 'finished') {
-    const won = score >= MATH_WIN_THRESHOLD_SCORE;
     return (
       <div
         className={`p-5 rounded-[2px] border text-center space-y-3 ${
-          won
+          didWin
             ? isDark
               ? 'border-emerald-800 bg-emerald-950/35 text-emerald-200'
               : 'border-emerald-300 bg-emerald-50 text-emerald-900'
@@ -927,23 +1318,20 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
         }`}
       >
         <Trophy
-          className={`w-8 h-8 mx-auto ${won ? 'text-[#10B981]' : 'text-[#C85A32]'}`}
+          className={`w-8 h-8 mx-auto ${didWin ? 'text-[#10B981]' : 'text-[#C85A32]'}`}
         />
         <div className="space-y-1">
           <p className="text-xl font-bold tabular-nums">{score} Poin</p>
-          <p className="text-xs opacity-90">
-            {correctCount} jawaban benar dalam 45 detik
-            {won ? ' · Target skor tercapai!' : ` · Butuh ${MATH_WIN_THRESHOLD_SCORE} poin untuk bonus menang.`}
+          <p className="text-xs opacity-90 leading-relaxed">
+            {lostByMistakes
+              ? `Kalah! Batas kesalahan terlampaui (${wrongCount}/${mathCfg.maxWrong} salah).`
+              : didWin
+              ? `${correctCount} jawaban benar (${wrongCount} salah) · Target ${mathCfg.winTargetScore} poin tercapai!`
+              : `${correctCount} jawaban benar (${wrongCount} salah) · Butuh ${mathCfg.winTargetScore} poin untuk menang.`}
           </p>
         </div>
-        <p className="text-xs font-semibold tabular-nums">
-          {rewardOutcome
-            ? rewardOutcome.coinsEarned > 0
-              ? `+${rewardOutcome.coinsEarned} Play Coins ditambahkan!`
-              : 'Mode Latihan selesai (0 PC).'
-            : isPractice
-            ? 'Mode Latihan (0 PC)'
-            : 'Menyimpan skor...'}
+        <p className="text-xs font-semibold tabular-nums leading-relaxed">
+          {renderRewardSummaryText(rewardOutcome, isPractice, didWin, 'Menyimpan skor...')}
         </p>
         <button
           type="button"
@@ -963,18 +1351,31 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
     );
   }
 
-  const timePct = Math.max(0, Math.round((timeLeft / MATH_DURATION_SEC) * 100));
+  const timePct = Math.max(0, Math.round((timeLeft / mathCfg.durationSec) * 100));
 
   return (
     <div className="space-y-4">
-      {/* Timer Bar + Score + Combo */}
+      {/* Timer Bar + Combo + Mistake Counter + Score */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between text-xs font-bold tabular-nums">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold tabular-nums">
           <span className={timeLeft <= 10 ? 'text-rose-500' : ''}>Waktu: {timeLeft}d</span>
           <span className="text-[#C85A32]">
             Kombo ×{multiplier} {streak > 0 ? `(${streak})` : ''}
           </span>
-          <span>Skor: {score}</span>
+          <span
+            className={
+              isNearMistakeLimit
+                ? 'text-rose-500'
+                : isDark
+                ? 'text-[#D4D4D4]'
+                : 'text-[#594E44]'
+            }
+          >
+            Salah: {wrongCount}/{mathCfg.maxWrong}
+          </span>
+          <span>
+            Skor: {score}/{mathCfg.winTargetScore}
+          </span>
         </div>
         <div
           className={`h-2 w-full rounded-[2px] overflow-hidden ${
@@ -1017,8 +1418,9 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
           <button
             key={opt}
             type="button"
+            disabled={answerPaused}
             onClick={() => handleSelectOption(opt)}
-            className={`min-h-[56px] rounded-[2px] border text-xl font-bold tabular-nums transition-all cursor-pointer touch-manipulation active:scale-95 ${
+            className={`min-h-[56px] rounded-[2px] border text-xl font-bold tabular-nums transition-all cursor-pointer touch-manipulation active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed ${
               isDark
                 ? 'border-[#262626] bg-[#141414] hover:border-[#C85A32] hover:bg-[#1E1E1E] text-[#F5F5F5]'
                 : 'border-[#D9CEBF] bg-[#FFFDF9] hover:border-[#C85A32] hover:bg-[#FAF7F2] text-[#2B241E]'

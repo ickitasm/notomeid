@@ -6,6 +6,7 @@
 import {
   NotoplayCatalogItem,
   NotoplayConfig,
+  NotoplayDifficulty,
   NotoplayDropRates,
   NotoplayGameStats,
   NotoplayGameType,
@@ -14,11 +15,138 @@ import {
   NotoplayRarity,
 } from '../types';
 
-export const NOTOPLAY_DAILY_QUOTA_PER_GAME = 3;
+export const NOTOPLAY_DAILY_QUOTA_PER_GAME = 5;
 export const NOTOPLAY_BASE_REWARD_PC = 10;
 export const NOTOPLAY_WIN_BONUS_PC = 5;
 export const NOTOPLAY_DUPLICATE_REFUND_PC = 10;
 export const NOTOPLAY_TRADE_MAX_ITEMS_PER_SIDE = 3;
+
+export interface NotoplayDifficultyMeta {
+  id: NotoplayDifficulty;
+  label: string;
+  badgeText: string;
+  basePc: number;
+  winPc: number;
+  maxBonusPc: number;
+  totalMaxPc: number;
+  wordie: {
+    durationSec: number;
+    maxAttempts: number;
+    hardMode: boolean;
+    ruleSummary: string;
+  };
+  memory: {
+    pairs: number;
+    gridLabel: string;
+    durationSec: number | null;
+    flipDelayMs: number;
+    ruleSummary: string;
+  };
+  math: {
+    durationSec: number;
+    maxWrong: number;
+    winTargetScore: number;
+    ruleSummary: string;
+  };
+}
+
+export const NOTOPLAY_DIFFICULTY_ORDER: NotoplayDifficulty[] = ['easy', 'normal', 'hard'];
+
+export const NOTOPLAY_DIFFICULTY_META: Record<NotoplayDifficulty, NotoplayDifficultyMeta> = {
+  easy: {
+    id: 'easy',
+    label: 'Mudah',
+    badgeText: 'Maks +18 PC',
+    basePc: 10,
+    winPc: 5,
+    maxBonusPc: 3,
+    totalMaxPc: 18,
+    wordie: {
+      durationSec: 120,
+      maxAttempts: 6,
+      hardMode: false,
+      ruleSummary:
+        'Tebak kata 5 huruf Bahasa Indonesia dalam 6 percobaan (waktu 120 detik). Cocok untuk pemanasan santai.',
+    },
+    memory: {
+      pairs: 6,
+      gridLabel: '3×4',
+      durationSec: null,
+      flipDelayMs: 620,
+      ruleSummary:
+        'Cocokkan 6 pasang kartu ikon (grid 3×4) tanpa batas waktu dengan jumlah langkah sesedikit mungkin.',
+    },
+    math: {
+      durationSec: 50,
+      maxWrong: 7,
+      winTargetScore: 60,
+      ruleSummary:
+        'Operasi + dan − bilangan kecil selama 50 detik. Target menang 60 poin, batas maksimal 7× salah (salah ke-8 langsung kalah).',
+    },
+  },
+  normal: {
+    id: 'normal',
+    label: 'Normal',
+    badgeText: 'Maks +25 PC',
+    basePc: 12,
+    winPc: 8,
+    maxBonusPc: 5,
+    totalMaxPc: 25,
+    wordie: {
+      durationSec: 90,
+      maxAttempts: 6,
+      hardMode: false,
+      ruleSummary:
+        'Tebak kata 5 huruf Bahasa Indonesia dalam 6 percobaan (waktu 90 detik). Hijau = posisi tepat, kuning = huruf ada di posisi lain.',
+    },
+    memory: {
+      pairs: 8,
+      gridLabel: '4×4',
+      durationSec: 75,
+      flipDelayMs: 620,
+      ruleSummary:
+        'Cocokkan 8 pasang kartu ikon (grid 4×4) sebelum batas waktu 75 detik berakhir.',
+    },
+    math: {
+      durationSec: 45,
+      maxWrong: 5,
+      winTargetScore: 80,
+      ruleSummary:
+        'Operasi +, −, ×, ÷ selama 45 detik dengan kombo hingga 3×. Target menang 80 poin, batas maksimal 5× salah (salah ke-6 langsung kalah).',
+    },
+  },
+  hard: {
+    id: 'hard',
+    label: 'Sulit',
+    badgeText: 'Maks +35 PC',
+    basePc: 15,
+    winPc: 12,
+    maxBonusPc: 8,
+    totalMaxPc: 35,
+    wordie: {
+      durationSec: 60,
+      maxAttempts: 5,
+      hardMode: true,
+      ruleSummary:
+        'Mode Sulit aktif: hanya 5 percobaan dalam 60 detik! Tebakan berikutnya wajib mempertahankan huruf hijau di posisinya dan memakai semua huruf kuning yang sudah ditemukan.',
+    },
+    memory: {
+      pairs: 10,
+      gridLabel: '4×5',
+      durationSec: 55,
+      flipDelayMs: 400,
+      ruleSummary:
+        'Cocokkan 10 pasang kartu ikon (grid 4×5) dalam 55 detik dengan jeda tutup kartu cepat (400ms).',
+    },
+    math: {
+      durationSec: 35,
+      maxWrong: 3,
+      winTargetScore: 110,
+      ruleSummary:
+        'Operasi campuran angka lebih besar (×, ÷, +, − 2 digit) selama 35 detik. Target menang 110 poin, batas maksimal 3× salah (salah ke-4 langsung kalah).',
+    },
+  },
+};
 
 export const DAILY_PC_REWARDS = [10, 12, 15, 18, 20, 25, 40] as const;
 export const ADVENT_CATCHUP_COST_PC = 10;
@@ -548,26 +676,26 @@ export const NOTOPLAY_GAMES: NotoplayGameScheduleInfo[] = [
   {
     id: 'wordie',
     title: 'Wordie',
-    subtitle: 'Tebak kata 5 huruf Bahasa Indonesia dalam 6 percobaan.',
+    subtitle: 'Tebak kata 5 huruf Bahasa Indonesia dengan pilihan level Mudah, Normal, & Sulit.',
     openWeekdays: [1, 2, 3, 4], // Sen, Sel, Rab, Kam
     scheduleLabel: 'Sen · Sel · Rab · Kam',
-    rewardSummary: '+10 PC (+5 PC menang)',
+    rewardSummary: '+10–15 PC (+bonus menang & cepat/cerdas)',
   },
   {
     id: 'memory',
     title: 'Memory Card',
-    subtitle: 'Cocokkan 8 pasang kartu ilustrasi kopi & Notomee.',
+    subtitle: 'Cocokkan 6–10 pasang kartu ikon Notomee sesuai tingkat kesulitan.',
     openWeekdays: [3, 4, 5, 6], // Rab, Kam, Jum, Sab
     scheduleLabel: 'Rab · Kam · Jum · Sab',
-    rewardSummary: '+10 PC (+5 PC selesai)',
+    rewardSummary: '+10–15 PC (+bonus menang & cepat/cerdas)',
   },
   {
     id: 'math',
     title: 'Matematika Cepat',
-    subtitle: 'Jawab soal hitung dasar selama 45 detik dengan pengganda kombo.',
+    subtitle: 'Hitung cepat dengan kombo, batas kesalahan, & bonus performa.',
     openWeekdays: [4, 6, 0], // Kam, Sab, Min
     scheduleLabel: 'Kam · Sab · Min',
-    rewardSummary: '+10 PC (+5 PC skor ≥ 80)',
+    rewardSummary: '+10–15 PC (+bonus menang & cepat/cerdas)',
   },
 ];
 

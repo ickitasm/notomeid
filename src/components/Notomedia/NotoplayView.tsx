@@ -32,6 +32,7 @@ import {
 import {
   NotoplayCatalogItem,
   NotoplayConfig,
+  NotoplayDifficulty,
   NotoplayGameType,
   NotoplayItemCategory,
   NotoplayPublicCosmetics,
@@ -44,11 +45,11 @@ import {
   ADVENT_CATCHUP_COST_PC,
   DAILY_PC_REWARDS,
   GachaPullResultItem,
-  NOTOPLAY_BASE_REWARD_PC,
+  NOTOPLAY_DIFFICULTY_META,
+  NOTOPLAY_DIFFICULTY_ORDER,
   NOTOPLAY_GAMES,
   NOTOPLAY_RARITY_META,
   NOTOPLAY_TRADE_MAX_ITEMS_PER_SIDE,
-  NOTOPLAY_WIN_BONUS_PC,
   NOTOPLAY_ZONK_META,
   evaluateGameAvailability,
   getNotoplayItemById,
@@ -134,15 +135,6 @@ const GAME_PAGE_TITLES: Record<NotoplayGameType, string> = {
   math: 'QUICK MATH',
 };
 
-const GAME_CONFIRM_RULES: Record<NotoplayGameType, string> = {
-  wordie:
-    'Tebak kata 5 huruf Bahasa Indonesia dalam 6 percobaan. Hijau menandakan huruf dan posisi tepat, sedangkan kuning menandakan huruf ada di posisi lain.',
-  memory:
-    'Cocokkan 8 pasang kartu ilustrasi kopi dan Notomee dengan jumlah langkah sesedikit mungkin.',
-  math:
-    'Jawab soal hitung cepat selama 45 detik dengan pengganda kombo hingga 3×. Raih minimal 80 poin untuk mendapatkan bonus menang.',
-};
-
 const COLLECTION_FILTERS: {
   id: 'all' | NotoplayItemCategory;
   label: string;
@@ -173,6 +165,8 @@ interface NotoplayViewProps {
     score: number;
     won: boolean;
     moves?: number;
+    difficulty?: NotoplayDifficulty;
+    performanceBonusRatio?: number;
   }) => Promise<RecordGameSessionOutcome>;
   onSpinGachapon: (count: 1 | 5) => Promise<SpinGachaOutcome>;
   onEquipCosmetic: (
@@ -226,6 +220,13 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
   const [muted, setMuted] = useState(false);
   const [isSessionStarted, setIsSessionStarted] = useState(false);
   const [isPlayConfirmOpen, setIsPlayConfirmOpen] = useState(false);
+  const [selectedDifficultyByGame, setSelectedDifficultyByGame] = useState<
+    Record<NotoplayGameType, NotoplayDifficulty>
+  >({
+    wordie: 'normal',
+    memory: 'normal',
+    math: 'normal',
+  });
   const [gameSessionSeq, setGameSessionSeq] = useState(0);
   const [isCollectionModalOpen, setIsCollectionModalOpen] = useState(false);
 
@@ -675,6 +676,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
     const quota = quotaByGame[gameId];
     const isPractice = quota.remaining <= 0;
     const isArenaLocked = !availability.isOpen || !isSessionStarted;
+    const activeDifficulty = selectedDifficultyByGame[gameId] || 'normal';
 
     return (
       <div className="space-y-4">
@@ -728,6 +730,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                 isDark={isDark}
                 muted={muted}
                 isPractice={isPractice}
+                difficulty={activeDifficulty}
                 locked={isArenaLocked}
                 onRequestNewSession={() => {
                   setIsSessionStarted(false);
@@ -741,6 +744,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                 isDark={isDark}
                 muted={muted}
                 isPractice={isPractice}
+                difficulty={activeDifficulty}
                 locked={isArenaLocked}
                 onRequestNewSession={() => {
                   setIsSessionStarted(false);
@@ -754,6 +758,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                 isDark={isDark}
                 muted={muted}
                 isPractice={isPractice}
+                difficulty={activeDifficulty}
                 locked={isArenaLocked}
                 autoStart={!isArenaLocked}
                 onRequestNewSession={() => {
@@ -2813,8 +2818,35 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
       {(activePage === 'wordie' || activePage === 'memory' || activePage === 'math') && (() => {
         const confirmGameId: NotoplayGameType = activePage;
         const confirmQuota = quotaByGame[confirmGameId];
-        const maxReward = NOTOPLAY_BASE_REWARD_PC + NOTOPLAY_WIN_BONUS_PC;
         const hasQuota = confirmQuota.remaining > 0;
+        const selectedDiff = selectedDifficultyByGame[confirmGameId] || 'normal';
+        const diffMeta = NOTOPLAY_DIFFICULTY_META[selectedDiff];
+
+        const ruleText =
+          confirmGameId === 'wordie'
+            ? diffMeta.wordie.ruleSummary
+            : confirmGameId === 'memory'
+            ? diffMeta.memory.ruleSummary
+            : diffMeta.math.ruleSummary;
+
+        const specBadges =
+          confirmGameId === 'wordie'
+            ? [
+                `Waktu ${diffMeta.wordie.durationSec}d`,
+                `${diffMeta.wordie.maxAttempts} Baris`,
+                diffMeta.wordie.hardMode ? 'Hard Mode Aktif' : 'Mode Standar',
+              ]
+            : confirmGameId === 'memory'
+            ? [
+                `Grid ${diffMeta.memory.gridLabel} (${diffMeta.memory.pairs} Pasang)`,
+                diffMeta.memory.durationSec ? `Waktu ${diffMeta.memory.durationSec}d` : 'Tanpa Timer',
+                diffMeta.memory.flipDelayMs <= 450 ? 'Tutup Cepat 400ms' : 'Tutup Normal',
+              ]
+            : [
+                `Waktu ${diffMeta.math.durationSec}d`,
+                `Target ${diffMeta.math.winTargetScore} Poin`,
+                `Maks ${diffMeta.math.maxWrong}× Salah`,
+              ];
 
         return (
           <AdaptiveModalShell
@@ -2853,20 +2885,86 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
               </div>
             }
           >
-            <div className="space-y-4">
+            <div className="space-y-3.5">
+              {/* Pilihan Tingkat Kesulitan */}
+              <div className="space-y-1.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#C85A32]">
+                  Pilih Tingkat Kesulitan
+                </p>
+                <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Tingkat Kesulitan">
+                  {NOTOPLAY_DIFFICULTY_ORDER.map((diffId) => {
+                    const opt = NOTOPLAY_DIFFICULTY_META[diffId];
+                    const isActive = selectedDiff === diffId;
+                    return (
+                      <button
+                        key={diffId}
+                        type="button"
+                        role="radio"
+                        aria-checked={isActive}
+                        onClick={() => {
+                          playNotoplaySound('tap', muted);
+                          setSelectedDifficultyByGame((prev) => ({
+                            ...prev,
+                            [confirmGameId]: diffId,
+                          }));
+                        }}
+                        className={`p-2 rounded-[2px] border text-center transition-colors cursor-pointer touch-manipulation ${
+                          isActive
+                            ? 'border-[#C85A32] bg-[#C85A32] text-white'
+                            : isDark
+                            ? 'border-[#262626] bg-[#161616] text-[#E5E5E5] hover:border-[#C85A32]/60'
+                            : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E] hover:border-[#C85A32]/60'
+                        }`}
+                      >
+                        <p className="text-xs sm:text-sm font-bold leading-tight">{opt.label}</p>
+                        <p
+                          className={`text-[10px] font-semibold tabular-nums mt-0.5 ${
+                            isActive
+                              ? 'text-white/90'
+                              : isDark
+                              ? 'text-[#A8A8A8]'
+                              : 'text-[#6F645A]'
+                          }`}
+                        >
+                          {opt.badgeText}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Aturan & Risiko Level Terpilih */}
               <div
-                className={`p-3.5 rounded-[2px] border space-y-1.5 ${
+                className={`p-3.5 rounded-[2px] border space-y-2 ${
                   isDark ? 'border-[#262626] bg-[#161616]' : 'border-[#D9CEBF] bg-[#FAF7F2]'
                 }`}
               >
-                <p className="text-xs font-bold uppercase tracking-wider text-[#C85A32]">
-                  Aturan Singkat
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#C85A32]">
+                    Aturan &amp; Risiko ({diffMeta.label})
+                  </p>
+                </div>
                 <p className={`text-xs sm:text-sm leading-relaxed ${isDark ? 'text-[#E5E5E5]' : 'text-[#2B241E]'}`}>
-                  {GAME_CONFIRM_RULES[confirmGameId]}
+                  {ruleText}
                 </p>
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {specBadges.map((spec) => (
+                    <span
+                      key={spec}
+                      className={`px-2 py-0.5 rounded-[2px] border text-[11px] font-semibold tabular-nums ${
+                        isDark
+                          ? 'border-[#333333] bg-[#0F0F0F] text-[#D4D4D4]'
+                          : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#594E44]'
+                      }`}
+                    >
+                      {spec}
+                    </span>
+                  ))}
+                </div>
               </div>
 
+              {/* Rincian Potensi Hadiah Play Coins */}
               <div
                 className={`p-3.5 rounded-[2px] border space-y-2 ${
                   hasQuota
@@ -2890,9 +2988,10 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
 
                 {hasQuota ? (
                   <p className="text-xs sm:text-sm leading-relaxed tabular-nums">
-                    <strong>+{NOTOPLAY_BASE_REWARD_PC} PC</strong> selesai bermain +{' '}
-                    <strong>+{NOTOPLAY_WIN_BONUS_PC} PC</strong> bonus menang (hingga{' '}
-                    <strong>+{maxReward} PC</strong>).
+                    <strong>+{diffMeta.basePc} PC</strong> selesai +{' '}
+                    <strong>+{diffMeta.winPc} PC</strong> menang + hingga{' '}
+                    <strong>+{diffMeta.maxBonusPc} PC</strong> bonus cepat/cerdas (total hingga{' '}
+                    <strong>+{diffMeta.totalMaxPc} PC</strong>).
                   </p>
                 ) : (
                   <p className="text-xs sm:text-sm leading-relaxed tabular-nums">

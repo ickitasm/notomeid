@@ -567,6 +567,7 @@ export interface AdminQuarantinedComment {
 // =========================================================================
 
 export type NotoplayGameType = 'wordie' | 'memory' | 'math';
+export type NotoplayDifficulty = 'easy' | 'normal' | 'hard';
 export type NotoplayOverrideMode = 'schedule' | 'force_open' | 'force_closed';
 export type NotoplayRarity = 'common' | 'uncommon' | 'rare' | 'very_rare';
 export type NotoplayItemCategory = 'frame' | 'note_theme' | 'mini_badge' | 'pet';
