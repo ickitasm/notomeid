@@ -24,7 +24,6 @@ export const NOTOPLAY_TRADE_MAX_ITEMS_PER_SIDE = 3;
 export interface NotoplayDifficultyMeta {
   id: NotoplayDifficulty;
   label: string;
-  badgeText: string;
   basePc: number;
   winPc: number;
   maxBonusPc: number;
@@ -55,8 +54,7 @@ export const NOTOPLAY_DIFFICULTY_ORDER: NotoplayDifficulty[] = ['easy', 'normal'
 export const NOTOPLAY_DIFFICULTY_META: Record<NotoplayDifficulty, NotoplayDifficultyMeta> = {
   easy: {
     id: 'easy',
-    label: 'Mudah',
-    badgeText: 'Maks +18 PC',
+    label: 'Quartz',
     basePc: 10,
     winPc: 5,
     maxBonusPc: 3,
@@ -86,8 +84,7 @@ export const NOTOPLAY_DIFFICULTY_META: Record<NotoplayDifficulty, NotoplayDiffic
   },
   normal: {
     id: 'normal',
-    label: 'Normal',
-    badgeText: 'Maks +25 PC',
+    label: 'Ruby',
     basePc: 12,
     winPc: 8,
     maxBonusPc: 5,
@@ -117,8 +114,7 @@ export const NOTOPLAY_DIFFICULTY_META: Record<NotoplayDifficulty, NotoplayDiffic
   },
   hard: {
     id: 'hard',
-    label: 'Sulit',
-    badgeText: 'Maks +35 PC',
+    label: 'Kyawthuite',
     basePc: 15,
     winPc: 12,
     maxBonusPc: 8,
@@ -128,7 +124,7 @@ export const NOTOPLAY_DIFFICULTY_META: Record<NotoplayDifficulty, NotoplayDiffic
       maxAttempts: 5,
       hardMode: true,
       ruleSummary:
-        'Mode Sulit aktif: hanya 5 percobaan dalam 60 detik! Tebakan berikutnya wajib mempertahankan huruf hijau di posisinya dan memakai semua huruf kuning yang sudah ditemukan.',
+        'Mode Kyawthuite (Hard Mode) aktif: hanya 5 percobaan dalam 60 detik! Tebakan berikutnya wajib mempertahankan huruf hijau di posisinya dan memakai semua huruf kuning yang sudah ditemukan.',
     },
     memory: {
       pairs: 10,
@@ -676,7 +672,7 @@ export const NOTOPLAY_GAMES: NotoplayGameScheduleInfo[] = [
   {
     id: 'wordie',
     title: 'Wordie',
-    subtitle: 'Tebak kata 5 huruf Bahasa Indonesia dengan pilihan level Mudah, Normal, & Sulit.',
+    subtitle: 'Tebak kata 5 huruf Bahasa Indonesia dengan pilihan level Quartz, Ruby, & Kyawthuite.',
     openWeekdays: [1, 2, 3, 4], // Sen, Sel, Rab, Kam
     scheduleLabel: 'Sen · Sel · Rab · Kam',
     rewardSummary: '+10–15 PC (+bonus menang & cepat/cerdas)',

@@ -113,7 +113,7 @@ function validateWordieHardMode(
     const states = evaluateWordieGuess(prev, target);
     for (let i = 0; i < 5; i += 1) {
       if (states[i] === 'correct' && guessChars[i] !== prev[i]) {
-        return `Mode Sulit: Huruf ke-${i + 1} harus tetap "${prev[i]}".`;
+        return `Mode Kyawthuite: Huruf ke-${i + 1} harus tetap "${prev[i]}".`;
       }
     }
   }
@@ -131,8 +131,8 @@ function validateWordieHardMode(
     for (const [ch, needed] of Object.entries(revealedCounts)) {
       if ((guessCounts[ch] || 0) < needed) {
         return needed > 1
-          ? `Mode Sulit: Kata wajib menyertakan ${needed}× huruf "${ch}".`
-          : `Mode Sulit: Kata wajib menyertakan huruf "${ch}".`;
+          ? `Mode Kyawthuite: Kata wajib menyertakan ${needed}× huruf "${ch}".`
+          : `Mode Kyawthuite: Kata wajib menyertakan huruf "${ch}".`;
       }
     }
   }

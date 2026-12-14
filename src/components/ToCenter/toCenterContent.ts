@@ -183,7 +183,7 @@ export const QNA_DATA: Record<AppLogPortal, QnaEntry[]> = {
       question: 'Apa itu Notoplay, Play Coins (PC), tingkat kesulitan, dan kuota harian 5×?',
       answer: [
         'Notoplay adalah arena mini-game komunitas di tab ke-4 Notomedia yang menggunakan mata uang virtual internal bernama Play Coins (PC) dan tidak bernilai uang tunai.',
-        'Setiap mini-game memiliki kuota hadiah 5× per game setiap hari WIB dengan pilihan tingkat kesulitan Mudah (hingga +18 PC), Normal (hingga +25 PC), dan Sulit (hingga +35 PC) yang menggabungkan hadiah selesai, bonus menang, serta bonus cepat/cerdas berdasarkan sisa waktu, efisiensi langkah, dan akurasi. Jadwal rotasi WIB mencakup Wordie (Sen–Kam), Memory Cards (Rab–Sab), dan Quick Math (Kam, Sab, Min), serta dapat diatur melalui override jadwal oleh Admin.',
+        'Setiap mini-game memiliki kuota hadiah 5× per game setiap hari WIB dengan pilihan tingkat kesulitan Quartz (hingga +18 PC), Ruby (hingga +25 PC), dan Kyawthuite (hingga +35 PC) yang menggabungkan hadiah selesai, bonus menang, serta bonus cepat/cerdas berdasarkan sisa waktu, efisiensi langkah, dan akurasi. Jadwal rotasi WIB mencakup Wordie (Sen–Kam), Memory Cards (Rab–Sab), dan Quick Math (Kam, Sab, Min), serta dapat diatur melalui override jadwal oleh Admin.',
       ],
     },
     {
@@ -375,7 +375,7 @@ export const USER_GUIDE_DATA: Record<AppLogPortal, UserGuideSection[]> = {
       steps: [
         'Ketuk tab "Notoplay" di bilah navigasi bawah Notomedia untuk masuk ke arena permainan.',
         'Geser (swipe) layar secara horizontal atau ketuk tombol panah < / > di bagian atas untuk berpindah antarhalaman: PLAY ACCOUNT, GACHAPON, WORDIE, MEMORY CARDS, QUICK MATH, dan ADVENT CALENDAR.',
-        'Pada game yang berstatus buka (titik hijau), ketuk tombol PLAY, pilih tingkat kesulitan (Mudah, Normal, atau Sulit), lalu konfirmasi aturan untuk memulai sesi Wordie, Memory Cards, atau Quick Math dan kumpulkan hingga +35 PC per sesi (kuota 5× per game per hari WIB).',
+        'Pada game yang berstatus buka (titik hijau), ketuk tombol PLAY, pilih tingkat kesulitan (Quartz, Ruby, atau Kyawthuite), lalu konfirmasi aturan untuk memulai sesi Wordie, Memory Cards, atau Quick Math dan kumpulkan hingga +35 PC per sesi (kuota 5× per game per hari WIB).',
       ],
     },
     {

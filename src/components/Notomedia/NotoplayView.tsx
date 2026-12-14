@@ -2840,7 +2840,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
             ? [
                 `Grid ${diffMeta.memory.gridLabel} (${diffMeta.memory.pairs} Pasang)`,
                 diffMeta.memory.durationSec ? `Waktu ${diffMeta.memory.durationSec}d` : 'Tanpa Timer',
-                diffMeta.memory.flipDelayMs <= 450 ? 'Tutup Cepat 400ms' : 'Tutup Normal',
+                diffMeta.memory.flipDelayMs <= 450 ? 'Tutup Cepat 400ms' : 'Tutup Standar',
               ]
             : [
                 `Waktu ${diffMeta.math.durationSec}d`,
@@ -2886,12 +2886,12 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
             }
           >
             <div className="space-y-3.5">
-              {/* Pilihan Tingkat Kesulitan */}
+              {/* DIFFICULTY */}
               <div className="space-y-1.5">
                 <p className="text-xs font-bold uppercase tracking-wider text-[#C85A32]">
-                  Pilih Tingkat Kesulitan
+                  DIFFICULTY
                 </p>
-                <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Tingkat Kesulitan">
+                <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="DIFFICULTY">
                   {NOTOPLAY_DIFFICULTY_ORDER.map((diffId) => {
                     const opt = NOTOPLAY_DIFFICULTY_META[diffId];
                     const isActive = selectedDiff === diffId;
@@ -2908,7 +2908,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                             [confirmGameId]: diffId,
                           }));
                         }}
-                        className={`p-2 rounded-[2px] border text-center transition-colors cursor-pointer touch-manipulation ${
+                        className={`min-h-[44px] px-3 py-2 rounded-[2px] border flex items-center justify-center text-center transition-colors cursor-pointer touch-manipulation ${
                           isActive
                             ? 'border-[#C85A32] bg-[#C85A32] text-white'
                             : isDark
@@ -2916,18 +2916,9 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                             : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E] hover:border-[#C85A32]/60'
                         }`}
                       >
-                        <p className="text-xs sm:text-sm font-bold leading-tight">{opt.label}</p>
-                        <p
-                          className={`text-[10px] font-semibold tabular-nums mt-0.5 ${
-                            isActive
-                              ? 'text-white/90'
-                              : isDark
-                              ? 'text-[#A8A8A8]'
-                              : 'text-[#6F645A]'
-                          }`}
-                        >
-                          {opt.badgeText}
-                        </p>
+                        <span className="text-xs sm:text-sm font-bold leading-tight">
+                          {opt.label}
+                        </span>
                       </button>
                     );
                   })}
@@ -2964,7 +2955,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                 </div>
               </div>
 
-              {/* Rincian Potensi Hadiah Play Coins */}
+              {/* Tabel Rincian Potensi Hadiah Play Coins */}
               <div
                 className={`p-3.5 rounded-[2px] border space-y-2 ${
                   hasQuota
@@ -2979,26 +2970,53 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider">
                     <Coins className="w-4 h-4 text-[#C85A32]" />
-                    <span>Hadiah Play Coins</span>
+                    <span>HADIAH PLAY COINS</span>
                   </span>
                   <span className="text-xs font-bold tabular-nums">
-                    Kuota: {confirmQuota.remaining}/{confirmQuota.limit}
+                    {hasQuota
+                      ? `Kuota: ${confirmQuota.remaining}/${confirmQuota.limit}`
+                      : `Kuota: 0/${confirmQuota.limit} · Mode Latihan`}
                   </span>
                 </div>
 
-                {hasQuota ? (
-                  <p className="text-xs sm:text-sm leading-relaxed tabular-nums">
-                    <strong>+{diffMeta.basePc} PC</strong> selesai +{' '}
-                    <strong>+{diffMeta.winPc} PC</strong> menang + hingga{' '}
-                    <strong>+{diffMeta.maxBonusPc} PC</strong> bonus cepat/cerdas (total hingga{' '}
-                    <strong>+{diffMeta.totalMaxPc} PC</strong>).
-                  </p>
-                ) : (
-                  <p className="text-xs sm:text-sm leading-relaxed tabular-nums">
-                    <strong>Mode Latihan (0 PC)</strong> — kuota hadiah harian telah habis,
-                    permainan tetap dapat dimainkan tanpa tambahan Play Coins.
-                  </p>
-                )}
+                <table className="w-full text-xs sm:text-sm border-collapse">
+                  <tbody
+                    className={`divide-y ${
+                      hasQuota
+                        ? isDark
+                          ? 'divide-emerald-800/60'
+                          : 'divide-emerald-200'
+                        : isDark
+                        ? 'divide-[#262626]'
+                        : 'divide-[#D9CEBF]'
+                    }`}
+                  >
+                    <tr>
+                      <td className="py-2 font-bold">Total PCs</td>
+                      <td className="py-2 text-right font-bold tabular-nums">
+                        {hasQuota ? `Hingga +${diffMeta.totalMaxPc} PC` : '0 PC (Mode Latihan)'}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-2">Finish PCs</td>
+                      <td className="py-2 text-right font-semibold tabular-nums">
+                        {hasQuota ? `+${diffMeta.basePc} PC` : '0 PC'}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-2">Win PCs</td>
+                      <td className="py-2 text-right font-semibold tabular-nums">
+                        {hasQuota ? `+${diffMeta.winPc} PC` : '0 PC'}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-2">Bonus PCs</td>
+                      <td className="py-2 text-right font-semibold tabular-nums">
+                        {hasQuota ? `Hingga +${diffMeta.maxBonusPc} PC` : '0 PC'}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
             </div>
           </AdaptiveModalShell>
