@@ -24,7 +24,8 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { NotoplayDifficulty, NotoplayGameType } from '../../types';
-import { NOTOPLAY_DIFFICULTY_META, playNotoplaySound } from '../../lib/notoplayCatalog';
+import { NOTOPLAY_DIFFICULTY_META } from '../../lib/notoplayCatalog';
+import { playNotoplaySfx } from '../../lib/notomediaAudioManager';
 import { isValidWordieGuess, pickRandomWordieTarget } from '../../lib/notoplayWordieWords';
 import { RecordGameSessionOutcome } from '../../hooks/useNotoplay';
 
@@ -200,7 +201,7 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
       recordedRef.current = true;
       setTimedOut(isTimeout);
       setPhase(won ? 'won' : 'lost');
-      playNotoplaySound(won ? 'win' : 'lose', muted);
+      playNotoplaySfx(won ? 'win' : 'lose', { muted });
 
       const timeRatio = won
         ? Math.min(1, Math.max(0, remainingSec / wordieCfg.durationSec))
@@ -253,6 +254,9 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
       if (locked || phase !== 'playing') return;
 
       if (key === 'BACK' || key === 'BACKSPACE') {
+        if (currentGuessRef.current.length > 0) {
+          playNotoplaySfx('tap', { muted, step: currentGuessRef.current.length - 1 });
+        }
         const nextVal = currentGuessRef.current.slice(0, -1);
         currentGuessRef.current = nextVal;
         setCurrentGuess(nextVal);
@@ -263,10 +267,12 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
       if (key === 'ENTER') {
         const guessWord = currentGuessRef.current;
         if (guessWord.length < 5) {
+          playNotoplaySfx('error', { muted });
           setStatusMessage('Masukkan 5 huruf lengkap.');
           return;
         }
         if (!isValidWordieGuess(guessWord)) {
+          playNotoplaySfx('error', { muted });
           setStatusMessage(`Kata "${guessWord}" tidak valid. Gunakan minimal 1 vokal.`);
           return;
         }
@@ -274,6 +280,7 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
         if (wordieCfg.hardMode && guessesRef.current.length > 0) {
           const hardErr = validateWordieHardMode(guessWord, guessesRef.current, target);
           if (hardErr) {
+            playNotoplaySfx('error', { muted });
             setStatusMessage(hardErr);
             return;
           }
@@ -291,13 +298,20 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
         } else if (nextGuesses.length >= wordieCfg.maxAttempts) {
           void finishRound(false, nextGuesses.length, false, timeLeftRef.current);
         } else {
-          playNotoplaySound('tap', muted);
+          const states = evaluateWordieGuess(guessWord, target);
+          const correctHits = states.filter((s) => s === 'correct').length;
+          const presentHits = states.filter((s) => s === 'present').length;
+          if (correctHits > 0 || presentHits > 0) {
+            playNotoplaySfx('match', { muted, streak: Math.max(1, correctHits) });
+          } else {
+            playNotoplaySfx('tap', { muted, step: nextGuesses.length });
+          }
         }
         return;
       }
 
       if (/^[A-Z]$/.test(key) && currentGuessRef.current.length < 5) {
-        playNotoplaySound('tap', muted);
+        playNotoplaySfx('key', { muted, step: currentGuessRef.current.length });
         const nextVal = `${currentGuessRef.current}${key}`;
         currentGuessRef.current = nextVal;
         setCurrentGuess(nextVal);
@@ -634,6 +648,8 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
   const [rewardOutcome, setRewardOutcome] = useState<RecordGameSessionOutcome | null>(null);
 
   const timerRef = useRef<number | null>(null);
+  const mismatchSfxTimerRef = useRef<number | null>(null);
+  const pairStreakRef = useRef<number>(0);
   const recordedRef = useRef(false);
   const timeLeftRef = useRef<number>(memCfg.durationSec ?? 0);
   const matchedPairsRef = useRef<number>(0);
@@ -646,11 +662,17 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
   useEffect(() => {
     return () => {
       if (timerRef.current) window.clearTimeout(timerRef.current);
+      if (mismatchSfxTimerRef.current) window.clearTimeout(mismatchSfxTimerRef.current);
     };
   }, []);
 
   const resetDeck = useCallback(() => {
     if (timerRef.current) window.clearTimeout(timerRef.current);
+    if (mismatchSfxTimerRef.current) {
+      window.clearTimeout(mismatchSfxTimerRef.current);
+      mismatchSfxTimerRef.current = null;
+    }
+    pairStreakRef.current = 0;
     setCards(createShuffledDeck(memCfg.pairs));
     setSelectedIndices([]);
     setMoves(0);
@@ -705,9 +727,13 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
     }
+    if (mismatchSfxTimerRef.current) {
+      window.clearTimeout(mismatchSfxTimerRef.current);
+      mismatchSfxTimerRef.current = null;
+    }
     setLocked(true);
     setPhase('won');
-    playNotoplaySound('win', muted);
+    playNotoplaySfx('win', { muted });
 
     const finalMoves = movesRef.current;
     const movesRatio = Math.min(
@@ -749,9 +775,13 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
     if (recordedRef.current) return;
     recordedRef.current = true;
     if (timerRef.current) window.clearTimeout(timerRef.current);
+    if (mismatchSfxTimerRef.current) {
+      window.clearTimeout(mismatchSfxTimerRef.current);
+      mismatchSfxTimerRef.current = null;
+    }
     setLocked(true);
     setPhase('lost');
-    playNotoplaySound('lose', muted);
+    playNotoplaySfx('lose', { muted });
     const partialScore = Math.max(10, matchedPairsRef.current * 8);
     void onRecordSession({
       gameType: 'memory',
@@ -768,10 +798,12 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
     const card = cards[idx];
     if (!card || card.flipped || card.matched) return;
 
-    playNotoplaySound('tap', muted);
-
     const nextCards = cards.map((c, i) => (i === idx ? { ...c, flipped: true } : c));
     const nextSelected = [...selectedIndices, idx];
+    playNotoplaySfx('flip', {
+      muted,
+      step: matchedPairsRef.current + nextSelected.length - 1,
+    });
     setCards(nextCards);
     setSelectedIndices(nextSelected);
 
@@ -787,7 +819,8 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
 
       if (firstCard.symbolId === secondCard.symbolId) {
         timerRef.current = window.setTimeout(() => {
-          playNotoplaySound('match', muted);
+          pairStreakRef.current += 1;
+          playNotoplaySfx('match', { muted, streak: pairStreakRef.current });
           setCards((prev) =>
             prev.map((c, i) =>
               i === firstIdx || i === secondIdx ? { ...c, matched: true, flipped: true } : c
@@ -797,6 +830,14 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
           setLocked(false);
         }, 200);
       } else {
+        pairStreakRef.current = 0;
+        if (mismatchSfxTimerRef.current) {
+          window.clearTimeout(mismatchSfxTimerRef.current);
+        }
+        mismatchSfxTimerRef.current = window.setTimeout(() => {
+          mismatchSfxTimerRef.current = null;
+          playNotoplaySfx('error', { muted });
+        }, 160);
         timerRef.current = window.setTimeout(() => {
           setCards((prev) =>
             prev.map((c, i) =>
@@ -1169,7 +1210,7 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
     setDidWin(won);
     setLostByMistakes(false);
     setPhase('finished');
-    playNotoplaySound(won ? 'win' : 'lose', muted);
+    playNotoplaySfx(won ? 'win' : 'lose', { muted });
 
     const accuracyFactor = Math.max(0, 1 - finalWrong / (mathCfg.maxWrong + 1));
     const scoreMarginFactor = Math.min(
@@ -1215,7 +1256,7 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
       setStreak(nextStreak);
       setCorrectCount((prev) => prev + 1);
       setFeedback('correct');
-      playNotoplaySound('match', muted);
+      playNotoplaySfx('match', { muted, streak: nextStreak });
       setProblem(generateMathProblem(difficulty));
       feedbackTimerRef.current = window.setTimeout(() => setFeedback(null), 200);
     } else {
@@ -1224,9 +1265,9 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
       setWrongCount(nextWrong);
       setStreak(0);
       setFeedback('wrong');
-      playNotoplaySound('lose', muted);
 
       if (nextWrong > mathCfg.maxWrong) {
+        playNotoplaySfx('lose', { muted });
         if (countdownIntervalRef.current) {
           window.clearInterval(countdownIntervalRef.current);
           countdownIntervalRef.current = null;
@@ -1245,6 +1286,7 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
         return;
       }
 
+      playNotoplaySfx('error', { muted });
       // Brief 150ms anti-spam cooldown after a wrong answer
       setAnswerPaused(true);
       cooldownTimerRef.current = window.setTimeout(() => {
@@ -1327,7 +1369,10 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
         </div>
         <button
           type="button"
-          onClick={startSession}
+          onClick={() => {
+            playNotoplaySfx('tap', { muted });
+            startSession();
+          }}
           className="min-h-[44px] px-6 py-2.5 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-sm font-semibold cursor-pointer touch-manipulation"
         >
           Mulai Hitung

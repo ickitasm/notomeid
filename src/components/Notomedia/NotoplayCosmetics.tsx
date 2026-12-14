@@ -4,7 +4,10 @@
  */
 
 import React, { useState } from 'react';
+import { ArrowLeftRight } from 'lucide-react';
+import { NotoplayCatalogItem } from '../../types';
 import { getNotoplayItemById } from '../../lib/notoplayCatalog';
+import { getNoteBackgroundOption } from '../../lib/notomediaContent';
 
 interface NotoplayAvatarFrameProps {
   frameId?: string | null;
@@ -548,3 +551,156 @@ export const NotoplayVirtualPet: React.FC<NotoplayVirtualPetProps> = ({
     </div>
   );
 };
+
+// =========================================================================
+// Shared PLAY COINS Card Component
+// =========================================================================
+
+export const PlayCoinsCard: React.FC<{
+  playCoins: number;
+  isDark: boolean;
+  onOpenTrade?: () => void;
+  pendingTradeCount?: number;
+}> = ({ playCoins, isDark, onOpenTrade, pendingTradeCount = 0 }) => (
+  <section
+    className={`p-4 rounded-[2px] border ${
+      isDark ? 'border-[#262626] bg-[#0A0A0A]' : 'border-[#D9CEBF] bg-[#FFFDF9]'
+    }`}
+  >
+    <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center gap-3.5 min-w-0">
+        <div
+          aria-hidden="true"
+          className="w-12 h-12 rounded-full bg-gradient-to-br from-[#FB923C] via-[#F97316] to-[#EA580C] flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(249,115,22,0.45)]"
+        >
+          <span className="text-white font-black text-base tracking-tight select-none">
+            PC
+          </span>
+        </div>
+        <div className="min-w-0">
+          <p
+            className={`text-xs font-bold uppercase tracking-wider ${
+              isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'
+            }`}
+          >
+            PLAY COINS
+          </p>
+          <p className="text-3xl font-bold tabular-nums leading-tight truncate">
+            {playCoins.toLocaleString('id-ID')}{' '}
+            <span className="text-base font-bold text-[#C85A32]">PC</span>
+          </p>
+        </div>
+      </div>
+
+      {onOpenTrade && (
+        <button
+          type="button"
+          onClick={onOpenTrade}
+          aria-label={
+            pendingTradeCount > 0
+              ? `Buka Play Trade (${pendingTradeCount} penawaran masuk)`
+              : 'Buka Play Trade'
+          }
+          title="Play Trade (Tukar Item & PC)"
+          className={`relative ml-auto w-12 h-12 sm:w-14 sm:h-14 rounded-[2px] border shrink-0 flex items-center justify-center transition-colors active:scale-95 cursor-pointer touch-manipulation ${
+            isDark
+              ? 'border-[#333333] bg-[#141414] text-[#F5F5F5] hover:border-[#C85A32] hover:text-[#C85A32]'
+              : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E] hover:border-[#C85A32] hover:text-[#C85A32]'
+          }`}
+        >
+          <ArrowLeftRight className="w-6 h-6" />
+          {pendingTradeCount > 0 && (
+            <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-[#DC2626] text-white text-[11px] font-bold tabular-nums flex items-center justify-center border border-[#FFFDF9] dark:border-[#0A0A0A]">
+              {pendingTradeCount > 9 ? '9+' : pendingTradeCount}
+            </span>
+          )}
+        </button>
+      )}
+    </div>
+  </section>
+);
+
+// =========================================================================
+// Helper Preview Icon Inside Gacha Results & Play Account Collection
+// =========================================================================
+
+export const ItemMiniPreview: React.FC<{ item: NotoplayCatalogItem; isDark: boolean }> = ({
+  item,
+  isDark,
+}) => {
+  if (item.category === 'frame') {
+    return (
+      <NotoplayAvatarFrame frameId={item.id} size="sm" shape="square">
+        <div
+          className={`w-9 h-9 rounded-[2px] flex items-center justify-center text-xs font-bold ${
+            isDark ? 'bg-[#262626] text-[#F5F5F5]' : 'bg-[#EAE2D8] text-[#2B241E]'
+          }`}
+        >
+          N
+        </div>
+      </NotoplayAvatarFrame>
+    );
+  }
+
+  if (item.category === 'note_theme') {
+    const bgOpt = item.noteBackgroundId
+      ? getNoteBackgroundOption(item.noteBackgroundId)
+      : null;
+    return (
+      <div
+        className={`w-10 h-10 rounded-[2px] border shrink-0 ${bgOpt?.bgClass || ''} ${
+          isDark ? 'border-[#333333]' : 'border-[#D9CEBF]'
+        }`}
+      />
+    );
+  }
+
+  if (item.category === 'mini_badge') {
+    return (
+      <div
+        className={`w-10 h-10 rounded-[2px] border flex items-center justify-center shrink-0 ${
+          isDark ? 'border-[#262626] bg-[#1A1A1A]' : 'border-[#D9CEBF] bg-[#FFFDF9]'
+        }`}
+      >
+        <NotoplayMiniBadge badgeId={item.id} size="sm" />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`w-12 h-12 rounded-[2px] border flex items-center justify-center shrink-0 overflow-hidden ${
+        isDark ? 'border-[#262626] bg-[#1A1A1A]' : 'border-[#D9CEBF] bg-[#FFFDF9]'
+      }`}
+    >
+      <NotoplayVirtualPet petId={item.id} size="sm" interactive={false} isDark={isDark} />
+    </div>
+  );
+};
+
+export const ZonkStonePreview: React.FC<{ isDark: boolean }> = ({ isDark }) => (
+  <div
+    className={`w-10 h-10 rounded-[2px] border flex items-center justify-center shrink-0 ${
+      isDark ? 'border-[#262626] bg-[#1A1A1A]' : 'border-[#D9CEBF] bg-[#F2ECE3]'
+    }`}
+  >
+    <svg viewBox="0 0 32 32" fill="none" className="w-7 h-7" aria-hidden="true">
+      <path
+        d="M7 22.5L5.5 16.5L10.5 10.5L17.5 8.5L24.5 12L26.5 19.5L22 23.5H10.5L7 22.5Z"
+        fill="#9CA3AF"
+        stroke="#4B5563"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M10.5 10.5L14 14.5L20 13.5L24.5 12"
+        stroke="#D1D5DB"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M13 18.5L16.5 19.5" stroke="#6B7280" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  </div>
+);
+
