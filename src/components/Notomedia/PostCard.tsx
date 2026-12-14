@@ -811,7 +811,13 @@ export const PostCard: React.FC<PostCardProps> = ({
                 : 'Komentar nonaktif'
               : `Buka komentar (${visibleCommentsCount})`
           }
-          title={commentsDisabled ? 'Komentar dinonaktifkan' : 'Komentar'}
+          title={
+            commentsDisabled
+              ? visibleCommentsCount > 0
+                ? `Komentar dinonaktifkan (${visibleCommentsCount} komentar)`
+                : 'Komentar dinonaktifkan'
+              : 'Komentar'
+          }
           className={`min-h-[44px] px-2 flex items-center justify-center gap-1.5 transition-colors touch-manipulation ${
             commentButtonDisabled
               ? isDark
@@ -829,11 +835,7 @@ export const PostCard: React.FC<PostCardProps> = ({
           {commentsDisabled ? (
             <>
               <MessageSquareOff className="w-4 h-4 shrink-0" />
-              <span className="text-[11px] font-medium truncate">
-                {visibleCommentsCount > 0
-                  ? `Komentar nonaktif (${visibleCommentsCount})`
-                  : 'Komentar nonaktif'}
-              </span>
+              <span className="text-[11px] font-medium truncate">Komentar nonaktif</span>
             </>
           ) : (
             <>

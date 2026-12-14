@@ -23,6 +23,7 @@ import {
   Youtube,
   MessageSquareOff,
   HeartOff,
+  RefreshCw,
 } from 'lucide-react';
 import {
   NoteBackgroundId,
@@ -94,20 +95,33 @@ const NOTE_TAGS: SocialNoteTag[] = ['Catatan', 'Kutipan', 'Momen', 'Ulasan'];
 const MAX_NOTE_PLAIN_CHARS = 1500;
 const MAX_MORE_CHARS = 800;
 const MAX_MEDIA_PHOTOS = 3;
-const CURATED_ITUNES_RECOMMENDATION_QUERIES = [
-  'tulus',
-  'hindia',
-  'nadin amizah',
-  'pamungkas',
-  'kunto aji',
-  'sheila on 7',
-  'laufey',
-  'keshi',
-  'lany',
-  'coldplay',
-  'john mayer',
-  'indie chill',
+const MUSIC_RECOMMENDATION_SEEDS = [
+  'indie pop',
+  'acoustic chill',
+  'lofi beats',
+  'indonesian pop',
+  'r&b soul',
+  'jazz cafe',
+  'night drive',
+  'folk indie',
+  'synth pop',
+  'bedroom pop',
+  'dream pop',
+  'bossa nova',
+  'piano instrumental',
+  'alt pop',
+  'neo soul',
+  'city pop',
 ];
+
+function shuffleTracksFisherYates(tracks: SocialMusicTrack[]): SocialMusicTrack[] {
+  const copy = [...tracks];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
 
 export const PostComposerView: React.FC<PostComposerViewProps> = ({
   isDark = false,
@@ -169,6 +183,9 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
   const [previewingUrl, setPreviewingUrl] = useState<string | null>(null);
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
   const musicFetchSeqRef = useRef(0);
+  const lastSeedRef = useRef<string | null>(null);
+  const backupMusicPoolRef = useRef<SocialMusicTrack[]>([]);
+  const lastRecommendationFetchAtRef = useRef(0);
 
   // Optional Interaction Locks (both Media & Note)
   const [commentsDisabled, setCommentsDisabled] = useState(false);
@@ -391,10 +408,10 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
     });
   };
 
-  const fetchItunesTracks = async (term: string): Promise<SocialMusicTrack[]> => {
+  const fetchItunesTracks = async (term: string, limit = 8): Promise<SocialMusicTrack[]> => {
     const url = `https://itunes.apple.com/search?term=${encodeURIComponent(
       term
-    )}&media=music&entity=song&limit=8`;
+    )}&media=music&entity=song&limit=${limit}`;
     const response = await fetch(url);
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
@@ -429,19 +446,39 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
   };
 
   const loadRecommendedItunesTracks = async () => {
+    const now = Date.now();
+    if (
+      now - lastRecommendationFetchAtRef.current < 3000 &&
+      backupMusicPoolRef.current.length > 0
+    ) {
+      const reshuffledBackup = shuffleTracksFisherYates(backupMusicPoolRef.current);
+      const nextEight = reshuffledBackup.slice(0, 8);
+      backupMusicPoolRef.current = reshuffledBackup.slice(8);
+      setMusicResults(nextEight);
+      setMusicError(null);
+      setMusicSearching(false);
+      return;
+    }
+
     const seq = ++musicFetchSeqRef.current;
-    const randomTerm =
-      CURATED_ITUNES_RECOMMENDATION_QUERIES[
-        Math.floor(Math.random() * CURATED_ITUNES_RECOMMENDATION_QUERIES.length)
-      ] || 'indie chill';
+    const candidateSeeds = MUSIC_RECOMMENDATION_SEEDS.filter(
+      (seed) => seed !== lastSeedRef.current
+    );
+    const pool = candidateSeeds.length > 0 ? candidateSeeds : MUSIC_RECOMMENDATION_SEEDS;
+    const randomSeed = pool[Math.floor(Math.random() * pool.length)] || 'indie pop';
+    lastSeedRef.current = randomSeed;
 
     setMusicSearching(true);
     setMusicError(null);
     try {
-      const mapped = await fetchItunesTracks(randomTerm);
+      const mapped = await fetchItunesTracks(randomSeed, 25);
       if (musicFetchSeqRef.current !== seq) return;
-      setMusicResults(mapped);
-      if (mapped.length === 0) {
+      const shuffled = shuffleTracksFisherYates(mapped);
+      const displayed = shuffled.slice(0, 8);
+      backupMusicPoolRef.current = shuffled.slice(8);
+      lastRecommendationFetchAtRef.current = Date.now();
+      setMusicResults(displayed);
+      if (displayed.length === 0) {
         setMusicError('Belum ada rekomendasi lagu yang tersedia saat ini.');
       }
     } catch {
@@ -466,7 +503,7 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
     setMusicError(null);
     stopPreviewAudio();
     try {
-      const mapped = await fetchItunesTracks(cleanQuery);
+      const mapped = await fetchItunesTracks(cleanQuery, 8);
       if (musicFetchSeqRef.current !== seq) return;
       setMusicResults(mapped);
       if (mapped.length === 0) {
@@ -1519,6 +1556,25 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
                   >
                     {musicSearching && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     <span>Cari</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopPreviewAudio();
+                      void loadRecommendedItunesTracks();
+                    }}
+                    disabled={musicSearching}
+                    aria-label="Acak Ulang rekomendasi lagu"
+                    title="Acak Ulang"
+                    className={`min-w-[40px] min-h-[40px] rounded-[2px] border flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 shrink-0 ${
+                      isDark
+                        ? 'border-[#262626] bg-[#121212] text-[#F5F5F5] hover:border-[#C85A32]'
+                        : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] hover:border-[#C85A32]'
+                    }`}
+                  >
+                    <RefreshCw
+                      className={`w-4 h-4 ${musicSearching ? 'animate-spin text-[#C85A32]' : ''}`}
+                    />
                   </button>
                 </div>
 
