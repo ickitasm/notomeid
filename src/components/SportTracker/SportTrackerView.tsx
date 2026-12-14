@@ -243,19 +243,19 @@ export const SportTrackerView: React.FC<SportTrackerViewProps> = ({
       {/* Centered Top Navigation Bar: < RECORDS / BEST > */}
       <nav
         aria-label="Navigasi tampilan Olahraga"
-        className="flex items-center justify-center gap-4 sm:gap-8 -mt-1 sm:-mt-2 py-0"
+        className="w-full flex items-center justify-between gap-3 sm:gap-4 -mt-1 sm:-mt-2 py-0"
       >
         <button
           type="button"
           onClick={toggleSection}
           aria-label={activeSection === 'records' ? 'Pindah ke BEST' : 'Pindah ke RECORDS'}
           title={activeSection === 'records' ? 'Lihat BEST' : 'Lihat RECORDS'}
-          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] cursor-pointer transition-colors"
+          className="flex-1 min-h-[48px] sm:min-h-[52px] flex items-center justify-center rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] cursor-pointer transition-colors active:scale-[0.99]"
         >
           <ChevronLeft className="w-6 h-6" />
         </button>
 
-        <h1 className="min-w-[148px] sm:min-w-[180px] text-center text-2xl sm:text-3xl font-bold tracking-wide text-[#2B241E] dark:text-[#EFE9E2] select-none">
+        <h1 className="shrink-0 px-2 sm:px-5 text-center text-2xl sm:text-3xl font-bold tracking-wide text-[#2B241E] dark:text-[#EFE9E2] select-none">
           {activeSection === 'records' ? 'RECORDS' : 'BEST'}
         </h1>
 
@@ -264,7 +264,7 @@ export const SportTrackerView: React.FC<SportTrackerViewProps> = ({
           onClick={toggleSection}
           aria-label={activeSection === 'records' ? 'Pindah ke BEST' : 'Pindah ke RECORDS'}
           title={activeSection === 'records' ? 'Lihat BEST' : 'Lihat RECORDS'}
-          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] cursor-pointer transition-colors"
+          className="flex-1 min-h-[48px] sm:min-h-[52px] flex items-center justify-center rounded-[2px] border border-[#D8CEC1] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] hover:bg-[#F3ECE4] dark:hover:bg-[#28221D] text-[#2B241E] dark:text-[#EFE9E2] cursor-pointer transition-colors active:scale-[0.99]"
         >
           <ChevronRight className="w-6 h-6" />
         </button>

@@ -29,6 +29,7 @@ import {
   MessageSquare,
   MailOpen,
   Clock,
+  Leaf,
 } from 'lucide-react';
 import { AppFeedback, AppFeedbackStatus, AppLogPortal, InvitedUser } from '../../types';
 import { Language } from '../../lib/translations';
@@ -538,27 +539,28 @@ ${TO_CENTER_SQL_SCRIPT}`;
         </div>
 
         {/* Header Actions */}
-        <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-center">
+        <div className="flex flex-row items-center gap-2.5 shrink-0 self-start sm:self-center">
           {onRefresh && (
             <button
               type="button"
               onClick={handleRefreshData}
               disabled={isRefreshing}
-              className="px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] text-[#594E44] dark:text-[#C5B8AA] font-semibold text-xs sm:text-sm transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs disabled:opacity-50"
+              title="Sinkronkan Live"
+              aria-label="Sinkronkan Live"
+              className="w-11 h-11 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] text-[#594E44] dark:text-[#C5B8AA] transition-colors cursor-pointer flex items-center justify-center shadow-2xs disabled:opacity-50"
             >
-              <RefreshCw className={`w-3.5 h-3.5 text-[#C85A32] ${isRefreshing ? 'animate-spin' : ''}`} />
-              <span>Sinkronkan Live</span>
+              <RefreshCw className={`w-5 h-5 text-[#C85A32] ${isRefreshing ? 'animate-spin' : ''}`} />
             </button>
           )}
 
           <button
             type="button"
             onClick={handleExportCSV}
-            className="px-3.5 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] text-[#594E44] dark:text-[#C5B8AA] font-semibold text-xs sm:text-sm transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs"
-            title="Unduh daftar anggota dalam format CSV"
+            title="Ekspor CSV"
+            aria-label="Ekspor CSV"
+            className="w-11 h-11 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-white dark:bg-[#201B17] hover:bg-[#F4ECE3] dark:hover:bg-[#28221D] text-[#594E44] dark:text-[#C5B8AA] transition-colors cursor-pointer flex items-center justify-center shadow-2xs"
           >
-            <Download className="w-3.5 h-3.5 text-[#8C6D4F]" />
-            <span>Ekspor CSV</span>
+            <Download className="w-5 h-5 text-[#8C6D4F]" />
           </button>
         </div>
       </div>
@@ -584,127 +586,114 @@ ${TO_CENTER_SQL_SCRIPT}`;
       {/* 3. Executive KPI Metric Strip (4 Cards) */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
         {/* Metric 1: Total Registered */}
-        <div className="p-4 sm:p-4.5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs space-y-1.5">
-          <div className="flex items-center justify-between text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184]">
-            <span className="font-medium">Total Whitelist</span>
-            <Users className="w-4 h-4 text-[#C85A32]" />
-          </div>
+        <div
+          title="Total Whitelist"
+          aria-label={`Total Whitelist: ${totalMembers}`}
+          className="p-4 sm:p-5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs flex flex-col items-center justify-center gap-2 text-center"
+        >
+          <Users className="w-7 h-7 sm:w-8 sm:h-8 text-[#C85A32]" />
           <div className="font-mono text-2xl sm:text-3xl font-bold tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
             {totalMembers}
           </div>
-          <p className="text-xs text-[#8F8275] dark:text-[#7A7067]">
-            Akun Google terotorisasi
-          </p>
         </div>
 
         {/* Metric 2: Active Members */}
-        <div className="p-4 sm:p-4.5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs space-y-1.5">
-          <div className="flex items-center justify-between text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184]">
-            <span className="font-medium">Akses Aktif</span>
-            <UserCheck className="w-4 h-4 text-emerald-600" />
-          </div>
+        <div
+          title="Akses Aktif"
+          aria-label={`Akses Aktif: ${activeMembers}`}
+          className="p-4 sm:p-5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs flex flex-col items-center justify-center gap-2 text-center"
+        >
+          <UserCheck className="w-7 h-7 sm:w-8 sm:h-8 text-emerald-600" />
           <div className="font-mono text-2xl sm:text-3xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
             {activeMembers}
           </div>
-          <p className="text-xs text-[#8F8275] dark:text-[#7A7067]">
-            Dapat login dan sinkron
-          </p>
         </div>
 
         {/* Metric 3: Revoked / Frozen */}
-        <div className="p-4 sm:p-4.5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs space-y-1.5">
-          <div className="flex items-center justify-between text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184]">
-            <span className="font-medium">Dinonaktifkan</span>
-            <UserX className="w-4 h-4 text-rose-600" />
-          </div>
+        <div
+          title="Dinonaktifkan"
+          aria-label={`Dinonaktifkan: ${revokedMembers}`}
+          className="p-4 sm:p-5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] shadow-xs flex flex-col items-center justify-center gap-2 text-center"
+        >
+          <UserX className="w-7 h-7 sm:w-8 sm:h-8 text-rose-600" />
           <div className="font-mono text-2xl sm:text-3xl font-bold tabular-nums text-rose-600 dark:text-rose-400">
             {revokedMembers}
           </div>
-          <p className="text-xs text-[#8F8275] dark:text-[#7A7067]">
-            Akses ditangguhkan
-          </p>
         </div>
 
         {/* Metric 4: System Status */}
         <div
-          className={`p-4 sm:p-4.5 rounded-[2px] border shadow-xs space-y-1.5 transition-colors ${
+          title={isMaintenance ? 'Status Santuari: Mode Pemeliharaan Aktif' : 'Status Santuari: Sistem Normal'}
+          aria-label={isMaintenance ? 'Status Santuari: Mode Pemeliharaan Aktif' : 'Status Santuari: Sistem Normal'}
+          className={`p-4 sm:p-5 rounded-[2px] border shadow-xs flex items-center justify-center transition-colors ${
             isMaintenance
               ? 'border-rose-300 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/20'
               : 'border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]'
           }`}
         >
-          <div className="flex items-center justify-between text-xs sm:text-sm">
-            <span className="font-medium text-[#7B6F63] dark:text-[#9F9184]">
-              Status Santuari
-            </span>
-            <ShieldAlert className={`w-4 h-4 ${isMaintenance ? 'text-rose-600' : 'text-emerald-600'}`} />
-          </div>
-          <div className="flex items-center gap-2 pt-0.5">
-            <span
-              className={`w-2.5 h-2.5 rounded-none ${
-                isMaintenance ? 'bg-rose-600 animate-pulse' : 'bg-emerald-500'
-              }`}
-            />
-            <span className="text-sm sm:text-base font-bold truncate text-[#2B241E] dark:text-[#EFE9E2]">
-              {isMaintenance ? 'Maintenance Aktif' : 'Sistem Normal'}
-            </span>
-          </div>
-          <p className="text-xs text-[#8F8275] dark:text-[#7A7067]">
-            {isMaintenance ? 'Akses anggota dijeda' : 'Akses terbuka penuh'}
-          </p>
+          {isMaintenance ? (
+            <ShieldAlert className="w-8 h-8 sm:w-9 sm:h-9 text-rose-600 dark:text-rose-400" />
+          ) : (
+            <Leaf className="w-8 h-8 sm:w-9 sm:h-9 text-emerald-600 dark:text-emerald-400" />
+          )}
         </div>
       </div>
 
-      {/* 4. Tab Segmented Navigation Bar */}
-      <div className="flex border-b border-[#E0D7CB] dark:border-[#38312B] gap-2 sm:gap-4 overflow-x-auto scrollbar-none">
+      {/* 4. Tab Segmented Navigation Bar (Icon Only) */}
+      <div className="grid grid-cols-5 border-b border-[#E0D7CB] dark:border-[#38312B]">
         <button
           type="button"
           onClick={() => setTab('members')}
-          className={`pb-3 px-2 font-semibold text-[13.5px] sm:text-[14.5px] transition-colors border-b-2 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
+          title={isId ? `Daftar Anggota (${invitedUsers.length})` : `Members (${invitedUsers.length})`}
+          aria-label="Daftar Anggota"
+          className={`py-3 flex items-center justify-center transition-colors border-b-2 cursor-pointer ${
             tab === 'members'
               ? 'border-[#C85A32] text-[#C85A32]'
               : 'border-transparent text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
           }`}
         >
-          <Users className="w-4 h-4" />
-          <span>{isId ? `Daftar Anggota (${invitedUsers.length})` : `Members (${invitedUsers.length})`}</span>
+          <Users className="w-5 h-5" />
         </button>
 
         <button
           type="button"
           onClick={() => setTab('feedback')}
-          className={`pb-3 px-2 font-semibold text-[13.5px] sm:text-[14.5px] transition-colors border-b-2 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
+          title={unreadFeedbackCount > 0 ? `Inbox Feedback (${unreadFeedbackCount} belum dibaca)` : 'Inbox Feedback'}
+          aria-label="Inbox Feedback"
+          className={`py-3 flex items-center justify-center transition-colors border-b-2 cursor-pointer ${
             tab === 'feedback'
               ? 'border-[#9333EA] text-[#9333EA]'
               : 'border-transparent text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
           }`}
         >
-          <MessageSquare className="w-4 h-4" />
-          <span>Inbox Feedback</span>
-          {unreadFeedbackCount > 0 && (
-            <span className="px-1.5 py-0.5 min-w-[20px] text-center rounded-[2px] bg-[#9333EA] text-white text-xs font-mono font-bold tabular-nums">
-              {unreadFeedbackCount}
-            </span>
-          )}
+          <span className="relative inline-flex items-center justify-center">
+            <MessageSquare className="w-5 h-5" />
+            {unreadFeedbackCount > 0 && (
+              <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-[#9333EA]" />
+            )}
+          </span>
         </button>
 
         <button
           type="button"
           onClick={() => setTab('add')}
-          className={`pb-3 px-2 font-semibold text-[13.5px] sm:text-[14.5px] transition-colors border-b-2 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
+          title={isId ? 'Daftarkan Akun Baru' : 'Register New Member'}
+          aria-label="Daftarkan Akun Baru"
+          className={`py-3 flex items-center justify-center transition-colors border-b-2 cursor-pointer ${
             tab === 'add'
               ? 'border-[#C85A32] text-[#C85A32]'
               : 'border-transparent text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
           }`}
         >
-          <UserPlus className="w-4 h-4" />
-          <span>{isId ? 'Daftarkan Akun Baru' : 'Register New Member'}</span>
+          <UserPlus className="w-5 h-5" />
         </button>
 
         <button
           type="button"
           onClick={() => setTab('maintenance')}
-          className={`pb-3 px-2 font-semibold text-[13.5px] sm:text-[14.5px] transition-colors border-b-2 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
+          title={isId ? 'Mode Pemeliharaan (Pause)' : 'Maintenance Mode'}
+          aria-label="Mode Pemeliharaan"
+          className={`py-3 flex items-center justify-center transition-colors border-b-2 cursor-pointer ${
             tab === 'maintenance'
               ? isMaintenance
                 ? 'border-rose-600 text-rose-600'
@@ -714,22 +703,26 @@ ${TO_CENTER_SQL_SCRIPT}`;
               : 'border-transparent text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
           }`}
         >
-          <ShieldAlert className="w-4 h-4" />
-          <span>{isId ? 'Mode Pemeliharaan (Pause)' : 'Maintenance Mode'}</span>
-          {isMaintenance && <span className="w-2 h-2 rounded-none bg-rose-600 animate-pulse" />}
+          <span className="relative inline-flex items-center justify-center">
+            <ShieldAlert className="w-5 h-5" />
+            {isMaintenance && (
+              <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-rose-600 animate-pulse" />
+            )}
+          </span>
         </button>
 
         <button
           type="button"
           onClick={() => setTab('database')}
-          className={`pb-3 px-2 font-semibold text-sm sm:text-[15px] transition-colors border-b-2 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
+          title="Skrip SQL & Keamanan"
+          aria-label="Skrip SQL & Keamanan"
+          className={`py-3 flex items-center justify-center transition-colors border-b-2 cursor-pointer ${
             tab === 'database'
               ? 'border-[#C85A32] text-[#C85A32]'
               : 'border-transparent text-[#7B6F63] hover:text-[#2B241E] dark:hover:text-[#EFE9E2]'
           }`}
         >
-          <Database className="w-4 h-4" />
-          <span>Skrip SQL & Keamanan</span>
+          <Database className="w-5 h-5" />
         </button>
       </div>
 
