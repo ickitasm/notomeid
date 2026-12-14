@@ -20,6 +20,8 @@ import {
   Flag,
   ShieldAlert,
   Loader2,
+  HeartOff,
+  MessageSquareOff,
 } from 'lucide-react';
 import {
   NotomediaReportReason,
@@ -161,6 +163,14 @@ export const PostCard: React.FC<PostCardProps> = ({
   const initials = username.charAt(0).toUpperCase();
 
   const parsedContent = parseNotomediaContent(post.content, post.postType);
+  const likesDisabled = Boolean(post.likesDisabled || parsedContent.likesDisabled);
+  const commentsDisabled = Boolean(post.commentsDisabled || parsedContent.commentsDisabled);
+  const visibleCommentsCount = post.comments.filter(
+    (c) =>
+      c.moderationStatus !== 'quarantined' ||
+      Boolean(currentUserId && c.userId === currentUserId)
+  ).length;
+  const commentButtonDisabled = commentsDisabled && visibleCommentsCount === 0;
   const bodyContent = parsedContent.bodyContent;
   const moreText = parsedContent.moreText;
   const poll = post.poll || parsedContent.poll;
@@ -752,39 +762,85 @@ export const PostCard: React.FC<PostCardProps> = ({
       >
         <button
           type="button"
-          onClick={() => onToggleLike(post.id)}
-          aria-pressed={post.likedByMe}
-          aria-label={`Apresiasi (${post.likesCount})`}
-          title="Apresiasi"
-          className={`min-h-[44px] flex items-center justify-center gap-2 transition-colors cursor-pointer touch-manipulation ${
-            post.likedByMe
-              ? 'text-[#C85A32] bg-[#C85A32]/12 font-semibold'
+          disabled={likesDisabled}
+          onClick={() => {
+            if (likesDisabled) return;
+            onToggleLike(post.id);
+          }}
+          aria-pressed={likesDisabled ? undefined : post.likedByMe}
+          aria-label={likesDisabled ? 'Like nonaktif' : `Apresiasi (${post.likesCount})`}
+          title={likesDisabled ? 'Like dinonaktifkan' : 'Apresiasi'}
+          className={`min-h-[44px] px-2 flex items-center justify-center gap-1.5 transition-colors touch-manipulation ${
+            likesDisabled
+              ? isDark
+                ? 'text-[#6E6E6E] bg-[#0A0A0A]/60 cursor-not-allowed opacity-75'
+                : 'text-[#9B8F83] bg-[#F5EFE7]/70 cursor-not-allowed opacity-75'
+              : post.likedByMe
+              ? 'text-[#C85A32] bg-[#C85A32]/12 font-semibold cursor-pointer'
               : isDark
-              ? 'text-[#A8A8A8] hover:text-[#F5F5F5] hover:bg-[#121212]'
-              : 'text-[#6F645A] hover:text-[#2B241E] hover:bg-[#F2ECE3]'
+              ? 'text-[#A8A8A8] hover:text-[#F5F5F5] hover:bg-[#121212] cursor-pointer'
+              : 'text-[#6F645A] hover:text-[#2B241E] hover:bg-[#F2ECE3] cursor-pointer'
           }`}
         >
-          <Heart
-            className={`w-4 h-4 shrink-0 ${post.likedByMe ? 'fill-[#C85A32] text-[#C85A32]' : ''}`}
-          />
-          <span className="text-xs font-semibold tabular-nums">{post.likesCount}</span>
+          {likesDisabled ? (
+            <>
+              <HeartOff className="w-4 h-4 shrink-0" />
+              <span className="text-[11px] font-medium truncate">Like nonaktif</span>
+            </>
+          ) : (
+            <>
+              <Heart
+                className={`w-4 h-4 shrink-0 ${post.likedByMe ? 'fill-[#C85A32] text-[#C85A32]' : ''}`}
+              />
+              <span className="text-xs font-semibold tabular-nums">{post.likesCount}</span>
+            </>
+          )}
         </button>
 
         <button
           type="button"
-          onClick={() => onOpenComments(post)}
-          aria-label={`Buka komentar (${post.comments.filter((c) => c.moderationStatus !== 'quarantined' || Boolean(currentUserId && c.userId === currentUserId)).length})`}
-          title="Komentar"
-          className={`min-h-[44px] flex items-center justify-center gap-2 transition-colors cursor-pointer touch-manipulation ${
-            isDark
-              ? 'text-[#A8A8A8] hover:text-[#F5F5F5] hover:bg-[#121212]'
-              : 'text-[#6F645A] hover:text-[#2B241E] hover:bg-[#F2ECE3]'
+          disabled={commentButtonDisabled}
+          onClick={() => {
+            if (commentButtonDisabled) return;
+            onOpenComments(post);
+          }}
+          aria-label={
+            commentsDisabled
+              ? visibleCommentsCount > 0
+                ? `Komentar nonaktif (${visibleCommentsCount} komentar)`
+                : 'Komentar nonaktif'
+              : `Buka komentar (${visibleCommentsCount})`
+          }
+          title={commentsDisabled ? 'Komentar dinonaktifkan' : 'Komentar'}
+          className={`min-h-[44px] px-2 flex items-center justify-center gap-1.5 transition-colors touch-manipulation ${
+            commentButtonDisabled
+              ? isDark
+                ? 'text-[#6E6E6E] bg-[#0A0A0A]/60 cursor-not-allowed opacity-75'
+                : 'text-[#9B8F83] bg-[#F5EFE7]/70 cursor-not-allowed opacity-75'
+              : commentsDisabled
+              ? isDark
+                ? 'text-[#8F8F8F] hover:text-[#C9C9C9] hover:bg-[#121212] cursor-pointer'
+                : 'text-[#8A7E72] hover:text-[#2B241E] hover:bg-[#F2ECE3] cursor-pointer'
+              : isDark
+              ? 'text-[#A8A8A8] hover:text-[#F5F5F5] hover:bg-[#121212] cursor-pointer'
+              : 'text-[#6F645A] hover:text-[#2B241E] hover:bg-[#F2ECE3] cursor-pointer'
           }`}
         >
-          <MessageSquare className="w-4 h-4 shrink-0" />
-          <span className="text-xs font-semibold tabular-nums">
-            {post.comments.filter((c) => c.moderationStatus !== 'quarantined' || Boolean(currentUserId && c.userId === currentUserId)).length}
-          </span>
+          {commentsDisabled ? (
+            <>
+              <MessageSquareOff className="w-4 h-4 shrink-0" />
+              <span className="text-[11px] font-medium truncate">
+                {visibleCommentsCount > 0
+                  ? `Komentar nonaktif (${visibleCommentsCount})`
+                  : 'Komentar nonaktif'}
+              </span>
+            </>
+          ) : (
+            <>
+              <MessageSquare className="w-4 h-4 shrink-0" />
+              <span className="text-xs font-semibold tabular-nums">{visibleCommentsCount}</span>
+            </>
+          )}
         </button>
 
         <button

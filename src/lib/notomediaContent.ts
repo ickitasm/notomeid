@@ -17,6 +17,8 @@ const MEDIA_BLOCK_REGEX = /\[\[media:([^\]]+)\]\]/g;
 const MUSIC_BLOCK_REGEX = /\[\[music:([^\]]+)\]\]/g;
 const YOUTUBE_BLOCK_REGEX = /\[\[yt:([A-Za-z0-9_-]{11})\]\]/g;
 const POLL_VOTE_REGEX = /^\[\[pollvote:(\d+)\]\]$/;
+const NO_COMMENT_TOKEN_REGEX = /\[\[nocomment\]\]/g;
+const NO_LIKE_TOKEN_REGEX = /\[\[nolike\]\]/g;
 
 export interface NoteBackgroundOption {
   id: NoteBackgroundId;
@@ -329,6 +331,8 @@ export function composeNotomediaContent(input: {
   moreText?: string;
   poll?: SocialPollData | null;
   noteBackground?: NoteBackgroundId;
+  commentsDisabled?: boolean;
+  likesDisabled?: boolean;
 }): string {
   const trimmedMore = (input.moreText || '').trim();
   const cleanBody =
@@ -353,6 +357,14 @@ export function composeNotomediaContent(input: {
   const bgId = normalizeNoteBackgroundId(input.noteBackground);
   if (input.postType === 'note' && bgId !== 'default') {
     parts.push(`[[bg:${bgId}]]`);
+  }
+
+  if (input.commentsDisabled) {
+    parts.push('[[nocomment]]');
+  }
+
+  if (input.likesDisabled) {
+    parts.push('[[nolike]]');
   }
 
   return parts.join('\n');
@@ -425,6 +437,8 @@ export function parseNotomediaContent(
   embeddedMediaUrls: string[];
   embeddedMusicTrack: SocialMusicTrack | null;
   embeddedYoutubeVideoId: string | null;
+  commentsDisabled: boolean;
+  likesDisabled: boolean;
 } {
   let working = rawContent || '';
   let poll: SocialPollData | undefined;
@@ -433,6 +447,8 @@ export function parseNotomediaContent(
   let embeddedMediaUrls: string[] = [];
   let embeddedMusicTrack: SocialMusicTrack | null = null;
   let embeddedYoutubeVideoId: string | null = null;
+  let commentsDisabled = false;
+  let likesDisabled = false;
 
   working = working.replace(POLL_BLOCK_REGEX, (_full, payload: string) => {
     const parsed = decodePollPayload(payload);
@@ -495,6 +511,16 @@ export function parseNotomediaContent(
     return '';
   });
 
+  working = working.replace(NO_COMMENT_TOKEN_REGEX, () => {
+    commentsDisabled = true;
+    return '';
+  });
+
+  working = working.replace(NO_LIKE_TOKEN_REGEX, () => {
+    likesDisabled = true;
+    return '';
+  });
+
   const bodyContent = working.trim();
   if (postType === 'photo') {
     return {
@@ -505,6 +531,8 @@ export function parseNotomediaContent(
       embeddedMediaUrls,
       embeddedMusicTrack,
       embeddedYoutubeVideoId,
+      commentsDisabled,
+      likesDisabled,
     };
   }
 
@@ -516,6 +544,8 @@ export function parseNotomediaContent(
     embeddedMediaUrls,
     embeddedMusicTrack,
     embeddedYoutubeVideoId,
+    commentsDisabled,
+    likesDisabled,
   };
 }
 
@@ -588,13 +618,15 @@ export function sanitizeNotomediaRichHtml(rawHtml: string): string {
 export function stripNotomediaHtmlToPlainText(rawOrHtml: string): string {
   if (!rawOrHtml) return '';
 
-  // Strip any poll/more/background/media/music/youtube metadata markers first
+  // Strip any poll/more/background/media/music/youtube/interaction metadata markers first
   const withoutMarkers = rawOrHtml
     .replace(POLL_BLOCK_REGEX, '')
     .replace(BG_BLOCK_REGEX, '')
     .replace(MEDIA_BLOCK_REGEX, '')
     .replace(MUSIC_BLOCK_REGEX, '')
     .replace(YOUTUBE_BLOCK_REGEX, '')
+    .replace(NO_COMMENT_TOKEN_REGEX, '')
+    .replace(NO_LIKE_TOKEN_REGEX, '')
     .replace(MORE_BLOCK_REGEX, (_full, payload: string) => {
       const decoded = decodeUtf8Base64(payload);
       return decoded ? `\n${decoded}` : '';

@@ -4,10 +4,11 @@
  */
 
 import React, { useState, useRef, useMemo, useEffect } from 'react';
-import { X, Send, Trash2, MessageSquare, ShieldAlert } from 'lucide-react';
+import { X, Send, Trash2, MessageSquare, MessageSquareOff, ShieldAlert } from 'lucide-react';
 import { NotoplayPublicCosmetics, SocialComment, SocialPost, SocialProfile } from '../../types';
 import { formatRelativeTimeId, parseReplyMarker } from '../../hooks/useNotomedia';
 import { isSafeImageUrl } from '../../lib/imageCompression';
+import { parseNotomediaContent } from '../../lib/notomediaContent';
 import { checkTextModeration } from '../../lib/notomediaModeration';
 import {
   MentionAutocompleteDropdown,
@@ -173,7 +174,12 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
 
   if (!isOpen || !post) return null;
 
+  const isCommentsDisabled = Boolean(
+    post.commentsDisabled || parseNotomediaContent(post.content, post.postType).commentsDisabled
+  );
+
   const handleStartReply = (rootCommentId: string, targetUsername: string) => {
+    if (isCommentsDisabled) return;
     setReplyTarget({ rootCommentId, targetUsername });
     setCommentError(null);
     window.setTimeout(() => {
@@ -393,17 +399,19 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
 
         {/* Balas & Delete Controls */}
         <div className="flex items-center gap-0.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => handleStartReply(rootCommentId, authorUsername)}
-            className={`px-2 py-1 min-h-[32px] rounded-[2px] text-xs font-semibold transition-colors cursor-pointer ${
-              isDark
-                ? 'text-[#A8A8A8] hover:text-[#C85A32] hover:bg-[#1E1E1E]'
-                : 'text-[#7B6F63] hover:text-[#C85A32] hover:bg-[#FAF7F2]'
-            }`}
-          >
-            Balas
-          </button>
+          {!isCommentsDisabled && (
+            <button
+              type="button"
+              onClick={() => handleStartReply(rootCommentId, authorUsername)}
+              className={`px-2 py-1 min-h-[32px] rounded-[2px] text-xs font-semibold transition-colors cursor-pointer ${
+                isDark
+                  ? 'text-[#A8A8A8] hover:text-[#C85A32] hover:bg-[#1E1E1E]'
+                  : 'text-[#7B6F63] hover:text-[#C85A32] hover:bg-[#FAF7F2]'
+              }`}
+            >
+              Balas
+            </button>
+          )}
 
           {isCommentOwner && (
             <button
@@ -497,16 +505,22 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
         <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-3 space-y-2.5">
           {rootComments.length === 0 ? (
             <div className="h-full min-h-[220px] flex flex-col items-center justify-center text-center py-10 px-4 space-y-2">
-              <MessageSquare className="w-9 h-9 text-[#C85A32]/40" />
+              {isCommentsDisabled ? (
+                <MessageSquareOff className="w-9 h-9 text-[#C85A32]/40" />
+              ) : (
+                <MessageSquare className="w-9 h-9 text-[#C85A32]/40" />
+              )}
               <p
                 className={`text-sm font-semibold ${
                   isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
                 }`}
               >
-                Belum ada komentar
+                {isCommentsDisabled ? 'Komentar dinonaktifkan' : 'Belum ada komentar'}
               </p>
               <p className={`text-xs ${isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'}`}>
-                Mulai percakapan dengan menulis komentar di bawah.
+                {isCommentsDisabled
+                  ? 'Penulis menonaktifkan komentar untuk kiriman ini.'
+                  : 'Mulai percakapan dengan menulis komentar di bawah.'}
               </p>
             </div>
           ) : (
@@ -541,86 +555,103 @@ export const CommentBottomSheetModal: React.FC<CommentBottomSheetModalProps> = (
             isDark ? 'border-[#262626] bg-[#121212]' : 'border-[#EAE2D8] bg-[#FAF7F2]'
           }`}
         >
-          {mentionMatches.length > 0 && (
-            <div className="relative">
-              <MentionAutocompleteDropdown
-                profiles={mentionMatches}
-                activeIndex={mentionActiveIdx}
-                isDark={isDark}
-                placement="above"
-                onSelect={handleSelectCommentMention}
-              />
-            </div>
-          )}
-
-          {replyTarget && (
+          {isCommentsDisabled ? (
             <div
-              className={`flex items-center justify-between gap-2 px-3 py-1.5 rounded-[2px] border text-xs ${
+              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-[2px] border text-xs font-medium text-center ${
                 isDark
-                  ? 'border-[#C85A32]/40 bg-[#000000] text-[#F5F5F5]'
-                  : 'border-[#C85A32]/35 bg-[#FFFDF9] text-[#2B241E]'
+                  ? 'border-[#262626] bg-[#0A0A0A] text-[#A8A8A8]'
+                  : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#6F645A]'
               }`}
             >
-              <span>
-                Membalas{' '}
-                <strong className="font-semibold text-[#C85A32]">
-                  @{replyTarget.targetUsername}
-                </strong>
-              </span>
-              <button
-                type="button"
-                onClick={() => setReplyTarget(null)}
-                aria-label="Batalkan balasan"
-                className={`p-0.5 cursor-pointer ${
-                  isDark
-                    ? 'text-[#A8A8A8] hover:text-[#F5F5F5]'
-                    : 'text-[#7B6F63] hover:text-[#2B241E]'
-                }`}
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+              <MessageSquareOff className="w-4 h-4 text-[#C85A32] shrink-0" />
+              <span>Penulis menonaktifkan komentar untuk kiriman ini</span>
             </div>
+          ) : (
+            <>
+              {mentionMatches.length > 0 && (
+                <div className="relative">
+                  <MentionAutocompleteDropdown
+                    profiles={mentionMatches}
+                    activeIndex={mentionActiveIdx}
+                    isDark={isDark}
+                    placement="above"
+                    onSelect={handleSelectCommentMention}
+                  />
+                </div>
+              )}
+
+              {replyTarget && (
+                <div
+                  className={`flex items-center justify-between gap-2 px-3 py-1.5 rounded-[2px] border text-xs ${
+                    isDark
+                      ? 'border-[#C85A32]/40 bg-[#000000] text-[#F5F5F5]'
+                      : 'border-[#C85A32]/35 bg-[#FFFDF9] text-[#2B241E]'
+                  }`}
+                >
+                  <span>
+                    Membalas{' '}
+                    <strong className="font-semibold text-[#C85A32]">
+                      @{replyTarget.targetUsername}
+                    </strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setReplyTarget(null)}
+                    aria-label="Batalkan balasan"
+                    className={`p-0.5 cursor-pointer ${
+                      isDark
+                        ? 'text-[#A8A8A8] hover:text-[#F5F5F5]'
+                        : 'text-[#7B6F63] hover:text-[#2B241E]'
+                    }`}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
+              <form onSubmit={handleCommentSubmit} className="flex items-center gap-2">
+                <input
+                  ref={commentInputRef}
+                  type="text"
+                  value={commentText}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setCommentText(val);
+                    syncCommentMention(val, e.target.selectionStart);
+                  }}
+                  onClick={(e) =>
+                    syncCommentMention(e.currentTarget.value, e.currentTarget.selectionStart)
+                  }
+                  onKeyDown={handleCommentKeyDown}
+                  onBlur={() => window.setTimeout(() => setMentionCandidate(null), 150)}
+                  placeholder={
+                    replyTarget
+                      ? `Balas @${replyTarget.targetUsername}... (ketik @ untuk mention)`
+                      : 'Tulis komentar... (ketik @ untuk mention)'
+                  }
+                  maxLength={400}
+                  className={`flex-1 min-h-[44px] px-3.5 py-2 rounded-[2px] border text-sm focus:outline-hidden focus:border-[#C85A32] ${
+                    isDark
+                      ? 'border-[#262626] bg-[#000000] text-[#F5F5F5] placeholder-[#A8A8A8]'
+                      : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] placeholder-[#8F8275]'
+                  }`}
+                />
+                <button
+                  type="submit"
+                  disabled={submittingComment || !commentText.trim()}
+                  aria-label="Kirim komentar"
+                  className="min-h-[44px] px-4 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] disabled:opacity-50 text-white text-sm font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                >
+                  <Send className="w-4 h-4" />
+                  <span className="hidden sm:inline">
+                    {submittingComment ? 'Mengirim...' : 'Kirim'}
+                  </span>
+                </button>
+              </form>
+
+              {commentError && <p className="text-xs text-rose-500">{commentError}</p>}
+            </>
           )}
-
-          <form onSubmit={handleCommentSubmit} className="flex items-center gap-2">
-            <input
-              ref={commentInputRef}
-              type="text"
-              value={commentText}
-              onChange={(e) => {
-                const val = e.target.value;
-                setCommentText(val);
-                syncCommentMention(val, e.target.selectionStart);
-              }}
-              onClick={(e) =>
-                syncCommentMention(e.currentTarget.value, e.currentTarget.selectionStart)
-              }
-              onKeyDown={handleCommentKeyDown}
-              onBlur={() => window.setTimeout(() => setMentionCandidate(null), 150)}
-              placeholder={
-                replyTarget
-                  ? `Balas @${replyTarget.targetUsername}... (ketik @ untuk mention)`
-                  : 'Tulis komentar... (ketik @ untuk mention)'
-              }
-              maxLength={400}
-              className={`flex-1 min-h-[44px] px-3.5 py-2 rounded-[2px] border text-sm focus:outline-hidden focus:border-[#C85A32] ${
-                isDark
-                  ? 'border-[#262626] bg-[#000000] text-[#F5F5F5] placeholder-[#A8A8A8]'
-                  : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] placeholder-[#8F8275]'
-              }`}
-            />
-            <button
-              type="submit"
-              disabled={submittingComment || !commentText.trim()}
-              aria-label="Kirim komentar"
-              className="min-h-[44px] px-4 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] disabled:opacity-50 text-white text-sm font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
-            >
-              <Send className="w-4 h-4" />
-              <span className="hidden sm:inline">{submittingComment ? 'Mengirim...' : 'Kirim'}</span>
-            </button>
-          </form>
-
-          {commentError && <p className="text-xs text-rose-500">{commentError}</p>}
         </div>
       </div>
     </div>

@@ -796,6 +796,8 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           likesCount: likesCountMap.get(pid) || 0,
           likedByMe: likedByMeSet.has(pid),
           comments: commentsMap.get(pid) || [],
+          commentsDisabled: parsedContent.commentsDisabled,
+          likesDisabled: parsedContent.likesDisabled,
           poll,
           pollVotes: tallies.pollVotes,
           totalPollVotes: tallies.totalPollVotes,
@@ -933,10 +935,14 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
             (c) => c.moderationStatus !== 'quarantined' || c.userId === user.id
           );
           const parsed = parseNotomediaContent(post.content, post.postType);
+          const commentsDisabled = parsed.commentsDisabled || Boolean(post.commentsDisabled);
+          const likesDisabled = parsed.likesDisabled || Boolean(post.likesDisabled);
           if (!parsed.poll) {
             return {
               ...post,
               comments: visibleComments,
+              commentsDisabled,
+              likesDisabled,
             };
           }
           const postVoteMap = localVotes[post.id] || {};
@@ -948,6 +954,8 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           return {
             ...post,
             comments: visibleComments,
+            commentsDisabled,
+            likesDisabled,
             poll: parsed.poll,
             ...tallies,
           };
@@ -2550,12 +2558,17 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
               (isViewingSelf ||
                 (p.moderationStatus !== 'quarantined' && p.moderationStatus !== 'pending'))
           )
-          .map((p) => ({
-            ...p,
-            comments: (p.comments || []).filter(
-              (c) => c.moderationStatus !== 'quarantined' || c.userId === user?.id
-            ),
-          }));
+          .map((p) => {
+            const parsed = parseNotomediaContent(p.content, p.postType);
+            return {
+              ...p,
+              commentsDisabled: parsed.commentsDisabled || Boolean(p.commentsDisabled),
+              likesDisabled: parsed.likesDisabled || Boolean(p.likesDisabled),
+              comments: (p.comments || []).filter(
+                (c) => c.moderationStatus !== 'quarantined' || c.userId === user?.id
+              ),
+            };
+          });
         await fetchAchievementMetrics(targetUserId);
         const rawLocal = localProfiles[targetUserId];
         if (rawLocal) {
@@ -2728,6 +2741,8 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           likesCount: 0,
           likedByMe: false,
           comments: [],
+          commentsDisabled: parsedCreated.commentsDisabled,
+          likesDisabled: parsedCreated.likesDisabled,
           poll: parsedCreated.poll,
           pollVotes: parsedCreated.poll ? {} : undefined,
           totalPollVotes: parsedCreated.poll ? 0 : undefined,
@@ -2918,6 +2933,8 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           likesCount: 0,
           likedByMe: false,
           comments: [],
+          commentsDisabled: parsedCreated.commentsDisabled,
+          likesDisabled: parsedCreated.likesDisabled,
           poll: parsedCreated.poll,
           pollVotes: parsedCreated.poll ? {} : undefined,
           totalPollVotes: parsedCreated.poll ? 0 : undefined,
@@ -3003,7 +3020,41 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     async (postId: string, currentlyLikedOverride?: boolean) => {
       if (!user) return;
 
-      const target = posts.find((p) => p.id === postId);
+      const target =
+        postsRef.current.find((p) => p.id === postId) || posts.find((p) => p.id === postId);
+      if (
+        target &&
+        (target.likesDisabled || parseNotomediaContent(target.content, target.postType).likesDisabled)
+      ) {
+        return;
+      }
+
+      if (!target) {
+        if (!isCloudReady || !supabase) {
+          const localPosts = loadLocal<SocialPost[]>(LOCAL_SOCIAL_POSTS_KEY, []);
+          const localTarget = localPosts.find((p) => p.id === postId);
+          if (
+            localTarget &&
+            (localTarget.likesDisabled ||
+              parseNotomediaContent(localTarget.content, localTarget.postType).likesDisabled)
+          ) {
+            return;
+          }
+        } else {
+          const { data: postCheck } = await supabase
+            .from('social_posts')
+            .select('post_type, content')
+            .eq('id', postId)
+            .maybeSingle();
+          if (postCheck) {
+            const pType: SocialPostType = postCheck.post_type === 'photo' ? 'photo' : 'note';
+            if (parseNotomediaContent(String(postCheck.content ?? ''), pType).likesDisabled) {
+              return;
+            }
+          }
+        }
+      }
+
       const currentlyLiked =
         currentlyLikedOverride !== undefined
           ? currentlyLikedOverride
@@ -3180,6 +3231,40 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       if (!user) return { success: false, error: 'Anda belum masuk.' };
       const content = rawContent.trim();
       if (!content) return { success: false, error: 'Komentar tidak boleh kosong.' };
+
+      const targetPost = postsRef.current.find((p) => p.id === postId);
+      if (
+        targetPost &&
+        (targetPost.commentsDisabled ||
+          parseNotomediaContent(targetPost.content, targetPost.postType).commentsDisabled)
+      ) {
+        return { success: false, error: 'Komentar dinonaktifkan untuk kiriman ini.' };
+      }
+      if (!targetPost) {
+        if (!isCloudReady || !supabase) {
+          const localPosts = loadLocal<SocialPost[]>(LOCAL_SOCIAL_POSTS_KEY, []);
+          const localTarget = localPosts.find((p) => p.id === postId);
+          if (
+            localTarget &&
+            (localTarget.commentsDisabled ||
+              parseNotomediaContent(localTarget.content, localTarget.postType).commentsDisabled)
+          ) {
+            return { success: false, error: 'Komentar dinonaktifkan untuk kiriman ini.' };
+          }
+        } else {
+          const { data: postCheck } = await supabase
+            .from('social_posts')
+            .select('post_type, content')
+            .eq('id', postId)
+            .maybeSingle();
+          if (postCheck) {
+            const pType: SocialPostType = postCheck.post_type === 'photo' ? 'photo' : 'note';
+            if (parseNotomediaContent(String(postCheck.content ?? ''), pType).commentsDisabled) {
+              return { success: false, error: 'Komentar dinonaktifkan untuk kiriman ini.' };
+            }
+          }
+        }
+      }
 
       const parsedCommentBody = parseReplyMarker(content).cleanContent || content;
       const commentGatekeeper = checkTextModeration(parsedCommentBody);

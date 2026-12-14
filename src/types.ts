@@ -460,6 +460,8 @@ export interface SocialPost {
   likesCount: number;
   likedByMe: boolean;
   comments: SocialComment[];
+  commentsDisabled?: boolean;
+  likesDisabled?: boolean;
   poll?: SocialPollData;
   pollVotes?: Record<number, number>;
   totalPollVotes?: number;

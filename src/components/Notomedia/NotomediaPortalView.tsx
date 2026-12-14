@@ -52,6 +52,7 @@ import {
   formatQuotaLimitToastMessage,
   getDefaultAchievementMetrics,
 } from '../../lib/notomediaAchievements';
+import { parseNotomediaContent } from '../../lib/notomediaContent';
 import { notomediaAudioManager } from '../../lib/notomediaAudioManager';
 import { PostCard } from './PostCard';
 import { PostComposerView } from './PostComposerView';
@@ -856,7 +857,15 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
   );
 
   const handleToggleLike = (postId: string) => {
-    const target = viewedPosts.find((p) => p.id === postId);
+    const target =
+      viewedPosts.find((p) => p.id === postId) || notomedia.posts.find((p) => p.id === postId);
+    if (
+      target &&
+      (target.likesDisabled ||
+        parseNotomediaContent(target.content, target.postType).likesDisabled)
+    ) {
+      return;
+    }
     setViewedPosts((prev) =>
       prev.map((p) =>
         p.id === postId

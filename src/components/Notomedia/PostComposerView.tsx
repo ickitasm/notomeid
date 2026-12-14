@@ -21,6 +21,8 @@ import {
   Pause,
   Search,
   Youtube,
+  MessageSquareOff,
+  HeartOff,
 } from 'lucide-react';
 import {
   NoteBackgroundId,
@@ -92,6 +94,20 @@ const NOTE_TAGS: SocialNoteTag[] = ['Catatan', 'Kutipan', 'Momen', 'Ulasan'];
 const MAX_NOTE_PLAIN_CHARS = 1500;
 const MAX_MORE_CHARS = 800;
 const MAX_MEDIA_PHOTOS = 3;
+const CURATED_ITUNES_RECOMMENDATION_QUERIES = [
+  'tulus',
+  'hindia',
+  'nadin amizah',
+  'pamungkas',
+  'kunto aji',
+  'sheila on 7',
+  'laufey',
+  'keshi',
+  'lany',
+  'coldplay',
+  'john mayer',
+  'indie chill',
+];
 
 export const PostComposerView: React.FC<PostComposerViewProps> = ({
   isDark = false,
@@ -143,6 +159,7 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
   const [pollOptions, setPollOptions] = useState<string[]>(['', '']);
 
   // Optional External Music state via iTunes Search API
+  const [musicEnabled, setMusicEnabled] = useState(false);
   const [musicPanelOpen, setMusicPanelOpen] = useState(false);
   const [musicQuery, setMusicQuery] = useState('');
   const [musicResults, setMusicResults] = useState<SocialMusicTrack[]>([]);
@@ -151,6 +168,11 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
   const [selectedTrack, setSelectedTrack] = useState<SocialMusicTrack | null>(null);
   const [previewingUrl, setPreviewingUrl] = useState<string | null>(null);
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+  const musicFetchSeqRef = useRef(0);
+
+  // Optional Interaction Locks (both Media & Note)
+  const [commentsDisabled, setCommentsDisabled] = useState(false);
+  const [likesDisabled, setLikesDisabled] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -369,6 +391,69 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
     });
   };
 
+  const fetchItunesTracks = async (term: string): Promise<SocialMusicTrack[]> => {
+    const url = `https://itunes.apple.com/search?term=${encodeURIComponent(
+      term
+    )}&media=music&entity=song&limit=8`;
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const data = await response.json();
+    const rawResults = Array.isArray(data?.results) ? data.results : [];
+    return rawResults
+      .map((item: Record<string, unknown>) => {
+        const title = typeof item.trackName === 'string' ? item.trackName.trim() : '';
+        const artist = typeof item.artistName === 'string' ? item.artistName.trim() : '';
+        const previewUrl = typeof item.previewUrl === 'string' ? item.previewUrl.trim() : '';
+        const rawArt =
+          typeof item.artworkUrl100 === 'string'
+            ? item.artworkUrl100
+            : typeof item.artworkUrl60 === 'string'
+            ? item.artworkUrl60
+            : '';
+        const artworkUrl = rawArt.replace('100x100bb', '200x200bb');
+        const trackViewUrl =
+          typeof item.trackViewUrl === 'string' ? item.trackViewUrl.trim() : '';
+
+        if (!title || !artist || !previewUrl) return null;
+        return {
+          title,
+          artist,
+          artworkUrl,
+          previewUrl,
+          trackViewUrl,
+        };
+      })
+      .filter((item: SocialMusicTrack | null): item is SocialMusicTrack => item !== null);
+  };
+
+  const loadRecommendedItunesTracks = async () => {
+    const seq = ++musicFetchSeqRef.current;
+    const randomTerm =
+      CURATED_ITUNES_RECOMMENDATION_QUERIES[
+        Math.floor(Math.random() * CURATED_ITUNES_RECOMMENDATION_QUERIES.length)
+      ] || 'indie chill';
+
+    setMusicSearching(true);
+    setMusicError(null);
+    try {
+      const mapped = await fetchItunesTracks(randomTerm);
+      if (musicFetchSeqRef.current !== seq) return;
+      setMusicResults(mapped);
+      if (mapped.length === 0) {
+        setMusicError('Belum ada rekomendasi lagu yang tersedia saat ini.');
+      }
+    } catch {
+      if (musicFetchSeqRef.current !== seq) return;
+      setMusicError('Gagal memuat rekomendasi lagu dari iTunes. Periksa koneksi internet Anda.');
+    } finally {
+      if (musicFetchSeqRef.current === seq) {
+        setMusicSearching(false);
+      }
+    }
+  };
+
   const handleSearchItunes = async () => {
     const cleanQuery = musicQuery.trim();
     if (!cleanQuery) {
@@ -376,54 +461,42 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
       return;
     }
 
+    const seq = ++musicFetchSeqRef.current;
     setMusicSearching(true);
     setMusicError(null);
     stopPreviewAudio();
     try {
-      const url = `https://itunes.apple.com/search?term=${encodeURIComponent(
-        cleanQuery
-      )}&media=music&entity=song&limit=8`;
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-      }
-      const data = await response.json();
-      const rawResults = Array.isArray(data?.results) ? data.results : [];
-      const mapped: SocialMusicTrack[] = rawResults
-        .map((item: Record<string, unknown>) => {
-          const title = typeof item.trackName === 'string' ? item.trackName.trim() : '';
-          const artist = typeof item.artistName === 'string' ? item.artistName.trim() : '';
-          const previewUrl =
-            typeof item.previewUrl === 'string' ? item.previewUrl.trim() : '';
-          const rawArt =
-            typeof item.artworkUrl100 === 'string'
-              ? item.artworkUrl100
-              : typeof item.artworkUrl60 === 'string'
-              ? item.artworkUrl60
-              : '';
-          const artworkUrl = rawArt.replace('100x100bb', '200x200bb');
-          const trackViewUrl =
-            typeof item.trackViewUrl === 'string' ? item.trackViewUrl.trim() : '';
-
-          if (!title || !artist || !previewUrl) return null;
-          return {
-            title,
-            artist,
-            artworkUrl,
-            previewUrl,
-            trackViewUrl,
-          };
-        })
-        .filter((item: SocialMusicTrack | null): item is SocialMusicTrack => item !== null);
-
+      const mapped = await fetchItunesTracks(cleanQuery);
+      if (musicFetchSeqRef.current !== seq) return;
       setMusicResults(mapped);
       if (mapped.length === 0) {
         setMusicError('Tidak ada lagu dengan pratinjau yang cocok. Coba kata kunci lain.');
       }
     } catch {
+      if (musicFetchSeqRef.current !== seq) return;
       setMusicError('Gagal mencari lagu dari iTunes. Periksa koneksi internet Anda.');
     } finally {
+      if (musicFetchSeqRef.current === seq) {
+        setMusicSearching(false);
+      }
+    }
+  };
+
+  const handleToggleMusicOption = () => {
+    if (musicEnabled) {
+      musicFetchSeqRef.current += 1;
+      stopPreviewAudio();
+      setMusicEnabled(false);
+      setMusicPanelOpen(false);
+      setSelectedTrack(null);
+      setMusicResults([]);
+      setMusicQuery('');
+      setMusicError(null);
       setMusicSearching(false);
+    } else {
+      setMusicEnabled(true);
+      setMusicPanelOpen(true);
+      void loadRecommendedItunesTracks();
     }
   };
 
@@ -437,7 +510,11 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
   const handleRemoveSelectedTrack = () => {
     stopPreviewAudio();
     setSelectedTrack(null);
+    setMusicPanelOpen(true);
     setMusicError(null);
+    if (musicResults.length === 0) {
+      void loadRecommendedItunesTracks();
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -510,6 +587,8 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
       moreText: postType === 'photo' ? moreText : '',
       poll: resolvedPoll,
       noteBackground,
+      commentsDisabled,
+      likesDisabled,
     });
 
     const uploadFiles =
@@ -1140,418 +1219,487 @@ export const PostComposerView: React.FC<PostComposerViewProps> = ({
           </div>
         )}
 
-        {/* Optional Poll Toggle & Builder (Both Media & Note) */}
+        {/* Unified 4-Option Interactive Controls Panel (Polling, Musik, Nonaktifkan Komentar, Nonaktifkan Like) */}
         <div
-          className={`rounded-[2px] border overflow-hidden ${
-            isDark ? 'border-[#262626] bg-[#000000]' : 'border-[#D9CEBF] bg-[#FAF7F2]'
+          className={`rounded-[2px] border overflow-hidden divide-y ${
+            isDark
+              ? 'border-[#262626] bg-[#000000] divide-[#262626]'
+              : 'border-[#D9CEBF] bg-[#FAF7F2] divide-[#EAE2D8]'
           }`}
         >
-          <div className="px-4 py-3 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <BarChart2 className="w-4 h-4 text-[#C85A32] shrink-0" />
-              <div className="min-w-0">
-                <p
-                  className={`text-sm font-semibold ${
-                    isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
-                  }`}
-                >
-                  Tambah Polling
-                </p>
-                <p className={`text-xs ${isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'}`}>
-                  Opsional · Sertakan 2 hingga 4 pilihan jawaban
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              role="switch"
-              aria-checked={pollEnabled}
-              aria-label="Tambah Polling"
-              onClick={() => {
-                setPollEnabled((prev) => !prev);
-                setError(null);
-              }}
-              className={`relative w-11 h-6 rounded-full transition-colors cursor-pointer shrink-0 ${
-                pollEnabled
-                  ? 'bg-[#C85A32]'
-                  : isDark
-                  ? 'bg-[#262626]'
-                  : 'bg-[#D9CEBF]'
-              }`}
-            >
-              <span
-                className={`block w-4 h-4 rounded-full bg-white shadow transition-transform ${
-                  pollEnabled ? 'translate-x-6' : 'translate-x-1'
-                }`}
-              />
-            </button>
-          </div>
-
-          {pollEnabled && (
-            <div
-              className={`px-4 py-4 border-t space-y-3.5 ${
-                isDark ? 'border-[#262626] bg-[#0A0A0A]' : 'border-[#EAE2D8] bg-[#FAF7F2]/60'
-              }`}
-            >
-              <div className="space-y-1.5">
-                <label htmlFor="notomedia-poll-question" className={labelClass}>
-                  Pertanyaan Polling
-                </label>
-                <input
-                  id="notomedia-poll-question"
-                  type="text"
-                  value={pollQuestion}
-                  onChange={(e) => setPollQuestion(e.target.value)}
-                  maxLength={200}
-                  placeholder="Tulis pertanyaan jajak pendapat..."
-                  className={`w-full min-h-[42px] px-3.5 py-2 rounded-[2px] border text-sm focus:outline-hidden focus:border-[#C85A32] ${
-                    isDark
-                      ? 'border-[#262626] bg-[#000000] text-[#F5F5F5] placeholder-[#A8A8A8]'
-                      : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] placeholder-[#8F8275]'
-                  }`}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className={labelClass}>Pilihan Jawaban ({pollOptions.length}/4)</span>
-                </div>
-
-                {pollOptions.map((opt, idx) => (
-                  <div key={idx} className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={opt}
-                      onChange={(e) => handlePollOptionChange(idx, e.target.value)}
-                      maxLength={80}
-                      placeholder={`Pilihan ${idx + 1}`}
-                      aria-label={`Pilihan polling ${idx + 1}`}
-                      className={`flex-1 min-h-[40px] px-3 py-1.5 rounded-[2px] border text-sm focus:outline-hidden focus:border-[#C85A32] ${
-                        isDark
-                          ? 'border-[#262626] bg-[#000000] text-[#F5F5F5] placeholder-[#A8A8A8]'
-                          : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] placeholder-[#8F8275]'
-                      }`}
-                    />
-
-                    {pollOptions.length > 2 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemovePollOption(idx)}
-                        aria-label={`Hapus pilihan ${idx + 1}`}
-                        title="Hapus pilihan"
-                        className={`min-w-[40px] min-h-[40px] rounded-[2px] border flex items-center justify-center transition-colors cursor-pointer ${
-                          isDark
-                            ? 'border-[#262626] bg-[#121212] text-[#A8A8A8] hover:text-rose-400 hover:border-rose-900'
-                            : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#7B6F63] hover:text-rose-600 hover:border-rose-300'
-                        }`}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    )}
-                  </div>
-                ))}
-
-                {pollOptions.length < 4 && (
-                  <button
-                    type="button"
-                    onClick={handleAddPollOption}
-                    className={`min-h-[38px] px-3 py-1.5 rounded-[2px] border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                      isDark
-                        ? 'border-[#262626] bg-[#121212] text-[#F5F5F5] hover:border-[#C85A32]'
-                        : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] hover:border-[#C85A32]'
-                    }`}
-                  >
-                    <Plus className="w-3.5 h-3.5 text-[#C85A32]" />
-                    <span>Tambah Pilihan</span>
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Optional Music Attachment via iTunes Search API (Both Media & Note) */}
-        <div
-          className={`rounded-[2px] border overflow-hidden ${
-            isDark ? 'border-[#262626] bg-[#000000]' : 'border-[#D9CEBF] bg-[#FAF7F2]'
-          }`}
-        >
-          <div className="px-4 py-3 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <Music className="w-4 h-4 text-[#C85A32] shrink-0" />
-              <div className="min-w-0">
-                <p
-                  className={`text-sm font-semibold ${
-                    isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
-                  }`}
-                >
-                  Tambah Lagu
-                </p>
-                <p className={`text-xs ${isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'}`}>
-                  Opsional · Cari &amp; sematkan pratinjau lagu dari iTunes
-                </p>
-              </div>
-            </div>
-
-            {!selectedTrack ? (
-              <button
-                type="button"
-                onClick={() => {
-                  if (musicPanelOpen) {
-                    stopPreviewAudio();
-                    setMusicPanelOpen(false);
-                  } else {
-                    setMusicPanelOpen(true);
-                  }
-                  setMusicError(null);
-                }}
-                className={`min-h-[36px] px-3 py-1.5 rounded-[2px] border text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
-                  musicPanelOpen
-                    ? 'border-[#C85A32] bg-[#C85A32]/15 text-[#C85A32]'
-                    : isDark
-                    ? 'border-[#262626] bg-[#121212] text-[#F5F5F5] hover:border-[#C85A32]'
-                    : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] hover:border-[#C85A32]'
-                }`}
-              >
-                {musicPanelOpen ? 'Tutup' : 'Tambah Lagu'}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setMusicPanelOpen((prev) => {
-                    if (prev) stopPreviewAudio();
-                    return !prev;
-                  });
-                }}
-                className={`min-h-[36px] px-3 py-1.5 rounded-[2px] border text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
-                  isDark
-                    ? 'border-[#262626] bg-[#121212] text-[#F5F5F5] hover:border-[#C85A32]'
-                    : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] hover:border-[#C85A32]'
-                }`}
-              >
-                {musicPanelOpen ? 'Tutup' : 'Ganti Lagu'}
-              </button>
-            )}
-          </div>
-
-          {selectedTrack && (
-            <div
-              className={`px-4 py-3 border-t flex items-center gap-3 ${
-                isDark ? 'border-[#262626] bg-[#0A0A0A]' : 'border-[#EAE2D8] bg-[#FFFDF9]'
-              }`}
-            >
-              {selectedTrack.artworkUrl ? (
-                <img
-                  src={selectedTrack.artworkUrl}
-                  alt={selectedTrack.title}
-                  referrerPolicy="no-referrer"
-                  className={`w-11 h-11 rounded-[2px] object-cover border shrink-0 ${
-                    isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'
-                  }`}
-                />
-              ) : (
-                <div
-                  className={`w-11 h-11 rounded-[2px] border flex items-center justify-center shrink-0 ${
-                    isDark ? 'border-[#262626] bg-[#141414]' : 'border-[#D9CEBF] bg-[#FAF7F2]'
-                  }`}
-                >
-                  <Music className="w-5 h-5 text-[#C85A32]" />
-                </div>
-              )}
-
-              <div className="min-w-0 flex-1">
-                <p
+          {/* 1. Polling */}
+          <div>
+            <div className="px-4 py-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <BarChart2 className="w-4 h-4 text-[#C85A32] shrink-0" />
+                <span
                   className={`text-sm font-semibold truncate ${
                     isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
                   }`}
                 >
-                  {selectedTrack.title}
-                </p>
-                <p className={`text-xs truncate ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
-                  {selectedTrack.artist}
-                </p>
+                  Polling
+                </span>
               </div>
 
               <button
                 type="button"
-                onClick={() => handleTogglePreview(selectedTrack.previewUrl)}
-                aria-label={
-                  previewingUrl === selectedTrack.previewUrl
-                    ? `Jeda pratinjau ${selectedTrack.title}`
-                    : `Putar pratinjau ${selectedTrack.title}`
-                }
-                className={`min-w-[38px] min-h-[38px] rounded-[2px] border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
-                  previewingUrl === selectedTrack.previewUrl
-                    ? 'border-[#C85A32] bg-[#C85A32] text-white'
+                role="switch"
+                aria-checked={pollEnabled}
+                aria-label="Polling"
+                onClick={() => {
+                  setPollEnabled((prev) => !prev);
+                  setError(null);
+                }}
+                className={`relative inline-flex items-center w-14 h-8 p-1 rounded-[2px] border transition-colors shrink-0 cursor-pointer ${
+                  pollEnabled
+                    ? 'bg-[#C85A32] border-[#A84824]'
                     : isDark
-                    ? 'border-[#262626] bg-[#121212] text-[#F5F5F5] hover:border-[#C85A32]'
-                    : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E] hover:border-[#C85A32]'
+                    ? 'bg-[#161311] border-[#3D352E]'
+                    : 'bg-[#EAE2D7] border-[#C9BEB0]'
                 }`}
               >
-                {previewingUrl === selectedTrack.previewUrl ? (
-                  <Pause className="w-4 h-4" />
-                ) : (
-                  <Play className="w-4 h-4" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleRemoveSelectedTrack}
-                aria-label="Hapus lagu terpilih"
-                title="Hapus lagu"
-                className={`min-w-[38px] min-h-[38px] rounded-[2px] border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
-                  isDark
-                    ? 'border-[#262626] bg-[#121212] text-[#A8A8A8] hover:text-rose-400 hover:border-rose-900'
-                    : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#7B6F63] hover:text-rose-600 hover:border-rose-300'
-                }`}
-              >
-                <X className="w-4 h-4" />
+                <span
+                  className={`w-5 h-5 rounded-[2px] border border-black/15 transition-transform duration-150 ${
+                    isDark ? 'bg-[#EDE3D8]' : 'bg-[#FFFDF9]'
+                  } ${pollEnabled ? 'translate-x-6' : 'translate-x-0'}`}
+                />
               </button>
             </div>
-          )}
 
-          {musicPanelOpen && (
-            <div
-              className={`px-4 py-4 border-t space-y-3 ${
-                isDark ? 'border-[#262626] bg-[#0A0A0A]' : 'border-[#EAE2D8] bg-[#FAF7F2]/60'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1 min-w-0">
-                  <Search
-                    className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${
-                      isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'
-                    }`}
-                  />
+            {pollEnabled && (
+              <div
+                className={`px-4 py-4 border-t space-y-3.5 ${
+                  isDark ? 'border-[#262626] bg-[#0A0A0A]' : 'border-[#EAE2D8] bg-[#FAF7F2]/60'
+                }`}
+              >
+                <div className="space-y-1.5">
+                  <label htmlFor="notomedia-poll-question" className={labelClass}>
+                    Pertanyaan Polling
+                  </label>
                   <input
+                    id="notomedia-poll-question"
                     type="text"
-                    value={musicQuery}
-                    onChange={(e) => setMusicQuery(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        void handleSearchItunes();
-                      }
-                    }}
-                    placeholder="Cari judul lagu atau nama artis..."
-                    aria-label="Cari lagu di iTunes"
-                    className={`w-full min-h-[40px] pl-9 pr-3 py-1.5 rounded-[2px] border text-sm focus:outline-hidden focus:border-[#C85A32] ${
+                    value={pollQuestion}
+                    onChange={(e) => setPollQuestion(e.target.value)}
+                    maxLength={200}
+                    placeholder="Tulis pertanyaan jajak pendapat..."
+                    className={`w-full min-h-[42px] px-3.5 py-2 rounded-[2px] border text-sm focus:outline-hidden focus:border-[#C85A32] ${
                       isDark
                         ? 'border-[#262626] bg-[#000000] text-[#F5F5F5] placeholder-[#A8A8A8]'
                         : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] placeholder-[#8F8275]'
                     }`}
                   />
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void handleSearchItunes()}
-                  disabled={musicSearching}
-                  className="min-h-[40px] px-4 py-1.5 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
-                >
-                  {musicSearching && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>Cari</span>
-                </button>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className={labelClass}>Pilihan Jawaban ({pollOptions.length}/4)</span>
+                  </div>
+
+                  {pollOptions.map((opt, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={opt}
+                        onChange={(e) => handlePollOptionChange(idx, e.target.value)}
+                        maxLength={80}
+                        placeholder={`Pilihan ${idx + 1}`}
+                        aria-label={`Pilihan polling ${idx + 1}`}
+                        className={`flex-1 min-h-[40px] px-3 py-1.5 rounded-[2px] border text-sm focus:outline-hidden focus:border-[#C85A32] ${
+                          isDark
+                            ? 'border-[#262626] bg-[#000000] text-[#F5F5F5] placeholder-[#A8A8A8]'
+                            : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] placeholder-[#8F8275]'
+                        }`}
+                      />
+
+                      {pollOptions.length > 2 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemovePollOption(idx)}
+                          aria-label={`Hapus pilihan ${idx + 1}`}
+                          title="Hapus pilihan"
+                          className={`min-w-[40px] min-h-[40px] rounded-[2px] border flex items-center justify-center transition-colors cursor-pointer ${
+                            isDark
+                              ? 'border-[#262626] bg-[#121212] text-[#A8A8A8] hover:text-rose-400 hover:border-rose-900'
+                              : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#7B6F63] hover:text-rose-600 hover:border-rose-300'
+                          }`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+
+                  {pollOptions.length < 4 && (
+                    <button
+                      type="button"
+                      onClick={handleAddPollOption}
+                      className={`min-h-[38px] px-3 py-1.5 rounded-[2px] border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                        isDark
+                          ? 'border-[#262626] bg-[#121212] text-[#F5F5F5] hover:border-[#C85A32]'
+                          : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] hover:border-[#C85A32]'
+                      }`}
+                    >
+                      <Plus className="w-3.5 h-3.5 text-[#C85A32]" />
+                      <span>Tambah Pilihan</span>
+                    </button>
+                  )}
+                </div>
               </div>
+            )}
+          </div>
 
-              {musicError && (
-                <p className={`text-xs ${isDark ? 'text-rose-300' : 'text-rose-700'}`}>
-                  {musicError}
-                </p>
-              )}
-
-              {musicResults.length > 0 && (
-                <div
-                  className={`divide-y rounded-[2px] border max-h-72 overflow-y-auto ${
-                    isDark
-                      ? 'divide-[#262626] border-[#262626] bg-[#000000]'
-                      : 'divide-[#EAE2D8] border-[#D9CEBF] bg-[#FFFDF9]'
+          {/* 2. Musik */}
+          <div>
+            <div className="px-4 py-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Music className="w-4 h-4 text-[#C85A32] shrink-0" />
+                <span
+                  className={`text-sm font-semibold truncate ${
+                    isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
                   }`}
                 >
-                  {musicResults.map((track, idx) => {
-                    const isPreviewing = previewingUrl === track.previewUrl;
-                    const isPicked = selectedTrack?.previewUrl === track.previewUrl;
-                    return (
-                      <div
-                        key={`${track.previewUrl}-${idx}`}
-                        className="p-2.5 flex items-center gap-2.5"
-                      >
-                        {track.artworkUrl ? (
-                          <img
-                            src={track.artworkUrl}
-                            alt={track.title}
-                            referrerPolicy="no-referrer"
-                            className={`w-10 h-10 rounded-[2px] object-cover border shrink-0 ${
-                              isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'
-                            }`}
-                          />
-                        ) : (
-                          <div
-                            className={`w-10 h-10 rounded-[2px] border flex items-center justify-center shrink-0 ${
-                              isDark ? 'border-[#262626] bg-[#121212]' : 'border-[#D9CEBF] bg-[#FAF7F2]'
-                            }`}
-                          >
-                            <Music className="w-4 h-4 text-[#C85A32]" />
-                          </div>
-                        )}
+                  Musik
+                </span>
+              </div>
 
-                        <div className="min-w-0 flex-1">
-                          <p
-                            className={`text-xs sm:text-sm font-semibold truncate ${
-                              isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
-                            }`}
-                          >
-                            {track.title}
-                          </p>
-                          <p
-                            className={`text-[11px] truncate ${
-                              isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'
-                            }`}
-                          >
-                            {track.artist}
-                          </p>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => handleTogglePreview(track.previewUrl)}
-                          aria-label={isPreviewing ? `Jeda ${track.title}` : `Putar ${track.title}`}
-                          title={isPreviewing ? 'Jeda pratinjau' : 'Putar pratinjau'}
-                          className={`min-w-[36px] min-h-[36px] rounded-[2px] border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
-                            isPreviewing
-                              ? 'border-[#C85A32] bg-[#C85A32] text-white'
-                              : isDark
-                              ? 'border-[#262626] bg-[#121212] text-[#F5F5F5] hover:border-[#C85A32]'
-                              : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E] hover:border-[#C85A32]'
-                          }`}
-                        >
-                          {isPreviewing ? (
-                            <Pause className="w-3.5 h-3.5" />
-                          ) : (
-                            <Play className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleSelectTrack(track)}
-                          className={`min-h-[36px] px-3 py-1.5 rounded-[2px] text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
-                            isPicked
-                              ? 'bg-[#5B7A58] text-white'
-                              : 'bg-[#C85A32] hover:bg-[#B24E29] text-white'
-                          }`}
-                        >
-                          {isPicked ? 'Dipilih' : 'Pilih'}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={musicEnabled}
+                aria-label="Musik"
+                onClick={handleToggleMusicOption}
+                className={`relative inline-flex items-center w-14 h-8 p-1 rounded-[2px] border transition-colors shrink-0 cursor-pointer ${
+                  musicEnabled
+                    ? 'bg-[#C85A32] border-[#A84824]'
+                    : isDark
+                    ? 'bg-[#161311] border-[#3D352E]'
+                    : 'bg-[#EAE2D7] border-[#C9BEB0]'
+                }`}
+              >
+                <span
+                  className={`w-5 h-5 rounded-[2px] border border-black/15 transition-transform duration-150 ${
+                    isDark ? 'bg-[#EDE3D8]' : 'bg-[#FFFDF9]'
+                  } ${musicEnabled ? 'translate-x-6' : 'translate-x-0'}`}
+                />
+              </button>
             </div>
-          )}
+
+            {musicEnabled && selectedTrack && (
+              <div
+                className={`px-4 py-3 border-t flex items-center gap-3 ${
+                  isDark ? 'border-[#262626] bg-[#0A0A0A]' : 'border-[#EAE2D8] bg-[#FFFDF9]'
+                }`}
+              >
+                {selectedTrack.artworkUrl ? (
+                  <img
+                    src={selectedTrack.artworkUrl}
+                    alt={selectedTrack.title}
+                    referrerPolicy="no-referrer"
+                    className={`w-11 h-11 rounded-[2px] object-cover border shrink-0 ${
+                      isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'
+                    }`}
+                  />
+                ) : (
+                  <div
+                    className={`w-11 h-11 rounded-[2px] border flex items-center justify-center shrink-0 ${
+                      isDark ? 'border-[#262626] bg-[#141414]' : 'border-[#D9CEBF] bg-[#FAF7F2]'
+                    }`}
+                  >
+                    <Music className="w-5 h-5 text-[#C85A32]" />
+                  </div>
+                )}
+
+                <div className="min-w-0 flex-1">
+                  <p
+                    className={`text-sm font-semibold truncate ${
+                      isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                    }`}
+                  >
+                    {selectedTrack.title}
+                  </p>
+                  <p className={`text-xs truncate ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
+                    {selectedTrack.artist}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMusicPanelOpen((prev) => {
+                      if (prev) stopPreviewAudio();
+                      return !prev;
+                    });
+                  }}
+                  className={`min-h-[36px] px-2.5 py-1 rounded-[2px] border text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+                    isDark
+                      ? 'border-[#262626] bg-[#121212] text-[#F5F5F5] hover:border-[#C85A32]'
+                      : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E] hover:border-[#C85A32]'
+                  }`}
+                >
+                  {musicPanelOpen ? 'Tutup' : 'Ganti'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleTogglePreview(selectedTrack.previewUrl)}
+                  aria-label={
+                    previewingUrl === selectedTrack.previewUrl
+                      ? `Jeda pratinjau ${selectedTrack.title}`
+                      : `Putar pratinjau ${selectedTrack.title}`
+                  }
+                  className={`min-w-[38px] min-h-[38px] rounded-[2px] border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+                    previewingUrl === selectedTrack.previewUrl
+                      ? 'border-[#C85A32] bg-[#C85A32] text-white'
+                      : isDark
+                      ? 'border-[#262626] bg-[#121212] text-[#F5F5F5] hover:border-[#C85A32]'
+                      : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E] hover:border-[#C85A32]'
+                  }`}
+                >
+                  {previewingUrl === selectedTrack.previewUrl ? (
+                    <Pause className="w-4 h-4" />
+                  ) : (
+                    <Play className="w-4 h-4" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleRemoveSelectedTrack}
+                  aria-label="Hapus lagu terpilih"
+                  title="Hapus lagu"
+                  className={`min-w-[38px] min-h-[38px] rounded-[2px] border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+                    isDark
+                      ? 'border-[#262626] bg-[#121212] text-[#A8A8A8] hover:text-rose-400 hover:border-rose-900'
+                      : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#7B6F63] hover:text-rose-600 hover:border-rose-300'
+                  }`}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
+            {musicEnabled && musicPanelOpen && (
+              <div
+                className={`px-4 py-4 border-t space-y-3 ${
+                  isDark ? 'border-[#262626] bg-[#0A0A0A]' : 'border-[#EAE2D8] bg-[#FAF7F2]/60'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1 min-w-0">
+                    <Search
+                      className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${
+                        isDark ? 'text-[#A8A8A8]' : 'text-[#8F8275]'
+                      }`}
+                    />
+                    <input
+                      type="text"
+                      value={musicQuery}
+                      onChange={(e) => setMusicQuery(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void handleSearchItunes();
+                        }
+                      }}
+                      placeholder="Cari judul lagu atau nama artis..."
+                      aria-label="Cari lagu di iTunes"
+                      className={`w-full min-h-[40px] pl-9 pr-3 py-1.5 rounded-[2px] border text-sm focus:outline-hidden focus:border-[#C85A32] ${
+                        isDark
+                          ? 'border-[#262626] bg-[#000000] text-[#F5F5F5] placeholder-[#A8A8A8]'
+                          : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E] placeholder-[#8F8275]'
+                      }`}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleSearchItunes()}
+                    disabled={musicSearching}
+                    className="min-h-[40px] px-4 py-1.5 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                  >
+                    {musicSearching && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    <span>Cari</span>
+                  </button>
+                </div>
+
+                {musicError && (
+                  <p className={`text-xs ${isDark ? 'text-rose-300' : 'text-rose-700'}`}>
+                    {musicError}
+                  </p>
+                )}
+
+                {musicSearching && musicResults.length === 0 && (
+                  <div
+                    className={`py-4 flex items-center justify-center gap-2 text-xs ${
+                      isDark ? 'text-[#A8A8A8]' : 'text-[#7B6F63]'
+                    }`}
+                  >
+                    <Loader2 className="w-4 h-4 animate-spin text-[#C85A32]" />
+                    <span>Memuat rekomendasi lagu...</span>
+                  </div>
+                )}
+
+                {musicResults.length > 0 && (
+                  <div
+                    className={`divide-y rounded-[2px] border max-h-48 overflow-y-auto ${
+                      isDark
+                        ? 'divide-[#262626] border-[#262626] bg-[#000000]'
+                        : 'divide-[#EAE2D8] border-[#D9CEBF] bg-[#FFFDF9]'
+                    }`}
+                  >
+                    {musicResults.map((track, idx) => {
+                      const isPreviewing = previewingUrl === track.previewUrl;
+                      const isPicked = selectedTrack?.previewUrl === track.previewUrl;
+                      return (
+                        <div
+                          key={`${track.previewUrl}-${idx}`}
+                          className="p-2.5 flex items-center gap-2.5"
+                        >
+                          {track.artworkUrl ? (
+                            <img
+                              src={track.artworkUrl}
+                              alt={track.title}
+                              referrerPolicy="no-referrer"
+                              className={`w-10 h-10 rounded-[2px] object-cover border shrink-0 ${
+                                isDark ? 'border-[#262626]' : 'border-[#D9CEBF]'
+                              }`}
+                            />
+                          ) : (
+                            <div
+                              className={`w-10 h-10 rounded-[2px] border flex items-center justify-center shrink-0 ${
+                                isDark ? 'border-[#262626] bg-[#121212]' : 'border-[#D9CEBF] bg-[#FAF7F2]'
+                              }`}
+                            >
+                              <Music className="w-4 h-4 text-[#C85A32]" />
+                            </div>
+                          )}
+
+                          <div className="min-w-0 flex-1">
+                            <p
+                              className={`text-xs sm:text-sm font-semibold truncate ${
+                                isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                              }`}
+                            >
+                              {track.title}
+                            </p>
+                            <p
+                              className={`text-[11px] truncate ${
+                                isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'
+                              }`}
+                            >
+                              {track.artist}
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => handleTogglePreview(track.previewUrl)}
+                            aria-label={isPreviewing ? `Jeda ${track.title}` : `Putar ${track.title}`}
+                            title={isPreviewing ? 'Jeda pratinjau' : 'Putar pratinjau'}
+                            className={`min-w-[36px] min-h-[36px] rounded-[2px] border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+                              isPreviewing
+                                ? 'border-[#C85A32] bg-[#C85A32] text-white'
+                                : isDark
+                                ? 'border-[#262626] bg-[#121212] text-[#F5F5F5] hover:border-[#C85A32]'
+                                : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E] hover:border-[#C85A32]'
+                            }`}
+                          >
+                            {isPreviewing ? (
+                              <Pause className="w-3.5 h-3.5" />
+                            ) : (
+                              <Play className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleSelectTrack(track)}
+                            className={`min-h-[36px] px-3 py-1.5 rounded-[2px] text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+                              isPicked
+                                ? 'bg-[#5B7A58] text-white'
+                                : 'bg-[#C85A32] hover:bg-[#B24E29] text-white'
+                            }`}
+                          >
+                            {isPicked ? 'Dipilih' : 'Pilih'}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* 3. Nonaktifkan Komentar */}
+          <div className="px-4 py-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <MessageSquareOff className="w-4 h-4 text-[#C85A32] shrink-0" />
+              <span
+                className={`text-sm font-semibold truncate ${
+                  isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                }`}
+              >
+                Nonaktifkan Komentar
+              </span>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={commentsDisabled}
+              aria-label="Nonaktifkan Komentar"
+              onClick={() => setCommentsDisabled((prev) => !prev)}
+              className={`relative inline-flex items-center w-14 h-8 p-1 rounded-[2px] border transition-colors shrink-0 cursor-pointer ${
+                commentsDisabled
+                  ? 'bg-[#C85A32] border-[#A84824]'
+                  : isDark
+                  ? 'bg-[#161311] border-[#3D352E]'
+                  : 'bg-[#EAE2D7] border-[#C9BEB0]'
+              }`}
+            >
+              <span
+                className={`w-5 h-5 rounded-[2px] border border-black/15 transition-transform duration-150 ${
+                  isDark ? 'bg-[#EDE3D8]' : 'bg-[#FFFDF9]'
+                } ${commentsDisabled ? 'translate-x-6' : 'translate-x-0'}`}
+              />
+            </button>
+          </div>
+
+          {/* 4. Nonaktifkan Like */}
+          <div className="px-4 py-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <HeartOff className="w-4 h-4 text-[#C85A32] shrink-0" />
+              <span
+                className={`text-sm font-semibold truncate ${
+                  isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                }`}
+              >
+                Nonaktifkan Like
+              </span>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={likesDisabled}
+              aria-label="Nonaktifkan Like"
+              onClick={() => setLikesDisabled((prev) => !prev)}
+              className={`relative inline-flex items-center w-14 h-8 p-1 rounded-[2px] border transition-colors shrink-0 cursor-pointer ${
+                likesDisabled
+                  ? 'bg-[#C85A32] border-[#A84824]'
+                  : isDark
+                  ? 'bg-[#161311] border-[#3D352E]'
+                  : 'bg-[#EAE2D7] border-[#C9BEB0]'
+              }`}
+            >
+              <span
+                className={`w-5 h-5 rounded-[2px] border border-black/15 transition-transform duration-150 ${
+                  isDark ? 'bg-[#EDE3D8]' : 'bg-[#FFFDF9]'
+                } ${likesDisabled ? 'translate-x-6' : 'translate-x-0'}`}
+              />
+            </button>
+          </div>
         </div>
 
         {error && (
