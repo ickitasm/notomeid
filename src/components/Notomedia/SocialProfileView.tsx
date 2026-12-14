@@ -47,6 +47,7 @@ import {
   MAX_SOCIAL_BIO_CHARS,
   getAchievementById,
   getAchievementProgress,
+  isBadgeUnlocked,
   parseProfileBioAndBadges,
 } from '../../lib/notomediaAchievements';
 import { PostCard } from './PostCard';
@@ -190,10 +191,17 @@ export const SocialProfileView: React.FC<SocialProfileViewProps> = ({
 
   const parsedProfile = parseProfileBioAndBadges(profile.bio);
   const displayBio = parsedProfile.cleanBio;
-  const equippedBadges = (profile.equippedBadges ?? parsedProfile.equippedBadges).slice(
+  const rawEquippedBadges = (profile.equippedBadges ?? parsedProfile.equippedBadges).slice(
     0,
     MAX_EQUIPPED_BADGES
   );
+  const equippedBadges = rawEquippedBadges.filter((badgeId) => {
+    const def = getAchievementById(badgeId);
+    if (def.category === 'notoplay') {
+      return isBadgeUnlocked(badgeId, achievementMetrics);
+    }
+    return loadingAchievements ? true : isBadgeUnlocked(badgeId, achievementMetrics);
+  });
 
   const totalPostsCount = Math.max(posts.length, achievementMetrics.postsUploaded);
   const totalAppreciation = Math.max(

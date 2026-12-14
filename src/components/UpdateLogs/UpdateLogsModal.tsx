@@ -101,8 +101,8 @@ CREATE POLICY "Anyone can view update logs" ON public.update_logs
     FOR SELECT USING (true);
 
 CREATE POLICY "Primary Admin can manage update logs" ON public.update_logs
-    FOR ALL USING (LOWER(auth.jwt() ->> 'email') = 'mike777rafael@gmail.com')
-    WITH CHECK (LOWER(auth.jwt() ->> 'email') = 'mike777rafael@gmail.com');
+    FOR ALL USING (LOWER(COALESCE(auth.jwt() ->> 'email', '')) IN ('mike777rafael@gmail.com', 'michael777rafael@gmail.com'))
+    WITH CHECK (LOWER(COALESCE(auth.jwt() ->> 'email', '')) IN ('mike777rafael@gmail.com', 'michael777rafael@gmail.com'));
 
 CREATE POLICY "Members can toggle like on update logs" ON public.update_logs
     FOR UPDATE USING (true)

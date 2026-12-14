@@ -195,7 +195,9 @@ export const NotomediaPortalView: React.FC<NotomediaPortalViewProps> = ({
 }) => {
   const notomedia = useNotomedia(user, true);
   const isPrimaryAdmin = checkIsAdmin(user?.email);
-  const notoplay = useNotoplay(user, isPrimaryAdmin);
+  const notoplay = useNotoplay(user, isPrimaryAdmin, {
+    onRefreshProfiles: notomedia.refreshAllProfiles,
+  });
 
   const [portalTab, setPortalTab] = useState<'feed' | 'inbox' | 'notoplay' | 'profile' | 'admin'>('feed');
   const [notoplaySplashPhase, setNotoplaySplashPhase] = useState<'idle' | 'solid' | 'fading'>('idle');

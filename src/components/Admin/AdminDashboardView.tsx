@@ -218,7 +218,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
   // SQL Migration Code
   const sqlMigrationCode = `-- Jalankan di Supabase Dashboard -> SQL Editor:
--- 1. Tabel Anggota Whitelist (Hanya mike777rafael@gmail.com sebagai Primary Admin)
+-- 1. Tabel Anggota Whitelist (Primary Admin Permanen: mike777rafael@gmail.com & michael777rafael@gmail.com)
 CREATE TABLE IF NOT EXISTS public.invited_users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     email TEXT UNIQUE NOT NULL,
@@ -241,12 +241,15 @@ STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-    SELECT EXISTS (
-        SELECT 1
-        FROM public.invited_users
-        WHERE LOWER(email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-          AND role = 'primary_admin'
-          AND status = 'active'
+    SELECT (
+        LOWER(COALESCE(auth.jwt() ->> 'email', '')) IN ('mike777rafael@gmail.com', 'michael777rafael@gmail.com')
+        OR EXISTS (
+            SELECT 1
+            FROM public.invited_users
+            WHERE LOWER(email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+              AND role = 'primary_admin'
+              AND status = 'active'
+        )
     );
 $$;
 
@@ -260,7 +263,7 @@ AS $$
     SELECT (
         auth.uid() IS NOT NULL
         AND (
-            LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'mike777rafael@gmail.com'
+            LOWER(COALESCE(auth.jwt() ->> 'email', '')) IN ('mike777rafael@gmail.com', 'michael777rafael@gmail.com')
             OR EXISTS (
                 SELECT 1
                 FROM public.invited_users
@@ -298,7 +301,8 @@ CREATE POLICY "Primary Admin full control on invites" ON public.invited_users
 
 INSERT INTO public.invited_users (email, full_name, notes, role, status, invited_by)
 VALUES 
-    ('mike777rafael@gmail.com', 'Mike Rafael', 'Primary Admin Permanen', 'primary_admin', 'active', 'system')
+    ('mike777rafael@gmail.com', 'Mike Rafael', 'Primary Admin Permanen', 'primary_admin', 'active', 'system'),
+    ('michael777rafael@gmail.com', 'Michael Rafael', 'Primary Admin Permanen', 'primary_admin', 'active', 'system')
 ON CONFLICT (email) DO UPDATE SET role = 'primary_admin', status = 'active';
 
 -- 2. Kebijakan RLS Ketat: Tolak Baca/Tulis Data dari Anggota Nonaktif
@@ -372,8 +376,8 @@ CREATE POLICY "Anyone can read app_settings" ON public.app_settings FOR SELECT U
 
 DROP POLICY IF EXISTS "Primary Admin can manage app_settings" ON public.app_settings;
 CREATE POLICY "Primary Admin can manage app_settings" ON public.app_settings
-    FOR ALL USING (LOWER(auth.jwt() ->> 'email') = 'mike777rafael@gmail.com')
-    WITH CHECK (LOWER(auth.jwt() ->> 'email') = 'mike777rafael@gmail.com');
+    FOR ALL USING (LOWER(COALESCE(auth.jwt() ->> 'email', '')) IN ('mike777rafael@gmail.com', 'michael777rafael@gmail.com'))
+    WITH CHECK (LOWER(COALESCE(auth.jwt() ->> 'email', '')) IN ('mike777rafael@gmail.com', 'michael777rafael@gmail.com'));
 
 INSERT INTO public.app_settings (key, value, updated_by)
 VALUES ('maintenance', '{"isEnabled": false, "reason": ""}'::jsonb, 'mike777rafael@gmail.com')
@@ -429,6 +433,8 @@ DROP POLICY IF EXISTS "Users can create own social profile" ON public.social_pro
 CREATE POLICY "Users can create own social profile" ON public.social_profiles FOR INSERT WITH CHECK (auth.uid() = id AND public.is_active_member());
 DROP POLICY IF EXISTS "Users can update own social profile" ON public.social_profiles;
 CREATE POLICY "Users can update own social profile" ON public.social_profiles FOR UPDATE USING (auth.uid() = id AND public.is_active_member()) WITH CHECK (auth.uid() = id AND public.is_active_member());
+DROP POLICY IF EXISTS "Primary Admin can update any social profile" ON public.social_profiles;
+CREATE POLICY "Primary Admin can update any social profile" ON public.social_profiles FOR UPDATE USING (public.is_primary_admin()) WITH CHECK (public.is_primary_admin());
 
 DROP POLICY IF EXISTS "Active members can view social posts" ON public.social_posts;
 CREATE POLICY "Active members can view social posts" ON public.social_posts FOR SELECT USING (public.is_active_member());
@@ -1400,7 +1406,7 @@ ${TO_CENTER_SQL_SCRIPT}`;
               </a>
             </div>
             <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
-              Skrip SQL di bawah ini mengunci hak akses Row Level Security (RLS) sehingga hanya mike777rafael@gmail.com yang berhak mengelola pendaftaran anggota dan mengubah mode pemeliharaan.
+              Skrip SQL di bawah ini mengunci hak akses Row Level Security (RLS) sehingga hanya Primary Admin Permanen (mike777rafael@gmail.com dan michael777rafael@gmail.com) yang berhak mengelola pendaftaran anggota dan mengubah mode pemeliharaan.
             </p>
           </div>
 

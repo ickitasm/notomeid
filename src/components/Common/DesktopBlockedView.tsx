@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from '../Brand/BrandLogo';
 import { ThemeMode } from '../../types';
-import { PRIMARY_ADMIN_EMAIL, checkIsAdmin } from '../../hooks/useAuth';
+import { checkIsAdmin } from '../../hooks/useAuth';
 
 interface DesktopBlockedViewProps {
   theme: ThemeMode;
@@ -51,13 +51,13 @@ export const DesktopBlockedView: React.FC<DesktopBlockedViewProps> = ({
 
   const handleVerifyAdmin = (e: React.FormEvent) => {
     e.preventDefault();
-    if (checkIsAdmin(adminInput) || adminInput.trim().toLowerCase() === PRIMARY_ADMIN_EMAIL) {
+    if (checkIsAdmin(adminInput)) {
       setAdminError(null);
       if (onAdminOverride) {
         onAdminOverride();
       }
     } else {
-      setAdminError('Hanya Primary Admin (mike777rafael@gmail.com) yang dapat mengakses pratinjau desktop.');
+      setAdminError('Hanya Primary Admin yang dapat mengakses pratinjau desktop.');
     }
   };
 
@@ -189,7 +189,7 @@ export const DesktopBlockedView: React.FC<DesktopBlockedViewProps> = ({
                 onClick={() => setShowAdminBypass(true)}
                 className="text-xs font-mono text-[#8F8275] hover:text-[#C85A32] underline underline-offset-4 cursor-pointer transition-colors"
               >
-                Akses Khusus Primary Admin (Mike)? Masuk di sini
+                Akses Khusus Primary Admin? Masuk di sini
               </button>
             ) : (
               <form onSubmit={handleVerifyAdmin} className="max-w-xs mx-auto space-y-2.5 text-left">
@@ -216,7 +216,7 @@ export const DesktopBlockedView: React.FC<DesktopBlockedViewProps> = ({
                       setAdminInput(e.target.value);
                       setAdminError(null);
                     }}
-                    placeholder="mike777rafael@gmail.com"
+                    placeholder="Email Primary Admin"
                     className="flex-1 px-3 py-2 rounded-[2px] border border-[#DED4C7] dark:border-[#38312B] bg-[#FAF7F2] dark:bg-[#14110F] text-sm font-mono text-[#2B241E] dark:text-[#EFE9E2] focus:outline-hidden focus:border-[#C85A32]"
                   />
                   <button

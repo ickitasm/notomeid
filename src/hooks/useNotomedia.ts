@@ -26,7 +26,7 @@ import {
   SocialModerationStatus,
 } from '../types';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import { AppUser, PRIMARY_ADMIN_EMAIL, checkIsAdmin } from './useAuth';
+import { AppUser, PRIMARY_ADMIN_EMAIL, SECOND_ADMIN_EMAIL, checkIsAdmin } from './useAuth';
 import {
   compressFeedPhotoToWebP,
   compressAvatarToWebP,
@@ -454,9 +454,17 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
   const [youtubeFilter, setYoutubeFilter] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const [primaryAdminUserId, setPrimaryAdminUserId] = useState<string | null>(() => {
-    if (user && checkIsAdmin(user.email)) return user.id;
-    return loadLocal<string | null>(LOCAL_PRIMARY_ADMIN_UID_KEY, null);
+  const [primaryAdminUserIds, setPrimaryAdminUserIds] = useState<string[]>(() => {
+    const stored = loadLocal<string[] | string | null>(LOCAL_PRIMARY_ADMIN_UID_KEY, null);
+    const list = Array.isArray(stored)
+      ? stored.filter((id): id is string => typeof id === 'string' && Boolean(id))
+      : typeof stored === 'string' && stored
+      ? [stored]
+      : [];
+    if (user && checkIsAdmin(user.email) && !list.includes(user.id)) {
+      return [...list, user.id];
+    }
+    return list;
   });
 
   const [socialActivityItems, setSocialActivityItems] = useState<
@@ -555,11 +563,15 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       incoming.forEach((p) => {
         if (!p || !p.id) return;
         const existing = nextMap.get(p.id);
+        const sameBadges =
+          (existing?.equippedBadges || []).join(',') === (p.equippedBadges || []).join(',');
         if (
           !existing ||
           existing.username !== p.username ||
           existing.displayName !== p.displayName ||
           existing.avatarUrl !== p.avatarUrl ||
+          existing.bio !== p.bio ||
+          !sameBadges ||
           existing.updatedAt !== p.updatedAt
         ) {
           nextMap.set(p.id, p);
@@ -1080,19 +1092,41 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     [actionLogsKey]
   );
 
-  // Publish or fetch Primary Admin user ID via existing app_settings table (zero SQL migration)
+  // Publish or fetch Primary Admin user IDs via existing app_settings table (zero SQL migration)
   const syncPrimaryAdminIdentity = useCallback(async () => {
     if (!user) return;
     if (checkIsAdmin(user.email)) {
-      setPrimaryAdminUserId(user.id);
-      saveLocal(LOCAL_PRIMARY_ADMIN_UID_KEY, user.id);
+      const mergeIds = (existingIds: string[]): string[] =>
+        Array.from(new Set([...existingIds, user.id].filter(Boolean)));
+
+      setPrimaryAdminUserIds((prev) => {
+        const next = mergeIds(prev);
+        saveLocal(LOCAL_PRIMARY_ADMIN_UID_KEY, next);
+        return next;
+      });
 
       if (isCloudReady && supabase) {
         try {
+          const { data: existingRow } = await supabase
+            .from('app_settings')
+            .select('value')
+            .eq('key', APP_SETTINGS_PRIMARY_ADMIN_KEY)
+            .maybeSingle();
+
+          const val = existingRow?.value as { userId?: string; userIds?: string[] } | null;
+          const prevCloudIds = [
+            ...(Array.isArray(val?.userIds) ? val.userIds : []),
+            ...(val?.userId ? [val.userId] : []),
+          ].filter((id): id is string => typeof id === 'string' && Boolean(id));
+          const mergedIds = mergeIds(prevCloudIds);
+
+          setPrimaryAdminUserIds(mergedIds);
+          saveLocal(LOCAL_PRIMARY_ADMIN_UID_KEY, mergedIds);
+
           await supabase.from('app_settings').upsert(
             {
               key: APP_SETTINGS_PRIMARY_ADMIN_KEY,
-              value: { userId: user.id },
+              value: { userId: user.id, userIds: mergedIds },
               updated_at: new Date().toISOString(),
               updated_by: user.email,
             },
@@ -1113,10 +1147,18 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
           .eq('key', APP_SETTINGS_PRIMARY_ADMIN_KEY)
           .maybeSingle();
 
-        const resolvedUid = (data?.value as { userId?: string } | null)?.userId;
-        if (resolvedUid) {
-          setPrimaryAdminUserId(String(resolvedUid));
-          saveLocal(LOCAL_PRIMARY_ADMIN_UID_KEY, String(resolvedUid));
+        const val = data?.value as { userId?: string; userIds?: string[] } | null;
+        const resolvedUids = Array.from(
+          new Set(
+            [
+              ...(Array.isArray(val?.userIds) ? val.userIds : []),
+              ...(val?.userId ? [val.userId] : []),
+            ].filter((id): id is string => typeof id === 'string' && Boolean(id))
+          )
+        );
+        if (resolvedUids.length > 0) {
+          setPrimaryAdminUserIds(resolvedUids);
+          saveLocal(LOCAL_PRIMARY_ADMIN_UID_KEY, resolvedUids);
         }
       } catch (err) {
         console.warn('Note reading primary admin ID from app_settings:', err);
@@ -3640,21 +3682,28 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     );
   });
 
-  // Resolve whether a user/profile is the Primary Admin
+  // Resolve whether a user/profile is one of the permanent Primary Admins
   const isAuthorAdmin = useCallback(
     (targetUserId?: string | null, username?: string | null): boolean => {
       if (user && targetUserId && targetUserId === user.id && checkIsAdmin(user.email)) {
         return true;
       }
-      if (primaryAdminUserId && targetUserId && targetUserId === primaryAdminUserId) {
+      if (targetUserId && primaryAdminUserIds.includes(targetUserId)) {
         return true;
       }
-      if (username && username.toLowerCase().trim() === 'mike777rafael') {
+      if (targetUserId) {
+        const mappedEmail = loadUidEmailMap()[targetUserId];
+        if (mappedEmail && checkIsAdmin(mappedEmail)) {
+          return true;
+        }
+      }
+      const cleanUsername = username ? username.toLowerCase().trim() : '';
+      if (cleanUsername === 'mike777rafael' || cleanUsername === 'michael777rafael') {
         return true;
       }
       return false;
     },
-    [primaryAdminUserId, user]
+    [primaryAdminUserIds, user]
   );
 
   // Admin: fetch merged member list from social_profiles + invited_users (strictly 1 row per account)
@@ -3824,7 +3873,9 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
       inviteByEmail.set(sessionEmailLower, {
         rawUserId: isValidUuid(user.id) ? user.id : undefined,
         email: sessionEmailLower,
-        fullName: user.fullName || 'Mike Rafael',
+        fullName:
+          user.fullName ||
+          (sessionEmailLower === SECOND_ADMIN_EMAIL ? 'Michael Rafael' : 'Mike Rafael'),
         role: 'primary_admin',
         status: 'active',
       });
@@ -5000,6 +5051,69 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
     });
   }, [inboxItems, readInboxKey]);
 
+  const refreshAllProfiles = useCallback(async () => {
+    if (!user) return;
+    setAchievementMetricsByUser({});
+
+    if (!isCloudReady || !supabase) {
+      const localProfiles = loadLocal<Record<string, SocialProfile>>(LOCAL_SOCIAL_PROFILES_KEY, {});
+      const list = Object.values(localProfiles).map((p) => {
+        const parsed = parseProfileBioAndBadges(p.bio);
+        return {
+          ...p,
+          bio: parsed.cleanBio,
+          equippedBadges: p.equippedBadges ?? parsed.equippedBadges,
+        };
+      });
+      setAllProfiles(list);
+      const byId = new Map(list.map((p) => [p.id, p]));
+      const mine = byId.get(user.id);
+      if (mine) setMyProfile(mine);
+      setPosts((prev) =>
+        prev.map((post) => ({
+          ...post,
+          author: byId.get(post.userId) || post.author,
+          comments: post.comments.map((c) => ({
+            ...c,
+            author: byId.get(c.userId) || c.author,
+          })),
+        }))
+      );
+      await fetchAchievementMetrics(user.id);
+      return;
+    }
+
+    try {
+      const { data } = await supabase
+        .from('social_profiles')
+        .select('*')
+        .order('updated_at', { ascending: false })
+        .limit(300);
+
+      if (Array.isArray(data)) {
+        const mapped = data.map(mapProfileRow);
+        setAllProfiles(mapped);
+        const byId = new Map(mapped.map((p) => [p.id, p]));
+        const mine = byId.get(user.id);
+        if (mine) setMyProfile(mine);
+        setPosts((prev) =>
+          prev.map((post) => ({
+            ...post,
+            author: byId.get(post.userId) || post.author,
+            comments: post.comments.map((c) => ({
+              ...c,
+              author: byId.get(c.userId) || c.author,
+            })),
+          }))
+        );
+      }
+
+      await Promise.all([loadFeed(true), fetchAchievementMetrics(user.id)]);
+    } catch (err) {
+      console.warn('Failed to refresh all Notomedia profiles:', err);
+    }
+  }, [fetchAchievementMetrics, isCloudReady, loadFeed, user]);
+
   return {
     myProfile,
     initializingProfile,
@@ -5040,6 +5154,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
         setRefreshingProfile(false);
       }
     },
+    refreshAllProfiles,
     fetchMemberProfileAndPosts,
     ensurePostLoaded,
     createPost,

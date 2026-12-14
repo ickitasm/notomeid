@@ -206,12 +206,18 @@ STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-    SELECT EXISTS (
-        SELECT 1
-        FROM public.invited_users
-        WHERE LOWER(email) = LOWER(auth.jwt() ->> 'email')
-          AND role = 'primary_admin'
-          AND status = 'active'
+    SELECT (
+        LOWER(COALESCE(auth.jwt() ->> 'email', '')) IN (
+            'mike777rafael@gmail.com',
+            'michael777rafael@gmail.com'
+        )
+        OR EXISTS (
+            SELECT 1
+            FROM public.invited_users
+            WHERE LOWER(email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+              AND role = 'primary_admin'
+              AND status = 'active'
+        )
     );
 $$;
 
@@ -228,7 +234,10 @@ AS $$
     SELECT (
         auth.uid() IS NOT NULL
         AND (
-            LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'mike777rafael@gmail.com'
+            LOWER(COALESCE(auth.jwt() ->> 'email', '')) IN (
+                'mike777rafael@gmail.com',
+                'michael777rafael@gmail.com'
+            )
             OR EXISTS (
                 SELECT 1
                 FROM public.invited_users
@@ -304,16 +313,25 @@ CREATE POLICY "Primary Admin full control on invites" ON public.invited_users
         public.is_primary_admin()
     );
 
--- Seed Primary Admin permanently
+-- Seed Primary Admins permanently
 INSERT INTO public.invited_users (email, full_name, notes, role, status, invited_by)
-VALUES (
-    'mike777rafael@gmail.com',
-    'Mike Rafael',
-    'Primary Admin Permanen',
-    'primary_admin',
-    'active',
-    'system'
-)
+VALUES
+    (
+        'mike777rafael@gmail.com',
+        'Mike Rafael',
+        'Primary Admin Permanen',
+        'primary_admin',
+        'active',
+        'system'
+    ),
+    (
+        'michael777rafael@gmail.com',
+        'Michael Rafael',
+        'Primary Admin Permanen',
+        'primary_admin',
+        'active',
+        'system'
+    )
 ON CONFLICT (email) DO UPDATE 
 SET role = 'primary_admin', status = 'active';
 
@@ -661,6 +679,11 @@ DROP POLICY IF EXISTS "Users can update own social profile" ON public.social_pro
 CREATE POLICY "Users can update own social profile" ON public.social_profiles
     FOR UPDATE USING (auth.uid() = id AND public.is_active_member())
     WITH CHECK (auth.uid() = id AND public.is_active_member());
+
+DROP POLICY IF EXISTS "Primary Admin can update any social profile" ON public.social_profiles;
+CREATE POLICY "Primary Admin can update any social profile" ON public.social_profiles
+    FOR UPDATE USING (public.is_primary_admin())
+    WITH CHECK (public.is_primary_admin());
 
 -- Policies for social_posts
 DROP POLICY IF EXISTS "Active members can view social posts" ON public.social_posts;

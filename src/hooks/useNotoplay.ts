@@ -39,11 +39,17 @@ import {
   normalizeDropRates,
   rollGachaPulls,
 } from '../lib/notoplayCatalog';
+import {
+  ACHIEVEMENT_CATALOG,
+  composeProfileBioWithBadges,
+  parseProfileBioAndBadges,
+} from '../lib/notomediaAchievements';
 
 const LOCAL_NOTOPLAY_CONFIG_KEY = 'notoplay_config_v1';
 const LOCAL_NOTOPLAY_WALLETS_KEY = 'notoplay_wallets_v1';
 const LOCAL_NOTOPLAY_SESSIONS_KEY = 'notoplay_sessions_v1';
 const LOCAL_NOTOPLAY_TRADES_KEY = 'notoplay_trades_v1';
+const LOCAL_SOCIAL_PROFILES_KEY = 'notomedia_profiles_v1';
 
 const WALLET_BASE_COLUMNS =
   'user_id, play_coins, unlocked_items, equipped_frame, equipped_note_theme, equipped_mini_badge, equipped_pet, game_stats';
@@ -282,7 +288,16 @@ export interface ClaimAdventDayOutcome {
   error?: string;
 }
 
-export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
+export interface UseNotoplayOptions {
+  onRefreshProfiles?: () => Promise<void> | void;
+}
+
+export function useNotoplay(
+  user: AppUser | null,
+  isPrimaryAdmin: boolean,
+  options?: UseNotoplayOptions
+) {
+  const onRefreshProfiles = options?.onRefreshProfiles;
   const [config, setConfig] = useState<NotoplayConfig>(() => ({
     ...DEFAULT_NOTOPLAY_CONFIG,
     ...loadLocal<Partial<NotoplayConfig>>(LOCAL_NOTOPLAY_CONFIG_KEY, {}),
@@ -1636,6 +1651,7 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
 
       const isResetAll = cleanTarget === 'all';
       const defaultStats = getDefaultNotoplayGameStats();
+      const nowIso = new Date().toISOString();
       const emptyPayload = {
         play_coins: 0,
         unlocked_items: [] as string[],
@@ -1648,66 +1664,125 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
         last_daily_claim_wib: null,
         advent_claimed_days: [] as number[],
       };
+      const notoplayBadgeIdSet = new Set(
+        ACHIEVEMENT_CATALOG.filter((b) => b.category === 'notoplay').map((b) => b.id)
+      );
 
       setResettingData(true);
       try {
         if (isSupabaseConfigured && supabase) {
-          if (isResetAll) {
-            const [walletRes, sessRes] = await Promise.all([
-              supabase
-                .from('notoplay_wallets')
-                .update(emptyPayload)
-                .not('user_id', 'is', null),
-              supabase
-                .from('notoplay_sessions')
-                .delete()
-                .not('id', 'is', null),
-            ]);
+          const isSelf = Boolean(user?.id && cleanTarget === user.id);
 
-            if (walletRes.error || sessRes.error) {
-              const msg = walletRes.error?.message || sessRes.error?.message || '';
-              return {
-                success: false,
-                error: /row-level security|permission/i.test(msg)
-                  ? 'Izin RLS Supabase untuk Admin mereset data Notoplay belum aktif. Jalankan kebijakan Admin pada tabel notoplay_wallets & notoplay_sessions di supabase_schema.sql.'
+          const [walletRes, sessRes, tradesRes, profilesRes] = isResetAll
+            ? await Promise.all([
+                supabase
+                  .from('notoplay_wallets')
+                  .update(emptyPayload)
+                  .not('user_id', 'is', null),
+                supabase
+                  .from('notoplay_sessions')
+                  .delete()
+                  .not('id', 'is', null),
+                supabase
+                  .from('notoplay_trades')
+                  .delete()
+                  .not('id', 'is', null),
+                supabase.from('social_profiles').select('id, bio'),
+              ])
+            : await Promise.all([
+                supabase.from('notoplay_wallets').upsert(
+                  {
+                    user_id: cleanTarget,
+                    ...emptyPayload,
+                  },
+                  { onConflict: 'user_id' }
+                ),
+                supabase
+                  .from('notoplay_sessions')
+                  .delete()
+                  .eq('user_id', cleanTarget),
+                supabase
+                  .from('notoplay_trades')
+                  .delete()
+                  .or(`sender_id.eq.${cleanTarget},receiver_id.eq.${cleanTarget}`),
+                supabase
+                  .from('social_profiles')
+                  .select('id, bio')
+                  .eq('id', cleanTarget),
+              ]);
+
+          if (walletRes.error || sessRes.error || tradesRes.error) {
+            const msg =
+              walletRes.error?.message ||
+              sessRes.error?.message ||
+              tradesRes.error?.message ||
+              '';
+            return {
+              success: false,
+              error:
+                !isSelf && /row-level security|permission/i.test(msg)
+                  ? 'Izin RLS Supabase untuk Admin mereset data anggota lain belum aktif. Jalankan kebijakan Admin pada tabel notoplay_wallets, notoplay_sessions, & notoplay_trades di supabase_schema.sql.'
+                  : /row-level security|permission/i.test(msg)
+                  ? 'Izin RLS Supabase untuk Admin mereset data Notoplay belum aktif. Jalankan kebijakan Admin pada tabel notoplay_wallets, notoplay_sessions, & notoplay_trades di supabase_schema.sql.'
                   : msg,
-              };
-            }
-          } else {
-            const isSelf = Boolean(user?.id && cleanTarget === user.id);
-            const [walletRes, sessRes] = await Promise.all([
-              supabase.from('notoplay_wallets').upsert(
-                {
-                  user_id: cleanTarget,
-                  ...emptyPayload,
-                },
-                { onConflict: 'user_id' }
-              ),
-              supabase
-                .from('notoplay_sessions')
-                .delete()
-                .eq('user_id', cleanTarget),
-            ]);
+            };
+          }
 
-            if (walletRes.error || sessRes.error) {
-              const msg = walletRes.error?.message || sessRes.error?.message || '';
+          if (profilesRes.error) {
+            return {
+              success: false,
+              error: profilesRes.error.message,
+            };
+          }
+
+          const profileUpdates: Array<{ id: string; bio: string }> = [];
+          (profilesRes.data || []).forEach((row: any) => {
+            if (!row?.id) return;
+            const parsed = parseProfileBioAndBadges(String(row.bio ?? ''));
+            if (
+              !parsed.hasExplicitMarker ||
+              !parsed.equippedBadges.some((badgeId) => notoplayBadgeIdSet.has(badgeId))
+            ) {
+              return;
+            }
+            const remainingBadges = parsed.equippedBadges.filter(
+              (badgeId) => !notoplayBadgeIdSet.has(badgeId)
+            );
+            profileUpdates.push({
+              id: String(row.id),
+              bio: composeProfileBioWithBadges(parsed.cleanBio, remainingBadges),
+            });
+          });
+
+          if (profileUpdates.length > 0) {
+            const updateResults = await Promise.all(
+              profileUpdates.map((item) =>
+                supabase!
+                  .from('social_profiles')
+                  .update({ bio: item.bio, updated_at: nowIso })
+                  .eq('id', item.id)
+              )
+            );
+            const firstErr = updateResults.find((r) => r.error)?.error;
+            if (firstErr) {
               return {
                 success: false,
-                error:
-                  !isSelf && /row-level security|permission/i.test(msg)
-                    ? 'Izin RLS Supabase untuk Admin mereset data anggota lain belum aktif. Jalankan kebijakan Admin pada tabel notoplay_wallets & notoplay_sessions di supabase_schema.sql.'
-                    : msg,
+                error: /row-level security|permission/i.test(firstErr.message)
+                  ? 'Izin RLS Supabase untuk Admin melepas emblem Notoplay pada social_profiles belum aktif. Jalankan kebijakan "Primary Admin can update any social profile" di supabase_schema.sql.'
+                  : firstErr.message,
               };
             }
           }
         }
 
-        // Sync local caches and active state
+        // Sync local caches and active state (wallets, sessions, trades, social_profiles badges)
         const localMap = loadLocal<Record<string, NotoplayWallet>>(
           LOCAL_NOTOPLAY_WALLETS_KEY,
           {}
         );
         const localSessions = loadLocal<NotoplaySession[]>(LOCAL_NOTOPLAY_SESSIONS_KEY, []);
+        const localTrades = loadLocal<NotoplayTrade[]>(LOCAL_NOTOPLAY_TRADES_KEY, []);
+        const localProfiles = loadLocal<Record<string, any>>(LOCAL_SOCIAL_PROFILES_KEY, {});
 
         if (isResetAll) {
           const resetMap: Record<string, NotoplayWallet> = {};
@@ -1721,9 +1796,31 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
           });
           saveLocal(LOCAL_NOTOPLAY_WALLETS_KEY, resetMap);
           saveLocal(LOCAL_NOTOPLAY_SESSIONS_KEY, []);
+          saveLocal(LOCAL_NOTOPLAY_TRADES_KEY, []);
+
+          Object.keys(localProfiles).forEach((uid) => {
+            const prof = localProfiles[uid];
+            if (!prof || typeof prof !== 'object') return;
+            const parsed = parseProfileBioAndBadges(String(prof.bio ?? ''));
+            const currentBadges = Array.isArray(prof.equippedBadges)
+              ? prof.equippedBadges
+              : parsed.equippedBadges;
+            const remainingBadges = currentBadges.filter(
+              (badgeId: any) => !notoplayBadgeIdSet.has(badgeId)
+            );
+            localProfiles[uid] = {
+              ...prof,
+              bio: parsed.cleanBio,
+              equippedBadges: remainingBadges,
+              updatedAt: nowIso,
+            };
+          });
+          saveLocal(LOCAL_SOCIAL_PROFILES_KEY, localProfiles);
+
           setPlayCoinsByUserId(nextCoins);
           setCosmeticsByUserId(nextCosmetics);
           setTodaySessions([]);
+          setTrades([]);
           if (user?.id) {
             setWallet(createEmptyWallet(user.id));
           }
@@ -1735,15 +1832,45 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
             LOCAL_NOTOPLAY_SESSIONS_KEY,
             localSessions.filter((s) => s.user_id !== cleanTarget)
           );
+          const remainingTrades = localTrades.filter(
+            (t) => t.sender_id !== cleanTarget && t.receiver_id !== cleanTarget
+          );
+          saveLocal(LOCAL_NOTOPLAY_TRADES_KEY, remainingTrades);
+
+          if (localProfiles[cleanTarget] && typeof localProfiles[cleanTarget] === 'object') {
+            const prof = localProfiles[cleanTarget];
+            const parsed = parseProfileBioAndBadges(String(prof.bio ?? ''));
+            const currentBadges = Array.isArray(prof.equippedBadges)
+              ? prof.equippedBadges
+              : parsed.equippedBadges;
+            const remainingBadges = currentBadges.filter(
+              (badgeId: any) => !notoplayBadgeIdSet.has(badgeId)
+            );
+            localProfiles[cleanTarget] = {
+              ...prof,
+              bio: parsed.cleanBio,
+              equippedBadges: remainingBadges,
+              updatedAt: nowIso,
+            };
+            saveLocal(LOCAL_SOCIAL_PROFILES_KEY, localProfiles);
+          }
+
           setPlayCoinsByUserId((prev) => ({ ...prev, [cleanTarget]: 0 }));
           setCosmeticsByUserId((prev) => ({
             ...prev,
             [cleanTarget]: toPublicCosmetics(blank),
           }));
+          setTrades((prev) =>
+            prev.filter((t) => t.sender_id !== cleanTarget && t.receiver_id !== cleanTarget)
+          );
           if (user?.id && cleanTarget === user.id) {
             setWallet(blank);
             setTodaySessions([]);
           }
+        }
+
+        if (onRefreshProfiles) {
+          await onRefreshProfiles();
         }
 
         return { success: true };
@@ -1756,7 +1883,7 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
         setResettingData(false);
       }
     },
-    [cosmeticsByUserId, isPrimaryAdmin, user?.id]
+    [cosmeticsByUserId, isPrimaryAdmin, onRefreshProfiles, user?.id]
   );
 
   return {

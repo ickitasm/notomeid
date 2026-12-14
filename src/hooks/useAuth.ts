@@ -12,13 +12,18 @@ import {
 } from '../lib/tutorialStorage';
 
 export const PRIMARY_ADMIN_EMAIL = 'mike777rafael@gmail.com';
-export const PRIMARY_ADMIN_EMAILS = [PRIMARY_ADMIN_EMAIL];
+export const SECOND_ADMIN_EMAIL = 'michael777rafael@gmail.com';
+export const PRIMARY_ADMIN_EMAILS = [PRIMARY_ADMIN_EMAIL, SECOND_ADMIN_EMAIL];
 
 export function checkIsAdmin(email?: string | null): boolean {
   if (!email) return false;
   const clean = email.toLowerCase().trim();
   const username = clean.split('@')[0];
-  return clean === PRIMARY_ADMIN_EMAIL || username === 'mike777rafael';
+  return (
+    PRIMARY_ADMIN_EMAILS.includes(clean) ||
+    username === 'mike777rafael' ||
+    username === 'michael777rafael'
+  );
 }
 
 export interface AppUser {
@@ -48,8 +53,18 @@ const LOCAL_INVITED_USERS_KEY = 'notome_invited_users_v1';
 const INITIAL_INVITED_USERS: InvitedUser[] = [
   {
     id: 'primary-admin-01',
-    email: 'mike777rafael@gmail.com',
+    email: PRIMARY_ADMIN_EMAIL,
     fullName: 'Mike Rafael',
+    notes: 'Primary Admin Permanen',
+    role: 'primary_admin',
+    status: 'active',
+    invitedBy: 'system',
+    createdAt: '2026-11-03T00:00:00.000Z',
+  },
+  {
+    id: 'primary-admin-02',
+    email: SECOND_ADMIN_EMAIL,
+    fullName: 'Michael Rafael',
     notes: 'Primary Admin Permanen',
     role: 'primary_admin',
     status: 'active',
@@ -58,15 +73,50 @@ const INITIAL_INVITED_USERS: InvitedUser[] = [
   },
 ];
 
+function ensurePermanentAdminsInInviteList(list: InvitedUser[]): InvitedUser[] {
+  const byEmail = new Map<string, InvitedUser>();
+  list.forEach((item) => {
+    const clean = (item.email || '').toLowerCase().trim();
+    if (!clean) return;
+    if (PRIMARY_ADMIN_EMAILS.includes(clean)) {
+      byEmail.set(clean, {
+        ...item,
+        email: clean,
+        role: 'primary_admin',
+        status: 'active',
+      });
+    } else {
+      byEmail.set(clean, item);
+    }
+  });
+
+  const missingAdmins: InvitedUser[] = [];
+  INITIAL_INVITED_USERS.forEach((adminSeed) => {
+    const clean = adminSeed.email.toLowerCase().trim();
+    if (!byEmail.has(clean)) {
+      missingAdmins.push(adminSeed);
+    }
+  });
+
+  const normalizedExisting = list
+    .map((item) => {
+      const clean = (item.email || '').toLowerCase().trim();
+      return clean ? byEmail.get(clean) || item : item;
+    })
+    .filter(Boolean);
+
+  return missingAdmins.length > 0
+    ? [...missingAdmins, ...normalizedExisting]
+    : normalizedExisting;
+}
+
 function loadLocalInvitedUsers(): InvitedUser[] {
   try {
     const raw = localStorage.getItem(LOCAL_INVITED_USERS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        const hasAdmin = parsed.some((u: InvitedUser) => u.role === 'primary_admin' && u.status === 'active');
-        const result = hasAdmin ? parsed : [...INITIAL_INVITED_USERS, ...parsed];
-        return result;
+        return ensurePermanentAdminsInInviteList(parsed);
       }
     }
   } catch (e) {
@@ -191,8 +241,7 @@ export function useAuth() {
           createdAt: d.created_at,
           lastLoginAt: d.last_login_at ?? undefined,
         }));
-        const hasAdmin = mapped.some((u) => u.role === 'primary_admin');
-        const finalUsers = hasAdmin ? mapped : [...INITIAL_INVITED_USERS, ...mapped];
+        const finalUsers = ensurePermanentAdminsInInviteList(mapped);
         setInvitedUsers(finalUsers);
         saveLocalInvitedUsers(finalUsers);
       } else {
@@ -765,6 +814,7 @@ export function useAuth() {
         return { success: false, error: 'Alamat email tidak valid.' };
       }
 
+      const actorAdminEmail = userRef.current?.email?.toLowerCase().trim() || PRIMARY_ADMIN_EMAIL;
       const newRecord: InvitedUser = {
         id: `inv-${Date.now()}`,
         email: cleanEmail,
@@ -772,7 +822,7 @@ export function useAuth() {
         notes: notes?.trim() || '',
         role: 'member',
         status: 'active',
-        invitedBy: PRIMARY_ADMIN_EMAIL,
+        invitedBy: actorAdminEmail,
         createdAt: new Date().toISOString(),
       };
 
@@ -785,7 +835,7 @@ export function useAuth() {
               notes: notes?.trim() || null,
               role: 'member',
               status: 'active',
-              invited_by: PRIMARY_ADMIN_EMAIL,
+              invited_by: actorAdminEmail,
             },
             { onConflict: 'email' }
           );

@@ -372,6 +372,15 @@ export function getUnlockedBadgeIds(metrics: SocialAchievementMetrics): Achievem
   );
 }
 
+export function isBadgeUnlocked(
+  badgeId: AchievementBadgeId,
+  metrics: SocialAchievementMetrics
+): boolean {
+  const badge = BADGE_BY_ID.get(badgeId);
+  if (!badge) return false;
+  return getAchievementProgress(badge, metrics).unlocked;
+}
+
 export function parseProfileBioAndBadges(rawBio: string): {
   cleanBio: string;
   equippedBadges: AchievementBadgeId[];

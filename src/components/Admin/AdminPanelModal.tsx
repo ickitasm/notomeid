@@ -137,7 +137,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   };
 
   const sqlMigrationCode = `-- Jalankan di Supabase Dashboard -> SQL Editor:
--- 1. Tabel Anggota Whitelist (Hanya mike777rafael@gmail.com sebagai Primary Admin)
+-- 1. Tabel Anggota Whitelist (Primary Admin Permanen: mike777rafael@gmail.com & michael777rafael@gmail.com)
 CREATE TABLE IF NOT EXISTS public.invited_users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     email TEXT UNIQUE NOT NULL,
@@ -159,12 +159,15 @@ STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-    SELECT EXISTS (
-        SELECT 1
-        FROM public.invited_users
-        WHERE LOWER(email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-          AND role = 'primary_admin'
-          AND status = 'active'
+    SELECT (
+        LOWER(COALESCE(auth.jwt() ->> 'email', '')) IN ('mike777rafael@gmail.com', 'michael777rafael@gmail.com')
+        OR EXISTS (
+            SELECT 1
+            FROM public.invited_users
+            WHERE LOWER(email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+              AND role = 'primary_admin'
+              AND status = 'active'
+        )
     );
 $$;
 
@@ -178,7 +181,7 @@ AS $$
     SELECT (
         auth.uid() IS NOT NULL
         AND (
-            LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'mike777rafael@gmail.com'
+            LOWER(COALESCE(auth.jwt() ->> 'email', '')) IN ('mike777rafael@gmail.com', 'michael777rafael@gmail.com')
             OR EXISTS (
                 SELECT 1
                 FROM public.invited_users
@@ -216,7 +219,8 @@ CREATE POLICY "Primary Admin full control on invites" ON public.invited_users
 
 INSERT INTO public.invited_users (email, full_name, notes, role, status, invited_by)
 VALUES 
-    ('mike777rafael@gmail.com', 'Mike Rafael', 'Primary Admin Permanen', 'primary_admin', 'active', 'system')
+    ('mike777rafael@gmail.com', 'Mike Rafael', 'Primary Admin Permanen', 'primary_admin', 'active', 'system'),
+    ('michael777rafael@gmail.com', 'Michael Rafael', 'Primary Admin Permanen', 'primary_admin', 'active', 'system')
 ON CONFLICT (email) DO UPDATE SET role = 'primary_admin', status = 'active';
 
 -- 2. Kebijakan RLS Ketat untuk Anggota Aktif pada Seluruh Tabel Data
@@ -291,8 +295,8 @@ CREATE POLICY "Anyone can read app_settings" ON public.app_settings
 
 DROP POLICY IF EXISTS "Primary Admin can manage app_settings" ON public.app_settings;
 CREATE POLICY "Primary Admin can manage app_settings" ON public.app_settings
-    FOR ALL USING (LOWER(auth.jwt() ->> 'email') = 'mike777rafael@gmail.com')
-    WITH CHECK (LOWER(auth.jwt() ->> 'email') = 'mike777rafael@gmail.com');
+    FOR ALL USING (LOWER(COALESCE(auth.jwt() ->> 'email', '')) IN ('mike777rafael@gmail.com', 'michael777rafael@gmail.com'))
+    WITH CHECK (LOWER(COALESCE(auth.jwt() ->> 'email', '')) IN ('mike777rafael@gmail.com', 'michael777rafael@gmail.com'));
 
 INSERT INTO public.app_settings (key, value, updated_by)
 VALUES ('maintenance', '{"isEnabled": false, "reason": ""}'::jsonb, 'mike777rafael@gmail.com')
@@ -1001,7 +1005,7 @@ ${TO_CENTER_SQL_SCRIPT}`;
                   <span>Jaminan Akses Khusus Mike</span>
                 </span>
                 <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] leading-relaxed">
-                  Sebagai Primary Admin (mike777rafael@gmail.com), Anda memegang otoritas penuh. Mode jeda ini tidak akan mengunci akun Anda sendiri, sehingga Anda tetap leluasa melakukan pembaruan, pengujian, atau konfigurasi data secara langsung.
+                  Sebagai Primary Admin (mike777rafael@gmail.com / michael777rafael@gmail.com), Anda memegang otoritas penuh. Mode jeda ini tidak akan mengunci akun Anda sendiri, sehingga Anda tetap leluasa melakukan pembaruan, pengujian, atau konfigurasi data secara langsung.
                 </p>
               </div>
             </div>
