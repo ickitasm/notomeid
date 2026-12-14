@@ -717,7 +717,7 @@ function toPetDbRow(pet: PetProfile, userId: string) {
 
 function toMedicalRecordDbRow(record: PetMedicalRecord, userId: string) {
   const validType = (
-    ['vaccine', 'checkup', 'medication', 'surgery', 'deworming', 'grooming', 'lab'] as const
+    ['vaccine', 'checkup', 'medication', 'surgery', 'deworming', 'grooming', 'lab', 'observation'] as const
   ).includes(record.type)
     ? record.type
     : 'checkup';
@@ -3290,6 +3290,7 @@ export function useStorage(userId?: string | null, forceWarmPaperDom = false) {
                   'deworming',
                   'grooming',
                   'lab',
+                  'observation',
                 ] as const
               ).includes(r.type)
                 ? r.type

@@ -65,6 +65,13 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .pet-module,
+  .pet-module .tabular-nums,
+  .pet-module .font-mono {
+    font-family: var(--font-sans) !important;
+    font-variant-numeric: tabular-nums;
+  }
+
   .notes-module,
   .notes-module .tabular-nums {
     font-family: var(--font-sans) !important;

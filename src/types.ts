@@ -78,7 +78,7 @@ export interface PetProfile {
   emergencyContact?: string;
 }
 
-export type MedicalRecordType = 'vaccine' | 'checkup' | 'medication' | 'surgery' | 'deworming' | 'grooming' | 'lab';
+export type MedicalRecordType = 'vaccine' | 'checkup' | 'medication' | 'surgery' | 'deworming' | 'grooming' | 'lab' | 'observation';
 
 export interface PetMedicalRecord {
   id: string;

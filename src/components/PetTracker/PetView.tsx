@@ -204,8 +204,19 @@ export const PetView: React.FC<PetViewProps> = ({
     [currentMeds]
   );
 
+  const recordTypeLabels: Record<MedicalRecordType, string> = {
+    vaccine: t.vaccine,
+    checkup: t.checkup,
+    deworming: t.deworming,
+    medication: t.medication,
+    surgery: t.surgery,
+    grooming: t.grooming,
+    lab: t.lab,
+    observation: t.observation,
+  };
+
   return (
-    <div className="space-y-6 pb-36 md:pb-24 w-full min-w-0">
+    <div className="pet-module font-sans space-y-6 pb-36 md:pb-24 w-full min-w-0">
       {activeForm?.kind === 'pet' ? (
         <PetModal
           key={activeForm.editing && currentPet ? currentPet.id : 'new-pet'}
@@ -249,504 +260,558 @@ export const PetView: React.FC<PetViewProps> = ({
         <>
           {!currentPet ? (
             <div className="py-14 sm:py-16 px-6 text-center rounded-[2px] border border-dashed border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
-          <HeartPulse className="w-14 h-14 sm:w-16 sm:h-16 mx-auto text-[#A86438] mb-4" />
-          <h3 className="text-xl md:text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
-            Belum Ada Profil Hewan Peliharaan
-          </h3>
-          <p className="text-sm md:text-base text-[#7B6F63] dark:text-[#9F9184] mt-2 max-w-md mx-auto leading-relaxed">
-            Daftarkan anjing, kucing, kelinci, atau hewan peliharaan lainnya untuk mencatat riwayat vaksin, booster, dan rekam medis.
-          </p>
-          <button
-            type="button"
-            onClick={() => setActiveForm({ kind: 'pet', editing: false })}
-            className="mt-6 h-11 px-6 rounded-[2px] bg-[#A86438] hover:bg-[#92542B] text-white text-sm md:text-base font-semibold transition-all shadow-xs inline-flex items-center justify-center gap-2 cursor-pointer active:scale-95"
-          >
-            <Plus className="w-4.5 h-4.5" />
-            <span>Daftarkan Hewan Pertama</span>
-          </button>
-        </div>
-      ) : (
-        <>
-          {/* Pet Switcher Bar */}
-          <div className="flex items-center gap-2.5 overflow-x-auto pb-2 scrollbar-none w-full min-w-0 max-w-full touch-pan-x">
-        {pets.map((pet) => {
-          const isActive = pet.id === currentPet.id;
-          const speciesIcon = pet.species === 'dog' ? '🐕' : pet.species === 'cat' ? '🐈' : pet.species === 'bird' ? '🦜' : '🐇';
-          return (
-            <button
-              key={pet.id}
-              type="button"
-              onClick={() => setActivePetId(pet.id)}
-              className={`min-h-[44px] flex items-center gap-2.5 px-4 py-2.5 rounded-[2px] border text-sm font-medium transition-all whitespace-nowrap cursor-pointer shrink-0 touch-manipulation ${
-                isActive
-                  ? 'border-[#A86438] bg-[#A86438]/10 text-[#A86438] font-semibold shadow-xs'
-                  : 'border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#6F645A] dark:text-[#A89C90] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C]'
-              }`}
-            >
-              <span className="text-base">{speciesIcon}</span>
-              <span>{pet.name}</span>
-              <span className="text-xs text-[#8F8275]">· {pet.breed}</span>
-            </button>
-          );
-        })}
-      </div>
-
-          {/* Two Column Proportional Split: Left Profile & Care Schedule (5 cols) | Right Medical Timeline & Prescriptions (7 cols) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7 items-start w-full min-w-0">
-            {/* Left Column (5 cols): Pet Profile Showcase, Alerts, Mobile Switcher & Care Mini-Calendar */}
-            <div className="lg:col-span-5 lg:sticky lg:top-6 space-y-5 min-w-0">
-              {/* Pet Biography Showcase Card */}
-              <div className="rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-4 sm:p-5 shadow-xs">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3.5 min-w-0">
-                    {/* Pet Avatar with styled fallback */}
-                    <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-[2px] overflow-hidden shrink-0 border border-[#E0D7CB] dark:border-[#38312B] bg-[#F7F2EB] dark:bg-[#25201C] flex items-center justify-center shadow-xs">
-                      {currentPet.avatarUrl ? (
-                        <img
-                          src={currentPet.avatarUrl}
-                          alt={currentPet.name}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <span className="text-3xl sm:text-4xl">
-                          {currentPet.species === 'dog' ? '🐕' : currentPet.species === 'cat' ? '🐈' : '🐾'}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Core Identity */}
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-xl sm:text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2] truncate">
-                          {currentPet.name}
-                        </h2>
-                        <span className="text-xs font-medium text-[#7B6F63]">
-                          ({currentPet.gender === 'male' ? 'Jantan' : 'Betina'})
-                        </span>
-                      </div>
-
-                      {/* Unboxed metadata row */}
-                      <div className="flex items-center flex-wrap gap-x-2 gap-y-1 text-xs text-[#7B6F63] dark:text-[#9F9184] mt-1 font-mono tabular-nums">
-                        <span>{currentPet.breed}</span>
-                        <span>·</span>
-                        <span>{calculateAge(currentPet.birthDate)}</span>
-                        <span>·</span>
-                        <span className="text-[#2B241E] dark:text-[#EFE9E2] font-semibold">
-                          {formatPetWeight(currentPet.weightKg)}
-                        </span>
-                      </div>
-                      {currentPet.microchipId && (
-                        <div className="text-xs font-mono text-[#8F8275] mt-0.5 truncate">
-                          Microchip #{currentPet.microchipId}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Quick Pet Management Actions */}
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setActiveForm({ kind: 'pet', editing: true })}
-                      className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] text-[#7B6F63] hover:text-[#2B241E] transition-colors cursor-pointer"
-                      title="Edit profil hewan"
-                    >
-                      <Edit2 className="w-4 h-4" />
-                    </button>
-                    {pets.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => setDeleteTarget({ type: 'pet', id: currentPet.id, name: currentPet.name })}
-                        className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] hover:bg-rose-50 dark:hover:bg-rose-950/30 text-[#7B6F63] hover:text-rose-600 transition-colors cursor-pointer"
-                        title="Hapus profil hewan"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Allergies & Clinic Warning */}
-                <div className="mt-3.5 flex flex-wrap items-center gap-2 text-xs">
-                  {currentPet.allergies.length > 0 ? (
-                    <div className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 px-2.5 py-1.5 rounded-[2px] border border-amber-200 dark:border-amber-900/40">
-                      <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-                      <span>Alergi: {currentPet.allergies.join(', ')}</span>
-                    </div>
-                  ) : (
-                    <span className="text-[#8F8275] text-xs">{t.noAllergies}</span>
-                  )}
-
-                  {currentPet.vetClinicName && (
-                    <div className="flex items-center gap-1.5 text-[#7B6F63] text-xs">
-                      <Stethoscope className="w-3.5 h-3.5 text-[#A86438] shrink-0" />
-                      <span>{currentPet.vetClinicName}</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Dietary note if present */}
-                {currentPet.dietaryNotes && (
-                  <div className="mt-3.5 pt-3 border-t border-[#EAE2D8] dark:border-[#2E2823] text-xs sm:text-sm text-[#6F645A] dark:text-[#A89C90] italic leading-relaxed">
-                    "{currentPet.dietaryNotes}"
-                  </div>
-                )}
-              </div>
-
-              {/* Upcoming Reminders Alert Bar */}
-              {upcomingAlerts.length > 0 && (
-                <div className="p-4 rounded-[2px] border border-[#D9822B]/40 bg-[#FAF4ED] dark:bg-[#251F19] text-xs space-y-2.5 shadow-xs">
-                  <div className="flex items-center gap-2 font-bold text-[#D9822B] text-sm">
-                    <AlertTriangle className="w-4 h-4 shrink-0" />
-                    <span>{t.upcomingReminders}</span>
-                  </div>
-                  <div className="space-y-2">
-                    {upcomingAlerts.map((rec) => (
-                      <div
-                        key={rec.id}
-                        className="flex items-center justify-between gap-2 p-2.5 rounded-[2px] bg-white/70 dark:bg-[#1C1815]/70 border border-[#EAE2D8] dark:border-[#38312B]"
-                      >
-                        <div className="min-w-0">
-                          <div className="font-medium text-[#2B241E] dark:text-[#EFE9E2] truncate">{rec.title}</div>
-                          <div className="text-xs font-mono tabular-nums text-[#7B6F63] mt-0.5">
-                            Jatuh Tempo: {rec.nextDueDate || rec.date}
-                          </div>
-                        </div>
-                        {!rec.completed && (
-                          <button
-                            type="button"
-                            onClick={() => onUpdateMedicalRecord(rec.id, { completed: true })}
-                            className="px-2.5 py-1.5 rounded-[2px] bg-[#5B7A58] text-white text-xs font-semibold hover:bg-[#4D674A] transition-colors shrink-0 whitespace-nowrap cursor-pointer"
-                          >
-                            Selesai
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Mobile Segmented Switcher (Visible on mobile/tablet, hidden on desktop lg:) */}
-              <div className="lg:hidden flex items-center p-1 bg-[#EAE2D7] dark:bg-[#25201C] rounded-[2px] text-xs font-semibold">
-                <button
-                  type="button"
-                  onClick={() => setMobileTab('records')}
-                  className={`flex-1 py-2.5 rounded-[2px] transition-all flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation ${
-                    mobileTab === 'records'
-                      ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs'
-                      : 'text-[#7B6F63] dark:text-[#9F9184]'
-                  }`}
-                >
-                  <HeartPulse className="w-3.5 h-3.5 text-[#A86438]" />
-                  <span>Rekam Medis & Obat</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMobileTab('schedule')}
-                  className={`flex-1 py-2.5 rounded-[2px] transition-all flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation ${
-                    mobileTab === 'schedule'
-                      ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs'
-                      : 'text-[#7B6F63] dark:text-[#9F9184]'
-                  }`}
-                >
-                  <CalendarIcon className="w-3.5 h-3.5 text-[#A86438]" />
-                  <span>Jadwal & Vaksin</span>
-                </button>
-              </div>
-
-              {/* Embedded Pet Care Mini-Calendar & Preventive Tip */}
-              <div className={`space-y-5 ${mobileTab === 'schedule' ? 'block' : 'hidden lg:block'}`}>
-                <div className="rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 shadow-xs">
-                  <div className="mb-4">
-                    <h3 className="text-base font-bold text-[#2B241E] dark:text-[#EFE9E2]">
-                      {t.careSchedule}
-                    </h3>
-                    <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] mt-0.5">
-                      {t.careScheduleSub}
-                    </p>
-                  </div>
-
-                  <MiniCalendar
-                    selectedDate={selectedCalendarDate}
-                    onSelectDate={setSelectedCalendarDate}
-                    highlights={calendarHighlights}
-                    variant="pet"
-                    className="border-0 p-0 bg-transparent"
-                  />
-
-                  {/* Selected Date Context in Pet Care */}
-                  <div className="mt-4 pt-3 border-t border-[#E4DCDB] dark:border-[#352F2B]">
-                    <div className="text-xs sm:text-sm font-semibold text-[#2B241E] dark:text-[#EFE9E2] mb-1.5">
-                      {t.careItemsOn} {selectedCalendarDate}
-                    </div>
-
-                    {(() => {
-                      const dayRecords = currentRecords.filter(
-                        (r) => r.nextDueDate === selectedCalendarDate || (!r.completed && r.date === selectedCalendarDate)
-                      );
-
-                      if (dayRecords.length === 0) {
-                        return (
-                          <div className="text-xs text-[#7B6F63] italic py-1">
-                            {t.noAppointments}
-                          </div>
-                        );
-                      }
-
-                      return (
-                        <div className="space-y-2">
-                          {dayRecords.map((r) => (
-                            <div
-                              key={r.id}
-                              className="p-2.5 rounded-[2px] bg-[#FAF7F2] dark:bg-[#25201C] border border-[#E9E1D6] dark:border-[#38302A] text-xs"
-                            >
-                              <div className="font-semibold text-[#A86438]">{r.title}</div>
-                              <div className="text-xs text-[#7B6F63]">
-                                {r.nextDueDate === selectedCalendarDate ? 'Jadwal Booster' : 'Jadwal Pemeriksaan Dokter'}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      );
-                    })()}
-                  </div>
-                </div>
-
-                {/* Quick Pet Health Tip Card */}
-                <div className="rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#F7F2EB] dark:bg-[#221C18] p-4 sm:p-5 text-xs sm:text-sm text-[#594E44] dark:text-[#C5B8AA] space-y-1.5">
-                  <div className="font-bold text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2]">
-                    {t.preventiveTip}
-                  </div>
-                  <p className="leading-relaxed text-xs sm:text-sm">
-                    {t.preventiveTipDesc}
-                  </p>
-                </div>
-              </div>
+              <HeartPulse className="w-14 h-14 sm:w-16 sm:h-16 mx-auto text-[#A86438] mb-4" />
+              <h3 className="text-xl sm:text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+                Belum Ada Profil Hewan Peliharaan
+              </h3>
+              <p className="text-base text-[#7B6F63] dark:text-[#9F9184] mt-2 max-w-md mx-auto leading-relaxed">
+                Daftarkan anjing, kucing, kelinci, atau hewan peliharaan lainnya untuk mencatat riwayat vaksin, booster, dan rekam medis.
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveForm({ kind: 'pet', editing: false })}
+                className="mt-6 min-h-[46px] px-6 py-2.5 rounded-[2px] bg-[#A86438] hover:bg-[#92542B] text-white text-base font-semibold transition-all shadow-xs inline-flex items-center justify-center gap-2 cursor-pointer active:scale-95"
+              >
+                <Plus className="w-5 h-5 md:hidden" />
+                <span>Daftarkan Hewan Pertama</span>
+              </button>
             </div>
-
-            {/* Right Column (7 cols): Medical Records & Medications */}
-            <div className={`lg:col-span-7 space-y-6 w-full min-w-0 ${mobileTab === 'records' ? 'block' : 'hidden lg:block'}`}>
-              {/* Medical History Section */}
-              <div className="space-y-4">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-[#E4DCDB] dark:border-[#352F2B] w-full min-w-0">
-                  <h3 className="text-xl sm:text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2] shrink-0">
-                    {t.medicalTimeline} ({currentRecords.length})
-                  </h3>
-
-                  {/* Record type filter tabs */}
-                  <div className="w-full sm:w-auto min-w-0 max-w-full">
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 sm:pb-0 scrollbar-none w-full min-w-0 touch-pan-x">
-                      {([
-                        { id: 'all', label: t.allRecords },
-                        { id: 'vaccine', label: t.vaccine },
-                        { id: 'checkup', label: t.checkup },
-                        { id: 'deworming', label: t.deworming },
-                        { id: 'medication', label: t.medication },
-                      ] as const).map((tab) => (
+          ) : (
+            <>
+              {/* Two Column Proportional Split: Left Profile & Care Schedule (5 cols) | Right Medical Timeline & Prescriptions (7 cols) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7 items-start w-full min-w-0">
+                {/* Left Column (5 cols): Pet Switcher, Flush Profile + Care Mini-Calendar, Tip & Alerts */}
+                <div className="lg:col-span-5 lg:sticky lg:top-6 min-w-0">
+                  {/* Pet Switcher Bar directly above profile card */}
+                  <div className="mb-2 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none w-full min-w-0 max-w-full touch-pan-x">
+                    {pets.map((pet) => {
+                      const isActive = pet.id === currentPet.id;
+                      const speciesIcon = pet.species === 'dog' ? '🐕' : pet.species === 'cat' ? '🐈' : pet.species === 'bird' ? '🦜' : '🐇';
+                      return (
                         <button
-                          key={tab.id}
+                          key={pet.id}
                           type="button"
-                          onClick={() => setSelectedRecordType(tab.id as MedicalRecordType | 'all')}
-                          className={`px-3.5 py-1.5 rounded-[2px] text-xs sm:text-sm capitalize transition-colors whitespace-nowrap cursor-pointer shrink-0 touch-manipulation active:scale-95 ${
-                            selectedRecordType === tab.id
-                              ? 'bg-[#A86438] text-white font-semibold shadow-xs'
-                              : 'border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#6F645A] dark:text-[#A89C90] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C]'
+                          onClick={() => setActivePetId(pet.id)}
+                          className={`min-h-[44px] flex items-center gap-2 px-4 py-2 rounded-[2px] border text-sm sm:text-base font-semibold transition-all whitespace-nowrap cursor-pointer shrink-0 touch-manipulation ${
+                            isActive
+                              ? 'border-[#A86438] bg-[#A86438]/10 text-[#A86438] shadow-xs'
+                              : 'border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#6F645A] dark:text-[#A89C90] hover:bg-[#F4ECE3] dark:hover:bg-[#25201C]'
                           }`}
                         >
-                          {tab.label}
+                          <span className="text-base">{speciesIcon}</span>
+                          <span>{pet.name}</span>
+                          <span className="text-xs sm:text-sm font-normal text-[#8F8275]">· {pet.breed}</span>
                         </button>
-                      ))}
-                    </div>
+                      );
+                    })}
                   </div>
-                </div>
 
-                {filteredRecords.length === 0 ? (
-                  <div className="py-12 px-6 text-center rounded-[2px] border border-dashed border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815]">
-                    <HeartPulse className="w-14 h-14 mx-auto text-[#A86438] mb-3.5" />
-                    <h4 className="text-xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
-                      Belum Ada Rekam Medis
-                    </h4>
-                    <p className="text-sm md:text-base text-[#7B6F63] dark:text-[#9F9184] mt-1.5 max-w-md mx-auto leading-relaxed">
-                      Belum ada catatan medis untuk kategori ini. Tambahkan riwayat vaksin, pemeriksaan dokter, atau perawatan terbaru.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setActiveForm({ kind: 'record', record: null })}
-                      className="mt-5 h-11 px-6 rounded-[2px] bg-[#A86438] hover:bg-[#92542B] text-white text-sm md:text-base font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
-                    >
-                      <Plus className="w-4 h-4" />
-                      <span>Tambah Rekam Medis</span>
-                    </button>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {filteredRecords.map((record) => (
-                      <div
-                        key={record.id}
-                        className="p-5 sm:p-6 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] space-y-3 hover:border-[#A86438]/40 transition-colors shadow-xs"
-                      >
-                        <div className="flex items-start justify-between gap-3">
+                  {/* Combined Profile + Calendar Unit (flush on desktop lg:) */}
+                  <div className="space-y-5 lg:space-y-0">
+                    {/* Pet Biography Showcase Card */}
+                    <div className="rounded-[2px] lg:rounded-b-none lg:border-b-0 border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 sm:p-6 shadow-xs">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3.5 min-w-0">
+                          {/* Pet Avatar with styled fallback */}
+                          <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-[2px] overflow-hidden shrink-0 border border-[#E0D7CB] dark:border-[#38312B] bg-[#F7F2EB] dark:bg-[#25201C] flex items-center justify-center shadow-xs">
+                            {currentPet.avatarUrl ? (
+                              <img
+                                src={currentPet.avatarUrl}
+                                alt={currentPet.name}
+                                referrerPolicy="no-referrer"
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <span className="text-3xl sm:text-4xl">
+                                {currentPet.species === 'dog' ? '🐕' : currentPet.species === 'cat' ? '🐈' : '🐾'}
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Core Identity */}
                           <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-xs uppercase font-mono tracking-wider text-[#A86438] font-semibold">
-                                {record.type}
+                            <div className="flex flex-wrap items-baseline gap-2">
+                              <h2 className="text-2xl sm:text-3xl font-bold text-[#2B241E] dark:text-[#EFE9E2] truncate">
+                                {currentPet.name}
+                              </h2>
+                              <span className="text-sm sm:text-base font-medium text-[#7B6F63]">
+                                ({currentPet.gender === 'male' ? 'Jantan' : 'Betina'})
                               </span>
-                              <span className="text-xs text-[#8F8275]">·</span>
-                              <span className="text-xs font-mono tabular-nums text-[#7B6F63]">
-                                {record.date}
-                              </span>
-                              {record.completed ? (
-                                <span className="inline-flex items-center gap-1.5 text-xs text-[#5B7A58] font-medium">
-                                  <CheckCircle2 className="w-4 h-4" /> Selesai
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1.5 text-xs text-[#D9822B] font-medium">
-                                  <Clock className="w-4 h-4" /> Dijadwalkan
-                                </span>
-                              )}
                             </div>
 
-                            <h4 className="text-lg font-bold text-[#2B241E] dark:text-[#EFE9E2] mt-1.5">
-                              {record.title}
-                            </h4>
-                          </div>
-
-                          {/* Record Actions */}
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => handleEditRecord(record)}
-                              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-[2px] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] text-[#7B6F63] transition-colors cursor-pointer"
-                              title="Edit catatan"
-                            >
-                              <Edit2 className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeleteTarget({ type: 'record', id: record.id, name: record.title })}
-                              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-[2px] hover:bg-rose-50 dark:hover:bg-rose-950/30 text-[#7B6F63] hover:text-rose-600 transition-colors cursor-pointer"
-                              title="Hapus catatan"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                            {/* Unboxed metadata row */}
+                            <div className="flex items-center flex-wrap gap-x-2 gap-y-1 text-sm sm:text-base text-[#7B6F63] dark:text-[#9F9184] mt-1.5 font-sans tabular-nums">
+                              <span>{currentPet.breed}</span>
+                              <span>·</span>
+                              <span>{calculateAge(currentPet.birthDate)}</span>
+                              <span>·</span>
+                              <span className="text-[#2B241E] dark:text-[#EFE9E2] font-semibold">
+                                {formatPetWeight(currentPet.weightKg)}
+                              </span>
+                            </div>
+                            {currentPet.microchipId && (
+                              <div className="text-sm font-sans text-[#8F8275] mt-1 truncate">
+                                Microchip #{currentPet.microchipId}
+                              </div>
+                            )}
                           </div>
                         </div>
 
-                        {/* Metadata strip */}
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:text-sm text-[#6F645A] dark:text-[#A89C90]">
-                          {record.clinicName && (
-                            <span>Klinik: <strong>{record.clinicName}</strong></span>
-                          )}
-                          {record.veterinarian && (
-                            <span>Dokter: <strong>{record.veterinarian}</strong></span>
-                          )}
-                          {record.cost !== undefined && (
-                            <span className="font-mono tabular-nums">Biaya: <strong>Rp {record.cost.toLocaleString('id-ID')}</strong></span>
-                          )}
-                        </div>
-
-                        {/* Next Due Date Booster Banner */}
-                        {record.nextDueDate && (
-                          <div className="flex items-center gap-2 text-xs sm:text-sm font-mono tabular-nums text-[#A86438] bg-[#F7F2EB] dark:bg-[#25201C] px-3 py-1.5 rounded-[2px]">
-                            <CalendarIcon className="w-4 h-4 shrink-0" />
-                            <span>{t.boosterDue}: <strong>{record.nextDueDate}</strong></span>
-                          </div>
-                        )}
-
-                        {record.notes && (
-                          <p className="text-xs sm:text-sm text-[#7B6F63] dark:text-[#9F9184] italic pt-1 leading-relaxed">
-                            "{record.notes}"
-                          </p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Active Medications & Preventive Chews */}
-              <div className="rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-4 sm:p-6 shadow-xs min-w-0">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-[#EAE2D8] dark:border-[#2E2823]">
-                  <div className="flex items-center gap-2.5">
-                    <Pill className="w-4.5 h-4.5 text-[#A86438]" />
-                    <h3 className="text-base sm:text-lg font-bold text-[#2B241E] dark:text-[#EFE9E2]">
-                      {t.prescriptions} ({currentMeds.length})
-                    </h3>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleOpenAddMedication}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-xs font-semibold hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] transition-all whitespace-nowrap shrink-0 cursor-pointer active:scale-95 shadow-xs"
-                  >
-                    <Plus className="w-3.5 h-3.5 text-[#A86438]" />
-                    <span>{t.addMedication}</span>
-                  </button>
-                </div>
-
-                {currentMeds.length === 0 ? (
-                  <div className="py-5 text-xs sm:text-sm text-[#8F8275] italic text-center">
-                    Belum ada obat atau suplemen yang dicatat untuk {currentPet.name}.
-                  </div>
-                ) : (
-                  <div className="divide-y divide-[#EAE2D8] dark:divide-[#2E2823] mt-2.5">
-                    {currentMeds.map((med) => (
-                      <div key={med.id} className="py-3.5 flex items-center justify-between gap-3 text-xs sm:text-sm">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-medium text-[#2B241E] dark:text-[#EFE9E2] text-sm sm:text-base">
-                              {med.name}
-                            </span>
-                            <span className={`text-xs px-2 py-0.5 rounded-[2px] font-semibold ${med.isActive ? 'bg-[#5B7A58]/15 text-[#5B7A58]' : 'bg-[#E0D7CB] text-[#7B6F63]'}`}>
-                              {med.isActive ? 'Aktif' : 'Selesai'}
-                            </span>
-                          </div>
-                          <div className="text-xs text-[#7B6F63] font-mono mt-0.5">
-                            {med.dosage} · {med.frequency}
-                          </div>
-                          {med.notes && (
-                            <div className="text-xs text-[#8F8275] italic mt-0.5">{med.notes}</div>
-                          )}
-                        </div>
-
+                        {/* Quick Pet Management Actions */}
                         <div className="flex items-center gap-1.5 shrink-0">
                           <button
                             type="button"
-                            onClick={() => handleEditMedication(med)}
-                            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-[2px] text-[#8F8275] hover:text-[#A86438] hover:bg-[#A86438]/10 transition-colors cursor-pointer"
-                            title="Edit pengobatan"
+                            onClick={() => setActiveForm({ kind: 'pet', editing: true })}
+                            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] text-[#7B6F63] hover:text-[#2B241E] transition-colors cursor-pointer"
+                            title="Edit profil hewan"
                           >
                             <Edit2 className="w-4 h-4" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => onUpdateMedication(med.id, { isActive: !med.isActive })}
-                            className={`px-2.5 py-1.5 rounded-[2px] text-xs font-medium border transition-colors whitespace-nowrap cursor-pointer ${
-                              med.isActive
-                                ? 'border-[#E0D7CB] dark:border-[#38312B] text-[#7B6F63] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C]'
-                                : 'border-[#5B7A58]/30 bg-[#5B7A58]/10 text-[#5B7A58] hover:bg-[#5B7A58]/20'
-                            }`}
-                          >
-                            {med.isActive ? 'Jeda' : 'Aktifkan'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTarget({ type: 'medication', id: med.id, name: med.name })}
-                            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-[2px] text-[#8F8275] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
-                            title="Hapus pengobatan"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {pets.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget({ type: 'pet', id: currentPet.id, name: currentPet.name })}
+                              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] hover:bg-rose-50 dark:hover:bg-rose-950/30 text-[#7B6F63] hover:text-rose-600 transition-colors cursor-pointer"
+                              title="Hapus profil hewan"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
                       </div>
-                    ))}
+
+                      {/* Allergies & Clinic Warning */}
+                      <div className="mt-4 flex flex-wrap items-center gap-2.5 text-sm sm:text-base">
+                        {currentPet.allergies.length > 0 ? (
+                          <div className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 px-3 py-1.5 rounded-[2px] border border-amber-200 dark:border-amber-900/40">
+                            <ShieldAlert className="w-4 h-4 shrink-0" />
+                            <span>Alergi: {currentPet.allergies.join(', ')}</span>
+                          </div>
+                        ) : (
+                          <span className="text-[#8F8275] text-sm sm:text-base">{t.noAllergies}</span>
+                        )}
+
+                        {currentPet.vetClinicName && (
+                          <div className="flex items-center gap-1.5 text-[#7B6F63] text-sm sm:text-base">
+                            <Stethoscope className="w-4 h-4 text-[#A86438] shrink-0" />
+                            <span>{currentPet.vetClinicName}</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Dietary note if present */}
+                      {currentPet.dietaryNotes && (
+                        <div className="mt-4 pt-3.5 border-t border-[#EAE2D8] dark:border-[#2E2823] text-sm sm:text-base text-[#6F645A] dark:text-[#A89C90] italic leading-relaxed">
+                          "{currentPet.dietaryNotes}"
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Mobile Segmented Switcher (Visible on mobile/tablet, hidden on desktop lg:) */}
+                    <div className="lg:hidden flex items-center p-1 bg-[#EAE2D7] dark:bg-[#25201C] rounded-[2px] text-sm font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => setMobileTab('records')}
+                        className={`flex-1 min-h-[44px] py-2 rounded-[2px] transition-all flex items-center justify-center gap-2 cursor-pointer touch-manipulation ${
+                          mobileTab === 'records'
+                            ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs'
+                            : 'text-[#7B6F63] dark:text-[#9F9184]'
+                        }`}
+                      >
+                        <HeartPulse className="w-4 h-4 text-[#A86438]" />
+                        <span>Rekam Medis & Obat</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMobileTab('schedule')}
+                        className={`flex-1 min-h-[44px] py-2 rounded-[2px] transition-all flex items-center justify-center gap-2 cursor-pointer touch-manipulation ${
+                          mobileTab === 'schedule'
+                            ? 'bg-white dark:bg-[#161311] text-[#2B241E] dark:text-[#EFE9E2] shadow-xs'
+                            : 'text-[#7B6F63] dark:text-[#9F9184]'
+                        }`}
+                      >
+                        <CalendarIcon className="w-4 h-4 text-[#A86438]" />
+                        <span>Jadwal & Vaksin</span>
+                      </button>
+                    </div>
+
+                    {/* Embedded Pet Care Mini-Calendar */}
+                    <div className={mobileTab === 'schedule' ? 'block' : 'hidden lg:block'}>
+                      <div className="rounded-[2px] lg:rounded-t-none border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 sm:p-6 shadow-xs">
+                        <div className="mb-4">
+                          <h3 className="text-lg sm:text-xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+                            {t.careSchedule}
+                          </h3>
+                          <p className="text-sm text-[#7B6F63] dark:text-[#9F9184] mt-1">
+                            {t.careScheduleSub}
+                          </p>
+                        </div>
+
+                        <MiniCalendar
+                          selectedDate={selectedCalendarDate}
+                          onSelectDate={setSelectedCalendarDate}
+                          highlights={calendarHighlights}
+                          variant="pet"
+                          className="border-0 p-0 bg-transparent"
+                        />
+
+                        {/* Selected Date Context in Pet Care */}
+                        <div className="mt-4 pt-3.5 border-t border-[#E4DCDB] dark:border-[#352F2B]">
+                          <div className="text-sm sm:text-base font-semibold text-[#2B241E] dark:text-[#EFE9E2] mb-2">
+                            {t.careItemsOn} {selectedCalendarDate}
+                          </div>
+
+                          {(() => {
+                            const dayRecords = currentRecords.filter(
+                              (r) => r.nextDueDate === selectedCalendarDate || (!r.completed && r.date === selectedCalendarDate)
+                            );
+
+                            if (dayRecords.length === 0) {
+                              return (
+                                <div className="text-sm text-[#7B6F63] italic py-1">
+                                  {t.noAppointments}
+                                </div>
+                              );
+                            }
+
+                            return (
+                              <div className="space-y-2">
+                                {dayRecords.map((r) => (
+                                  <div
+                                    key={r.id}
+                                    className="p-3 rounded-[2px] bg-[#FAF7F2] dark:bg-[#25201C] border border-[#E9E1D6] dark:border-[#38302A] text-sm"
+                                  >
+                                    <div className="font-semibold text-[#A86438]">{r.title}</div>
+                                    <div className="text-xs sm:text-sm text-[#7B6F63] mt-0.5">
+                                      {r.nextDueDate === selectedCalendarDate ? 'Jadwal Booster' : 'Jadwal Pemeriksaan Dokter'}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            );
+                          })()}
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                )}
+
+                  {/* Quick Pet Health Tip Card (below combined profile + calendar unit) */}
+                  <div className={`mt-5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#F7F2EB] dark:bg-[#221C18] p-4 sm:p-5 text-sm sm:text-base text-[#594E44] dark:text-[#C5B8AA] space-y-1.5 ${mobileTab === 'schedule' ? 'block' : 'hidden lg:block'}`}>
+                    <div className="font-bold text-base sm:text-lg text-[#2B241E] dark:text-[#EFE9E2]">
+                      {t.preventiveTip}
+                    </div>
+                    <p className="leading-relaxed text-sm sm:text-base">
+                      {t.preventiveTipDesc}
+                    </p>
+                  </div>
+
+                  {/* Upcoming Reminders Alert Bar (below combined profile + calendar + tip unit) */}
+                  {upcomingAlerts.length > 0 && (
+                    <div className="mt-5 p-4 sm:p-5 rounded-[2px] border border-[#D9822B]/40 bg-[#FAF4ED] dark:bg-[#251F19] text-sm space-y-3 shadow-xs">
+                      <div className="flex items-center gap-2 font-bold text-[#D9822B] text-base">
+                        <AlertTriangle className="w-4.5 h-4.5 shrink-0" />
+                        <span>{t.upcomingReminders}</span>
+                      </div>
+                      <div className="space-y-2">
+                        {upcomingAlerts.map((rec) => (
+                          <div
+                            key={rec.id}
+                            className="flex items-center justify-between gap-2.5 p-3 rounded-[2px] bg-white/70 dark:bg-[#1C1815]/70 border border-[#EAE2D8] dark:border-[#38312B]"
+                          >
+                            <div className="min-w-0">
+                              <div className="font-semibold text-sm sm:text-base text-[#2B241E] dark:text-[#EFE9E2] truncate">
+                                {rec.title}
+                              </div>
+                              <div className="text-xs sm:text-sm font-sans tabular-nums text-[#7B6F63] mt-0.5">
+                                Jatuh Tempo: {rec.nextDueDate || rec.date}
+                              </div>
+                            </div>
+                            {!rec.completed && (
+                              <button
+                                type="button"
+                                onClick={() => onUpdateMedicalRecord(rec.id, { completed: true })}
+                                className="min-h-[38px] px-3 py-1.5 rounded-[2px] bg-[#5B7A58] text-white text-xs sm:text-sm font-semibold hover:bg-[#4D674A] transition-colors shrink-0 whitespace-nowrap cursor-pointer"
+                              >
+                                Selesai
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Right Column (7 cols): Medical Records & Medications */}
+                <div className={`lg:col-span-7 space-y-6 w-full min-w-0 ${mobileTab === 'records' ? 'block' : 'hidden lg:block'}`}>
+                  {/* Medical History Section (Solid Card Container matching Obat / Suplemen) */}
+                  <div className="rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 sm:p-6 shadow-xs min-w-0">
+                    <div className="pb-4 border-b border-[#EAE2D8] dark:border-[#2E2823] space-y-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <HeartPulse className="w-5 h-5 text-[#A86438] shrink-0" />
+                          <h3 className="text-xl sm:text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2] truncate">
+                            {t.medicalTimeline} ({currentRecords.length})
+                          </h3>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setActiveForm({ kind: 'record', record: null })}
+                          className="hidden md:inline-flex items-center justify-center min-h-[42px] px-4 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-sm sm:text-base font-semibold text-[#2B241E] dark:text-[#EFE9E2] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] transition-all whitespace-nowrap shrink-0 cursor-pointer active:scale-95 shadow-xs"
+                        >
+                          Tambah Rekam Medis
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveForm({ kind: 'record', record: null })}
+                          aria-label="Tambah Rekam Medis"
+                          title="Tambah Rekam Medis"
+                          className="md:hidden min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#A86438] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] transition-all shrink-0 cursor-pointer active:scale-95 shadow-xs"
+                        >
+                          <Plus className="w-5 h-5" />
+                        </button>
+                      </div>
+
+                      {/* Full-width category filter bar */}
+                      <div className="w-full min-w-0">
+                        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none w-full min-w-0 touch-pan-x">
+                          {([
+                            { id: 'all', label: t.allRecords },
+                            { id: 'vaccine', label: t.vaccine },
+                            { id: 'checkup', label: t.checkup },
+                            { id: 'deworming', label: t.deworming },
+                            { id: 'medication', label: t.medication },
+                            { id: 'observation', label: t.observation },
+                          ] as const).map((tab) => (
+                            <button
+                              key={tab.id}
+                              type="button"
+                              onClick={() => setSelectedRecordType(tab.id as MedicalRecordType | 'all')}
+                              className={`min-h-[44px] px-4 py-2 rounded-[2px] text-sm sm:text-base font-semibold transition-colors whitespace-nowrap cursor-pointer shrink-0 touch-manipulation active:scale-95 ${
+                                selectedRecordType === tab.id
+                                  ? 'bg-[#A86438] text-white shadow-xs'
+                                  : 'border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#6F645A] dark:text-[#A89C90] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C]'
+                              }`}
+                            >
+                              {tab.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    {filteredRecords.length === 0 ? (
+                      <div className="py-10 px-4 text-center">
+                        <HeartPulse className="w-12 h-12 mx-auto text-[#A86438] mb-3.5" />
+                        <h4 className="text-xl sm:text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+                          Belum Ada Rekam Medis
+                        </h4>
+                        <p className="text-base text-[#7B6F63] dark:text-[#9F9184] mt-2 max-w-md mx-auto leading-relaxed">
+                          Belum ada catatan medis untuk kategori ini. Tambahkan riwayat vaksin, pemeriksaan dokter, atau perawatan terbaru.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setActiveForm({ kind: 'record', record: null })}
+                          className="mt-5 min-h-[46px] px-6 py-2.5 rounded-[2px] bg-[#A86438] hover:bg-[#92542B] text-white text-base font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors active:scale-95"
+                        >
+                          <Plus className="w-5 h-5 md:hidden" />
+                          <span>Tambah Rekam Medis</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-4 mt-5">
+                        {filteredRecords.map((record) => (
+                          <div
+                            key={record.id}
+                            className="p-4 sm:p-5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2]/50 dark:bg-[#221D19]/60 space-y-3 hover:border-[#A86438]/40 transition-colors"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-sm font-semibold text-[#A86438]">
+                                    {recordTypeLabels[record.type] || record.type}
+                                  </span>
+                                  <span className="text-sm text-[#8F8275]">·</span>
+                                  <span className="text-sm font-sans tabular-nums text-[#7B6F63]">
+                                    {record.date}
+                                  </span>
+                                  {record.completed ? (
+                                    <span className="inline-flex items-center gap-1.5 text-sm text-[#5B7A58] font-medium">
+                                      <CheckCircle2 className="w-4 h-4" /> Selesai
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1.5 text-sm text-[#D9822B] font-medium">
+                                      <Clock className="w-4 h-4" /> Dijadwalkan
+                                    </span>
+                                  )}
+                                </div>
+
+                                <h4 className="text-lg sm:text-xl font-bold text-[#2B241E] dark:text-[#EFE9E2] mt-1.5">
+                                  {record.title}
+                                </h4>
+                              </div>
+
+                              {/* Record Actions */}
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => handleEditRecord(record)}
+                                  className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-[2px] hover:bg-[#EFE8DD] dark:hover:bg-[#28221D] text-[#7B6F63] transition-colors cursor-pointer"
+                                  title="Edit catatan"
+                                >
+                                  <Edit2 className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTarget({ type: 'record', id: record.id, name: record.title })}
+                                  className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-[2px] hover:bg-rose-50 dark:hover:bg-rose-950/30 text-[#7B6F63] hover:text-rose-600 transition-colors cursor-pointer"
+                                  title="Hapus catatan"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* Metadata strip */}
+                            {(record.clinicName || record.veterinarian || record.cost !== undefined) && (
+                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm sm:text-base leading-relaxed text-[#6F645A] dark:text-[#A89C90]">
+                                {record.clinicName && (
+                                  <span>Klinik: <strong>{record.clinicName}</strong></span>
+                                )}
+                                {record.veterinarian && (
+                                  <span>Dokter: <strong>{record.veterinarian}</strong></span>
+                                )}
+                                {record.cost !== undefined && (
+                                  <span className="font-sans tabular-nums">Biaya: <strong>Rp {record.cost.toLocaleString('id-ID')}</strong></span>
+                                )}
+                              </div>
+                            )}
+
+                            {/* Next Due Date Booster Banner */}
+                            {record.nextDueDate && (
+                              <div className="flex items-center gap-2 text-sm sm:text-base font-sans tabular-nums text-[#A86438] bg-[#F7F2EB] dark:bg-[#25201C] px-3.5 py-2 rounded-[2px]">
+                                <CalendarIcon className="w-4 h-4 shrink-0" />
+                                <span>{t.boosterDue}: <strong>{record.nextDueDate}</strong></span>
+                              </div>
+                            )}
+
+                            {record.notes && (
+                              <p className="text-sm sm:text-base text-[#7B6F63] dark:text-[#9F9184] italic pt-1 leading-relaxed">
+                                "{record.notes}"
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Active Medications & Preventive Chews (Unified Solid Card Container) */}
+                  <div className="rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FFFDF9] dark:bg-[#1C1815] p-5 sm:p-6 shadow-xs min-w-0">
+                    <div className="flex items-center justify-between gap-3 pb-4 border-b border-[#EAE2D8] dark:border-[#2E2823]">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Pill className="w-5 h-5 text-[#A86438] shrink-0" />
+                        <h3 className="text-xl sm:text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2] truncate">
+                          {t.prescriptions} ({currentMeds.length})
+                        </h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleOpenAddMedication}
+                        className="hidden md:inline-flex items-center justify-center min-h-[42px] px-4 py-2 rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-sm sm:text-base font-semibold text-[#2B241E] dark:text-[#EFE9E2] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] transition-all whitespace-nowrap shrink-0 cursor-pointer active:scale-95 shadow-xs"
+                      >
+                        {t.addMedication}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleOpenAddMedication}
+                        aria-label={t.addMedication}
+                        title={t.addMedication}
+                        className="md:hidden min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-[2px] border border-[#E0D7CB] dark:border-[#38312B] bg-[#FFFDF9] dark:bg-[#1C1815] text-[#A86438] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C] transition-all shrink-0 cursor-pointer active:scale-95 shadow-xs"
+                      >
+                        <Plus className="w-5 h-5" />
+                      </button>
+                    </div>
+
+                    {currentMeds.length === 0 ? (
+                      <div className="py-10 px-4 text-center">
+                        <Pill className="w-12 h-12 mx-auto text-[#A86438] mb-3.5" />
+                        <h4 className="text-xl sm:text-2xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+                          Belum Ada Obat / Suplemen
+                        </h4>
+                        <p className="text-base text-[#7B6F63] dark:text-[#9F9184] mt-2 max-w-md mx-auto leading-relaxed">
+                          Belum ada obat atau suplemen yang dicatat untuk {currentPet.name}.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={handleOpenAddMedication}
+                          className="mt-5 min-h-[46px] px-6 py-2.5 rounded-[2px] bg-[#A86438] hover:bg-[#92542B] text-white text-base font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors active:scale-95"
+                        >
+                          <Plus className="w-5 h-5 md:hidden" />
+                          <span>{t.addMedication}</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-[#EAE2D8] dark:divide-[#2E2823] mt-2">
+                        {currentMeds.map((med) => (
+                          <div key={med.id} className="py-4 flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-lg sm:text-xl font-bold text-[#2B241E] dark:text-[#EFE9E2]">
+                                  {med.name}
+                                </span>
+                                <span className={`text-xs sm:text-sm px-2.5 py-0.5 rounded-[2px] font-semibold ${med.isActive ? 'bg-[#5B7A58]/15 text-[#5B7A58]' : 'bg-[#E0D7CB] text-[#7B6F63]'}`}>
+                                  {med.isActive ? 'Aktif' : 'Selesai'}
+                                </span>
+                              </div>
+                              <div className="text-sm sm:text-base leading-relaxed text-[#6F645A] dark:text-[#A89C90] font-sans mt-1">
+                                {med.dosage} · {med.frequency}
+                              </div>
+                              {med.notes && (
+                                <div className="text-sm sm:text-base leading-relaxed text-[#7B6F63] dark:text-[#9F9184] italic mt-1">
+                                  {med.notes}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleEditMedication(med)}
+                                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-[2px] text-[#8F8275] hover:text-[#A86438] hover:bg-[#A86438]/10 transition-colors cursor-pointer"
+                                title="Edit pengobatan"
+                              >
+                                <Edit2 className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onUpdateMedication(med.id, { isActive: !med.isActive })}
+                                className={`min-h-[38px] px-3 py-1.5 rounded-[2px] text-xs sm:text-sm font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
+                                  med.isActive
+                                    ? 'border-[#E0D7CB] dark:border-[#38312B] text-[#7B6F63] hover:bg-[#F3ECE4] dark:hover:bg-[#25201C]'
+                                    : 'border-[#5B7A58]/30 bg-[#5B7A58]/10 text-[#5B7A58] hover:bg-[#5B7A58]/20'
+                                }`}
+                              >
+                                {med.isActive ? 'Jeda' : 'Aktifkan'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget({ type: 'medication', id: med.id, name: med.name })}
+                                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-[2px] text-[#8F8275] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                                title="Hapus pengobatan"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-        </>
+            </>
           )}
           {/* Bottom-Right Dual FAB Stack with 3-Option Speed Dial */}
           <FloatingActionCluster
@@ -830,52 +895,52 @@ export const PetView: React.FC<PetViewProps> = ({
         maxWidthClass="max-w-xl"
         closeLabel="Tutup"
       >
-        <div className="space-y-4">
+        <div className="pet-module font-sans space-y-4">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="p-3.5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19]">
-              <div className="text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+              <div className="text-xs sm:text-sm font-semibold text-[#7B6F63] dark:text-[#9F9184]">
                 {t.kpiTotalPets}
               </div>
-              <div className="mt-1 text-2xl font-bold font-mono tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
+              <div className="mt-1 text-2xl font-bold font-sans tabular-nums text-[#2B241E] dark:text-[#EFE9E2]">
                 {pets.length}
               </div>
             </div>
             <div className="p-3.5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19]">
-              <div className="text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+              <div className="text-xs sm:text-sm font-semibold text-[#7B6F63] dark:text-[#9F9184]">
                 {t.kpiActiveMeds}
               </div>
-              <div className="mt-1 text-2xl font-bold font-mono tabular-nums text-[#5B7A58]">
+              <div className="mt-1 text-2xl font-bold font-sans tabular-nums text-[#5B7A58]">
                 {activeMedsCount}
               </div>
             </div>
             <div className="p-3.5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19]">
-              <div className="text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+              <div className="text-xs sm:text-sm font-semibold text-[#7B6F63] dark:text-[#9F9184]">
                 {t.kpiTotalRecords}
               </div>
-              <div className="mt-1 text-2xl font-bold font-mono tabular-nums text-[#A86438]">
+              <div className="mt-1 text-2xl font-bold font-sans tabular-nums text-[#A86438]">
                 {currentRecords.length}
               </div>
             </div>
             <div className="p-3.5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19]">
-              <div className="text-xs font-semibold text-[#7B6F63] dark:text-[#9F9184]">
+              <div className="text-xs sm:text-sm font-semibold text-[#7B6F63] dark:text-[#9F9184]">
                 {t.kpiUpcomingDue}
               </div>
-              <div className="mt-1 text-2xl font-bold font-mono tabular-nums text-[#D9822B]">
+              <div className="mt-1 text-2xl font-bold font-sans tabular-nums text-[#D9822B]">
                 {upcomingAlerts.length}
               </div>
             </div>
           </div>
 
           {currentPet && (currentPet.vetClinicName || currentPet.microchipId) && (
-            <div className="p-3.5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19] flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="p-3.5 rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19] flex flex-wrap items-center justify-between gap-2 text-sm">
               {currentPet.vetClinicName && (
                 <div className="flex items-center gap-1.5 text-[#594E44] dark:text-[#C5B8AA]">
-                  <Stethoscope className="w-3.5 h-3.5 text-[#A86438]" />
+                  <Stethoscope className="w-4 h-4 text-[#A86438]" />
                   <span>{t.primaryClinic}: <strong>{currentPet.vetClinicName}</strong></span>
                 </div>
               )}
               {currentPet.microchipId && (
-                <span className="font-mono text-xs text-[#7B6F63] dark:text-[#9F9184]">
+                <span className="font-sans text-sm text-[#7B6F63] dark:text-[#9F9184]">
                   Chip #{currentPet.microchipId}
                 </span>
               )}
@@ -883,12 +948,12 @@ export const PetView: React.FC<PetViewProps> = ({
           )}
 
           <div className="rounded-[2px] border border-[#E4DCDB] dark:border-[#352F2B] bg-[#FAF7F2] dark:bg-[#221D19] p-4 space-y-2.5">
-            <div className="flex items-center gap-2 font-bold text-sm text-[#D9822B]">
+            <div className="flex items-center gap-2 font-bold text-base text-[#D9822B]">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>{t.upcomingReminders}</span>
             </div>
             {upcomingAlerts.length === 0 ? (
-              <p className="text-xs text-[#7B6F63] dark:text-[#9F9184] italic py-1">
+              <p className="text-sm text-[#7B6F63] dark:text-[#9F9184] italic py-1">
                 {t.noRemindersText}
               </p>
             ) : (
@@ -896,13 +961,13 @@ export const PetView: React.FC<PetViewProps> = ({
                 {upcomingAlerts.map((rec) => (
                   <div
                     key={rec.id}
-                    className="flex items-center justify-between gap-2 p-2.5 rounded-[2px] bg-white/80 dark:bg-[#1C1815] border border-[#EAE2D8] dark:border-[#38312B] text-xs"
+                    className="flex items-center justify-between gap-2 p-3 rounded-[2px] bg-white/80 dark:bg-[#1C1815] border border-[#EAE2D8] dark:border-[#38312B] text-sm"
                   >
                     <div className="min-w-0">
-                      <div className="font-medium text-[#2B241E] dark:text-[#EFE9E2] truncate">
+                      <div className="font-semibold text-[#2B241E] dark:text-[#EFE9E2] truncate">
                         {rec.title}
                       </div>
-                      <div className="text-xs font-mono tabular-nums text-[#7B6F63] mt-0.5">
+                      <div className="text-xs sm:text-sm font-sans tabular-nums text-[#7B6F63] mt-0.5">
                         Jatuh Tempo: {rec.nextDueDate || rec.date}
                       </div>
                     </div>
@@ -910,7 +975,7 @@ export const PetView: React.FC<PetViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onUpdateMedicalRecord(rec.id, { completed: true })}
-                        className="min-h-[34px] px-3 py-1 rounded-[2px] bg-[#5B7A58] text-white text-xs font-semibold hover:bg-[#4D674A] transition-colors shrink-0 whitespace-nowrap cursor-pointer"
+                        className="min-h-[36px] px-3 py-1 rounded-[2px] bg-[#5B7A58] text-white text-xs sm:text-sm font-semibold hover:bg-[#4D674A] transition-colors shrink-0 whitespace-nowrap cursor-pointer"
                       >
                         Selesai
                       </button>

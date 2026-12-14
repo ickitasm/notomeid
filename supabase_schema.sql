@@ -84,7 +84,7 @@ CREATE TABLE IF NOT EXISTS public.pet_medical_records (
     id TEXT PRIMARY KEY,
     user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid(),
     pet_id TEXT NOT NULL REFERENCES public.pet_profiles(id) ON DELETE CASCADE,
-    type TEXT NOT NULL CHECK (type IN ('vaccine', 'checkup', 'medication', 'surgery', 'deworming', 'grooming', 'lab')),
+    type TEXT NOT NULL CHECK (type IN ('vaccine', 'checkup', 'medication', 'surgery', 'deworming', 'grooming', 'lab', 'observation')),
     title TEXT NOT NULL,
     date DATE NOT NULL,
     next_due_date DATE,
@@ -95,6 +95,13 @@ CREATE TABLE IF NOT EXISTS public.pet_medical_records (
     completed BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- Ensure existing pet_medical_records CHECK constraint allows 'observation'
+ALTER TABLE public.pet_medical_records
+    DROP CONSTRAINT IF EXISTS pet_medical_records_type_check;
+ALTER TABLE public.pet_medical_records
+    ADD CONSTRAINT pet_medical_records_type_check
+    CHECK (type IN ('vaccine', 'checkup', 'medication', 'surgery', 'deworming', 'grooming', 'lab', 'observation'));
 
 -- 7. Pet Medications Table
 CREATE TABLE IF NOT EXISTS public.pet_medications (
