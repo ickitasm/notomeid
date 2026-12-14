@@ -56,6 +56,8 @@ import {
   clampUploadQuotaLimit,
   parseProfileBioAndBadges,
   composeProfileBioWithBadges,
+  extractNotoplayAchievementMetrics,
+  mergeNotoplayAchievementMetrics,
   getDefaultAchievementMetrics,
   getUnlockedBadgeIds,
   formatQuotaLimitToastMessage,
@@ -418,47 +420,6 @@ function saveLocal<T>(key: string, data: T) {
   } catch (e) {
     console.warn('Notomedia local persistence warning:', e);
   }
-}
-
-function extractNotoplayAchievementMetrics(walletRow: any) {
-  if (!walletRow || typeof walletRow !== 'object') {
-    return {
-      notoplayTotalPlayed: 0,
-      wordieWins: 0,
-      gachaSpins: 0,
-      memoryWins: 0,
-      mathHighScore: 0,
-      gachaUnlockedCount: 0,
-      arenaTotalWins: 0,
-    };
-  }
-  const stats =
-    walletRow.game_stats && typeof walletRow.game_stats === 'object'
-      ? walletRow.game_stats
-      : {};
-  const wordiePlayed = Math.max(0, Math.round(Number(stats.wordie_played ?? 0)) || 0);
-  const memoryPlayed = Math.max(0, Math.round(Number(stats.memory_played ?? 0)) || 0);
-  const mathPlayed = Math.max(0, Math.round(Number(stats.math_played ?? 0)) || 0);
-  const crosswordPlayed = Math.max(0, Math.round(Number(stats.crossword_played ?? 0)) || 0);
-  const wordieWins = Math.max(0, Math.round(Number(stats.wordie_won ?? 0)) || 0);
-  const memoryWins = Math.max(0, Math.round(Number(stats.memory_won ?? 0)) || 0);
-  const crosswordWins = Math.max(0, Math.round(Number(stats.crossword_won ?? 0)) || 0);
-  const mathHighScore = Math.max(0, Math.round(Number(stats.math_high_score ?? 0)) || 0);
-  const gachaSpins = Math.max(0, Math.round(Number(stats.gacha_spins ?? 0)) || 0);
-  const gachaUnlockedCount = Array.isArray(walletRow.unlocked_items)
-    ? walletRow.unlocked_items.filter((item: unknown) => typeof item === 'string' && item.trim())
-        .length
-    : 0;
-
-  return {
-    notoplayTotalPlayed: wordiePlayed + memoryPlayed + mathPlayed + crosswordPlayed,
-    wordieWins,
-    gachaSpins,
-    memoryWins,
-    mathHighScore,
-    gachaUnlockedCount,
-    arenaTotalWins: wordieWins + memoryWins + crosswordWins,
-  };
 }
 
 export function useNotomedia(user: AppUser | null, enabled: boolean) {
@@ -1733,7 +1694,7 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
         const client = supabase;
 
-        const [ownPostRowsRes, walletRes] = await Promise.all([
+        const [ownPostRowsRes, walletInitialRes] = await Promise.all([
           client
             .from('social_posts')
             .select('id')
@@ -1741,15 +1702,30 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
             .limit(2000),
           client
             .from('notoplay_wallets')
-            .select('unlocked_items, game_stats')
+            .select('unlocked_items, game_stats, daily_streak')
             .eq('user_id', targetUserId)
             .maybeSingle(),
         ]);
 
+        let walletRes = walletInitialRes;
+        if (walletInitialRes.error && /column|daily_streak/i.test(walletInitialRes.error.message)) {
+          walletRes = (await client
+            .from('notoplay_wallets')
+            .select('unlocked_items, game_stats')
+            .eq('user_id', targetUserId)
+            .maybeSingle()) as typeof walletInitialRes;
+        }
+
         const ownPostRows = ownPostRowsRes.data;
         const cloudNotoplayMetrics =
           !walletRes.error && walletRes.data
-            ? extractNotoplayAchievementMetrics(walletRes.data)
+            ? extractNotoplayAchievementMetrics({
+                ...walletRes.data,
+                daily_streak:
+                  (walletRes.data as any).daily_streak !== undefined
+                    ? (walletRes.data as any).daily_streak
+                    : localNotoplayMetrics.dailyStreakBest,
+              })
             : localNotoplayMetrics;
 
         const ownPostIds = (ownPostRows || [])
@@ -3806,41 +3782,30 @@ export function useNotomedia(user: AppUser | null, enabled: boolean) {
 
       if (isCloudReady && supabase) {
         try {
-          const { data: walletRow, error: walletErr } = await supabase
+          let walletRes = await supabase
             .from('notoplay_wallets')
-            .select('unlocked_items, game_stats')
+            .select('unlocked_items, game_stats, daily_streak')
             .eq('user_id', user.id)
             .maybeSingle();
-          if (!walletErr && walletRow) {
-            latestNotoplayMetrics = extractNotoplayAchievementMetrics(walletRow);
+          if (walletRes.error && /column|daily_streak/i.test(walletRes.error.message)) {
+            walletRes = (await supabase
+              .from('notoplay_wallets')
+              .select('unlocked_items, game_stats')
+              .eq('user_id', user.id)
+              .maybeSingle()) as typeof walletRes;
+          }
+          if (!walletRes.error && walletRes.data) {
+            latestNotoplayMetrics = extractNotoplayAchievementMetrics(walletRes.data);
           }
         } catch {
           // fallback cleanly to local cache
         }
       }
 
-      const metrics: SocialAchievementMetrics = {
-        ...baseMetrics,
-        notoplayTotalPlayed: Math.max(
-          baseMetrics.notoplayTotalPlayed ?? 0,
-          latestNotoplayMetrics.notoplayTotalPlayed
-        ),
-        wordieWins: Math.max(baseMetrics.wordieWins ?? 0, latestNotoplayMetrics.wordieWins),
-        gachaSpins: Math.max(baseMetrics.gachaSpins ?? 0, latestNotoplayMetrics.gachaSpins),
-        memoryWins: Math.max(baseMetrics.memoryWins ?? 0, latestNotoplayMetrics.memoryWins),
-        mathHighScore: Math.max(
-          baseMetrics.mathHighScore ?? 0,
-          latestNotoplayMetrics.mathHighScore
-        ),
-        gachaUnlockedCount: Math.max(
-          baseMetrics.gachaUnlockedCount ?? 0,
-          latestNotoplayMetrics.gachaUnlockedCount
-        ),
-        arenaTotalWins: Math.max(
-          baseMetrics.arenaTotalWins ?? 0,
-          latestNotoplayMetrics.arenaTotalWins
-        ),
-      };
+      const metrics: SocialAchievementMetrics = mergeNotoplayAchievementMetrics(
+        baseMetrics,
+        latestNotoplayMetrics
+      );
 
       setAchievementMetricsByUser((prev) => ({ ...prev, [user.id]: metrics }));
       const unlockedSet = new Set(getUnlockedBadgeIds(metrics));

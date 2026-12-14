@@ -3,13 +3,47 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Check, Lock, Package } from 'lucide-react';
-import { NotoplayCatalogItem, NotoplayItemCategory } from '../../types';
-import { NOTOPLAY_RARITY_META } from '../../lib/notoplayCatalog';
+import { NotoplayCatalogItem, NotoplayItemCategory, NotoplayRarity } from '../../types';
+import { NOTOPLAY_ITEM_CATALOG, NOTOPLAY_RARITY_META } from '../../lib/notoplayCatalog';
 import { playNotoplaySfx } from '../../lib/notomediaAudioManager';
 import { AdaptiveModalShell } from '../Common/AdaptiveModalShell';
 import { ItemMiniPreview } from './NotoplayCosmetics';
+
+const RARITY_SORT_ORDER: Record<NotoplayRarity, number> = {
+  common: 0,
+  uncommon: 1,
+  rare: 2,
+  very_rare: 3,
+};
+
+const CATALOG_INDEX_BY_ID = new Map<string, number>(
+  NOTOPLAY_ITEM_CATALOG.map((item, idx) => [item.id, idx])
+);
+
+export function sortPlayCollectionItems(
+  items: NotoplayCatalogItem[],
+  unlockedItems: string[]
+): NotoplayCatalogItem[] {
+  const ownedSet = new Set(unlockedItems);
+  return items
+    .filter((item) => !item.eventOnly || ownedSet.has(item.id))
+    .slice()
+    .sort((a, b) => {
+      const aOwned = ownedSet.has(a.id) ? 0 : 1;
+      const bOwned = ownedSet.has(b.id) ? 0 : 1;
+      if (aOwned !== bOwned) return aOwned - bOwned;
+
+      const aRarity = RARITY_SORT_ORDER[a.rarity] ?? 99;
+      const bRarity = RARITY_SORT_ORDER[b.rarity] ?? 99;
+      if (aRarity !== bRarity) return aRarity - bRarity;
+
+      const aIdx = CATALOG_INDEX_BY_ID.get(a.id) ?? Number.MAX_SAFE_INTEGER;
+      const bIdx = CATALOG_INDEX_BY_ID.get(b.id) ?? Number.MAX_SAFE_INTEGER;
+      return aIdx - bIdx;
+    });
+}
 
 const COLLECTION_FILTERS: {
   id: 'all' | NotoplayItemCategory;
@@ -47,6 +81,11 @@ export const NotoplayWardrobeTab: React.FC<NotoplayWardrobeTabProps> = ({
   getEquippedIdForCategory,
   onToggleEquip,
 }) => {
+  const sortedItems = useMemo(
+    () => sortPlayCollectionItems(filteredCatalogItems, unlockedItems),
+    [filteredCatalogItems, unlockedItems]
+  );
+
   return (
     <section className={`p-4 rounded-[2px] border space-y-3 ${surfaceCardClass}`}>
       <div className="flex items-center justify-between gap-2">
@@ -99,7 +138,7 @@ export const NotoplayWardrobeTab: React.FC<NotoplayWardrobeTabProps> = ({
 
       {/* Direct Item List (Visual Preview, Name Top / Rarity Bottom, Pasang/Lepas Only) */}
       <div className="space-y-2">
-        {filteredCatalogItems.map((item) => {
+        {sortedItems.map((item) => {
           const owned = unlockedItems.includes(item.id);
           const equipped = getEquippedIdForCategory(item.category) === item.id;
           const rarityMeta = NOTOPLAY_RARITY_META[item.rarity];
@@ -196,6 +235,11 @@ export const NotoplayCollectionModal: React.FC<NotoplayCollectionModalProps> = (
   getEquippedIdForCategory,
   onToggleEquip,
 }) => {
+  const sortedItems = useMemo(
+    () => sortPlayCollectionItems(filteredCatalogItems, unlockedItems),
+    [filteredCatalogItems, unlockedItems]
+  );
+
   return (
     <AdaptiveModalShell
       isOpen={isOpen}
@@ -248,7 +292,7 @@ export const NotoplayCollectionModal: React.FC<NotoplayCollectionModalProps> = (
         )}
 
         <div className="space-y-2">
-          {filteredCatalogItems.map((item) => {
+          {sortedItems.map((item) => {
             const owned = unlockedItems.includes(item.id);
             const equipped = getEquippedIdForCategory(item.category) === item.id;
             const rarityMeta = NOTOPLAY_RARITY_META[item.rarity];

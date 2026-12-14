@@ -8,6 +8,7 @@ import {
   AchievementDefinition,
   SocialAchievementMetrics,
 } from '../types';
+import { getNotoplayItemById } from './notoplayCatalog';
 
 export const MAX_SOCIAL_BIO_CHARS = 120;
 export const MAX_DB_BIO_CHARS = 140;
@@ -124,32 +125,52 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     metric: 'posts_uploaded',
     accentColor: '#4F46E5',
   },
-  // Notoplay Achievements (Diurutkan dari yang paling mudah hingga paling sulit)
+  // Notoplay Achievements (Diurutkan dari yang paling mudah di atas hingga paling sulit di bawah)
   {
     id: 'play_first_game',
     code: 'pg',
     category: 'notoplay',
-    title: 'Pemain Pemula',
+    title: 'First Play',
     description: 'Mainkan 1 sesi game apa saja (Wordie, Memory Cards, Quick Math, atau Teka-Teki Silang) di Notoplay.',
     target: 1,
     metric: 'notoplay_total_played',
     accentColor: '#64748B',
   },
   {
+    id: 'crossword_starter',
+    code: 'cs',
+    category: 'notoplay',
+    title: 'Grid Initiate',
+    description: 'Menyelesaikan sesi pertama permainan Teka-Teki Silang di Notoplay.',
+    target: 1,
+    metric: 'crossword_played',
+    accentColor: '#0F766E',
+  },
+  {
+    id: 'first_victory',
+    code: 'fv',
+    category: 'notoplay',
+    title: 'First Spark',
+    description: 'Meraih kemenangan pertama di mini-game Notoplay mana pun.',
+    target: 1,
+    metric: 'notoplay_total_wins',
+    accentColor: '#10B981',
+  },
+  {
     id: 'wordie_winner',
     code: 'ww',
     category: 'notoplay',
-    title: 'Menang Wordie Pertama',
+    title: 'Wordie Solver',
     description: 'Menyelesaikan tebak kata 5 huruf Bahasa Indonesia di game Wordie Notoplay.',
     target: 1,
     metric: 'wordie_wins',
-    accentColor: '#10B981',
+    accentColor: '#059669',
   },
   {
     id: 'gacha_spinner_3',
     code: 'gs',
     category: 'notoplay',
-    title: 'Pemutar Kapsul',
+    title: 'Capsule Spinner',
     description: 'Putar mesin Gachapon Notoplay sebanyak 3 kali untuk mencoba keberuntungan.',
     target: 3,
     metric: 'gacha_spins',
@@ -159,7 +180,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     id: 'memory_master',
     code: 'mm',
     category: 'notoplay',
-    title: 'Penakluk Kartu',
+    title: 'Card Maestro',
     description: 'Menuntaskan papan Memory Cards sebanyak 3 kali untuk melatih daya ingat.',
     target: 3,
     metric: 'memory_wins',
@@ -169,7 +190,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     id: 'math_rookie',
     code: 'mr',
     category: 'notoplay',
-    title: 'Otak Encer',
+    title: 'Sharp Mind',
     description: 'Meraih skor minimal 60 poin dalam satu sesi permainan Quick Math.',
     target: 60,
     metric: 'math_high_score',
@@ -179,41 +200,111 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     id: 'gacha_collector',
     code: 'gc',
     category: 'notoplay',
-    title: 'Kolektor Pemula',
-    description: 'Mengumpulkan minimal 5 item unik dari mesin Gachapon Notoplay.',
+    title: 'Curio Hunter',
+    description: 'Mengumpulkan minimal 5 item unik di Play Collection Notoplay.',
     target: 5,
     metric: 'gacha_unlocked_count',
     accentColor: '#7C3AED',
   },
   {
-    id: 'math_lightning',
-    code: 'ml',
+    id: 'pet_keeper',
+    code: 'pk',
     category: 'notoplay',
-    title: 'Kalkulator Kilat',
-    description: 'Mencapai skor tertinggi minimal 120 poin dalam satu sesi Quick Math.',
-    target: 120,
-    metric: 'math_high_score',
-    accentColor: '#D97706',
+    title: 'Pet Keeper',
+    description: 'Mengoleksi minimal 4 Virtual Pet berbeda di Play Collection untuk menemani profilmu.',
+    target: 4,
+    metric: 'pet_unlocked_count',
+    accentColor: '#EC4899',
+  },
+  {
+    id: 'daily_devotee',
+    code: 'dd',
+    category: 'notoplay',
+    title: 'Streak Seeker',
+    description: 'Mencapai minimal 5 hari beruntun klaim Daily PC pada kalender harian Notoplay.',
+    target: 5,
+    metric: 'daily_streak_best',
+    accentColor: '#F97316',
   },
   {
     id: 'arena_champion',
     code: 'ac',
     category: 'notoplay',
-    title: 'Juara Arena',
+    title: 'Arena Ace',
     description: 'Memenangkan total 10 ronde permainan Wordie, Memory Cards, atau Teka-Teki Silang di Notoplay.',
     target: 10,
     metric: 'arena_total_wins',
     accentColor: '#DC2626',
   },
   {
+    id: 'crossword_master',
+    code: 'cm',
+    category: 'notoplay',
+    title: 'Crossword Ace',
+    description: 'Memenangkan 10 ronde Teka-Teki Silang untuk membuktikan ketajaman kosakata.',
+    target: 10,
+    metric: 'crossword_wins',
+    accentColor: '#0D9488',
+  },
+  {
+    id: 'math_lightning',
+    code: 'ml',
+    category: 'notoplay',
+    title: 'Flash Solver',
+    description: 'Mencapai skor tertinggi minimal 120 poin dalam satu sesi Quick Math.',
+    target: 120,
+    metric: 'math_high_score',
+    accentColor: '#D97706',
+  },
+  {
     id: 'gacha_master',
     code: 'gm',
     category: 'notoplay',
-    title: 'Kolektor Sejati',
-    description: 'Mengumpulkan minimal 15 item unik dari mesin Gachapon Notoplay.',
+    title: 'Vault Curator',
+    description: 'Mengumpulkan minimal 15 item unik di Play Collection Notoplay.',
     target: 15,
     metric: 'gacha_unlocked_count',
     accentColor: '#059669',
+  },
+  {
+    id: 'very_rare_finder',
+    code: 'vr',
+    category: 'notoplay',
+    title: 'Mythic Seeker',
+    description: 'Mendapatkan minimal 1 item kosmetik langka tier Very Rare ke dalam Play Collection.',
+    target: 1,
+    metric: 'very_rare_unlocked_count',
+    accentColor: '#F59E0B',
+  },
+  {
+    id: 'kyawthuite_conqueror',
+    code: 'kc',
+    category: 'notoplay',
+    title: 'Kyawthuite Slayer',
+    description: 'Menaklukkan 5 ronde tingkat kesulitan tertinggi Kyawthuite (Hard) di mini-game Notoplay mana pun.',
+    target: 5,
+    metric: 'kyawthuite_wins',
+    accentColor: '#9333EA',
+  },
+  {
+    id: 'grand_archivist',
+    code: 'ga',
+    category: 'notoplay',
+    title: 'Grand Archivist',
+    description: 'Mengumpulkan minimal 40 item kosmetik unik di Play Collection Notoplay.',
+    target: 40,
+    metric: 'gacha_unlocked_count',
+    accentColor: '#4F46E5',
+  },
+  {
+    id: 'notoplay_legend',
+    code: 'nl',
+    category: 'notoplay',
+    title: 'Arcade Sovereign',
+    description: 'Tonggak tertinggi pemain Notoplay dengan total 50 kemenangan lintas seluruh mini-game.',
+    target: 50,
+    metric: 'notoplay_total_wins',
+    accentColor: '#B91C1C',
   },
 ];
 
@@ -236,12 +327,122 @@ export function getDefaultAchievementMetrics(): SocialAchievementMetrics {
     likesReceived: 0,
     commentsReceived: 0,
     notoplayTotalPlayed: 0,
+    crosswordPlayed: 0,
+    notoplayTotalWins: 0,
     wordieWins: 0,
     gachaSpins: 0,
     memoryWins: 0,
     mathHighScore: 0,
     gachaUnlockedCount: 0,
+    petUnlockedCount: 0,
+    dailyStreakBest: 0,
     arenaTotalWins: 0,
+    crosswordWins: 0,
+    veryRareUnlockedCount: 0,
+    kyawthuiteWins: 0,
+  };
+}
+
+export function extractNotoplayAchievementMetrics(walletRow: any) {
+  if (!walletRow || typeof walletRow !== 'object') {
+    return {
+      notoplayTotalPlayed: 0,
+      crosswordPlayed: 0,
+      notoplayTotalWins: 0,
+      wordieWins: 0,
+      gachaSpins: 0,
+      memoryWins: 0,
+      mathHighScore: 0,
+      gachaUnlockedCount: 0,
+      petUnlockedCount: 0,
+      dailyStreakBest: 0,
+      arenaTotalWins: 0,
+      crosswordWins: 0,
+      veryRareUnlockedCount: 0,
+      kyawthuiteWins: 0,
+    };
+  }
+
+  const stats =
+    walletRow.game_stats && typeof walletRow.game_stats === 'object'
+      ? walletRow.game_stats
+      : {};
+  const wordiePlayed = Math.max(0, Math.round(Number(stats.wordie_played ?? 0)) || 0);
+  const memoryPlayed = Math.max(0, Math.round(Number(stats.memory_played ?? 0)) || 0);
+  const mathPlayed = Math.max(0, Math.round(Number(stats.math_played ?? 0)) || 0);
+  const crosswordPlayed = Math.max(0, Math.round(Number(stats.crossword_played ?? 0)) || 0);
+  const wordieWins = Math.max(0, Math.round(Number(stats.wordie_won ?? 0)) || 0);
+  const memoryWins = Math.max(0, Math.round(Number(stats.memory_won ?? 0)) || 0);
+  const mathWins = Math.max(0, Math.round(Number(stats.math_won ?? 0)) || 0);
+  const crosswordWins = Math.max(0, Math.round(Number(stats.crossword_won ?? 0)) || 0);
+  const mathHighScore = Math.max(0, Math.round(Number(stats.math_high_score ?? 0)) || 0);
+  const gachaSpins = Math.max(0, Math.round(Number(stats.gacha_spins ?? 0)) || 0);
+  const kyawthuiteWins = Math.max(0, Math.round(Number(stats.kyawthuite_won ?? 0)) || 0);
+  const dailyStreakBest = Math.max(
+    0,
+    Math.round(Number(walletRow.daily_streak ?? 0)) || 0,
+    Math.round(Number(stats.best_daily_streak ?? 0)) || 0
+  );
+
+  const unlockedIdSet = new Set<string>();
+  if (Array.isArray(walletRow.unlocked_items)) {
+    walletRow.unlocked_items.forEach((item: unknown) => {
+      if (typeof item === 'string' && item.trim()) {
+        unlockedIdSet.add(item.trim());
+      }
+    });
+  }
+
+  let petUnlockedCount = 0;
+  let veryRareUnlockedCount = 0;
+  unlockedIdSet.forEach((id) => {
+    const item = getNotoplayItemById(id);
+    if (!item) return;
+    if (item.category === 'pet') petUnlockedCount += 1;
+    if (item.rarity === 'very_rare') veryRareUnlockedCount += 1;
+  });
+
+  return {
+    notoplayTotalPlayed: wordiePlayed + memoryPlayed + mathPlayed + crosswordPlayed,
+    crosswordPlayed,
+    notoplayTotalWins: wordieWins + memoryWins + mathWins + crosswordWins,
+    wordieWins,
+    gachaSpins,
+    memoryWins,
+    mathHighScore,
+    gachaUnlockedCount: unlockedIdSet.size,
+    petUnlockedCount,
+    dailyStreakBest,
+    arenaTotalWins: wordieWins + memoryWins + crosswordWins,
+    crosswordWins,
+    veryRareUnlockedCount,
+    kyawthuiteWins,
+  };
+}
+
+export function mergeNotoplayAchievementMetrics(
+  baseMetrics: SocialAchievementMetrics,
+  latest: ReturnType<typeof extractNotoplayAchievementMetrics>
+): SocialAchievementMetrics {
+  return {
+    ...baseMetrics,
+    notoplayTotalPlayed: Math.max(baseMetrics.notoplayTotalPlayed ?? 0, latest.notoplayTotalPlayed),
+    crosswordPlayed: Math.max(baseMetrics.crosswordPlayed ?? 0, latest.crosswordPlayed),
+    notoplayTotalWins: Math.max(baseMetrics.notoplayTotalWins ?? 0, latest.notoplayTotalWins),
+    wordieWins: Math.max(baseMetrics.wordieWins ?? 0, latest.wordieWins),
+    gachaSpins: Math.max(baseMetrics.gachaSpins ?? 0, latest.gachaSpins),
+    memoryWins: Math.max(baseMetrics.memoryWins ?? 0, latest.memoryWins),
+    mathHighScore: Math.max(baseMetrics.mathHighScore ?? 0, latest.mathHighScore),
+    gachaUnlockedCount: Math.max(baseMetrics.gachaUnlockedCount ?? 0, latest.gachaUnlockedCount),
+    petUnlockedCount: Math.max(baseMetrics.petUnlockedCount ?? 0, latest.petUnlockedCount),
+    dailyStreakBest: Math.max(baseMetrics.dailyStreakBest ?? 0, latest.dailyStreakBest),
+    arenaTotalWins: Math.max(baseMetrics.arenaTotalWins ?? 0, latest.arenaTotalWins),
+    crosswordWins: Math.max(baseMetrics.crosswordWins ?? 0, latest.crosswordWins),
+    veryRareUnlockedCount: Math.max(
+      baseMetrics.veryRareUnlockedCount ?? 0,
+      latest.veryRareUnlockedCount
+    ),
+    kyawthuiteWins: Math.max(baseMetrics.kyawthuiteWins ?? 0, latest.kyawthuiteWins),
   };
 }
 
@@ -280,6 +481,12 @@ export function getAchievementProgress(
     case 'notoplay_total_played':
       rawCurrent = Math.max(0, metrics.notoplayTotalPlayed ?? 0);
       break;
+    case 'crossword_played':
+      rawCurrent = Math.max(0, metrics.crosswordPlayed ?? 0);
+      break;
+    case 'notoplay_total_wins':
+      rawCurrent = Math.max(0, metrics.notoplayTotalWins ?? 0);
+      break;
     case 'wordie_wins':
       rawCurrent = Math.max(0, metrics.wordieWins ?? 0);
       break;
@@ -295,8 +502,23 @@ export function getAchievementProgress(
     case 'gacha_unlocked_count':
       rawCurrent = Math.max(0, metrics.gachaUnlockedCount ?? 0);
       break;
+    case 'pet_unlocked_count':
+      rawCurrent = Math.max(0, metrics.petUnlockedCount ?? 0);
+      break;
+    case 'daily_streak_best':
+      rawCurrent = Math.max(0, metrics.dailyStreakBest ?? 0);
+      break;
     case 'arena_total_wins':
       rawCurrent = Math.max(0, metrics.arenaTotalWins ?? 0);
+      break;
+    case 'crossword_wins':
+      rawCurrent = Math.max(0, metrics.crosswordWins ?? 0);
+      break;
+    case 'very_rare_unlocked_count':
+      rawCurrent = Math.max(0, metrics.veryRareUnlockedCount ?? 0);
+      break;
+    case 'kyawthuite_wins':
+      rawCurrent = Math.max(0, metrics.kyawthuiteWins ?? 0);
       break;
   }
 
@@ -329,6 +551,14 @@ export function getAchievementProgress(
     statusText = unlocked
       ? `Tercapai — ${rawCurrent} sesi permainan Notoplay dimainkan`
       : `Sudah memainkan ${rawCurrent} dari ${target} sesi permainan Notoplay`;
+  } else if (badge.metric === 'crossword_played') {
+    statusText = unlocked
+      ? `Tercapai — ${rawCurrent} sesi Teka-Teki Silang telah dimainkan`
+      : `Sudah memainkan ${rawCurrent} dari ${target} sesi Teka-Teki Silang`;
+  } else if (badge.metric === 'notoplay_total_wins') {
+    statusText = unlocked
+      ? `Tercapai — ${rawCurrent} kemenangan lintas mini-game Notoplay`
+      : `Sudah meraih ${rawCurrent} dari ${target} kemenangan mini-game Notoplay`;
   } else if (badge.metric === 'wordie_wins') {
     statusText = unlocked
       ? `Tercapai — ${rawCurrent} kemenangan Wordie diraih`
@@ -345,14 +575,34 @@ export function getAchievementProgress(
     statusText = unlocked
       ? `Tercapai — Skor tertinggi Quick Math ${rawCurrent} poin`
       : `Skor terbaik saat ini ${rawCurrent} dari target ${target} poin`;
+  } else if (badge.metric === 'pet_unlocked_count') {
+    statusText = unlocked
+      ? `Tercapai — ${rawCurrent} Virtual Pet berbeda telah terkumpul`
+      : `Sudah mengoleksi ${rawCurrent} dari ${target} Virtual Pet berbeda`;
+  } else if (badge.metric === 'daily_streak_best') {
+    statusText = unlocked
+      ? `Tercapai — Rekor streak klaim Daily PC mencapai hari ke-${rawCurrent}`
+      : `Rekor streak Daily PC saat ini hari ke-${rawCurrent} dari target ${target}`;
   } else if (badge.metric === 'arena_total_wins') {
     statusText = unlocked
       ? `Tercapai — ${rawCurrent} ronde Wordie, Memory Cards & TTS dimenangkan`
       : `Sudah menang ${rawCurrent} dari ${target} ronde Wordie, Memory Cards & TTS`;
+  } else if (badge.metric === 'crossword_wins') {
+    statusText = unlocked
+      ? `Tercapai — ${rawCurrent} ronde Teka-Teki Silang dimenangkan`
+      : `Sudah menang ${rawCurrent} dari ${target} ronde Teka-Teki Silang`;
+  } else if (badge.metric === 'very_rare_unlocked_count') {
+    statusText = unlocked
+      ? `Tercapai — ${rawCurrent} item langka tier Very Rare dimiliki`
+      : `Belum memiliki item Very Rare (${rawCurrent}/${target})`;
+  } else if (badge.metric === 'kyawthuite_wins') {
+    statusText = unlocked
+      ? `Tercapai — ${rawCurrent} kemenangan mode Kyawthuite (Hard) tercatat`
+      : `Sudah menaklukkan ${rawCurrent} dari ${target} ronde Kyawthuite (Hard)`;
   } else {
     statusText = unlocked
-      ? `Tercapai — ${rawCurrent} item Gachapon unik terkumpul`
-      : `Sudah mengoleksi ${rawCurrent} dari ${target} item Gachapon unik`;
+      ? `Tercapai — ${rawCurrent} item unik Play Collection terkumpul`
+      : `Sudah mengoleksi ${rawCurrent} dari ${target} item unik Play Collection`;
   }
 
   return {

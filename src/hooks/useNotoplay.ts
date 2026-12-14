@@ -123,6 +123,8 @@ function normalizeGameStats(raw: unknown): NotoplayGameStats {
         ? Math.max(1, Math.round(r.crossword_best_time_sec))
         : null,
     gacha_spins: Math.max(0, Math.round(Number(r.gacha_spins ?? 0)) || 0),
+    kyawthuite_won: Math.max(0, Math.round(Number(r.kyawthuite_won ?? 0)) || 0),
+    best_daily_streak: Math.max(0, Math.round(Number(r.best_daily_streak ?? 0)) || 0),
   };
 }
 
@@ -252,6 +254,7 @@ function toPublicCosmetics(wallet: NotoplayWallet): NotoplayPublicCosmetics {
     equipped_pet: wallet.equipped_pet,
     unlocked_items: wallet.unlocked_items,
     game_stats: wallet.game_stats,
+    daily_streak: wallet.daily_streak,
   };
 }
 
@@ -691,6 +694,10 @@ export function useNotoplay(
         }
       }
 
+      if (input.won && difficulty === 'hard') {
+        nextStats.kyawthuite_won = (nextStats.kyawthuite_won ?? 0) + 1;
+      }
+
       const nextBalance = prevWallet.play_coins + coinsEarned;
       const nextWallet: NotoplayWallet = {
         ...prevWallet,
@@ -1041,11 +1048,21 @@ export function useNotoplay(
     const rewardPc = DAILY_PC_REWARDS[nextStreak - 1] ?? DAILY_PC_REWARDS[0];
     const nextBalance = prevWallet.play_coins + rewardPc;
 
+    const nextBestDailyStreak = Math.max(
+      prevWallet.game_stats.best_daily_streak ?? 0,
+      prevWallet.daily_streak,
+      nextStreak
+    );
+
     const nextWallet: NotoplayWallet = {
       ...prevWallet,
       play_coins: nextBalance,
       daily_streak: nextStreak,
       last_daily_claim_wib: todayWib,
+      game_stats: {
+        ...prevWallet.game_stats,
+        best_daily_streak: nextBestDailyStreak,
+      },
     };
 
     const rollbackLocal = () => {
@@ -1053,12 +1070,20 @@ export function useNotoplay(
       setWallet(prevWallet);
       persistLocalWallet(prevWallet);
       setPlayCoinsByUserId((prev) => ({ ...prev, [user.id]: prevWallet.play_coins }));
+      setCosmeticsByUserId((prev) => ({
+        ...prev,
+        [user.id]: toPublicCosmetics(prevWallet),
+      }));
     };
 
     walletRef.current = nextWallet;
     setWallet(nextWallet);
     persistLocalWallet(nextWallet);
     setPlayCoinsByUserId((prev) => ({ ...prev, [user.id]: nextBalance }));
+    setCosmeticsByUserId((prev) => ({
+      ...prev,
+      [user.id]: toPublicCosmetics(nextWallet),
+    }));
 
     if (isSupabaseConfigured && supabase) {
       try {

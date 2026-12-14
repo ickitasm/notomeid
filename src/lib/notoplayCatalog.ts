@@ -244,6 +244,8 @@ export function getDefaultNotoplayGameStats(): NotoplayGameStats {
     crossword_won: 0,
     crossword_best_time_sec: null,
     gacha_spins: 0,
+    kyawthuite_won: 0,
+    best_daily_streak: 0,
   };
 }
 

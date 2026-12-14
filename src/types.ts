@@ -349,14 +349,23 @@ export type AchievementBadgeId =
   | 'note_factory'
   | 'the_editor'
   | 'play_first_game'
+  | 'crossword_starter'
+  | 'first_victory'
   | 'wordie_winner'
   | 'gacha_spinner_3'
   | 'memory_master'
   | 'math_rookie'
   | 'gacha_collector'
-  | 'math_lightning'
+  | 'pet_keeper'
+  | 'daily_devotee'
   | 'arena_champion'
-  | 'gacha_master';
+  | 'crossword_master'
+  | 'math_lightning'
+  | 'gacha_master'
+  | 'very_rare_finder'
+  | 'kyawthuite_conqueror'
+  | 'grand_archivist'
+  | 'notoplay_legend';
 
 export type AchievementMetricType =
   | 'account_active'
@@ -365,12 +374,19 @@ export type AchievementMetricType =
   | 'likes_received'
   | 'comments_received'
   | 'notoplay_total_played'
+  | 'crossword_played'
+  | 'notoplay_total_wins'
   | 'wordie_wins'
   | 'gacha_spins'
   | 'memory_wins'
   | 'math_high_score'
   | 'gacha_unlocked_count'
-  | 'arena_total_wins';
+  | 'pet_unlocked_count'
+  | 'daily_streak_best'
+  | 'arena_total_wins'
+  | 'crossword_wins'
+  | 'very_rare_unlocked_count'
+  | 'kyawthuite_wins';
 
 export interface AchievementDefinition {
   id: AchievementBadgeId;
@@ -389,12 +405,19 @@ export interface SocialAchievementMetrics {
   likesReceived: number;
   commentsReceived: number;
   notoplayTotalPlayed?: number;
+  crosswordPlayed?: number;
+  notoplayTotalWins?: number;
   wordieWins?: number;
   gachaSpins?: number;
   memoryWins?: number;
   mathHighScore?: number;
   gachaUnlockedCount?: number;
+  petUnlockedCount?: number;
+  dailyStreakBest?: number;
   arenaTotalWins?: number;
+  crosswordWins?: number;
+  veryRareUnlockedCount?: number;
+  kyawthuiteWins?: number;
 }
 
 export interface SocialProfile {
@@ -617,6 +640,8 @@ export interface NotoplayGameStats {
   crossword_won: number;
   crossword_best_time_sec: number | null;
   gacha_spins: number;
+  kyawthuite_won?: number;
+  best_daily_streak?: number;
 }
 
 export interface NotoplayWallet {
@@ -641,6 +666,7 @@ export interface NotoplayPublicCosmetics {
   equipped_pet: string | null;
   unlocked_items: string[];
   game_stats: NotoplayGameStats;
+  daily_streak?: number;
 }
 
 export interface NotoplaySession {

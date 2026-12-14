@@ -66,6 +66,7 @@ import { NotoplayGachaTab } from './NotoplayGachaTab';
 import {
   NotoplayCollectionModal,
   NotoplayWardrobeTab,
+  sortPlayCollectionItems,
 } from './NotoplayWardrobeTab';
 import { NotoplayTradeTab } from './NotoplayTradeTab';
 import {
@@ -632,16 +633,14 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
   const collectionPct =
     totalCatalogCount > 0 ? Math.round((unlockedCount / totalCatalogCount) * 100) : 0;
 
-  const filteredCatalogItems = getVisibleCollectionItems(
-    wallet.unlocked_items,
-    collectionFilter
-  )
-    .slice()
-    .sort((a, b) => {
-      const aOwned = wallet.unlocked_items.includes(a.id) ? 1 : 0;
-      const bOwned = wallet.unlocked_items.includes(b.id) ? 1 : 0;
-      return bOwned - aOwned;
-    });
+  const filteredCatalogItems = useMemo(
+    () =>
+      sortPlayCollectionItems(
+        getVisibleCollectionItems(wallet.unlocked_items, collectionFilter),
+        wallet.unlocked_items
+      ),
+    [collectionFilter, wallet.unlocked_items]
+  );
 
   // Daily PC state derivations
   const claimedDailyToday = wallet.last_daily_claim_wib === wibDateToday;

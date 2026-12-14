@@ -243,7 +243,7 @@ export const AchievementBadgeIcon: React.FC<AchievementBadgeIconProps> = ({
         </svg>
       );
 
-    // 11. Pemain Pemula — Ikon gamepad saku
+    // 11. First Play — Ikon gamepad saku
     case 'play_first_game':
       return (
         <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
@@ -254,7 +254,37 @@ export const AchievementBadgeIcon: React.FC<AchievementBadgeIconProps> = ({
         </svg>
       );
 
-    // 12. Menang Wordie Pertama — Ikon kotak huruf hijau
+    // 12. Grid Initiate — Ikon kisi teka-teki silang mini 2x2
+    case 'crossword_starter':
+      return (
+        <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
+          <rect x="5" y="5" width="10.5" height="10.5" rx="1.6" fill="#0F766E" stroke="#115E59" strokeWidth="1.4" />
+          <rect x="16.5" y="5" width="10.5" height="10.5" rx="1.6" fill="#FFFDF9" stroke="#0F766E" strokeWidth="1.4" />
+          <rect x="5" y="16.5" width="10.5" height="10.5" rx="1.6" fill="#FFFDF9" stroke="#0F766E" strokeWidth="1.4" />
+          <rect x="16.5" y="16.5" width="10.5" height="10.5" rx="1.6" fill="#1E293B" stroke="#0F172A" strokeWidth="1.4" />
+          <circle cx="8" cy="8" r="1.2" fill="#FFFDF9" />
+          <path d="M20 9.5H23.5M8.5 21.8H12" stroke="#0F766E" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+      );
+
+    // 13. First Spark — Ikon medali bintang kemenangan pertama
+    case 'first_victory':
+      return (
+        <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
+          <path d="M11 21L8.5 27.5L13 25.5L15 27.5V21.5" fill="#059669" />
+          <path d="M21 21L23.5 27.5L19 25.5L17 27.5V21.5" fill="#047857" />
+          <circle cx="16" cy="13.5" r="9" fill="#10B981" stroke="#065F46" strokeWidth="1.6" />
+          <path
+            d="M16 7.8L17.6 11.2L21.3 11.7L18.6 14.3L19.3 18L16 16.2L12.7 18L13.4 14.3L10.7 11.7L14.4 11.2L16 7.8Z"
+            fill="#FEF08A"
+            stroke="#065F46"
+            strokeWidth="1"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+
+    // 14. Wordie Solver — Ikon kotak huruf hijau
     case 'wordie_winner':
       return (
         <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
@@ -266,7 +296,7 @@ export const AchievementBadgeIcon: React.FC<AchievementBadgeIconProps> = ({
         </svg>
       );
 
-    // 13. Pemutar Kapsul — Ikon tuas & kapsul Gachapon berputar
+    // 15. Capsule Spinner — Ikon tuas & kapsul Gachapon berputar
     case 'gacha_spinner_3':
       return (
         <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
@@ -278,7 +308,7 @@ export const AchievementBadgeIcon: React.FC<AchievementBadgeIconProps> = ({
         </svg>
       );
 
-    // 14. Penakluk Kartu — Ikon pasang kartu
+    // 16. Card Maestro — Ikon pasang kartu
     case 'memory_master':
       return (
         <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
@@ -288,7 +318,7 @@ export const AchievementBadgeIcon: React.FC<AchievementBadgeIconProps> = ({
         </svg>
       );
 
-    // 15. Otak Encer — Ikon tombol hitung cepat biru
+    // 17. Sharp Mind — Ikon tombol hitung cepat biru
     case 'math_rookie':
       return (
         <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
@@ -300,7 +330,7 @@ export const AchievementBadgeIcon: React.FC<AchievementBadgeIconProps> = ({
         </svg>
       );
 
-    // 16. Kolektor Pemula — Ikon kapsul Gachapon ungu
+    // 18. Curio Hunter — Ikon kapsul Gachapon ungu
     case 'gacha_collector':
       return (
         <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
@@ -311,16 +341,38 @@ export const AchievementBadgeIcon: React.FC<AchievementBadgeIconProps> = ({
         </svg>
       );
 
-    // 17. Kalkulator Kilat — Ikon petir hitung cepat
-    case 'math_lightning':
+    // 19. Pet Keeper — Ikon jejak kaki manis Virtual Pet
+    case 'pet_keeper':
       return (
         <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
-          <circle cx="16" cy="16" r="12" fill="#FEF3C7" stroke="#D97706" strokeWidth="1.8" />
-          <path d="M17.5 6.5L10.5 17H16L14.5 25.5L21.5 15H16L17.5 6.5Z" fill="#F59E0B" stroke="#B45309" strokeWidth="1.3" strokeLinejoin="round" />
+          <circle cx="16" cy="16" r="12" fill="#FCE7F3" stroke="#DB2777" strokeWidth="1.7" />
+          <ellipse cx="16" cy="19.8" rx="5.2" ry="4.2" fill="#EC4899" />
+          <circle cx="10.2" cy="13.8" r="2.1" fill="#EC4899" />
+          <circle cx="14" cy="10.8" r="2.1" fill="#EC4899" />
+          <circle cx="18" cy="10.8" r="2.1" fill="#EC4899" />
+          <circle cx="21.8" cy="13.8" r="2.1" fill="#EC4899" />
+          <circle cx="15" cy="19.2" r="1.2" fill="#FBCFE8" />
         </svg>
       );
 
-    // 18. Juara Arena — Ikon piala emas
+    // 20. Streak Seeker — Ikon kalender & api streak Daily PC
+    case 'daily_devotee':
+      return (
+        <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
+          <rect x="5" y="7" width="22" height="20" rx="2.5" fill="#FFF7ED" stroke="#EA580C" strokeWidth="1.7" />
+          <path d="M5 12H27" stroke="#EA580C" strokeWidth="1.7" />
+          <path d="M10.5 4.8V8.5M21.5 4.8V8.5" stroke="#C2410C" strokeWidth="2" strokeLinecap="round" />
+          <path
+            d="M16.2 14.5C18.5 16.5 19.5 18.6 19.5 20.4C19.5 22.5 17.9 24.2 16 24.2C14.1 24.2 12.5 22.5 12.5 20.4C12.5 19.1 13.1 17.8 14.1 16.8C14.3 18 15 18.6 15.6 18.6C15.2 17.1 15.5 15.6 16.2 14.5Z"
+            fill="#F97316"
+            stroke="#C2410C"
+            strokeWidth="1.1"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+
+    // 21. Arena Ace — Ikon piala emas
     case 'arena_champion':
       return (
         <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
@@ -332,12 +384,94 @@ export const AchievementBadgeIcon: React.FC<AchievementBadgeIconProps> = ({
         </svg>
       );
 
-    // 19. Kolektor Sejati — Ikon permata zamrud koleksi penuh
+    // 22. Crossword Ace — Ikon papan silang & pena emas
+    case 'crossword_master':
+      return (
+        <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
+          <rect x="4.5" y="5" width="18.5" height="18.5" rx="2" fill="#CCFBF1" stroke="#0D9488" strokeWidth="1.6" />
+          <path d="M10.7 5V23.5M16.9 5V23.5M4.5 11.2H23M4.5 17.3H23" stroke="#0F766E" strokeWidth="1.3" />
+          <rect x="11" y="11.5" width="5.5" height="5.5" fill="#0F766E" />
+          <path d="M25.5 12.5L28 15L19.5 23.5L16.5 24.5L17.5 21.5L25.5 12.5Z" fill="#F59E0B" stroke="#92400E" strokeWidth="1.3" strokeLinejoin="round" />
+        </svg>
+      );
+
+    // 23. Flash Solver — Ikon petir hitung cepat
+    case 'math_lightning':
+      return (
+        <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
+          <circle cx="16" cy="16" r="12" fill="#FEF3C7" stroke="#D97706" strokeWidth="1.8" />
+          <path d="M17.5 6.5L10.5 17H16L14.5 25.5L21.5 15H16L17.5 6.5Z" fill="#F59E0B" stroke="#B45309" strokeWidth="1.3" strokeLinejoin="round" />
+        </svg>
+      );
+
+    // 24. Vault Curator — Ikon permata zamrud koleksi
     case 'gacha_master':
       return (
         <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
           <path d="M9.5 6.5H22.5L27 13L16 26.5L5 13L9.5 6.5Z" fill="#10B981" stroke="#065F46" strokeWidth="1.7" strokeLinejoin="round" />
           <path d="M5 13H27M9.5 6.5L12.5 13L16 26.5L19.5 13L22.5 6.5" stroke="#A7F3D0" strokeWidth="1.3" strokeLinejoin="round" />
+        </svg>
+      );
+
+    // 25. Mythic Seeker — Ikon bintang kristal Very Rare berkilau
+    case 'very_rare_finder':
+      return (
+        <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
+          <circle cx="16" cy="16" r="12" fill="#FEF3C7" stroke="#D97706" strokeWidth="1.6" />
+          <path
+            d="M16 5.5L18.8 12.6L26 15.5L18.8 18.4L16 25.5L13.2 18.4L6 15.5L13.2 12.6L16 5.5Z"
+            fill="#F59E0B"
+            stroke="#92400E"
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+          />
+          <circle cx="24" cy="8" r="1.4" fill="#F59E0B" />
+          <circle cx="8" cy="23.5" r="1.2" fill="#D97706" />
+        </svg>
+      );
+
+    // 26. Kyawthuite Slayer — Ikon kristal Kyawthuite ungu-merah langka
+    case 'kyawthuite_conqueror':
+      return (
+        <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
+          <path
+            d="M16 4L25.5 9.5V22.5L16 28L6.5 22.5V9.5L16 4Z"
+            fill="#9333EA"
+            stroke="#581C87"
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          />
+          <path d="M16 4V28M6.5 9.5L25.5 22.5M25.5 9.5L6.5 22.5" stroke="#E9D5FF" strokeWidth="1.2" strokeOpacity="0.85" />
+          <path d="M16 9.5L20.5 16L16 22.5L11.5 16L16 9.5Z" fill="#F97316" stroke="#FFFDF9" strokeWidth="1.2" />
+        </svg>
+      );
+
+    // 27. Grand Archivist — Ikon peti harta & mahkota arsip Play Collection
+    case 'grand_archivist':
+      return (
+        <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
+          <rect x="5" y="13" width="22" height="13" rx="2" fill="#4F46E5" stroke="#312E81" strokeWidth="1.6" />
+          <path d="M5 13C5 9.2 9.5 7 16 7C22.5 7 27 9.2 27 13H5Z" fill="#6366F1" stroke="#312E81" strokeWidth="1.6" />
+          <path d="M5 16.5H27" stroke="#FBBF24" strokeWidth="1.8" />
+          <rect x="13.5" y="14" width="5" height="5.5" rx="1" fill="#FBBF24" stroke="#78350F" strokeWidth="1.2" />
+          <circle cx="16" cy="16.8" r="0.9" fill="#78350F" />
+        </svg>
+      );
+
+    // 28. Arcade Sovereign — Ikon mahkota tertinggi merah-emas
+    case 'notoplay_legend':
+      return (
+        <svg viewBox="0 0 32 32" fill="none" className={mergedClass} aria-hidden="true">
+          <circle cx="16" cy="16" r="12.5" fill="#FEE2E2" stroke="#B91C1C" strokeWidth="1.6" />
+          <path
+            d="M7.5 21L6.5 11.5L11.5 15.5L16 8.5L20.5 15.5L25.5 11.5L24.5 21H7.5Z"
+            fill="#FBBF24"
+            stroke="#92400E"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+          <rect x="8.2" y="21.2" width="15.6" height="3.2" rx="1" fill="#B91C1C" stroke="#7F1D1D" strokeWidth="1.2" />
+          <circle cx="16" cy="17.2" r="1.5" fill="#DC2626" />
         </svg>
       );
   }
