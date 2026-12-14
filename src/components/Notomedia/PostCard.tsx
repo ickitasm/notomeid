@@ -111,6 +111,7 @@ export const PostCard: React.FC<PostCardProps> = ({
   );
   const [submittingReport, setSubmittingReport] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
+  const [isExpanded, setIsExpanded] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const isOwner = Boolean(currentUserId && post.userId === currentUserId);
@@ -203,6 +204,20 @@ export const PostCard: React.FC<PostCardProps> = ({
   );
 
   const hasBodyOrMore = Boolean(bodyContent || moreText);
+  const plainBodyText = stripNotomediaHtmlToPlainText(bodyContent);
+  const bodyLineCount = plainBodyText ? plainBodyText.split('\n').length : 0;
+  const combinedPlainText =
+    post.postType === 'note' && moreText
+      ? [plainBodyText, moreText].filter(Boolean).join('\n')
+      : plainBodyText;
+  const combinedLineCount = combinedPlainText ? combinedPlainText.split('\n').length : 0;
+  const isLongText =
+    plainBodyText.length > 260 ||
+    bodyLineCount > 5 ||
+    (post.postType === 'note' &&
+      Boolean(moreText) &&
+      (combinedPlainText.length > 260 || combinedLineCount > 5));
+  const shouldClampText = isLongText && !isExpanded;
   const myPollVote = post.myPollVote ?? null;
   const hasVoted = myPollVote !== null && myPollVote !== undefined;
   const totalPollVotes = post.totalPollVotes ?? 0;
@@ -525,56 +540,79 @@ export const PostCard: React.FC<PostCardProps> = ({
       {/* Editorial Body Copy + Optional MORE Note (1:1 minimum square for colored Notes, vertically centered) */}
       {hasBodyOrMore && (
         <div
-          className={`space-y-2.5 ${
+          className={`${
             noteBgOption
-              ? `${noteBgOption.bgClass} aspect-square w-full flex flex-col justify-center px-6 sm:px-10 py-8 border-t ${
+              ? `${noteBgOption.bgClass} ${
+                  isExpanded ? 'min-h-[320px]' : 'aspect-square'
+                } w-full flex flex-col justify-center px-6 sm:px-10 py-8 border-t ${
                   isDark ? 'border-[#262626]' : 'border-[#EAE2D8]'
                 }`
               : 'px-4 sm:px-5 py-3.5'
           }`}
         >
-          {bodyContent &&
-            (post.postType === 'note' ? (
-              <NoteRichTextRenderer
-                content={bodyContent}
-                isDark={isDark}
-                forceLightSurface={Boolean(noteBgOption && !noteBgOption.isDarkSurface)}
-                forceDarkSurface={Boolean(noteBgOption?.isDarkSurface)}
-                profilesByUsername={profilesByUsername}
-                onSelectAuthor={onSelectAuthor}
-              />
-            ) : (
+          <div className={shouldClampText ? 'line-clamp-5 overflow-hidden' : 'space-y-2.5'}>
+            {bodyContent &&
+              (post.postType === 'note' ? (
+                <NoteRichTextRenderer
+                  content={bodyContent}
+                  isDark={isDark}
+                  forceLightSurface={Boolean(noteBgOption && !noteBgOption.isDarkSurface)}
+                  forceDarkSurface={Boolean(noteBgOption?.isDarkSurface)}
+                  profilesByUsername={profilesByUsername}
+                  onSelectAuthor={onSelectAuthor}
+                />
+              ) : (
+                <p
+                  className={`whitespace-pre-wrap break-words leading-relaxed text-[15px] ${
+                    isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                  }`}
+                >
+                  <MentionText
+                    text={bodyContent}
+                    profilesByUsername={profilesByUsername}
+                    onSelectAuthor={onSelectAuthor}
+                  />
+                </p>
+              ))}
+
+            {post.postType === 'note' && moreText && (
               <p
-                className={`whitespace-pre-wrap break-words leading-relaxed text-[15px] ${
-                  isDark ? 'text-[#F5F5F5]' : 'text-[#2B241E]'
+                className={`pt-2 border-t whitespace-pre-wrap break-words text-sm leading-relaxed ${
+                  shouldClampText ? 'mt-2.5 ' : ''
+                }${
+                  noteBgOption?.isDarkSurface
+                    ? 'border-[#FAF7F2]/15 text-[#E5DDD2]'
+                    : noteBgOption
+                    ? 'border-[#2B241E]/15 text-[#594E44]'
+                    : isDark
+                    ? 'border-[#262626] text-[#A8A8A8]'
+                    : 'border-[#EAE2D8] text-[#594E44]'
                 }`}
               >
                 <MentionText
-                  text={bodyContent}
+                  text={moreText}
                   profilesByUsername={profilesByUsername}
                   onSelectAuthor={onSelectAuthor}
                 />
               </p>
-            ))}
+            )}
+          </div>
 
-          {post.postType === 'note' && moreText && (
-            <p
-              className={`pt-2 border-t whitespace-pre-wrap break-words text-sm leading-relaxed ${
+          {isLongText && (
+            <button
+              type="button"
+              onClick={() => setIsExpanded((prev) => !prev)}
+              aria-expanded={isExpanded}
+              className={`text-xs font-semibold hover:underline cursor-pointer mt-1.5 inline-block self-start ${
                 noteBgOption?.isDarkSurface
-                  ? 'border-[#FAF7F2]/15 text-[#E5DDD2]'
+                  ? 'text-[#F29C76]'
                   : noteBgOption
-                  ? 'border-[#2B241E]/15 text-[#594E44]'
-                  : isDark
-                  ? 'border-[#262626] text-[#A8A8A8]'
-                  : 'border-[#EAE2D8] text-[#594E44]'
+                  ? 'text-[#9E3F1C]'
+                  : 'text-[#C85A32]'
               }`}
             >
-              <MentionText
-                text={moreText}
-                profilesByUsername={profilesByUsername}
-                onSelectAuthor={onSelectAuthor}
-              />
-            </p>
+              {isExpanded ? 'Sembunyikan' : 'Baca selengkapnya'}
+            </button>
           )}
         </div>
       )}
