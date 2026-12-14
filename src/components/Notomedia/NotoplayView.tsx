@@ -10,10 +10,11 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
-  Clock,
+  Coins,
   Gamepad2,
   Lock,
   Package,
+  Play,
   RefreshCw,
   Sparkles,
   Trophy,
@@ -53,6 +54,7 @@ import {
   NotoplayVirtualPet,
 } from './NotoplayCosmetics';
 import { InfoHint } from '../Common/InfoHint';
+import { AdaptiveModalShell } from '../Common/AdaptiveModalShell';
 
 export type NotoplayPageId = 'account' | 'gachapon' | 'wordie' | 'memory' | 'math';
 
@@ -102,11 +104,20 @@ const GAME_PAGE_TITLES: Record<NotoplayGameType, string> = {
   math: 'QUICK MATH',
 };
 
+const GAME_CONFIRM_RULES: Record<NotoplayGameType, string> = {
+  wordie:
+    'Tebak kata 5 huruf Bahasa Indonesia dalam 6 percobaan. Hijau menandakan huruf dan posisi tepat, sedangkan kuning menandakan huruf ada di posisi lain.',
+  memory:
+    'Cocokkan 8 pasang kartu ilustrasi kopi dan Notomee dengan jumlah langkah sesedikit mungkin.',
+  math:
+    'Jawab soal hitung cepat selama 45 detik dengan pengganda kombo hingga 3×. Raih minimal 80 poin untuk mendapatkan bonus menang.',
+};
+
 const COLLECTION_FILTERS: {
   id: 'all' | NotoplayItemCategory;
   label: string;
 }[] = [
-  { id: 'all', label: 'Semua Kategori' },
+  { id: 'all', label: 'Semua' },
   { id: 'frame', label: 'Ava Frame' },
   { id: 'note_theme', label: 'Note Pallete' },
   { id: 'mini_badge', label: 'Stickon-Name' },
@@ -155,6 +166,10 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
 
   const [collectionFilter, setCollectionFilter] = useState<'all' | NotoplayItemCategory>('all');
   const [muted, setMuted] = useState(false);
+  const [isSessionStarted, setIsSessionStarted] = useState(false);
+  const [isPlayConfirmOpen, setIsPlayConfirmOpen] = useState(false);
+  const [gameSessionSeq, setGameSessionSeq] = useState(0);
+  const [isCollectionModalOpen, setIsCollectionModalOpen] = useState(false);
 
   // Gachapon inline animation & result state (no modal)
   const [gachaAnimating, setGachaAnimating] = useState(false);
@@ -180,6 +195,16 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
   const isFirstPage = currentIndex === 0;
   const isLastPage = currentIndex === NOTOPLAY_PAGES.length - 1;
 
+  useEffect(() => {
+    if (activePage === 'wordie' || activePage === 'memory' || activePage === 'math') {
+      const avail = evaluateGameAvailability(activePage, config);
+      if (!avail.isOpen) {
+        setIsSessionStarted(false);
+        setIsPlayConfirmOpen(false);
+      }
+    }
+  }, [activePage, config]);
+
   const navigateToPage = (targetId: NotoplayPageId, explicitDirection?: 'left' | 'right') => {
     if (targetId === activePage) return;
     const targetIdx = NOTOPLAY_PAGES.findIndex((p) => p.id === targetId);
@@ -189,6 +214,9 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
     setSlideDir(direction);
     setAnimSeq((prev) => prev + 1);
     setActivePage(targetId);
+    setIsSessionStarted(false);
+    setIsPlayConfirmOpen(false);
+    setGameSessionSeq((prev) => prev + 1);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -313,129 +341,134 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
     });
 
   const renderGameSubPage = (gameId: NotoplayGameType) => {
-    const gameMeta = NOTOPLAY_GAMES.find((g) => g.id === gameId) || NOTOPLAY_GAMES[0];
     const availability = evaluateGameAvailability(gameId, config);
     const quota = quotaByGame[gameId];
     const isPractice = quota.remaining <= 0;
+    const isArenaLocked = !availability.isOpen || !isSessionStarted;
 
     return (
       <div className="space-y-4">
-        {/* Sub-page status & quota strip */}
-        <div className={`p-3.5 rounded-[2px] border space-y-2 ${surfaceCardClass}`}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-bold">{GAME_PAGE_TITLES[gameId]}</h2>
-              <p className={`text-xs ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
-                {gameMeta.subtitle}
-              </p>
+        <PlayCoinsCard playCoins={wallet.play_coins} isDark={isDark} />
+
+        {/* Compact Game Header + PLAY Trigger */}
+        <div className={`p-4 rounded-[2px] border space-y-3 ${surfaceCardClass}`}>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <h2 className="text-base font-bold uppercase tracking-wide truncate">
+                {GAME_PAGE_TITLES[gameId]}
+              </h2>
+              <span
+                aria-label={availability.isOpen ? 'Buka' : 'Tutup'}
+                title={availability.isOpen ? 'Buka' : 'Tutup'}
+                className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                  availability.isOpen ? 'bg-[#10B981]' : 'bg-[#EAB308]'
+                }`}
+              />
             </div>
             <span
-              className={`px-2 py-0.5 rounded-[2px] border text-[10px] font-bold uppercase tracking-wider shrink-0 ${
-                availability.isOpen
-                  ? isDark
-                    ? 'border-emerald-800 bg-emerald-950/60 text-emerald-300'
-                    : 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                  : isDark
-                  ? 'border-[#333333] bg-[#171717] text-[#A8A8A8]'
-                  : 'border-[#D9CEBF] bg-[#F2ECE3] text-[#7B6F63]'
+              className={`text-xs font-semibold tabular-nums shrink-0 ${
+                isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'
               }`}
             >
-              {availability.statusLabel}
+              Kuota: {quota.remaining}/{quota.limit}
             </span>
           </div>
 
-          <div
-            className={`pt-2 border-t flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums ${
-              isDark ? 'border-[#262626] text-[#A8A8A8]' : 'border-[#EAE2D8] text-[#6F645A]'
-            }`}
+          <button
+            type="button"
+            disabled={!availability.isOpen || isSessionStarted}
+            onClick={() => {
+              if (!availability.isOpen || isSessionStarted) return;
+              playNotoplaySound('tap', muted);
+              setIsPlayConfirmOpen(true);
+            }}
+            className="w-full min-h-[44px] px-4 py-2.5 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] disabled:opacity-45 disabled:cursor-not-allowed text-white text-sm font-bold uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors cursor-pointer touch-manipulation"
           >
-            <span className="inline-flex items-center gap-1">
-              <Clock className="w-3.5 h-3.5 text-[#C85A32]" />
-              {availability.overrideMode === 'force_open'
-                ? 'Dibuka oleh Admin (Override)'
-                : availability.overrideMode === 'force_closed'
-                ? 'Ditutup sementara oleh Admin'
-                : gameMeta.scheduleLabel}
-            </span>
-            <span>
-              {isPractice
-                ? `Mode Latihan (0 PC) · Kuota ${quota.limit}/${quota.limit} terpakai`
-                : `Sisa kuota: ${quota.remaining}/${quota.limit} sesi (+${NOTOPLAY_BASE_REWARD_PC} PC, +${NOTOPLAY_WIN_BONUS_PC} PC bonus)`}
-            </span>
-          </div>
+            <Play className="w-4 h-4 fill-current" />
+            <span>PLAY</span>
+          </button>
         </div>
 
-        {/* Direct Full-Page Game Arena or Locked Notice */}
-        {!availability.isOpen ? (
-          <div
-            className={`p-6 rounded-[2px] border text-center space-y-4 ${surfaceCardClass}`}
-          >
-            <div
-              className={`w-12 h-12 mx-auto rounded-[2px] border flex items-center justify-center ${
-                isDark
-                  ? 'border-[#262626] bg-[#141414] text-[#A8A8A8]'
-                  : 'border-[#D9CEBF] bg-[#F2ECE3] text-[#7B6F63]'
-              }`}
-            >
-              <Lock className="w-5 h-5" />
-            </div>
-            <div className="space-y-1 max-w-sm mx-auto">
-              <p className="text-sm font-bold">
-                {GAME_PAGE_TITLES[gameId]} Sedang Tutup
-              </p>
-              <p className={`text-xs ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
-                {availability.overrideMode === 'force_closed'
-                  ? availability.nextOpenHint
-                  : `${availability.nextOpenHint}. Jadwal buka otomatis WIB: ${gameMeta.scheduleLabel}.`}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => navigateToPage('gachapon', 'left')}
-                className="min-h-[42px] px-4 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-xs font-semibold cursor-pointer"
-              >
-                Ke Gachapon
-              </button>
-              <button
-                type="button"
-                onClick={() => navigateToPage('account', 'left')}
-                className={`min-h-[42px] px-4 py-2 rounded-[2px] border text-xs font-semibold cursor-pointer ${
-                  isDark
-                    ? 'border-[#262626] bg-[#121212] text-[#F5F5F5]'
-                    : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E]'
-                }`}
-              >
-                Lihat Play Account
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className={`p-4 sm:p-5 rounded-[2px] border ${surfaceCardClass}`}>
+        {/* Locked / Active Game Arena */}
+        <div className={`relative p-4 sm:p-5 rounded-[2px] border overflow-hidden ${surfaceCardClass}`}>
+          <div className={isArenaLocked ? 'pointer-events-none select-none opacity-40 blur-[1px]' : ''}>
             {gameId === 'wordie' ? (
               <WordieArena
+                key={`wordie-${gameSessionSeq}`}
                 isDark={isDark}
                 muted={muted}
                 isPractice={isPractice}
+                locked={isArenaLocked}
+                onRequestNewSession={() => {
+                  setIsSessionStarted(false);
+                  setGameSessionSeq((prev) => prev + 1);
+                }}
                 onRecordSession={onRecordGameSession}
               />
             ) : gameId === 'memory' ? (
               <MemoryCardArena
+                key={`memory-${gameSessionSeq}`}
                 isDark={isDark}
                 muted={muted}
                 isPractice={isPractice}
+                locked={isArenaLocked}
+                onRequestNewSession={() => {
+                  setIsSessionStarted(false);
+                  setGameSessionSeq((prev) => prev + 1);
+                }}
                 onRecordSession={onRecordGameSession}
               />
             ) : (
               <FastMathArena
+                key={`math-${gameSessionSeq}`}
                 isDark={isDark}
                 muted={muted}
                 isPractice={isPractice}
+                locked={isArenaLocked}
+                autoStart={!isArenaLocked}
+                onRequestNewSession={() => {
+                  setIsSessionStarted(false);
+                  setGameSessionSeq((prev) => prev + 1);
+                }}
                 onRecordSession={onRecordGameSession}
               />
             )}
           </div>
-        )}
+
+          {isArenaLocked && (
+            <div
+              className={`absolute inset-0 z-10 flex flex-col items-center justify-center p-5 text-center backdrop-blur-[1px] ${
+                isDark ? 'bg-black/45' : 'bg-[#FAF7F2]/60'
+              }`}
+            >
+              <div
+                className={`max-w-xs w-full p-4 rounded-[2px] border space-y-2 shadow-sm ${
+                  isDark
+                    ? 'border-[#262626] bg-[#0A0A0A]/95 text-[#F5F5F5]'
+                    : 'border-[#D9CEBF] bg-[#FFFDF9]/95 text-[#2B241E]'
+                }`}
+              >
+                <div
+                  className={`w-10 h-10 mx-auto rounded-[2px] border flex items-center justify-center ${
+                    isDark
+                      ? 'border-[#262626] bg-[#141414] text-[#C85A32]'
+                      : 'border-[#D9CEBF] bg-[#F2ECE3] text-[#C85A32]'
+                  }`}
+                >
+                  <Lock className="w-4 h-4" />
+                </div>
+                <p className="text-sm font-bold">
+                  {availability.isOpen ? 'Arena Terkunci' : 'Game Sedang Tutup'}
+                </p>
+                <p className={`text-xs ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
+                  {availability.isOpen
+                    ? 'Tekan tombol PLAY di atas dan konfirmasi untuk mulai bermain.'
+                    : 'Game ini sedang ditutup sementara.'}
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     );
   };
@@ -537,32 +570,8 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
            =============================================================== */}
         {activePage === 'account' && (
           <div className="space-y-3.5">
-            {/* 1. Kartu PLAY COINS (Tanpa tombol Putar Gachapon, koin bulat oranye PC bercahaya lembut) */}
-            <section className={`p-4 rounded-[2px] border ${surfaceCardClass}`}>
-              <div className="flex items-center gap-3.5">
-                <div
-                  aria-hidden="true"
-                  className="w-12 h-12 rounded-full bg-gradient-to-br from-[#FB923C] via-[#F97316] to-[#EA580C] flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(249,115,22,0.45)]"
-                >
-                  <span className="text-white font-black text-base tracking-tight select-none">
-                    PC
-                  </span>
-                </div>
-                <div>
-                  <p
-                    className={`text-xs font-bold uppercase tracking-wider ${
-                      isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'
-                    }`}
-                  >
-                    PLAY COINS
-                  </p>
-                  <p className="text-3xl font-bold tabular-nums leading-tight">
-                    {wallet.play_coins.toLocaleString('id-ID')}{' '}
-                    <span className="text-base font-bold text-[#C85A32]">PC</span>
-                  </p>
-                </div>
-              </div>
-            </section>
+            {/* 1. Kartu PLAY COINS */}
+            <PlayCoinsCard playCoins={wallet.play_coins} isDark={isDark} />
 
             {/* 2. Bagian PLAY MEDIA */}
             <section className={`p-4 rounded-[2px] border space-y-2.5 ${surfaceCardClass}`}>
@@ -619,24 +628,18 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                       key={game.id}
                       className="p-3 flex items-center justify-between gap-3"
                     >
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex items-center gap-2 min-w-0">
                           <span className="text-sm font-bold uppercase tracking-wide truncate">
                             {gameDisplayTitle}
                           </span>
                           <span
-                            className={`px-1.5 py-0.5 rounded-[2px] border text-[9px] sm:text-[10px] font-bold uppercase tracking-wider shrink-0 whitespace-nowrap leading-none ${
-                              availability.isOpen
-                                ? isDark
-                                  ? 'border-emerald-800 bg-emerald-950/60 text-emerald-300'
-                                  : 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                                : isDark
-                                ? 'border-[#333333] bg-[#171717] text-[#A8A8A8]'
-                                : 'border-[#D9CEBF] bg-[#F2ECE3] text-[#7B6F63]'
+                            aria-label={availability.isOpen ? 'Buka' : 'Tutup'}
+                            title={availability.isOpen ? 'Buka' : 'Tutup'}
+                            className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                              availability.isOpen ? 'bg-[#10B981]' : 'bg-[#EAB308]'
                             }`}
-                          >
-                            {availability.statusLabel}
-                          </span>
+                          />
                         </div>
                         <p
                           className={`text-xs tabular-nums ${
@@ -855,7 +858,9 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
            =============================================================== */}
         {activePage === 'gachapon' && (
           <div className="space-y-4">
-            {/* Compact Top Control Bar: InfoHint (Left) + Full-Width Play Collection Button (Right) */}
+            <PlayCoinsCard playCoins={wallet.play_coins} isDark={isDark} />
+
+            {/* Compact Top Control Bar: InfoHint (Left) + Full-Width Play Collection Modal Button (Right) */}
             <div className="relative flex items-center gap-2.5">
               <div className="shrink-0">
                 <InfoHint
@@ -868,7 +873,10 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => navigateToPage('account', 'left')}
+                onClick={() => {
+                  playNotoplaySound('tap', muted);
+                  setIsCollectionModalOpen(true);
+                }}
                 className={`flex-1 min-h-[42px] px-3.5 py-2 rounded-[2px] border text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer touch-manipulation ${
                   isDark
                     ? 'border-[#262626] bg-[#121212] text-[#F5F5F5] hover:border-[#C85A32]'
@@ -1491,9 +1499,263 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
         {(activePage === 'wordie' || activePage === 'memory' || activePage === 'math') &&
           renderGameSubPage(activePage)}
       </div>
+
+      {/* Modal Konfirmasi PLAY Sebelum Membuka Arena Game */}
+      {(activePage === 'wordie' || activePage === 'memory' || activePage === 'math') && (() => {
+        const confirmGameId: NotoplayGameType = activePage;
+        const confirmQuota = quotaByGame[confirmGameId];
+        const maxReward = NOTOPLAY_BASE_REWARD_PC + NOTOPLAY_WIN_BONUS_PC;
+        const hasQuota = confirmQuota.remaining > 0;
+
+        return (
+          <AdaptiveModalShell
+            isOpen={isPlayConfirmOpen}
+            onClose={() => setIsPlayConfirmOpen(false)}
+            title={GAME_PAGE_TITLES[confirmGameId]}
+            subtitle="Konfirmasi Mulai Permainan"
+            icon={<Gamepad2 className="w-5 h-5 text-[#C85A32]" />}
+            maxWidthClass="md:max-w-md"
+            forceDark={isDark}
+            footer={
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setIsPlayConfirmOpen(false)}
+                  className={`min-h-[44px] px-4 py-2 rounded-[2px] border text-sm font-semibold cursor-pointer transition-colors ${
+                    isDark
+                      ? 'border-[#262626] bg-[#1A1A1A] text-[#F5F5F5] hover:bg-[#222222]'
+                      : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E] hover:bg-[#EFE8DD]'
+                  }`}
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playNotoplaySound('tap', muted);
+                    setIsPlayConfirmOpen(false);
+                    setIsSessionStarted(true);
+                  }}
+                  className="min-h-[44px] px-4 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Play className="w-4 h-4 fill-current" />
+                  <span>Mulai Main</span>
+                </button>
+              </div>
+            }
+          >
+            <div className="space-y-4">
+              <div
+                className={`p-3.5 rounded-[2px] border space-y-1.5 ${
+                  isDark ? 'border-[#262626] bg-[#161616]' : 'border-[#D9CEBF] bg-[#FAF7F2]'
+                }`}
+              >
+                <p className="text-xs font-bold uppercase tracking-wider text-[#C85A32]">
+                  Aturan Singkat
+                </p>
+                <p className={`text-xs sm:text-sm leading-relaxed ${isDark ? 'text-[#E5E5E5]' : 'text-[#2B241E]'}`}>
+                  {GAME_CONFIRM_RULES[confirmGameId]}
+                </p>
+              </div>
+
+              <div
+                className={`p-3.5 rounded-[2px] border space-y-2 ${
+                  hasQuota
+                    ? isDark
+                      ? 'border-emerald-800/80 bg-emerald-950/30 text-emerald-200'
+                      : 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                    : isDark
+                    ? 'border-[#262626] bg-[#161616] text-[#A8A8A8]'
+                    : 'border-[#D9CEBF] bg-[#F2ECE3] text-[#594E44]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider">
+                    <Coins className="w-4 h-4 text-[#C85A32]" />
+                    <span>Hadiah Play Coins</span>
+                  </span>
+                  <span className="text-xs font-bold tabular-nums">
+                    Kuota: {confirmQuota.remaining}/{confirmQuota.limit}
+                  </span>
+                </div>
+
+                {hasQuota ? (
+                  <p className="text-xs sm:text-sm leading-relaxed tabular-nums">
+                    <strong>+{NOTOPLAY_BASE_REWARD_PC} PC</strong> selesai bermain +{' '}
+                    <strong>+{NOTOPLAY_WIN_BONUS_PC} PC</strong> bonus menang (hingga{' '}
+                    <strong>+{maxReward} PC</strong>).
+                  </p>
+                ) : (
+                  <p className="text-xs sm:text-sm leading-relaxed tabular-nums">
+                    <strong>Mode Latihan (0 PC)</strong> — kuota hadiah harian telah habis,
+                    permainan tetap dapat dimainkan tanpa tambahan Play Coins.
+                  </p>
+                )}
+              </div>
+            </div>
+          </AdaptiveModalShell>
+        );
+      })()}
+
+      {/* Modal Play Collection Langsung di Halaman Gachapon */}
+      <AdaptiveModalShell
+        isOpen={isCollectionModalOpen}
+        onClose={() => setIsCollectionModalOpen(false)}
+        title="Play Collection"
+        subtitle={`${unlockedCount}/${totalCatalogCount} item terbuka`}
+        icon={<Package className="w-5 h-5 text-[#C85A32]" />}
+        maxWidthClass="md:max-w-xl"
+        forceDark={isDark}
+      >
+        <div className="space-y-3.5">
+          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter Kategori Koleksi">
+            {COLLECTION_FILTERS.map(({ id, label }) => {
+              const active = collectionFilter === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setCollectionFilter(id)}
+                  className={`min-h-[34px] px-2.5 py-1 rounded-[2px] border text-xs font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? 'border-[#C85A32] bg-[#C85A32] text-white'
+                      : isDark
+                      ? 'border-[#262626] bg-[#161616] text-[#A8A8A8] hover:text-[#F5F5F5]'
+                      : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#594E44] hover:text-[#2B241E]'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+
+          {collectionFilter === 'note_theme' && (
+            <p
+              className={`text-xs px-3 py-2 rounded-[2px] border ${
+                isDark
+                  ? 'border-[#262626] bg-[#141414] text-[#A8A8A8]'
+                  : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#594E44]'
+              }`}
+            >
+              Note Pallete yang sudah terbuka otomatis tersedia di pembuat postingan
+              Catatan Notomedia.
+            </p>
+          )}
+
+          <div className="space-y-2">
+            {filteredCatalogItems.map((item) => {
+              const owned = wallet.unlocked_items.includes(item.id);
+              const equipped = getEquippedIdForCategory(item.category) === item.id;
+              const rarityMeta = NOTOPLAY_RARITY_META[item.rarity];
+
+              return (
+                <div
+                  key={item.id}
+                  className={`p-3 rounded-[2px] border flex items-center justify-between gap-3 ${
+                    owned
+                      ? isDark
+                        ? 'border-[#262626] bg-[#161616]'
+                        : 'border-[#D9CEBF] bg-[#FAF7F2]'
+                      : isDark
+                      ? 'border-[#1E1E1E] bg-[#0D0D0D] opacity-60'
+                      : 'border-[#EAE2D8] bg-[#F6F1EA] opacity-65'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <ItemMiniPreview item={item} isDark={isDark} />
+                    <div className="min-w-0 flex flex-col">
+                      <span className="text-sm font-bold truncate">{item.name}</span>
+                      <span
+                        className={`text-[11px] font-bold leading-tight mt-0.5 ${
+                          isDark ? 'opacity-90' : ''
+                        }`}
+                        style={{ color: rarityMeta.colorHex }}
+                      >
+                        {rarityMeta.label}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="shrink-0">
+                    {!owned ? (
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold opacity-80 px-2">
+                        <Lock className="w-3.5 h-3.5" />
+                        <span>Terkunci</span>
+                      </span>
+                    ) : equipped ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleEquip(item)}
+                        className={`min-h-[38px] px-3 py-1.5 rounded-[2px] border text-xs font-semibold inline-flex items-center gap-1 cursor-pointer ${
+                          isDark
+                            ? 'border-[#C85A32] bg-[#C85A32]/15 text-[#F5F5F5]'
+                            : 'border-[#C85A32] bg-[#FAF7F2] text-[#C85A32]'
+                        }`}
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Lepas</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleEquip(item)}
+                        className="min-h-[38px] px-3 py-1.5 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-xs font-semibold cursor-pointer"
+                      >
+                        Pasang
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </AdaptiveModalShell>
     </div>
   );
 };
+
+// =========================================================================
+// Shared PLAY COINS Card Component
+// =========================================================================
+
+const PlayCoinsCard: React.FC<{ playCoins: number; isDark: boolean }> = ({
+  playCoins,
+  isDark,
+}) => (
+  <section
+    className={`p-4 rounded-[2px] border ${
+      isDark ? 'border-[#262626] bg-[#0A0A0A]' : 'border-[#D9CEBF] bg-[#FFFDF9]'
+    }`}
+  >
+    <div className="flex items-center gap-3.5">
+      <div
+        aria-hidden="true"
+        className="w-12 h-12 rounded-full bg-gradient-to-br from-[#FB923C] via-[#F97316] to-[#EA580C] flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(249,115,22,0.45)]"
+      >
+        <span className="text-white font-black text-base tracking-tight select-none">
+          PC
+        </span>
+      </div>
+      <div>
+        <p
+          className={`text-xs font-bold uppercase tracking-wider ${
+            isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'
+          }`}
+        >
+          PLAY COINS
+        </p>
+        <p className="text-3xl font-bold tabular-nums leading-tight">
+          {playCoins.toLocaleString('id-ID')}{' '}
+          <span className="text-base font-bold text-[#C85A32]">PC</span>
+        </p>
+      </div>
+    </div>
+  </section>
+);
 
 // =========================================================================
 // Helper Preview Icon Inside Gacha Results & Play Account Collection

@@ -30,6 +30,9 @@ export interface NotoplayArenaProps {
   isDark: boolean;
   muted: boolean;
   isPractice: boolean;
+  locked?: boolean;
+  autoStart?: boolean;
+  onRequestNewSession?: () => void;
   onRecordSession: (input: {
     gameType: NotoplayGameType;
     score: number;
@@ -75,6 +78,8 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
   isDark,
   muted,
   isPractice,
+  locked = false,
+  onRequestNewSession,
   onRecordSession,
 }) => {
   const [target, setTarget] = useState<string>(() => pickRandomWordieTarget());
@@ -114,7 +119,7 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
 
   const handleKeyInput = useCallback(
     (key: string) => {
-      if (phase !== 'playing') return;
+      if (locked || phase !== 'playing') return;
 
       if (key === 'BACK' || key === 'BACKSPACE') {
         setCurrentGuess((prev) => prev.slice(0, -1));
@@ -157,6 +162,7 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
   );
 
   useEffect(() => {
+    if (locked || phase !== 'playing') return;
     const onKeyDown = (e: KeyboardEvent) => {
       const targetEl = document.activeElement as HTMLElement | null;
       if (
@@ -181,7 +187,7 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleKeyInput]);
+  }, [handleKeyInput, locked, phase]);
 
   // Compute keyboard letter best states
   const keyStateMap = React.useMemo(() => {
@@ -311,7 +317,13 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
 
           <button
             type="button"
-            onClick={resetGame}
+            onClick={() => {
+              if (onRequestNewSession) {
+                onRequestNewSession();
+              } else {
+                resetGame();
+              }
+            }}
             className="min-h-[42px] px-5 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer touch-manipulation"
           >
             <RotateCcw className="w-4 h-4" />
@@ -347,9 +359,10 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
                   <button
                     key={key}
                     type="button"
+                    disabled={locked}
                     onClick={() => handleKeyInput(key)}
                     aria-label={key === 'BACK' ? 'Hapus huruf' : key === 'ENTER' ? 'Kirim tebakan' : key}
-                    className={`h-11 rounded-[2px] border font-bold text-xs flex items-center justify-center transition-colors cursor-pointer touch-manipulation active:scale-95 ${
+                    className={`h-11 rounded-[2px] border font-bold text-xs flex items-center justify-center transition-colors cursor-pointer touch-manipulation active:scale-95 disabled:cursor-not-allowed ${
                       isAction ? 'px-2.5 sm:px-3.5 min-w-[46px]' : 'flex-1 max-w-[38px]'
                     } ${keyClass}`}
                   >
@@ -411,6 +424,8 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
   isDark,
   muted,
   isPractice,
+  locked: externalLocked = false,
+  onRequestNewSession,
   onRecordSession,
 }) => {
   const [cards, setCards] = useState<MemoryCardSlot[]>(() => createShuffledDeck());
@@ -440,7 +455,7 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
   };
 
   const handleCardTap = (idx: number) => {
-    if (locked || completed) return;
+    if (externalLocked || locked || completed) return;
     const card = cards[idx];
     if (!card || card.flipped || card.matched) return;
 
@@ -532,7 +547,7 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
               key={card.uid}
               type="button"
               onClick={() => handleCardTap(idx)}
-              disabled={isOpen || locked}
+              disabled={externalLocked || isOpen || locked}
               aria-label={isOpen ? sym.label : `Kartu memori ${idx + 1}`}
               className={`aspect-square rounded-[2px] border flex flex-col items-center justify-center gap-1 transition-all duration-150 cursor-pointer touch-manipulation active:scale-95 ${
                 card.matched
@@ -584,7 +599,13 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
           </p>
           <button
             type="button"
-            onClick={resetDeck}
+            onClick={() => {
+              if (onRequestNewSession) {
+                onRequestNewSession();
+              } else {
+                resetDeck();
+              }
+            }}
             className="min-h-[42px] px-5 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer touch-manipulation"
           >
             <RotateCcw className="w-4 h-4" />
@@ -660,9 +681,14 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
   isDark,
   muted,
   isPractice,
+  locked = false,
+  autoStart = false,
+  onRequestNewSession,
   onRecordSession,
 }) => {
-  const [phase, setPhase] = useState<'ready' | 'playing' | 'finished'>('ready');
+  const [phase, setPhase] = useState<'ready' | 'playing' | 'finished'>(() =>
+    autoStart && !locked ? 'playing' : 'ready'
+  );
   const [timeLeft, setTimeLeft] = useState(MATH_DURATION_SEC);
   const [problem, setProblem] = useState<MathProblem>(() => generateMathProblem());
   const [score, setScore] = useState(0);
@@ -677,6 +703,25 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
   useEffect(() => {
     scoreRef.current = score;
   }, [score]);
+
+  const startSession = useCallback(() => {
+    setTimeLeft(MATH_DURATION_SEC);
+    setProblem(generateMathProblem());
+    setScore(0);
+    scoreRef.current = 0;
+    setStreak(0);
+    setCorrectCount(0);
+    setFeedback(null);
+    setRewardOutcome(null);
+    recordedRef.current = false;
+    setPhase('playing');
+  }, []);
+
+  useEffect(() => {
+    if (autoStart && !locked && phase === 'ready') {
+      startSession();
+    }
+  }, [autoStart, locked, phase, startSession]);
 
   useEffect(() => {
     if (phase !== 'playing') return;
@@ -704,21 +749,8 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
     return () => window.clearInterval(interval);
   }, [muted, onRecordSession, phase]);
 
-  const startSession = () => {
-    setTimeLeft(MATH_DURATION_SEC);
-    setProblem(generateMathProblem());
-    setScore(0);
-    scoreRef.current = 0;
-    setStreak(0);
-    setCorrectCount(0);
-    setFeedback(null);
-    setRewardOutcome(null);
-    recordedRef.current = false;
-    setPhase('playing');
-  };
-
   const handleSelectOption = (chosen: number) => {
-    if (phase !== 'playing') return;
+    if (locked || phase !== 'playing') return;
     if (chosen === problem.answer) {
       const nextStreak = streak + 1;
       const multiplier = nextStreak >= 6 ? 3 : nextStreak >= 3 ? 2 : 1;
@@ -744,6 +776,52 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
   const multiplier = streak >= 6 ? 3 : streak >= 3 ? 2 : 1;
 
   if (phase === 'ready') {
+    if (locked) {
+      return (
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs font-bold tabular-nums">
+              <span>Waktu: {MATH_DURATION_SEC}d</span>
+              <span className="text-[#C85A32]">Kombo ×1</span>
+              <span>Skor: 0</span>
+            </div>
+            <div
+              className={`h-2 w-full rounded-[2px] overflow-hidden ${
+                isDark ? 'bg-[#262626]' : 'bg-[#EAE2D8]'
+              }`}
+            >
+              <div className="h-full w-full bg-[#C85A32]" />
+            </div>
+          </div>
+
+          <div
+            className={`py-8 px-4 rounded-[2px] border text-center ${
+              isDark ? 'border-[#262626] bg-[#141414]' : 'border-[#D9CEBF] bg-[#FAF7F2]'
+            }`}
+          >
+            <p className="text-3xl sm:text-4xl font-bold tracking-tight tabular-nums">? + ? = ?</p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            {['—', '—', '—', '—'].map((placeholder, idx) => (
+              <button
+                key={idx}
+                type="button"
+                disabled
+                className={`min-h-[56px] rounded-[2px] border text-xl font-bold tabular-nums ${
+                  isDark
+                    ? 'border-[#262626] bg-[#141414] text-[#F5F5F5]'
+                    : 'border-[#D9CEBF] bg-[#FFFDF9] text-[#2B241E]'
+                }`}
+              >
+                {placeholder}
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="py-6 text-center space-y-4">
         <div
@@ -809,7 +887,13 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
         </p>
         <button
           type="button"
-          onClick={startSession}
+          onClick={() => {
+            if (onRequestNewSession) {
+              onRequestNewSession();
+            } else {
+              startSession();
+            }
+          }}
           className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer touch-manipulation"
         >
           <RotateCcw className="w-4 h-4" />
