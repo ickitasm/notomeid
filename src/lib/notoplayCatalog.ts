@@ -616,21 +616,31 @@ export function evaluateGameAvailability(
 // =========================================================================
 
 export function normalizeDropRates(raw?: Partial<NotoplayDropRates> | null): NotoplayDropRates {
+  if (!raw || typeof raw !== 'object') {
+    return { ...DEFAULT_NOTOPLAY_DROP_RATES };
+  }
+
+  const rawZonk = raw.zonk === undefined || raw.zonk === null ? 0 : Number(raw.zonk);
+  const rawCommon = Number(raw.common);
+  const rawUncommon = Number(raw.uncommon);
+  const rawRare = Number(raw.rare);
+  const rawVeryRare = Number(raw.very_rare);
+
   if (
-    !raw ||
-    typeof raw.zonk !== 'number' ||
-    typeof raw.common !== 'number' ||
-    typeof raw.uncommon !== 'number' ||
-    typeof raw.rare !== 'number' ||
-    typeof raw.very_rare !== 'number'
+    !Number.isFinite(rawZonk) ||
+    !Number.isFinite(rawCommon) ||
+    !Number.isFinite(rawUncommon) ||
+    !Number.isFinite(rawRare) ||
+    !Number.isFinite(rawVeryRare)
   ) {
     return { ...DEFAULT_NOTOPLAY_DROP_RATES };
   }
-  const zonk = Math.max(0, Math.round(raw.zonk));
-  const common = Math.max(0, Math.round(raw.common));
-  const uncommon = Math.max(0, Math.round(raw.uncommon));
-  const rare = Math.max(0, Math.round(raw.rare));
-  const very_rare = Math.max(0, Math.round(raw.very_rare));
+
+  const zonk = Math.max(0, Math.round(rawZonk));
+  const common = Math.max(0, Math.round(rawCommon));
+  const uncommon = Math.max(0, Math.round(rawUncommon));
+  const rare = Math.max(0, Math.round(rawRare));
+  const very_rare = Math.max(0, Math.round(rawVeryRare));
   const sum = zonk + common + uncommon + rare + very_rare;
   if (sum !== 100) {
     return { ...DEFAULT_NOTOPLAY_DROP_RATES };

@@ -263,7 +263,7 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
           .select(
             'id, wordie_override, memory_override, math_override, gacha_cost_single, gacha_cost_multi, drop_rates'
           )
-          .limit(1)
+          .eq('id', 'global')
           .maybeSingle(),
         supabase
           .from('notoplay_wallets')
@@ -721,23 +721,24 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
         return { success: false, error: 'Hanya Primary Admin yang dapat mengubah pengaturan Notoplay.' };
       }
 
-      const rateSum =
-        Math.round(nextInput.drop_rates.zonk) +
-        Math.round(nextInput.drop_rates.common) +
-        Math.round(nextInput.drop_rates.uncommon) +
-        Math.round(nextInput.drop_rates.rare) +
-        Math.round(nextInput.drop_rates.very_rare);
+      const zonkRate = Math.max(0, Math.round(nextInput.drop_rates.zonk ?? 0));
+      const commonRate = Math.max(0, Math.round(nextInput.drop_rates.common ?? 0));
+      const uncommonRate = Math.max(0, Math.round(nextInput.drop_rates.uncommon ?? 0));
+      const rareRate = Math.max(0, Math.round(nextInput.drop_rates.rare ?? 0));
+      const veryRareRate = Math.max(0, Math.round(nextInput.drop_rates.very_rare ?? 0));
+
+      const rateSum = zonkRate + commonRate + uncommonRate + rareRate + veryRareRate;
 
       if (rateSum !== 100) {
         return { success: false, error: `Total drop rate harus tepat 100% (saat ini ${rateSum}%).` };
       }
 
       const cleanRates: NotoplayDropRates = {
-        zonk: Math.max(0, Math.round(nextInput.drop_rates.zonk)),
-        common: Math.max(0, Math.round(nextInput.drop_rates.common)),
-        uncommon: Math.max(0, Math.round(nextInput.drop_rates.uncommon)),
-        rare: Math.max(0, Math.round(nextInput.drop_rates.rare)),
-        very_rare: Math.max(0, Math.round(nextInput.drop_rates.very_rare)),
+        zonk: zonkRate,
+        common: commonRate,
+        uncommon: uncommonRate,
+        rare: rareRate,
+        very_rare: veryRareRate,
       };
 
       const payload = {
@@ -751,50 +752,45 @@ export function useNotoplay(user: AppUser | null, isPrimaryAdmin: boolean) {
 
       setSavingConfig(true);
       try {
+        if (isSupabaseConfigured && supabase) {
+          const targetId = config.id || 'global';
+          const { data: savedRow, error } = await supabase
+            .from('notoplay_config')
+            .upsert(
+              {
+                id: targetId,
+                ...payload,
+                updated_at: new Date().toISOString(),
+              },
+              { onConflict: 'id' }
+            )
+            .select(
+              'id, wordie_override, memory_override, math_override, gacha_cost_single, gacha_cost_multi, drop_rates'
+            )
+            .single();
+
+          if (error || !savedRow) {
+            return {
+              success: false,
+              error:
+                error?.message ||
+                'Gagal menyimpan ke database notoplay_config (periksa izin RLS Admin).',
+            };
+          }
+
+          const mappedSaved = mapConfigRow(savedRow);
+          setConfig(mappedSaved);
+          saveLocal(LOCAL_NOTOPLAY_CONFIG_KEY, mappedSaved);
+          return { success: true };
+        }
+
         const nextConfig: NotoplayConfig = {
           ...config,
+          id: config.id || 'global',
           ...payload,
         };
         setConfig(nextConfig);
         saveLocal(LOCAL_NOTOPLAY_CONFIG_KEY, nextConfig);
-
-        if (isSupabaseConfigured && supabase) {
-          if (config.id !== undefined && config.id !== null) {
-            const { error } = await supabase
-              .from('notoplay_config')
-              .update(payload)
-              .eq('id', config.id);
-            if (error) return { success: false, error: error.message };
-          } else {
-            const { data: existingRow } = await supabase
-              .from('notoplay_config')
-              .select('id')
-              .limit(1)
-              .maybeSingle();
-
-            if (existingRow?.id !== undefined && existingRow?.id !== null) {
-              const { error } = await supabase
-                .from('notoplay_config')
-                .update(payload)
-                .eq('id', existingRow.id);
-              if (error) return { success: false, error: error.message };
-              setConfig({ ...nextConfig, id: existingRow.id });
-            } else {
-              const { data: inserted, error } = await supabase
-                .from('notoplay_config')
-                .upsert({ id: 'global', ...payload }, { onConflict: 'id' })
-                .select(
-                  'id, wordie_override, memory_override, math_override, gacha_cost_single, gacha_cost_multi, drop_rates'
-                )
-                .maybeSingle();
-              if (error) return { success: false, error: error.message };
-              if (inserted) {
-                setConfig(mapConfigRow(inserted));
-              }
-            }
-          }
-        }
-
         return { success: true };
       } catch (err: any) {
         return { success: false, error: err?.message || 'Gagal menyimpan konfigurasi Notoplay.' };

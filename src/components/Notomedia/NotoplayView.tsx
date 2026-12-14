@@ -351,7 +351,11 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
           >
             <span className="inline-flex items-center gap-1">
               <Clock className="w-3.5 h-3.5 text-[#C85A32]" />
-              {gameMeta.scheduleLabel}
+              {availability.overrideMode === 'force_open'
+                ? 'Dibuka oleh Admin (Override)'
+                : availability.overrideMode === 'force_closed'
+                ? 'Ditutup sementara oleh Admin'
+                : gameMeta.scheduleLabel}
             </span>
             <span>
               {isPractice
@@ -380,7 +384,9 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                 {GAME_PAGE_TITLES[gameId]} Sedang Tutup
               </p>
               <p className={`text-xs ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
-                {availability.nextOpenHint}. Jadwal buka otomatis WIB: {gameMeta.scheduleLabel}.
+                {availability.overrideMode === 'force_closed'
+                  ? availability.nextOpenHint
+                  : `${availability.nextOpenHint}. Jadwal buka otomatis WIB: ${gameMeta.scheduleLabel}.`}
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2">
@@ -613,18 +619,24 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                       key={game.id}
                       className="p-3 flex items-center justify-between gap-3"
                     >
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold uppercase tracking-wide">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+                          <span className="text-sm font-bold uppercase tracking-wide truncate">
                             {gameDisplayTitle}
                           </span>
                           <span
-                            aria-label={availability.isOpen ? 'Buka' : 'Tutup'}
-                            title={availability.isOpen ? 'Buka' : 'Tutup'}
-                            className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                              availability.isOpen ? 'bg-[#10B981]' : 'bg-[#F59E0B]'
+                            className={`px-1.5 py-0.5 rounded-[2px] border text-[9px] sm:text-[10px] font-bold uppercase tracking-wider shrink-0 whitespace-nowrap leading-none ${
+                              availability.isOpen
+                                ? isDark
+                                  ? 'border-emerald-800 bg-emerald-950/60 text-emerald-300'
+                                  : 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                                : isDark
+                                ? 'border-[#333333] bg-[#171717] text-[#A8A8A8]'
+                                : 'border-[#D9CEBF] bg-[#F2ECE3] text-[#7B6F63]'
                             }`}
-                          />
+                          >
+                            {availability.statusLabel}
+                          </span>
                         </div>
                         <p
                           className={`text-xs tabular-nums ${

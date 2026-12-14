@@ -168,9 +168,13 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
   const [gachaCostMulti, setGachaCostMulti] = useState<number>(
     notoplayConfig.gacha_cost_multi
   );
-  const [dropRatesDraft, setDropRatesDraft] = useState<NotoplayDropRates>(
-    notoplayConfig.drop_rates
-  );
+  const [dropRatesDraft, setDropRatesDraft] = useState<NotoplayDropRates>({
+    zonk: notoplayConfig.drop_rates.zonk ?? 0,
+    common: notoplayConfig.drop_rates.common ?? 0,
+    uncommon: notoplayConfig.drop_rates.uncommon ?? 0,
+    rare: notoplayConfig.drop_rates.rare ?? 0,
+    very_rare: notoplayConfig.drop_rates.very_rare ?? 0,
+  });
 
   useEffect(() => {
     setWordieOverride(notoplayConfig.wordie_override);
@@ -178,15 +182,21 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
     setMathOverride(notoplayConfig.math_override);
     setGachaCostSingle(notoplayConfig.gacha_cost_single);
     setGachaCostMulti(notoplayConfig.gacha_cost_multi);
-    setDropRatesDraft(notoplayConfig.drop_rates);
+    setDropRatesDraft({
+      zonk: notoplayConfig.drop_rates.zonk ?? 0,
+      common: notoplayConfig.drop_rates.common ?? 0,
+      uncommon: notoplayConfig.drop_rates.uncommon ?? 0,
+      rare: notoplayConfig.drop_rates.rare ?? 0,
+      very_rare: notoplayConfig.drop_rates.very_rare ?? 0,
+    });
   }, [notoplayConfig]);
 
   const dropRateSum =
-    Math.round(dropRatesDraft.zonk) +
-    Math.round(dropRatesDraft.common) +
-    Math.round(dropRatesDraft.uncommon) +
-    Math.round(dropRatesDraft.rare) +
-    Math.round(dropRatesDraft.very_rare);
+    Math.round(dropRatesDraft.zonk ?? 0) +
+    Math.round(dropRatesDraft.common ?? 0) +
+    Math.round(dropRatesDraft.uncommon ?? 0) +
+    Math.round(dropRatesDraft.rare ?? 0) +
+    Math.round(dropRatesDraft.very_rare ?? 0);
 
   useEffect(() => {
     if (!pcTargetUserId && currentUserId) {
@@ -770,9 +780,9 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
                     type="number"
                     min={0}
                     max={100}
-                    value={dropRatesDraft.zonk}
+                    value={dropRatesDraft.zonk ?? 0}
                     onChange={(e) => {
-                      const val = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                      const val = Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0)));
                       setDropRatesDraft((prev) => ({ ...prev, zonk: val }));
                     }}
                     className={`w-full min-h-[42px] px-3 py-1.5 rounded-[2px] border text-sm font-bold tabular-nums focus:outline-hidden focus:border-[#C85A32] ${
@@ -798,9 +808,9 @@ export const NotomediaAdminQuotaView: React.FC<NotomediaAdminQuotaViewProps> = (
                         type="number"
                         min={0}
                         max={100}
-                        value={dropRatesDraft[rarity]}
+                        value={dropRatesDraft[rarity] ?? 0}
                         onChange={(e) => {
-                          const val = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                          const val = Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0)));
                           setDropRatesDraft((prev) => ({ ...prev, [rarity]: val }));
                         }}
                         className={`w-full min-h-[42px] px-3 py-1.5 rounded-[2px] border text-sm font-bold tabular-nums focus:outline-hidden focus:border-[#C85A32] ${
