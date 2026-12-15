@@ -48,6 +48,33 @@ const SOURCE_LABELS: Record<string, string> = {
   podcast: '[Podcast]',
 };
 
+const KNOWN_WEBHOOK_KEYS = [
+  'source',
+  'title',
+  'content',
+  'summary',
+  'text',
+  'description',
+  'body',
+  'caption',
+  'url',
+  'link',
+  'entryUrl',
+  'entry_url',
+  'imageUrl',
+  'image_url',
+  'image',
+  'youtubeVideoId',
+  'youtube_video_id',
+  'youtubeUrl',
+  'youtube_url',
+  'noteTag',
+  'note_tag',
+] as const;
+
+const KNOWN_KEY_SET = new Set<string>(KNOWN_WEBHOOK_KEYS);
+const MAX_WEBHOOK_BYTES = 512 * 1024;
+
 function sendJson(res: WebhookResponse, statusCode: number, payload: Record<string, unknown>): void {
   if (typeof res.status === 'function' && typeof res.json === 'function') {
     const nextRes = res.status(statusCode);
@@ -91,13 +118,99 @@ function asOptionalString(value: unknown, maxLength: number): string {
   return value.trim().slice(0, maxLength);
 }
 
-function stripUnsafeMarkupAndControlChars(raw: string): string {
+function unwrapIftttDelimiters(raw: string): string {
+  let text = raw.trim();
+  while (text.startsWith('<<<') && text.endsWith('>>>') && text.length >= 6) {
+    text = text.slice(3, -3).trim();
+  }
+  text = text.replace(/<<<|>>>/g, '');
+  return text.trim();
+}
+
+function decodeHtmlEntities(raw: string): string {
   return raw
-    .replace(/<[^>]*>/g, ' ')
+    .replace(/&#(\d+);/g, (_match, dec) => {
+      const code = Number(dec);
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : '';
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_match, hex) => {
+      const code = parseInt(hex, 16);
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : '';
+    })
+    .replace(
+      /&(amp|quot|apos|lt|gt|nbsp|hellip|ndash|mdash|lsquo|rsquo|ldquo|rdquo);/gi,
+      (entity) => {
+        switch (entity.toLowerCase()) {
+          case '&amp;':
+            return '&';
+          case '&quot;':
+            return '"';
+          case '&apos;':
+            return "'";
+          case '&lt;':
+            return '<';
+          case '&gt;':
+            return '>';
+          case '&nbsp;':
+            return ' ';
+          case '&hellip;':
+            return '...';
+          case '&ndash;':
+            return '–';
+          case '&mdash;':
+            return '—';
+          case '&lsquo;':
+          case '&rsquo;':
+            return "'";
+          case '&ldquo;':
+          case '&rdquo;':
+            return '"';
+          default:
+            return entity;
+        }
+      }
+    );
+}
+
+function stripUnsafeMarkupAndControlChars(raw: string): string {
+  const unwrapped = unwrapIftttDelimiters(raw);
+  const withLineBreaks = unwrapped
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(?:p|div|li|blockquote|h[1-6])>/gi, '\n');
+  const firstPass = withLineBreaks.replace(/<[^>]*>/g, ' ');
+  const decoded = decodeHtmlEntities(firstPass);
+  const secondPass = decoded
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(?:p|div|li|blockquote|h[1-6])>/gi, '\n')
+    .replace(/<[^>]*>/g, ' ');
+
+  return secondPass
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
-    .replace(/[ \t]+/g, ' ')
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+    .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+function cleanUrlCandidate(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  let cleaned = unwrapIftttDelimiters(raw);
+  if (!cleaned) return '';
+
+  const attrMatch = cleaned.match(/\b(?:src|href)\s*=\s*["']([^"']+)["']/i);
+  if (attrMatch && !/^https?:\/\//i.test(cleaned)) {
+    cleaned = attrMatch[1];
+  }
+
+  cleaned = cleaned.replace(/<[^>]*>/g, ' ').trim();
+  cleaned = decodeHtmlEntities(cleaned);
+  cleaned = cleaned.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+  return cleaned;
 }
 
 function truncateText(text: string, maxChars: number): string {
@@ -114,7 +227,8 @@ function isPrivateOrLocalHostname(hostname: string): boolean {
     host.endsWith('.local') ||
     host === '0.0.0.0' ||
     host === '::1' ||
-    host === '[::1]'
+    host === '[::1]' ||
+    host.startsWith('[::ffff:')
   ) {
     return true;
   }
@@ -137,11 +251,10 @@ function sanitizeHttpUrl(
   raw: unknown,
   allowedProtocols: ReadonlyArray<'http:' | 'https:'>
 ): string | null {
-  if (typeof raw !== 'string') return null;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 2048) return null;
+  const cleaned = cleanUrlCandidate(raw);
+  if (!cleaned || cleaned.length > 2048) return null;
   try {
-    const parsed = new URL(trimmed);
+    const parsed = new URL(cleaned);
     if (!allowedProtocols.includes(parsed.protocol as 'http:' | 'https:')) {
       return null;
     }
@@ -155,8 +268,7 @@ function sanitizeHttpUrl(
 }
 
 function extractYoutubeVideoId(rawInput: unknown): string | null {
-  if (typeof rawInput !== 'string') return null;
-  const trimmed = rawInput.trim();
+  const trimmed = cleanUrlCandidate(rawInput);
   if (!trimmed) return null;
 
   if (YOUTUBE_VIDEO_ID_REGEX.test(trimmed)) {
@@ -189,7 +301,8 @@ function extractYoutubeVideoId(rawInput: unknown): string | null {
     } else if (
       pathSegments[0] === 'shorts' ||
       pathSegments[0] === 'embed' ||
-      pathSegments[0] === 'live'
+      pathSegments[0] === 'live' ||
+      pathSegments[0] === 'v'
     ) {
       candidateId = pathSegments[1] || null;
     } else if (pathSegments[0] === 'watch' || parsed.searchParams.has('v')) {
@@ -206,7 +319,7 @@ function extractYoutubeVideoId(rawInput: unknown): string | null {
 
 function resolveNoteTag(rawTag: unknown): NoteTag {
   if (typeof rawTag !== 'string') return 'Catatan';
-  const cleaned = rawTag.trim().toLowerCase();
+  const cleaned = unwrapIftttDelimiters(rawTag).toLowerCase();
   const matched = VALID_NOTE_TAGS.find((tag) => tag.toLowerCase() === cleaned);
   return matched || 'Catatan';
 }
@@ -219,43 +332,308 @@ function formatSourceLabel(rawSource: string): string {
   return `[${normalized.slice(0, 24)}]`;
 }
 
-async function readJsonBody(req: WebhookRequest): Promise<Record<string, unknown> | null> {
-  if (req.body !== undefined && req.body !== null) {
-    if (typeof req.body === 'object' && !Array.isArray(req.body)) {
-      return req.body as Record<string, unknown>;
-    }
-    if (typeof req.body === 'string') {
-      try {
-        const parsed = JSON.parse(req.body);
-        return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-          ? (parsed as Record<string, unknown>)
-          : null;
-      } catch {
-        return null;
-      }
-    }
+function parseUrlEncodedBody(rawText: string): Record<string, unknown> | null {
+  const trimmed = rawText.trim();
+  if (!trimmed || !trimmed.includes('=')) return null;
+
+  const params = new URLSearchParams(rawText);
+  const result: Record<string, unknown> = {};
+  let entryCount = 0;
+
+  for (const [key, value] of params.entries()) {
+    entryCount += 1;
+    result[key] = value;
+  }
+
+  if (entryCount === 0) return null;
+
+  // Guard against raw JSON accidentally sent with x-www-form-urlencoded header
+  const keys = Object.keys(result);
+  if (keys.length === 1 && keys[0].trim().startsWith('{') && result[keys[0]] === '') {
     return null;
   }
 
-  const chunks: Buffer[] = [];
-  let totalBytes = 0;
-  for await (const chunk of req) {
-    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
-    totalBytes += buf.length;
-    if (totalBytes > 256 * 1024) {
-      return null;
+  return result;
+}
+
+function unescapeJsonFragment(raw: string): string {
+  return raw.replace(
+    /\\(["\\/bfnrt]|u[0-9a-fA-F]{4})/g,
+    (match, seq: string) => {
+      switch (seq) {
+        case '"':
+          return '"';
+        case '\\':
+          return '\\';
+        case '/':
+          return '/';
+        case 'b':
+          return '\b';
+        case 'f':
+          return '\f';
+        case 'n':
+          return '\n';
+        case 'r':
+          return '\r';
+        case 't':
+          return '\t';
+        default:
+          if (seq.startsWith('u')) {
+            const code = parseInt(seq.slice(1), 16);
+            return Number.isFinite(code) ? String.fromCharCode(code) : match;
+          }
+          return match;
+      }
     }
-    chunks.push(buf);
+  );
+}
+
+function parseMalformedJsonObject(rawText: string): Record<string, unknown> | null {
+  const trimmed = rawText.trim();
+  if (!trimmed.startsWith('{')) return null;
+
+  // Match top-level webhook key declarations even when values contain unescaped " or raw newlines
+  const keyPattern = /(?:^|[\{,\r\n])\s*"([A-Za-z0-9_]+)"\s*:/g;
+  const matches: Array<{ key: string; matchStart: number; valueStart: number }> = [];
+  let m: RegExpExecArray | null;
+
+  while ((m = keyPattern.exec(trimmed)) !== null) {
+    if (KNOWN_KEY_SET.has(m[1])) {
+      matches.push({
+        key: m[1],
+        matchStart: m.index,
+        valueStart: m.index + m[0].length,
+      });
+    }
   }
-  if (chunks.length === 0) return {};
+
+  if (matches.length === 0) return null;
+
+  const closingBraceIndex = trimmed.lastIndexOf('}');
+  const bodyEnd =
+    closingBraceIndex > matches[matches.length - 1].valueStart
+      ? closingBraceIndex
+      : trimmed.length;
+
+  const extracted: Record<string, unknown> = {};
+
+  for (let i = 0; i < matches.length; i += 1) {
+    const current = matches[i];
+    const nextStart = i + 1 < matches.length ? matches[i + 1].matchStart : bodyEnd;
+    let rawSlice = trimmed.slice(current.valueStart, nextStart).trim();
+
+    // Remove trailing comma left between JSON properties
+    rawSlice = rawSlice.replace(/,\s*$/, '').trim();
+    rawSlice = unwrapIftttDelimiters(rawSlice);
+
+    if (rawSlice.startsWith('"') && rawSlice.endsWith('"') && rawSlice.length >= 2) {
+      rawSlice = rawSlice.slice(1, -1);
+      rawSlice = unescapeJsonFragment(rawSlice);
+      rawSlice = unwrapIftttDelimiters(rawSlice);
+    } else if (/^(?:null|undefined)$/i.test(rawSlice)) {
+      rawSlice = '';
+    }
+
+    extracted[current.key] = rawSlice;
+  }
+
+  return extracted;
+}
+
+interface ParsedWebhookBody {
+  payload: Record<string, unknown> | null;
+  parseMode: string;
+  contentType: string;
+  rawPreview?: string;
+  errorReason?: string;
+}
+
+async function readRawRequestString(req: WebhookRequest): Promise<{
+  text: string | null;
+  tooLarge: boolean;
+  readError?: string;
+}> {
+  const maybeRaw = (req as WebhookRequest & { rawBody?: unknown }).rawBody;
+  if (typeof maybeRaw === 'string') {
+    return { text: maybeRaw, tooLarge: maybeRaw.length > MAX_WEBHOOK_BYTES };
+  }
+  if (Buffer.isBuffer(maybeRaw)) {
+    return {
+      text: maybeRaw.toString('utf8'),
+      tooLarge: maybeRaw.length > MAX_WEBHOOK_BYTES,
+    };
+  }
+
+  if (req.readableEnded) {
+    return { text: null, tooLarge: false, readError: 'Request stream already ended.' };
+  }
+
   try {
-    const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
+    const chunks: Buffer[] = [];
+    let totalBytes = 0;
+    for await (const chunk of req) {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), 'utf8');
+      totalBytes += buf.length;
+      if (totalBytes > MAX_WEBHOOK_BYTES) {
+        return { text: null, tooLarge: true, readError: `Payload exceeded ${MAX_WEBHOOK_BYTES} bytes.` };
+      }
+      chunks.push(buf);
+    }
+    return { text: Buffer.concat(chunks).toString('utf8'), tooLarge: false };
+  } catch (err) {
+    return {
+      text: null,
+      tooLarge: false,
+      readError: err instanceof Error ? err.message : 'Failed reading request stream.',
+    };
   }
+}
+
+function parseRawStringPayload(rawText: string, contentType: string): ParsedWebhookBody {
+  const trimmed = rawText.trim();
+  const safePreview = trimmed.slice(0, 180).replace(/[\r\n]+/g, '\\n');
+
+  if (!trimmed) {
+    return {
+      payload: null,
+      parseMode: 'empty',
+      contentType,
+      errorReason: 'Request body is empty.',
+    };
+  }
+
+  // 1. Try URL-encoded form body first when Content-Type indicates form-urlencoded
+  if (contentType.includes('application/x-www-form-urlencoded')) {
+    const formParsed = parseUrlEncodedBody(rawText);
+    if (formParsed) {
+      return { payload: formParsed, parseMode: 'urlencoded', contentType };
+    }
+  }
+
+  // 2. Try strict JSON.parse
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return {
+        payload: parsed as Record<string, unknown>,
+        parseMode: 'json-strict',
+        contentType,
+      };
+    }
+    if (typeof parsed === 'string' && parsed.trim()) {
+      return {
+        payload: { content: parsed },
+        parseMode: 'json-string-fallback',
+        contentType,
+      };
+    }
+  } catch {
+    // Fall through to resilient IFTTT parsers
+  }
+
+  // 3. Resilient recovery for malformed JSON (unescaped quotes/newlines from IFTTT)
+  const recoveredJson = parseMalformedJsonObject(rawText);
+  if (recoveredJson && Object.keys(recoveredJson).length > 0) {
+    return {
+      payload: recoveredJson,
+      parseMode: 'json-malformed-recovered',
+      contentType,
+    };
+  }
+
+  // 4. Fallback URL-encoded parse even if Content-Type was omitted or text/plain
+  const fallbackForm = parseUrlEncodedBody(rawText);
+  if (fallbackForm) {
+    return {
+      payload: fallbackForm,
+      parseMode: 'urlencoded-fallback',
+      contentType,
+    };
+  }
+
+  // 5. Final fallback: raw non-JSON plain text body treated as caption content
+  if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) {
+    return {
+      payload: { content: rawText },
+      parseMode: 'raw-text-fallback',
+      contentType,
+    };
+  }
+
+  return {
+    payload: null,
+    parseMode: 'unparseable',
+    contentType,
+    rawPreview: safePreview,
+    errorReason: 'Unable to parse request body as JSON, form-urlencoded, or recoverable IFTTT payload.',
+  };
+}
+
+async function parseWebhookBody(req: WebhookRequest): Promise<ParsedWebhookBody> {
+  const contentType = (getSingleHeader(req.headers, 'content-type') || '').toLowerCase();
+  let directBody: unknown;
+  let bodyGetterError: string | null = null;
+
+  try {
+    directBody = req.body;
+  } catch (err) {
+    bodyGetterError = err instanceof Error ? err.message : 'req.body getter threw';
+  }
+
+  if (directBody !== undefined && directBody !== null) {
+    if (typeof directBody === 'object' && !Array.isArray(directBody) && !Buffer.isBuffer(directBody)) {
+      const obj = directBody as Record<string, unknown>;
+      const objKeys = Object.keys(obj);
+      // Handle JSON string sent with application/x-www-form-urlencoded Content-Type
+      if (objKeys.length === 1 && objKeys[0].trim().startsWith('{') && obj[objKeys[0]] === '') {
+        return parseRawStringPayload(objKeys[0], contentType);
+      }
+      return {
+        payload: obj,
+        parseMode: 'preparsed-object',
+        contentType,
+      };
+    }
+
+    if (typeof directBody === 'string') {
+      return parseRawStringPayload(directBody, contentType);
+    }
+
+    if (Buffer.isBuffer(directBody)) {
+      return parseRawStringPayload(directBody.toString('utf8'), contentType);
+    }
+
+    return {
+      payload: null,
+      parseMode: 'unsupported-body-type',
+      contentType,
+      errorReason: `Unsupported pre-parsed req.body type: ${Array.isArray(directBody) ? 'array' : typeof directBody}`,
+    };
+  }
+
+  const streamRead = await readRawRequestString(req);
+  if (streamRead.tooLarge) {
+    return {
+      payload: null,
+      parseMode: 'too-large',
+      contentType,
+      errorReason: streamRead.readError || 'Payload exceeded size limit.',
+    };
+  }
+
+  if (streamRead.text === null) {
+    return {
+      payload: null,
+      parseMode: 'stream-unavailable',
+      contentType,
+      errorReason:
+        bodyGetterError
+          ? `req.body parser error (${bodyGetterError}) and raw stream unavailable (${streamRead.readError || 'unknown'}).`
+          : streamRead.readError || 'Request body was empty or unreadable.',
+    };
+  }
+
+  return parseRawStringPayload(streamRead.text, contentType);
 }
 
 export default async function handler(
@@ -268,11 +646,23 @@ export default async function handler(
     return;
   }
 
-  const headerSecret =
-    getSingleHeader(req.headers, 'x-bot-secret') ||
-    extractBearerToken(getSingleHeader(req.headers, 'authorization'));
+  const xBotSecret = getSingleHeader(req.headers, 'x-bot-secret');
+  const bearerSecret = extractBearerToken(getSingleHeader(req.headers, 'authorization'));
+  const headerSecret = xBotSecret || bearerSecret;
+  const expectedSecret = process.env.BOT_WEBHOOK_SECRET;
 
-  if (!verifySecret(headerSecret, process.env.BOT_WEBHOOK_SECRET)) {
+  if (!verifySecret(headerSecret, expectedSecret)) {
+    const authReason = !expectedSecret?.trim()
+      ? 'Server BOT_WEBHOOK_SECRET is not configured'
+      : !headerSecret
+      ? 'Missing x-bot-secret or Authorization Bearer header'
+      : 'Provided x-bot-secret/Bearer token does not match BOT_WEBHOOK_SECRET';
+    console.error('Bot webhook 401 Unauthorized:', {
+      reason: authReason,
+      hasXBotSecretHeader: Boolean(xBotSecret),
+      hasBearerHeader: Boolean(bearerSecret),
+      hasServerSecret: Boolean(expectedSecret?.trim()),
+    });
     sendJson(res, 401, { ok: false, error: 'Unauthorized' });
     return;
   }
@@ -282,42 +672,94 @@ export default async function handler(
   const notobotUserId = (process.env.NOTOBOT_USER_ID || '').trim();
 
   if (!supabaseUrl || !serviceRoleKey || !notobotUserId) {
+    console.error('Bot webhook 500: Incomplete server configuration', {
+      hasSupabaseUrl: Boolean(supabaseUrl),
+      hasServiceRoleKey: Boolean(serviceRoleKey),
+      hasNotobotUserId: Boolean(notobotUserId),
+    });
     sendJson(res, 500, { ok: false, error: 'Server webhook configuration incomplete.' });
     return;
   }
 
-  const payload = await readJsonBody(req);
-  if (!payload) {
-    sendJson(res, 400, { ok: false, error: 'Invalid JSON payload.' });
+  const parsedBody = await parseWebhookBody(req);
+  if (!parsedBody.payload) {
+    console.error('Bot webhook 400 Bad Request (body parse failed):', {
+      parseMode: parsedBody.parseMode,
+      contentType: parsedBody.contentType || '(none)',
+      reason: parsedBody.errorReason || 'Invalid payload',
+      rawPreview: parsedBody.rawPreview || null,
+    });
+    sendJson(res, 400, {
+      ok: false,
+      error: parsedBody.errorReason || 'Invalid webhook payload.',
+    });
     return;
   }
 
+  const payload = parsedBody.payload;
+
   const sourceRaw = asOptionalString(payload.source, 60);
-  const titleRaw = asOptionalString(payload.title, 240);
-  const textRaw =
-    asOptionalString(payload.summary, 3000) || asOptionalString(payload.text, 3000);
-  const safeUrl = sanitizeHttpUrl(payload.url, ['http:', 'https:']);
-  const safeImageUrl = sanitizeHttpUrl(payload.imageUrl, ['https:']);
+  const titleRaw = asOptionalString(payload.title, 500);
+  const bodyRaw =
+    asOptionalString(payload.content, 10000) ||
+    asOptionalString(payload.summary, 10000) ||
+    asOptionalString(payload.text, 10000) ||
+    asOptionalString(payload.description, 10000) ||
+    asOptionalString(payload.caption, 10000) ||
+    asOptionalString(payload.body, 10000);
+  const rawUrlInput =
+    payload.url ?? payload.link ?? payload.entryUrl ?? payload.entry_url;
+  const rawImageInput =
+    payload.imageUrl ?? payload.image_url ?? payload.image;
+
+  const safeUrl = sanitizeHttpUrl(rawUrlInput, ['http:', 'https:']);
+  const safeImageUrl = sanitizeHttpUrl(rawImageInput, ['https:']);
   const youtubeVideoId =
-    extractYoutubeVideoId(payload.youtubeVideoId) ||
-    extractYoutubeVideoId(payload.youtubeUrl) ||
-    extractYoutubeVideoId(safeUrl);
-  const noteTag = resolveNoteTag(payload.noteTag);
+    extractYoutubeVideoId(payload.youtubeVideoId ?? payload.youtube_video_id) ||
+    extractYoutubeVideoId(payload.youtubeUrl ?? payload.youtube_url) ||
+    extractYoutubeVideoId(safeUrl) ||
+    extractYoutubeVideoId(rawUrlInput);
+  const noteTag = resolveNoteTag(payload.noteTag ?? payload.note_tag);
 
   const sourceLabel = formatSourceLabel(sourceRaw);
   const cleanTitle = stripUnsafeMarkupAndControlChars(titleRaw).slice(0, 180);
-  const cleanSummary = truncateText(stripUnsafeMarkupAndControlChars(textRaw), 450);
+  const cleanSummaryRaw = stripUnsafeMarkupAndControlChars(bodyRaw);
+  const cleanSummary =
+    cleanTitle &&
+    cleanSummaryRaw &&
+    cleanSummaryRaw.toLowerCase() === cleanTitle.toLowerCase()
+      ? ''
+      : truncateText(cleanSummaryRaw, 450);
 
   const headerLine = [sourceLabel, cleanTitle].filter(Boolean).join(' ');
   const content = [headerLine, cleanSummary, safeUrl].filter(Boolean).join('\n\n').trim();
 
   if (!content && !youtubeVideoId && !safeImageUrl) {
+    console.error('Bot webhook 400 Bad Request (empty normalized payload):', {
+      parseMode: parsedBody.parseMode,
+      contentType: parsedBody.contentType || '(none)',
+      receivedKeys: Object.keys(payload),
+      hasTitle: Boolean(cleanTitle),
+      hasBody: Boolean(cleanSummaryRaw),
+      hasSafeUrl: Boolean(safeUrl),
+      hasSafeImageUrl: Boolean(safeImageUrl),
+      hasYoutubeVideoId: Boolean(youtubeVideoId),
+    });
     sendJson(res, 400, {
       ok: false,
-      error: 'Payload must include text/title, url, imageUrl, or YouTube video.',
+      error: 'Payload must include content/summary/text/title, url, imageUrl, or YouTube video.',
     });
     return;
   }
+
+  console.log('Bot webhook parsed payload:', {
+    parseMode: parsedBody.parseMode,
+    contentType: parsedBody.contentType || '(none)',
+    keys: Object.keys(payload),
+    hasYoutube: Boolean(youtubeVideoId),
+    hasImage: Boolean(safeImageUrl),
+    hasUrl: Boolean(safeUrl),
+  });
 
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false },
