@@ -268,6 +268,382 @@ export const CROSSWORD_PUZZLES: CrosswordPuzzle[] = [
       },
     ],
   },
+  {
+    id: 'tts-quartz-7',
+    difficulty: 'easy',
+    size: 5,
+    title: 'Kuliner & Dapur',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'GURIH',
+        clue: 'Rasa sedap seperti kaldu, santan, atau masakan berbumbu.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'GARAM',
+        clue: 'Kristal putih dari air laut pemberi rasa asin pada masakan.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 2,
+        answer: 'REBUS',
+        clue: 'Cara memasak bahan makanan di dalam air mendidih.',
+      },
+      {
+        number: 3,
+        direction: 'across',
+        row: 4,
+        col: 0,
+        answer: 'MASAK',
+        clue: 'Mengolah bahan makanan dengan panas agar matang dan siap santap.',
+      },
+    ],
+  },
+  {
+    id: 'tts-quartz-8',
+    difficulty: 'easy',
+    size: 5,
+    title: 'Flora & Fauna',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'GAJAH',
+        clue: 'Hewan darat bertubuh besar yang memiliki belalai panjang dan gading.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'GERAK',
+        clue: 'Perpindahan posisi atau tingkah hidup makhluk.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 2,
+        answer: 'JAMUR',
+        clue: 'Organisme bertudung tanpa klorofil yang tumbuh di tempat lembap.',
+      },
+      {
+        number: 3,
+        direction: 'across',
+        row: 4,
+        col: 0,
+        answer: 'KARET',
+        clue: 'Getah elastis dari pohon perca untuk bahan ban dan penghapus.',
+      },
+    ],
+  },
+  {
+    id: 'tts-quartz-9',
+    difficulty: 'easy',
+    size: 5,
+    title: 'Bumi & Sawah',
+    entries: [
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'PADI',
+        clue: 'Tanaman pangan di sawah yang menghasilkan bulir beras.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 2,
+        answer: 'BENUA',
+        clue: 'Hamparan daratan sangat luas yang terdiri atas banyak negara.',
+      },
+      {
+        number: 3,
+        direction: 'down',
+        row: 1,
+        col: 4,
+        answer: 'BUMI',
+        clue: 'Planet ketiga dari matahari yang dihuni oleh manusia.',
+      },
+      {
+        number: 4,
+        direction: 'across',
+        row: 2,
+        col: 0,
+        answer: 'DANAU',
+        clue: 'Cekungan luas di daratan yang terisi air tawar alami.',
+      },
+    ],
+  },
+  {
+    id: 'tts-quartz-10',
+    difficulty: 'easy',
+    size: 5,
+    title: 'Profesi & Riset',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'KARYA',
+        clue: 'Hasil pekerjaan atau ciptaan yang bernilai guna dan seni.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'KASIR',
+        clue: 'Petugas toko yang melayani perhitungan dan pembayaran pembeli.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 2,
+        answer: 'RUMUS',
+        clue: 'Patokan hitungan matematika atau ilmu pasti.',
+      },
+      {
+        number: 3,
+        direction: 'across',
+        row: 4,
+        col: 0,
+        answer: 'RISET',
+        clue: 'Kegiatan penelitian ilmiah untuk menemukan fakta atau solusi baru.',
+      },
+    ],
+  },
+  {
+    id: 'tts-quartz-11',
+    difficulty: 'easy',
+    size: 5,
+    title: 'Sains & Langit',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'KUTUB',
+        clue: 'Ujung paling utara atau selatan pada bumi maupun magnet.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'KIMIA',
+        clue: 'Ilmu yang mempelajari susunan, sifat, dan reaksi zat.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 4,
+        answer: 'BULAN',
+        clue: 'Satelit alami yang mengorbit bumi dan tampak terang di malam hari.',
+      },
+      {
+        number: 3,
+        direction: 'across',
+        row: 2,
+        col: 0,
+        answer: 'MODEL',
+        clue: 'Tiruan berukuran kecil atau kerangka konsep benda nyata.',
+      },
+      {
+        number: 4,
+        direction: 'across',
+        row: 4,
+        col: 0,
+        answer: 'ANGIN',
+        clue: 'Aliran udara yang bergerak dari tempat bertekanan tinggi ke rendah.',
+      },
+    ],
+  },
+  {
+    id: 'tts-quartz-12',
+    difficulty: 'easy',
+    size: 5,
+    title: 'Seni & Nada',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'MUSIK',
+        clue: 'Seni menyusun nada dan irama yang merdu didengar.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'MERDU',
+        clue: 'Suara atau nyanyian yang indah dan enak didengar.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 2,
+        answer: 'SUARA',
+        clue: 'Bunyi yang keluar dari mulut manusia atau alat musik.',
+      },
+      {
+        number: 3,
+        direction: 'across',
+        row: 4,
+        col: 0,
+        answer: 'UTAMA',
+        clue: 'Bagian paling penting atau pokok dalam suatu pementasan.',
+      },
+    ],
+  },
+  {
+    id: 'tts-quartz-13',
+    difficulty: 'easy',
+    size: 5,
+    title: 'Olahraga & Lomba',
+    entries: [
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'MAJU',
+        clue: 'Bergerak melangkah ke arah depan menuju garis finis.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 2,
+        answer: 'START',
+        clue: 'Garis atau titik awal dimulainya perlombaan lari.',
+      },
+      {
+        number: 3,
+        direction: 'down',
+        row: 1,
+        col: 4,
+        answer: 'KAKI',
+        clue: 'Anggota tubuh bagian bawah untuk berlari dan menendang bola.',
+      },
+      {
+        number: 4,
+        direction: 'across',
+        row: 2,
+        col: 0,
+        answer: 'JUARA',
+        clue: 'Peserta yang meraih peringkat terbaik dalam suatu lomba.',
+      },
+    ],
+  },
+  {
+    id: 'tts-quartz-14',
+    difficulty: 'easy',
+    size: 5,
+    title: 'Benda & Cahaya',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'LAMPU',
+        clue: 'Alat penerang ruangan saat malam atau keadaan gelap.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'LILIN',
+        clue: 'Batang parafin bersumbu yang dinyalakan sebagai sumber cahaya.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 4,
+        answer: 'UDARA',
+        clue: 'Gas di atmosfer bumi yang dihirup makhluk hidup untuk bernapas.',
+      },
+      {
+        number: 3,
+        direction: 'across',
+        row: 2,
+        col: 0,
+        answer: 'LENSA',
+        clue: 'Kaca bening melengkung pada kacamata atau kamera.',
+      },
+      {
+        number: 4,
+        direction: 'across',
+        row: 4,
+        col: 0,
+        answer: 'NYATA',
+        clue: 'Sungguh-sungguh ada dan dapat dibuktikan keberadaannya.',
+      },
+    ],
+  },
+  {
+    id: 'tts-quartz-15',
+    difficulty: 'easy',
+    size: 5,
+    title: 'Kosakata Damai',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'DAMAI',
+        clue: 'Keadaan tenang, rukun, dan bebas dari pertikaian.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'DASAR',
+        clue: 'Bagian paling bawah atau landasan utama sesuatu.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 2,
+        answer: 'MAKNA',
+        clue: 'Arti atau maksud yang terkandung di dalam suatu kata.',
+      },
+      {
+        number: 3,
+        direction: 'across',
+        row: 4,
+        col: 0,
+        answer: 'RUANG',
+        clue: 'Sela atau bilik di dalam bangunan tempat beraktivitas.',
+      },
+    ],
+  },
 
   // =========================================================================
   // RUBY (Normal · 6×6 · 6 Kata · Definisi & Sinonim · 105d · Maks 2× Cek Kata)
@@ -605,6 +981,510 @@ export const CROSSWORD_PUZZLES: CrosswordPuzzle[] = [
         col: 0,
         answer: 'RUANG',
         clue: 'Sela atau bilik di dalam bangunan; sinonim kamar atau tempat.',
+      },
+    ],
+  },
+  {
+    id: 'tts-ruby-7',
+    difficulty: 'normal',
+    size: 6,
+    title: 'Masyarakat & Hemat',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'BALSAM',
+        clue: 'Salep oles beraroma hangat pereda pegal; sinonim obat gosok.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'BERSIH',
+        clue: 'Bebas dari kotoran atau noda; sinonim higienis.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 3,
+        answer: 'SENTRA',
+        clue: 'Titik inti suatu kegiatan ekonomi atau produksi; sinonim pusat.',
+      },
+      {
+        number: 3,
+        direction: 'down',
+        row: 0,
+        col: 5,
+        answer: 'MURNI',
+        clue: 'Tidak tercampur unsur lain; sinonim asli atau tulus.',
+      },
+      {
+        number: 4,
+        direction: 'across',
+        row: 3,
+        col: 0,
+        answer: 'SANTAN',
+        clue: 'Sari putih kental gurih dari perasan daging buah kelapa parut.',
+      },
+      {
+        number: 5,
+        direction: 'across',
+        row: 5,
+        col: 0,
+        answer: 'HEMAT',
+        clue: 'Cermat memakai uang atau sumber daya; lawan kata boros.',
+      },
+    ],
+  },
+  {
+    id: 'tts-ruby-8',
+    difficulty: 'normal',
+    size: 6,
+    title: 'Dapur & Tanaman',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'KELAPA',
+        clue: 'Pohon tropis penghasil santan dan air segar; sinonim nyiur.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'KEPALA',
+        clue: 'Bagian tubuh paling atas; sinonim hulu atau pemimpin.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 2,
+        answer: 'LESUNG',
+        clue: 'Alat kayu tradisional penumbuk gabah padi; sinonim lumpang.',
+      },
+      {
+        number: 3,
+        direction: 'down',
+        row: 0,
+        col: 4,
+        answer: 'PANDAN',
+        clue: 'Daun hijau wangi pewarna dan pewangi alami kue tradisional.',
+      },
+      {
+        number: 4,
+        direction: 'across',
+        row: 2,
+        col: 0,
+        answer: 'PISANG',
+        clue: 'Buah kuning manis bertandan yang kerap digoreng atau dibuat kolak.',
+      },
+      {
+        number: 5,
+        direction: 'across',
+        row: 4,
+        col: 0,
+        answer: 'LANTAI',
+        clue: 'Permukaan datar alas ruangan di rumah; sinonim ubin atau dasar.',
+      },
+    ],
+  },
+  {
+    id: 'tts-ruby-9',
+    difficulty: 'normal',
+    size: 6,
+    title: 'Langit & Cahaya',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'PLANET',
+        clue: 'Benda langit pengorbit bintang seperti Bumi atau Jupiter.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'PANCAR',
+        clue: 'Keluarkan sinar atau gelombang dari sumbernya; sinonim sorot.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 3,
+        answer: 'NEGARA',
+        clue: 'Wilayah berdaulat yang memiliki pemerintahan; sinonim negeri.',
+      },
+      {
+        number: 3,
+        direction: 'down',
+        row: 0,
+        col: 5,
+        answer: 'TAMAN',
+        clue: 'Lahan hijau tertata berisi pepohonan dan bunga; sinonim kebun.',
+      },
+      {
+        number: 4,
+        direction: 'across',
+        row: 3,
+        col: 0,
+        answer: 'CAHAYA',
+        clue: 'Energi terang yang membuat benda terlihat; sinonim sinar.',
+      },
+      {
+        number: 5,
+        direction: 'across',
+        row: 5,
+        col: 0,
+        answer: 'RADAR',
+        clue: 'Sistem pelacak pesawat atau kapal memakai pantulan gelombang radio.',
+      },
+    ],
+  },
+  {
+    id: 'tts-ruby-10',
+    difficulty: 'normal',
+    size: 6,
+    title: 'Latihan & Aksi',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'KARATE',
+        clue: 'Seni bela diri tangan kosong yang berasal dari Jepang.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'KURSUS',
+        clue: 'Pelatihan keterampilan terstruktur di luar sekolah; sinonim les.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 2,
+        answer: 'RANTAI',
+        clue: 'Lingkaran logam sambung-menyambung penggerak roda sepeda; sinonim ikatan.',
+      },
+      {
+        number: 3,
+        direction: 'down',
+        row: 0,
+        col: 4,
+        answer: 'TINDAK',
+        clue: 'Langkah nyata dalam berbuat sesuatu; sinonim aksi.',
+      },
+      {
+        number: 4,
+        direction: 'across',
+        row: 2,
+        col: 0,
+        answer: 'RENANG',
+        clue: 'Cabang olahraga air melaju di kolam dengan gerakan lengan dan kaki.',
+      },
+      {
+        number: 5,
+        direction: 'across',
+        row: 4,
+        col: 0,
+        answer: 'URAIAN',
+        clue: 'Penjabaran lengkap atas suatu pokok bahasan; sinonim rincian.',
+      },
+    ],
+  },
+  {
+    id: 'tts-ruby-11',
+    difficulty: 'normal',
+    size: 6,
+    title: 'Budaya & Aksara',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'WAYANG',
+        clue: 'Pertunjukan boneka bayangan tradisional Nusantara; sinonim ringgit.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'WAHANA',
+        clue: 'Sarana pertunjukan, transportasi, atau rekreasi; sinonim medium.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 3,
+        answer: 'AKSARA',
+        clue: 'Sistem lambang bunyi dalam tulisan; sinonim huruf atau abjad.',
+      },
+      {
+        number: 3,
+        direction: 'down',
+        row: 0,
+        col: 5,
+        answer: 'GERAK',
+        clue: 'Ayunan tubuh berirama dalam seni tari; sinonim lenggok.',
+      },
+      {
+        number: 4,
+        direction: 'across',
+        row: 3,
+        col: 0,
+        answer: 'ASMARA',
+        clue: 'Perasaan cinta mendalam dalam sastra; sinonim kasih atau cinta.',
+      },
+      {
+        number: 5,
+        direction: 'across',
+        row: 5,
+        col: 0,
+        answer: 'AKBAR',
+        clue: 'Sangat besar atau agung; sinonim raya.',
+      },
+    ],
+  },
+  {
+    id: 'tts-ruby-12',
+    difficulty: 'normal',
+    size: 6,
+    title: 'Warisan & Arah',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'PUSAKA',
+        clue: 'Harta atau benda bersejarah peninggalan leluhur; sinonim warisan.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'POSISI',
+        clue: 'Letak atau kedudukan sesuatu; sinonim tempat atau jabatan.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 2,
+        answer: 'SELERA',
+        clue: 'Kecenderungan menyukai rasa atau gaya; sinonim cita rasa.',
+      },
+      {
+        number: 3,
+        direction: 'down',
+        row: 0,
+        col: 4,
+        answer: 'KOMPAS',
+        clue: 'Alat penunjuk arah mata angin bermagnet; sinonim pedoman arah.',
+      },
+      {
+        number: 4,
+        direction: 'across',
+        row: 2,
+        col: 0,
+        answer: 'SELAMA',
+        clue: 'Sepanjang rentang waktu tertentu; sinonim sepanjang.',
+      },
+      {
+        number: 5,
+        direction: 'across',
+        row: 4,
+        col: 0,
+        answer: 'SIRSAK',
+        clue: 'Buah hijau berduri lunak berdaging putih asam manis; sinonim nangka belanda.',
+      },
+    ],
+  },
+  {
+    id: 'tts-ruby-13',
+    difficulty: 'normal',
+    size: 6,
+    title: 'Alam & Perjalanan',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'PARKIT',
+        clue: 'Burung kecil berparuh bengkok berwarna cerah; kerabat burung betet.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'POTRET',
+        clue: 'Gambar hasil bidikan lensa kamera; sinonim foto.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 3,
+        answer: 'KOMPAS',
+        clue: 'Alat penunjuk arah utara bermagnet untuk navigasi; sinonim pedoman arah.',
+      },
+      {
+        number: 3,
+        direction: 'down',
+        row: 0,
+        col: 5,
+        answer: 'TENTU',
+        clue: 'Sudah jelas dan tidak diragukan lagi; sinonim pasti.',
+      },
+      {
+        number: 4,
+        direction: 'across',
+        row: 3,
+        col: 0,
+        answer: 'RUMPUT',
+        clue: 'Tumbuhan hijau pendek penutup tanah lapang; kerabat ilalang.',
+      },
+      {
+        number: 5,
+        direction: 'across',
+        row: 5,
+        col: 0,
+        answer: 'TAKSI',
+        clue: 'Angkutan mobil umum berargometer; sinonim kendaraan sewa.',
+      },
+    ],
+  },
+  {
+    id: 'tts-ruby-14',
+    difficulty: 'normal',
+    size: 6,
+    title: 'Kriya & Belajar',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'KAMPUS',
+        clue: 'Lingkungan perguruan tinggi; sinonim kawasan universitas.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'KURSUS',
+        clue: 'Program pelatihan singkat di luar jam sekolah; sinonim diklat atau les.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 2,
+        answer: 'MAMPIR',
+        clue: 'Berkunjung sebentar di tengah perjalanan; sinonim singgah.',
+      },
+      {
+        number: 3,
+        direction: 'down',
+        row: 0,
+        col: 4,
+        answer: 'UKURAN',
+        clue: 'Dimensi panjang, lebar, atau berat benda; sinonim takaran.',
+      },
+      {
+        number: 4,
+        direction: 'across',
+        row: 2,
+        col: 0,
+        answer: 'RAMBUT',
+        clue: 'Helai halus yang tumbuh di kepala; sinonim surai.',
+      },
+      {
+        number: 5,
+        direction: 'across',
+        row: 4,
+        col: 0,
+        answer: 'UKIRAN',
+        clue: 'Karya seni pahat bermotif pada kayu atau batu; sinonim pahatan.',
+      },
+    ],
+  },
+  {
+    id: 'tts-ruby-15',
+    difficulty: 'normal',
+    size: 6,
+    title: 'Sastra & Kuliner',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'SASTRA',
+        clue: 'Karya seni bahasa seperti puisi dan novel; sinonim kesusastraan.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'SAMPUL',
+        clue: 'Kulit pelindung luar buku atau majalah; sinonim kover.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 3,
+        answer: 'TAMPAN',
+        clue: 'Berwajah elok dan gagah; sinonim rupawan.',
+      },
+      {
+        number: 3,
+        direction: 'down',
+        row: 0,
+        col: 5,
+        answer: 'ANGKA',
+        clue: 'Lambang bilangan untuk menghitung; sinonim nomor.',
+      },
+      {
+        number: 4,
+        direction: 'across',
+        row: 3,
+        col: 0,
+        answer: 'PEMPEK',
+        clue: 'Sajian gurih khas Palembang berbahan ikan giling dan tepung sagu.',
+      },
+      {
+        number: 5,
+        direction: 'across',
+        row: 5,
+        col: 0,
+        answer: 'LUANG',
+        clue: 'Waktu senggang atau kesempatan; sinonim sela atau kosong.',
       },
     ],
   },
@@ -1044,15 +1924,762 @@ export const CROSSWORD_PUZZLES: CrosswordPuzzle[] = [
       },
     ],
   },
+  {
+    id: 'tts-kyawthuite-7',
+    difficulty: 'hard',
+    size: 7,
+    title: 'Sejarah & Nusantara',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'SEJARAH',
+        clue: 'Jejak peristiwa masa lampau yang tertulis sebagai pelajaran generasi berikutnya.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'SISIP',
+        clue: 'Masuk diam-diam di antara dua baris kalimat atau dua benda.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 2,
+        answer: 'JAKARTA',
+        clue: 'Pelabuhan Sunda Kelapa di masa silam yang kini menjadi ibu kota negara.',
+      },
+      {
+        number: 3,
+        direction: 'down',
+        row: 0,
+        col: 4,
+        answer: 'RETAK',
+        clue: 'Celah halus pada kaca atau dinding pertanda nyaris pecah.',
+      },
+      {
+        number: 4,
+        direction: 'down',
+        row: 0,
+        col: 6,
+        answer: 'HARAPAN',
+        clue: 'Cahaya di hati yang membuat seseorang tetap bertahan di masa sulit.',
+      },
+      {
+        number: 5,
+        direction: 'across',
+        row: 2,
+        col: 0,
+        answer: 'SEKITAR',
+        clue: 'Wilayah terdekat yang mengelilingi tempat berpijak.',
+      },
+      {
+        number: 6,
+        direction: 'across',
+        row: 4,
+        col: 0,
+        answer: 'PERAK',
+        clue: 'Logam putih berkilau yang tingkat harganya berada tepat di bawah emas.',
+      },
+      {
+        number: 7,
+        direction: 'across',
+        row: 6,
+        col: 2,
+        answer: 'ANGIN',
+        clue: 'Tak terlihat oleh mata, namun sanggup menggerakkan layar kapal dan pepohonan.',
+      },
+    ],
+  },
+  {
+    id: 'tts-kyawthuite-8',
+    difficulty: 'hard',
+    size: 7,
+    title: 'Sains & Kehidupan',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'GERHANA',
+        clue: 'Momen langka ketika bayangan bulan atau bumi menutupi cahaya di langit.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'GEMETAR',
+        clue: 'Bergetar halus tanpa henti karena udara dingin atau rasa gugup.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 2,
+        answer: 'REKAMAN',
+        clue: 'Jejak suara atau gambar yang tersimpan agar bisa diputar ulang.',
+      },
+      {
+        number: 3,
+        direction: 'down',
+        row: 0,
+        col: 4,
+        answer: 'ATLAS',
+        clue: 'Buku kumpulan peta bumi dan wilayah negara di dunia.',
+      },
+      {
+        number: 4,
+        direction: 'across',
+        row: 2,
+        col: 0,
+        answer: 'MAKHLUK',
+        clue: 'Setiap ciptaan bernyawa yang menghuni alam semesta.',
+      },
+      {
+        number: 5,
+        direction: 'down',
+        row: 2,
+        col: 6,
+        answer: 'KIMIA',
+        clue: 'Cabang ilmu pengetahuan tentang unsur, molekul, dan reaksinya.',
+      },
+      {
+        number: 6,
+        direction: 'across',
+        row: 4,
+        col: 0,
+        answer: 'TUMIS',
+        clue: 'Mematangkan bumbu dan sayuran sebentar memakai sedikit minyak panas.',
+      },
+      {
+        number: 7,
+        direction: 'across',
+        row: 6,
+        col: 0,
+        answer: 'RINDU',
+        clue: 'Rasa ingin segera berjumpa kembali dengan seseorang atau tempat jauh.',
+      },
+    ],
+  },
+  {
+    id: 'tts-kyawthuite-9',
+    difficulty: 'hard',
+    size: 7,
+    title: 'Harmoni & Siang',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'HARMONI',
+        clue: 'Keselarasan paduan nada atau suasana yang serasi.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'HABIS',
+        clue: 'Sudah tuntas terpakai hingga tidak tersisa lagi.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 2,
+        answer: 'RINTANG',
+        clue: 'Hambatan atau penghalang di tengah jalan menuju tujuan.',
+      },
+      {
+        number: 3,
+        direction: 'down',
+        row: 0,
+        col: 4,
+        answer: 'ORANG',
+        clue: 'Manusia sebagai individu; sosok penghuni bumi.',
+      },
+      {
+        number: 4,
+        direction: 'down',
+        row: 0,
+        col: 6,
+        answer: 'INGGRIS',
+        clue: 'Bahasa internasional asal negeri William Shakespeare.',
+      },
+      {
+        number: 5,
+        direction: 'across',
+        row: 2,
+        col: 0,
+        answer: 'BENTANG',
+        clue: 'Hamparan luas daratan atau bentangan kain yang terbuka lebar.',
+      },
+      {
+        number: 6,
+        direction: 'across',
+        row: 4,
+        col: 0,
+        answer: 'SIANG',
+        clue: 'Waktu terang ketika matahari berada tinggi di atas kepala.',
+      },
+      {
+        number: 7,
+        direction: 'across',
+        row: 6,
+        col: 2,
+        answer: 'GARIS',
+        clue: 'Coretan panjang lurus atau lengkung penghubung dua titik.',
+      },
+    ],
+  },
+  {
+    id: 'tts-kyawthuite-10',
+    difficulty: 'hard',
+    size: 7,
+    title: 'Kuliner Nusantara',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'KULINER',
+        clue: 'Seni mengolah rasa dan rempah menjadi hidangan menggugah selera.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'KARAMEL',
+        clue: 'Gula yang dilelehkan hingga keemasan dengan aroma panggangan legit.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 2,
+        answer: 'LENGKAP',
+        clue: 'Semua bagian atau bahan sudah tersedia tanpa ada yang tertinggal.',
+      },
+      {
+        number: 3,
+        direction: 'down',
+        row: 0,
+        col: 4,
+        answer: 'NYATA',
+        clue: 'Terbukti hadir di depan mata, bukan sekadar angan-angan.',
+      },
+      {
+        number: 4,
+        direction: 'across',
+        row: 2,
+        col: 0,
+        answer: 'RENDANG',
+        clue: 'Hidangan daging bersantan dan rempah yang dimasak perlahan hingga kering.',
+      },
+      {
+        number: 5,
+        direction: 'down',
+        row: 2,
+        col: 6,
+        answer: 'GURIH',
+        clue: 'Perpaduan rasa asin dan sedap dari kaldu atau santan berbumbu.',
+      },
+      {
+        number: 6,
+        direction: 'across',
+        row: 4,
+        col: 0,
+        answer: 'MAKNA',
+        clue: 'Arti terdalam yang tersimpan di balik sebuah kata atau simbol.',
+      },
+      {
+        number: 7,
+        direction: 'across',
+        row: 6,
+        col: 0,
+        answer: 'LAPAR',
+        clue: 'Sinyal alami tubuh yang membuat aroma masakan terasa kian menggoda.',
+      },
+    ],
+  },
+  {
+    id: 'tts-kyawthuite-11',
+    difficulty: 'hard',
+    size: 7,
+    title: 'Teknologi & Daya',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'SEBELUM',
+        clue: 'Penanda waktu lebih awal mendahului suatu peristiwa.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'SIKAP',
+        clue: 'Cara berdiri atau pandangan batin dalam menghadapi keadaan.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 2,
+        answer: 'BATERAI',
+        clue: 'Penyimpan daya portabel pengalir listrik bagi ponsel dan senter.',
+      },
+      {
+        number: 3,
+        direction: 'down',
+        row: 0,
+        col: 4,
+        answer: 'LUKIS',
+        clue: 'Menuangkan imajinasi di kanvas dengan sapuan kuas dan warna.',
+      },
+      {
+        number: 4,
+        direction: 'down',
+        row: 0,
+        col: 6,
+        answer: 'MANFAAT',
+        clue: 'Nilai guna positif yang dirasakan setelah memakai suatu temuan.',
+      },
+      {
+        number: 5,
+        direction: 'across',
+        row: 2,
+        col: 0,
+        answer: 'KETIKAN',
+        clue: 'Deretan huruf yang muncul setelah menekan tombol papan ketik.',
+      },
+      {
+        number: 6,
+        direction: 'across',
+        row: 4,
+        col: 0,
+        answer: 'PARAS',
+        clue: 'Wajah atau rupa penampilan seseorang yang tampak dari luar.',
+      },
+      {
+        number: 7,
+        direction: 'across',
+        row: 6,
+        col: 2,
+        answer: 'INGAT',
+        clue: 'Masih tersimpan utuh di dalam memori tanpa terlupakan.',
+      },
+    ],
+  },
+  {
+    id: 'tts-kyawthuite-12',
+    difficulty: 'hard',
+    size: 7,
+    title: 'Lomba & Ketahanan',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'MARATON',
+        clue: 'Lomba lari jarak jauh lintas jalan raya lebih dari empat puluh kilometer.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'MASALAH',
+        clue: 'Simpul persoalan yang menanti untuk diurai dan diselesaikan.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 2,
+        answer: 'RANGKAP',
+        clue: 'Berlapis dua atau menjalankan dua peran secara bersamaan.',
+      },
+      {
+        number: 3,
+        direction: 'down',
+        row: 0,
+        col: 4,
+        answer: 'TURUN',
+        clue: 'Bergerak dari puncak ke lembah, atau menyusut nilainya.',
+      },
+      {
+        number: 4,
+        direction: 'across',
+        row: 2,
+        col: 0,
+        answer: 'SENARAI',
+        clue: 'Daftar kata atau rincian butir yang disusun berurutan.',
+      },
+      {
+        number: 5,
+        direction: 'down',
+        row: 2,
+        col: 6,
+        answer: 'IRAMA',
+        clue: 'Denyut ketukan teratur penggerak langkah tari dan lagu.',
+      },
+      {
+        number: 6,
+        direction: 'across',
+        row: 4,
+        col: 0,
+        answer: 'LAKON',
+        clue: 'Kisah atau peran utama yang dibawakan di atas panggung sandiwara.',
+      },
+      {
+        number: 7,
+        direction: 'across',
+        row: 6,
+        col: 0,
+        answer: 'HAPUS',
+        clue: 'Hilangkan jejak tulisan dari papan tulis atau layar.',
+      },
+    ],
+  },
+  {
+    id: 'tts-kyawthuite-13',
+    difficulty: 'hard',
+    size: 7,
+    title: 'Alam & Ketahanan',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'BATASAN',
+        clue: 'Garis pemisah atau aturan yang tidak boleh dilampaui.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'BAPAK',
+        clue: 'Sapaan hormat bagi laki-laki dewasa atau kepala keluarga.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 2,
+        answer: 'TERAMAT',
+        clue: 'Sangat berlebihan atau melewati batas biasa; terlampau.',
+      },
+      {
+        number: 3,
+        direction: 'down',
+        row: 0,
+        col: 4,
+        answer: 'SAWAH',
+        clue: 'Petak tanah berair tempat tanaman padi tumbuh menguning.',
+      },
+      {
+        number: 4,
+        direction: 'down',
+        row: 0,
+        col: 6,
+        answer: 'NOTARIS',
+        clue: 'Pejabat pembuat akta resmi dan perjanjian hukum tertulis.',
+      },
+      {
+        number: 5,
+        direction: 'across',
+        row: 2,
+        col: 0,
+        answer: 'PERAWAT',
+        clue: 'Pendamping dokter yang menjaga kesembuhan pasien di ruang rawat.',
+      },
+      {
+        number: 6,
+        direction: 'across',
+        row: 4,
+        col: 0,
+        answer: 'KEMAH',
+        clue: 'Tenda kain tempat berteduh sementara saat berkegiatan di alam.',
+      },
+      {
+        number: 7,
+        direction: 'across',
+        row: 6,
+        col: 2,
+        answer: 'TEGAS',
+        clue: 'Jelas, pasti, dan tidak ragu-ragu dalam bersikap.',
+      },
+    ],
+  },
+  {
+    id: 'tts-kyawthuite-14',
+    difficulty: 'hard',
+    size: 7,
+    title: 'Alam & Hidup',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'BARISAN',
+        clue: 'Deretan orang atau angka yang tersusun rapi memanjang.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'BELANJA',
+        clue: 'Mengeluarkan uang di pasar untuk membawa pulang kebutuhan.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 2,
+        answer: 'RENCANA',
+        clue: 'Rancangan langkah sebelum perjalanan atau proyek dimulai.',
+      },
+      {
+        number: 3,
+        direction: 'down',
+        row: 0,
+        col: 4,
+        answer: 'SIKSA',
+        clue: 'Derita pedih atau hukuman berat yang menyakiti raga maupun hati.',
+      },
+      {
+        number: 4,
+        direction: 'across',
+        row: 2,
+        col: 0,
+        answer: 'LINGKAR',
+        clue: 'Bentuk melengkung tanpa sudut seperti cincin atau roda.',
+      },
+      {
+        number: 5,
+        direction: 'down',
+        row: 2,
+        col: 6,
+        answer: 'RIMBA',
+        clue: 'Belantara lebat tempat pohon raksasa dan satwa liar hidup.',
+      },
+      {
+        number: 6,
+        direction: 'across',
+        row: 4,
+        col: 0,
+        answer: 'NYAWA',
+        clue: 'Unsur kehidupan yang membedakan raga bernapas dengan patung.',
+      },
+      {
+        number: 7,
+        direction: 'across',
+        row: 6,
+        col: 0,
+        answer: 'ABADI',
+        clue: 'Kekal selamanya tanpa tergerus perjalanan waktu.',
+      },
+    ],
+  },
+  {
+    id: 'tts-kyawthuite-15',
+    difficulty: 'hard',
+    size: 7,
+    title: 'Pustaka & Karya',
+    entries: [
+      {
+        number: 1,
+        direction: 'across',
+        row: 0,
+        col: 0,
+        answer: 'PUSTAKA',
+        clue: 'Khazanah kitab dan buku tempat ilmu lintas zaman bermukim.',
+      },
+      {
+        number: 1,
+        direction: 'down',
+        row: 0,
+        col: 0,
+        answer: 'PAMIT',
+        clue: 'Ucapan santun ketika hendak beranjak pergi meninggalkan tempat.',
+      },
+      {
+        number: 2,
+        direction: 'down',
+        row: 0,
+        col: 2,
+        answer: 'SINONIM',
+        clue: 'Kata-kata berbeda bunyi dan ejaan yang berbagi arti sepadan.',
+      },
+      {
+        number: 3,
+        direction: 'down',
+        row: 0,
+        col: 4,
+        answer: 'ABSEN',
+        clue: 'Kosongnya tanda kehadiran di bangku kelas atau daftar rapat.',
+      },
+      {
+        number: 4,
+        direction: 'down',
+        row: 0,
+        col: 6,
+        answer: 'APALAGI',
+        clue: 'Terlebih lagi; kata penghubung penegas dalam kalimat.',
+      },
+      {
+        number: 5,
+        direction: 'across',
+        row: 2,
+        col: 0,
+        answer: 'MANUSIA',
+        clue: 'Makhluk berakal budi perangkai sejarah di muka bumi.',
+      },
+      {
+        number: 6,
+        direction: 'across',
+        row: 4,
+        col: 0,
+        answer: 'TENUN',
+        clue: 'Karya kain tradisional yang lahir dari benang bersilang di alat gedogan.',
+      },
+      {
+        number: 7,
+        direction: 'across',
+        row: 6,
+        col: 2,
+        answer: 'MIMPI',
+        clue: 'Bayangan cerita yang hadir saat terlelap atau cita-cita yang dikejar.',
+      },
+    ],
+  },
 ];
+
+const CROSSWORD_SHUFFLE_BAG_PREFIX = 'notoplay_cw_shuffle_bag_v1';
+
+function shuffleIds(ids: string[]): string[] {
+  const arr = [...ids];
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function getCrosswordBagStorageKey(difficulty: NotoplayDifficulty, userId?: string): string {
+  const safeUser = (userId || 'anon').trim() || 'anon';
+  return `${CROSSWORD_SHUFFLE_BAG_PREFIX}:${safeUser}:${difficulty}`;
+}
+
+function readCrosswordShuffleQueue(
+  storageKey: string,
+  validIds: Set<string>
+): string[] {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return parsed.filter(
+            (id): id is string => typeof id === 'string' && validIds.has(id)
+          );
+        }
+      }
+    }
+  } catch {
+    // Ignore localStorage parse/read errors
+  }
+  return [];
+}
+
+/**
+ * Non-mutating preview puzzle for locked state so browsing tabs or switching
+ * difficulty in the confirmation modal never consumes shuffle-bag entries.
+ */
+export function peekCrosswordPuzzleFromBag(
+  difficulty: NotoplayDifficulty,
+  userId?: string
+): CrosswordPuzzle {
+  const pool = CROSSWORD_PUZZLES.filter((p) => p.difficulty === difficulty);
+  if (pool.length === 0) return CROSSWORD_PUZZLES[0];
+  const validIds = new Set(pool.map((p) => p.id));
+  const queue = readCrosswordShuffleQueue(
+    getCrosswordBagStorageKey(difficulty, userId),
+    validIds
+  );
+  if (queue.length > 0) {
+    const match = pool.find((p) => p.id === queue[0]);
+    if (match) return match;
+  }
+  return pool[0];
+}
+
+/**
+ * Anti-repeat Shuffle-Bag selector persisted in localStorage per userId & difficulty.
+ * Guarantees every board in the difficulty pool is served once before reshuffling,
+ * and prevents repeating the immediately preceding board across bag refills.
+ */
+export function pickNextCrosswordPuzzleShuffleBag(
+  difficulty: NotoplayDifficulty,
+  userId?: string,
+  excludeId?: string
+): CrosswordPuzzle {
+  const pool = CROSSWORD_PUZZLES.filter((p) => p.difficulty === difficulty);
+  if (pool.length === 0) return CROSSWORD_PUZZLES[0];
+  if (pool.length === 1) return pool[0];
+
+  const validIds = new Set(pool.map((p) => p.id));
+  const storageKey = getCrosswordBagStorageKey(difficulty, userId);
+  let queue = readCrosswordShuffleQueue(storageKey, validIds);
+
+  if (queue.length === 0) {
+    queue = shuffleIds(pool.map((p) => p.id));
+    if (excludeId && queue.length > 1 && queue[0] === excludeId) {
+      const swapIdx = 1 + Math.floor(Math.random() * (queue.length - 1));
+      [queue[0], queue[swapIdx]] = [queue[swapIdx], queue[0]];
+    }
+  } else if (excludeId && queue[0] === excludeId && queue.length > 1) {
+    const nextIdx = queue.findIndex((id) => id !== excludeId);
+    if (nextIdx > 0) {
+      [queue[0], queue[nextIdx]] = [queue[nextIdx], queue[0]];
+    }
+  }
+
+  const chosenId = queue.shift()!;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(storageKey, JSON.stringify(queue));
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+
+  return pool.find((p) => p.id === chosenId) || pool[0];
+}
 
 export function pickRandomCrosswordPuzzle(
   difficulty: NotoplayDifficulty,
   excludeId?: string
 ): CrosswordPuzzle {
-  const pool = CROSSWORD_PUZZLES.filter((p) => p.difficulty === difficulty);
-  const candidates = excludeId && pool.length > 1 ? pool.filter((p) => p.id !== excludeId) : pool;
-  const source = candidates.length > 0 ? candidates : CROSSWORD_PUZZLES;
-  const idx = Math.floor(Math.random() * source.length);
-  return source[idx];
+  return pickNextCrosswordPuzzleShuffleBag(difficulty, undefined, excludeId);
 }

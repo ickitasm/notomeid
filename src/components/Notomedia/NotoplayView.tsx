@@ -310,7 +310,6 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
       const avail = evaluateGameAvailability(activePage, config);
       if (!avail.isOpen) {
         setIsSessionStarted(false);
-        setIsPlayConfirmOpen(false);
       }
     }
   }, [activePage, config]);
@@ -766,7 +765,7 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
   const renderGameSubPage = (gameId: NotoplayGameType) => {
     const availability = evaluateGameAvailability(gameId, config);
     const quota = quotaByGame[gameId];
-    const isPractice = quota.remaining <= 0;
+    const hasQuota = quota.remaining > 0;
     const isArenaLocked = !availability.isOpen || !isSessionStarted;
     const activeDifficulty = selectedDifficultyByGame[gameId] || 'normal';
 
@@ -791,7 +790,11 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
             </div>
             <span
               className={`text-xs font-semibold tabular-nums shrink-0 ${
-                isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'
+                !hasQuota
+                  ? 'text-[#C85A32]'
+                  : isDark
+                  ? 'text-[#A8A8A8]'
+                  : 'text-[#6F645A]'
               }`}
             >
               Kuota: {quota.remaining}/{quota.limit}
@@ -800,9 +803,9 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
 
           <button
             type="button"
-            disabled={!availability.isOpen || isSessionStarted}
+            disabled={isSessionStarted}
             onClick={() => {
-              if (!availability.isOpen || isSessionStarted) return;
+              if (isSessionStarted) return;
               playNotoplaySfx('tap', { muted });
               setIsPlayConfirmOpen(true);
             }}
@@ -821,7 +824,8 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                 key={`wordie-${gameSessionSeq}`}
                 isDark={isDark}
                 muted={muted}
-                isPractice={isPractice}
+                currentUserId={currentUserId}
+                remainingQuota={quota.remaining}
                 difficulty={activeDifficulty}
                 locked={isArenaLocked}
                 onRequestNewSession={() => {
@@ -835,7 +839,8 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                 key={`memory-${gameSessionSeq}`}
                 isDark={isDark}
                 muted={muted}
-                isPractice={isPractice}
+                currentUserId={currentUserId}
+                remainingQuota={quota.remaining}
                 difficulty={activeDifficulty}
                 locked={isArenaLocked}
                 onRequestNewSession={() => {
@@ -849,7 +854,8 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                 key={`math-${gameSessionSeq}`}
                 isDark={isDark}
                 muted={muted}
-                isPractice={isPractice}
+                currentUserId={currentUserId}
+                remainingQuota={quota.remaining}
                 difficulty={activeDifficulty}
                 locked={isArenaLocked}
                 autoStart={!isArenaLocked}
@@ -864,7 +870,8 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                 key={`crossword-${gameSessionSeq}`}
                 isDark={isDark}
                 muted={muted}
-                isPractice={isPractice}
+                currentUserId={currentUserId}
+                remainingQuota={quota.remaining}
                 difficulty={activeDifficulty}
                 locked={isArenaLocked}
                 onRequestNewSession={() => {
@@ -899,12 +906,18 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                   <Lock className="w-4 h-4" />
                 </div>
                 <p className="text-sm font-bold">
-                  {availability.isOpen ? 'Arena Terkunci' : 'Game Sedang Tutup'}
+                  {!availability.isOpen
+                    ? 'Game Sedang Tutup'
+                    : !hasQuota
+                    ? `Kuota Harian Habis (0/${quota.limit})`
+                    : 'Arena Terkunci'}
                 </p>
                 <p className={`text-xs ${isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'}`}>
-                  {availability.isOpen
-                    ? 'Tekan tombol PLAY di atas dan konfirmasi untuk mulai bermain.'
-                    : 'Game ini sedang ditutup sementara.'}
+                  {!availability.isOpen
+                    ? 'Game ini sedang ditutup sementara. Tekan PLAY untuk melihat info permainan.'
+                    : !hasQuota
+                    ? 'Kuota hadiah harian game ini telah terpakai. Reset otomatis pukul 00:00 WIB.'
+                    : 'Tekan tombol PLAY di atas dan konfirmasi untuk mulai bermain.'}
                 </p>
               </div>
             </div>
@@ -1342,8 +1355,10 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
         activePage === 'math' ||
         activePage === 'crossword') && (() => {
         const confirmGameId: NotoplayGameType = activePage;
+        const confirmAvailability = evaluateGameAvailability(confirmGameId, config);
         const confirmQuota = quotaByGame[confirmGameId];
         const hasQuota = confirmQuota.remaining > 0;
+        const canStartGame = confirmAvailability.isOpen && hasQuota;
         const selectedDiff = selectedDifficultyByGame[confirmGameId] || 'normal';
         const diffMeta = NOTOPLAY_DIFFICULTY_META[selectedDiff];
 
@@ -1396,14 +1411,14 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
             maxWidthClass="md:max-w-md"
             forceDark={isDark}
             footer={
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="flex items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => {
                     playNotoplaySfx('tap', { muted });
                     setIsPlayConfirmOpen(false);
                   }}
-                  className={`min-h-[44px] px-4 py-2 rounded-[2px] border text-sm font-semibold cursor-pointer transition-colors ${
+                  className={`shrink-0 min-h-[44px] px-4 py-2 rounded-[2px] border text-sm font-semibold cursor-pointer transition-colors ${
                     isDark
                       ? 'border-[#262626] bg-[#1A1A1A] text-[#F5F5F5] hover:bg-[#222222]'
                       : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E] hover:bg-[#EFE8DD]'
@@ -1413,15 +1428,34 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                 </button>
                 <button
                   type="button"
+                  disabled={!canStartGame}
                   onClick={() => {
+                    if (!canStartGame) return;
                     playNotoplaySfx('tap', { muted });
                     setIsPlayConfirmOpen(false);
                     setIsSessionStarted(true);
                   }}
-                  className="min-h-[44px] px-4 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  className={`flex-1 min-h-[44px] px-4 py-2 rounded-[2px] text-white text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                    canStartGame
+                      ? 'bg-[#C85A32] hover:bg-[#B24E29] cursor-pointer'
+                      : 'bg-[#78716C] opacity-70 cursor-not-allowed'
+                  }`}
                 >
-                  <Play className="w-4 h-4 fill-current" />
-                  <span>Mulai Main</span>
+                  {canStartGame ? (
+                    <>
+                      <Play className="w-4 h-4 fill-current shrink-0" />
+                      <span>Mulai Main</span>
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="w-4 h-4 shrink-0" />
+                      <span className="truncate">
+                        {!confirmAvailability.isOpen
+                          ? 'Sedang Tutup'
+                          : 'Kuota Habis (Reset 00:00 WIB)'}
+                      </span>
+                    </>
+                  )}
                 </button>
               </div>
             }
@@ -1516,9 +1550,21 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                   <span className="text-xs font-bold tabular-nums">
                     {hasQuota
                       ? `Kuota: ${confirmQuota.remaining}/${confirmQuota.limit}`
-                      : `Kuota: 0/${confirmQuota.limit} · Mode Latihan`}
+                      : `Kuota: 0/${confirmQuota.limit} · Habis`}
                   </span>
                 </div>
+
+                {!hasQuota && (
+                  <p
+                    className={`text-xs font-medium leading-relaxed px-2.5 py-2 rounded-[2px] border ${
+                      isDark
+                        ? 'border-amber-800/70 bg-amber-950/35 text-amber-200'
+                        : 'border-amber-300 bg-amber-50 text-amber-900'
+                    }`}
+                  >
+                    Kuota harian (0/{confirmQuota.limit}) telah habis — permainan dikunci hingga reset otomatis pukul 00:00 WIB.
+                  </p>
+                )}
 
                 <table className="w-full text-xs sm:text-sm border-collapse">
                   <tbody
@@ -1535,25 +1581,25 @@ export const NotoplayView: React.FC<NotoplayViewProps> = ({
                     <tr>
                       <td className="py-2 font-bold">Total PCs</td>
                       <td className="py-2 text-right font-bold tabular-nums">
-                        {hasQuota ? `Hingga +${diffMeta.totalMaxPc} PC` : '0 PC (Mode Latihan)'}
+                        Hingga +{diffMeta.totalMaxPc} PC
                       </td>
                     </tr>
                     <tr>
                       <td className="py-2">Finish PCs</td>
                       <td className="py-2 text-right font-semibold tabular-nums">
-                        {hasQuota ? `+${diffMeta.basePc} PC` : '0 PC'}
+                        +{diffMeta.basePc} PC
                       </td>
                     </tr>
                     <tr>
                       <td className="py-2">Win PCs</td>
                       <td className="py-2 text-right font-semibold tabular-nums">
-                        {hasQuota ? `+${diffMeta.winPc} PC` : '0 PC'}
+                        +{diffMeta.winPc} PC
                       </td>
                     </tr>
                     <tr>
                       <td className="py-2">Bonus PCs</td>
                       <td className="py-2 text-right font-semibold tabular-nums">
-                        {hasQuota ? `Hingga +${diffMeta.maxBonusPc} PC` : '0 PC'}
+                        Hingga +{diffMeta.maxBonusPc} PC
                       </td>
                     </tr>
                   </tbody>

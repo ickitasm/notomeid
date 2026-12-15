@@ -270,7 +270,6 @@ export interface RecordGameSessionOutcome {
   basePc: number;
   winPc: number;
   bonusPc: number;
-  isPracticeMode: boolean;
   newBalance: number;
   remainingQuota: number;
   error?: string;
@@ -616,7 +615,6 @@ export function useNotoplay(
           basePc: 0,
           winPc: 0,
           bonusPc: 0,
-          isPracticeMode: true,
           newBalance: 0,
           remainingQuota: 0,
           error: 'Masuk terlebih dahulu untuk menyimpan hasil permainan.',
@@ -633,17 +631,28 @@ export function useNotoplay(
           s.coins_earned > 0
       ).length;
 
-      const isPracticeMode = currentQuotaUsed >= NOTOPLAY_DAILY_QUOTA_PER_GAME;
+      if (currentQuotaUsed >= NOTOPLAY_DAILY_QUOTA_PER_GAME) {
+        return {
+          success: false,
+          coinsEarned: 0,
+          basePc: 0,
+          winPc: 0,
+          bonusPc: 0,
+          newBalance: prevWallet.play_coins,
+          remainingQuota: 0,
+          error: 'Kuota harian (5/5) game ini sudah habis. Reset otomatis pukul 00:00 WIB.',
+        };
+      }
+
       const difficulty: NotoplayDifficulty = input.difficulty || 'normal';
       const diffMeta = NOTOPLAY_DIFFICULTY_META[difficulty] || NOTOPLAY_DIFFICULTY_META.normal;
       const clampedRatio = input.won
         ? Math.min(1, Math.max(0, Number(input.performanceBonusRatio ?? 0) || 0))
         : 0;
 
-      const basePc = isPracticeMode ? 0 : diffMeta.basePc;
-      const winPc = !isPracticeMode && input.won ? diffMeta.winPc : 0;
-      const bonusPc =
-        !isPracticeMode && input.won ? Math.round(diffMeta.maxBonusPc * clampedRatio) : 0;
+      const basePc = diffMeta.basePc;
+      const winPc = input.won ? diffMeta.winPc : 0;
+      const bonusPc = input.won ? Math.round(diffMeta.maxBonusPc * clampedRatio) : 0;
       const coinsEarned = basePc + winPc + bonusPc;
 
       const newSession: NotoplaySession = {
@@ -707,7 +716,7 @@ export function useNotoplay(
       const nextSessions = [...prevSessions, newSession];
       const nextRemainingQuota = Math.max(
         0,
-        NOTOPLAY_DAILY_QUOTA_PER_GAME - (currentQuotaUsed + (isPracticeMode ? 0 : 1))
+        NOTOPLAY_DAILY_QUOTA_PER_GAME - (currentQuotaUsed + 1)
       );
 
       const rollbackLocal = () => {
@@ -743,7 +752,6 @@ export function useNotoplay(
           basePc,
           winPc,
           bonusPc,
-          isPracticeMode,
           newBalance: nextBalance,
           remainingQuota: nextRemainingQuota,
         };
@@ -762,7 +770,6 @@ export function useNotoplay(
             basePc: 0,
             winPc: 0,
             bonusPc: 0,
-            isPracticeMode,
             newBalance: prevWallet.play_coins,
             remainingQuota: Math.max(0, NOTOPLAY_DAILY_QUOTA_PER_GAME - currentQuotaUsed),
             error: walletErr.message,
@@ -789,7 +796,6 @@ export function useNotoplay(
             basePc: 0,
             winPc: 0,
             bonusPc: 0,
-            isPracticeMode,
             newBalance: prevWallet.play_coins,
             remainingQuota: Math.max(0, NOTOPLAY_DAILY_QUOTA_PER_GAME - currentQuotaUsed),
             error: sessErr.message,
@@ -803,7 +809,6 @@ export function useNotoplay(
           basePc: 0,
           winPc: 0,
           bonusPc: 0,
-          isPracticeMode,
           newBalance: prevWallet.play_coins,
           remainingQuota: Math.max(0, NOTOPLAY_DAILY_QUOTA_PER_GAME - currentQuotaUsed),
           error: err?.message || 'Gagal menyinkronkan sesi Notoplay.',
@@ -816,7 +821,6 @@ export function useNotoplay(
         basePc,
         winPc,
         bonusPc,
-        isPracticeMode,
         newBalance: nextBalance,
         remainingQuota: nextRemainingQuota,
       };

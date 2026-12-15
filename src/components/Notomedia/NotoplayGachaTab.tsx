@@ -20,6 +20,13 @@ import { playNotoplaySfx } from '../../lib/notomediaAudioManager';
 import { InfoHint } from '../Common/InfoHint';
 import { ItemMiniPreview, PlayCoinsCard, ZonkStonePreview } from './NotoplayCosmetics';
 
+const GACHA_CATEGORY_LABELS: Record<NotoplayItemCategory, string> = {
+  frame: 'Ava Frame',
+  note_theme: 'Note Pallete',
+  mini_badge: 'Stickon-Name',
+  pet: 'Virtual Pet',
+};
+
 export interface NotoplayGachaTabProps {
   isDark: boolean;
   surfaceCardClass: string;
@@ -724,36 +731,47 @@ export const NotoplayGachaTab: React.FC<NotoplayGachaTabProps> = ({
                       : 'border-[#D9CEBF] bg-[#FAF7F2]'
                   }`}
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
                     <ItemMiniPreview item={pulledItem} isDark={isDark} />
                     <div className="min-w-0 flex flex-col">
                       <span className="text-sm font-bold truncate">{pulledItem.name}</span>
                       <span
-                        className="text-[11px] font-bold leading-tight mt-0.5"
-                        style={{ color: rarityMeta.colorHex }}
+                        className={`text-[11px] font-medium leading-tight mt-0.5 truncate ${
+                          isDark ? 'text-[#A8A8A8]' : 'text-[#6F645A]'
+                        }`}
                       >
-                        {rarityMeta.label}
+                        {GACHA_CATEGORY_LABELS[pulledItem.category]}
                       </span>
                     </div>
                   </div>
 
-                  {pull.isDuplicate ? (
-                    <span className="shrink-0 text-xs font-bold text-[#C85A32] tabular-nums">
-                      +{pull.refundCoins} PC
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => void onToggleEquip(pulledItem)}
-                      className={`shrink-0 px-2.5 py-1.5 rounded-[2px] text-xs font-semibold cursor-pointer ${
-                        isEquipped
-                          ? 'border border-[#C85A32] text-[#C85A32]'
-                          : 'bg-[#C85A32] hover:bg-[#B24E29] text-white'
+                  <div className="shrink-0 flex items-center gap-2">
+                    <span
+                      className={`px-2 py-0.5 rounded-[2px] border text-[10px] font-bold uppercase tracking-wide whitespace-nowrap ${
+                        isDark ? rarityMeta.darkBadgeClass : rarityMeta.lightBadgeClass
                       }`}
                     >
-                      {isEquipped ? 'Lepas' : 'Pasang'}
-                    </button>
-                  )}
+                      {rarityMeta.label}
+                    </span>
+
+                    {pull.isDuplicate ? (
+                      <span className="text-xs font-bold text-[#C85A32] tabular-nums whitespace-nowrap">
+                        +{pull.refundCoins} PC
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void onToggleEquip(pulledItem)}
+                        className={`px-2.5 py-1.5 rounded-[2px] text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                          isEquipped
+                            ? 'border border-[#C85A32] text-[#C85A32]'
+                            : 'bg-[#C85A32] hover:bg-[#B24E29] text-white'
+                        }`}
+                      >
+                        {isEquipped ? 'Lepas' : 'Pasang'}
+                      </button>
+                    )}
+                  </div>
                 </div>
               );
             })}

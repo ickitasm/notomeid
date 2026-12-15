@@ -25,6 +25,7 @@ import {
   Lightbulb,
   ArrowLeftRight,
   Check,
+  Lock,
 } from 'lucide-react';
 import { NotoplayDifficulty, NotoplayGameType } from '../../types';
 import { NOTOPLAY_DIFFICULTY_META } from '../../lib/notoplayCatalog';
@@ -34,14 +35,16 @@ import {
   CrosswordDirection,
   CrosswordEntry,
   CrosswordPuzzle,
-  pickRandomCrosswordPuzzle,
+  peekCrosswordPuzzleFromBag,
+  pickNextCrosswordPuzzleShuffleBag,
 } from '../../lib/notoplayCrosswordPuzzles';
 import { RecordGameSessionOutcome } from '../../hooks/useNotoplay';
 
 export interface NotoplayArenaProps {
   isDark: boolean;
   muted: boolean;
-  isPractice: boolean;
+  currentUserId?: string;
+  remainingQuota?: number;
   difficulty?: NotoplayDifficulty;
   locked?: boolean;
   autoStart?: boolean;
@@ -57,6 +60,11 @@ export interface NotoplayArenaProps {
   }) => Promise<RecordGameSessionOutcome>;
 }
 
+function computeTimeProgressPct(timeLeft: number, initialRoundDuration: number): number {
+  const safeDuration = Math.max(1, initialRoundDuration);
+  return Math.min(100, Math.max(0, (timeLeft / safeDuration) * 100));
+}
+
 function formatSessionSaveError(rawError?: string): string {
   const msg = String(rawError || '').trim();
   if (!msg) {
@@ -69,7 +77,7 @@ function formatSessionSaveError(rawError?: string): string {
   ) {
     return 'Gagal menyimpan sesi ke server, hadiah dibatalkan sementara. Silakan coba lagi.';
   }
-  if (/^Masuk terlebih dahulu/i.test(msg)) {
+  if (/^(Masuk terlebih dahulu|Kuota harian)/i.test(msg)) {
     return msg;
   }
   return 'Gagal menyimpan sesi ke server, hadiah dibatalkan sementara. Silakan coba lagi.';
@@ -77,18 +85,14 @@ function formatSessionSaveError(rawError?: string): string {
 
 function renderRewardSummaryText(
   rewardOutcome: RecordGameSessionOutcome | null,
-  isPractice: boolean,
   won: boolean,
   savingLabel = 'Menyimpan hasil...'
 ): string {
   if (!rewardOutcome) {
-    return isPractice ? 'Mode Latihan (0 PC)' : savingLabel;
+    return savingLabel;
   }
   if (!rewardOutcome.success) {
     return formatSessionSaveError(rewardOutcome.error);
-  }
-  if (rewardOutcome.isPracticeMode || rewardOutcome.coinsEarned <= 0) {
-    return 'Mode Latihan selesai (0 PC — kuota hadiah harian telah terpakai).';
   }
   if (won) {
     return `+${rewardOutcome.basePc} PC selesai + ${rewardOutcome.winPc} PC menang + ${rewardOutcome.bonusPc} PC bonus cepat/cerdas = +${rewardOutcome.coinsEarned} Play Coins`;
@@ -175,7 +179,7 @@ function validateWordieHardMode(
 export const WordieArena: React.FC<NotoplayArenaProps> = ({
   isDark,
   muted,
-  isPractice,
+  remainingQuota,
   difficulty = 'normal',
   locked = false,
   onRequestNewSession,
@@ -197,16 +201,16 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
   const guessesRef = useRef<string[]>([]);
   const currentGuessRef = useRef<string>('');
   const timeLeftRef = useRef<number>(wordieCfg.durationSec);
-
-  useEffect(() => {
-    timeLeftRef.current = timeLeft;
-  }, [timeLeft]);
+  const initialDurationRef = useRef<number>(wordieCfg.durationSec);
+  const endTimeMsRef = useRef<number>(0);
 
   const resetGame = useCallback(() => {
     setTarget((prev) => pickRandomWordieTarget(prev));
     guessesRef.current = [];
     currentGuessRef.current = '';
+    initialDurationRef.current = wordieCfg.durationSec;
     timeLeftRef.current = wordieCfg.durationSec;
+    endTimeMsRef.current = 0;
     setGuesses([]);
     setCurrentGuess('');
     setTimeLeft(wordieCfg.durationSec);
@@ -258,18 +262,25 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
     [difficulty, muted, onRecordSession, wordieCfg.durationSec, wordieCfg.maxAttempts]
   );
 
-  // Countdown timer when arena is unlocked & active
+  // Timestamp-delta countdown timer when arena is unlocked & active
   useEffect(() => {
     if (locked || phase !== 'playing') return;
+    const roundSec = wordieCfg.durationSec;
+    initialDurationRef.current = roundSec;
+    endTimeMsRef.current = Date.now() + roundSec * 1000;
+    timeLeftRef.current = roundSec;
+    setTimeLeft(roundSec);
+
     const interval = window.setInterval(() => {
-      setTimeLeft((prev) => {
-        const next = prev <= 1 ? 0 : prev - 1;
-        timeLeftRef.current = next;
-        return next;
-      });
-    }, 1000);
+      const remainingMs = Math.max(0, endTimeMsRef.current - Date.now());
+      const nextSec = Math.ceil(remainingMs / 1000);
+      if (nextSec !== timeLeftRef.current) {
+        timeLeftRef.current = nextSec;
+        setTimeLeft(nextSec);
+      }
+    }, 250);
     return () => window.clearInterval(interval);
-  }, [locked, phase]);
+  }, [locked, phase, wordieCfg.durationSec]);
 
   // End round cleanly as loss when countdown hits 00:00
   useEffect(() => {
@@ -422,40 +433,60 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
     timeLeft % 60
   ).padStart(2, '0')}`;
   const isLowTime = timeLeft <= 15;
+  const wordieTimePct = computeTimeProgressPct(timeLeft, initialDurationRef.current);
+  const wordieQuotaExhausted =
+    rewardOutcome !== null
+      ? rewardOutcome.remainingQuota <= 0
+      : remainingQuota !== undefined && remainingQuota <= 0;
 
   return (
     <div className="space-y-3.5">
-      {/* Countdown Timer + Active Difficulty Indicator */}
-      <div className="flex items-center justify-between gap-2">
-        <span
-          className={`px-2.5 py-1 rounded-[2px] border text-[11px] font-bold uppercase tracking-wider ${
-            wordieCfg.hardMode
-              ? isDark
-                ? 'border-rose-800/80 bg-rose-950/40 text-rose-300'
-                : 'border-rose-300 bg-rose-50 text-rose-800'
-              : isDark
-              ? 'border-[#262626] bg-[#141414] text-[#D4D4D4]'
-              : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#594E44]'
-          }`}
-        >
-          {diffMeta.label} · {wordieCfg.maxAttempts} Baris
-          {wordieCfg.hardMode ? ' · Hard Mode' : ''}
-        </span>
+      {/* Countdown Timer + Synced Progress Bar + Active Difficulty Indicator */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span
+            className={`px-2.5 py-1 rounded-[2px] border text-[11px] font-bold uppercase tracking-wider ${
+              wordieCfg.hardMode
+                ? isDark
+                  ? 'border-rose-800/80 bg-rose-950/40 text-rose-300'
+                  : 'border-rose-300 bg-rose-50 text-rose-800'
+                : isDark
+                ? 'border-[#262626] bg-[#141414] text-[#D4D4D4]'
+                : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#594E44]'
+            }`}
+          >
+            {diffMeta.label} · {wordieCfg.maxAttempts} Baris
+            {wordieCfg.hardMode ? ' · Hard Mode' : ''}
+          </span>
+
+          <div
+            aria-label={`Sisa waktu ${formattedTime}`}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-[2px] border text-sm font-bold tabular-nums transition-colors ${
+              isLowTime
+                ? isDark
+                  ? 'border-rose-800/80 bg-rose-950/40 text-rose-400'
+                  : 'border-rose-300 bg-rose-50 text-rose-600'
+                : isDark
+                ? 'border-[#262626] bg-[#141414] text-[#F5F5F5]'
+                : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E]'
+            }`}
+          >
+            <Timer className="w-4 h-4 shrink-0" />
+            <span>{formattedTime}</span>
+          </div>
+        </div>
 
         <div
-          aria-label={`Sisa waktu ${formattedTime}`}
-          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-[2px] border text-sm font-bold tabular-nums transition-colors ${
-            isLowTime
-              ? isDark
-                ? 'border-rose-800/80 bg-rose-950/40 text-rose-400'
-                : 'border-rose-300 bg-rose-50 text-rose-600'
-              : isDark
-              ? 'border-[#262626] bg-[#141414] text-[#F5F5F5]'
-              : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#2B241E]'
+          className={`h-1.5 w-full rounded-[2px] overflow-hidden ${
+            isDark ? 'bg-[#262626]' : 'bg-[#EAE2D8]'
           }`}
         >
-          <Timer className="w-4 h-4 shrink-0" />
-          <span>{formattedTime}</span>
+          <div
+            style={{ width: `${wordieTimePct}%` }}
+            className={`h-full transition-[width] duration-300 ease-linear ${
+              isLowTime ? 'bg-rose-500' : 'bg-[#C85A32]'
+            }`}
+          />
         </div>
       </div>
 
@@ -539,23 +570,34 @@ export const WordieArena: React.FC<NotoplayArenaProps> = ({
           </div>
 
           <p className="text-xs font-semibold tabular-nums leading-relaxed">
-            {renderRewardSummaryText(rewardOutcome, isPractice, phase === 'won')}
+            {renderRewardSummaryText(rewardOutcome, phase === 'won')}
           </p>
 
-          <button
-            type="button"
-            onClick={() => {
-              if (onRequestNewSession) {
-                onRequestNewSession();
-              } else {
-                resetGame();
-              }
-            }}
-            className="min-h-[42px] px-5 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer touch-manipulation"
-          >
-            <RotateCcw className="w-4 h-4" />
-            <span>Main Lagi</span>
-          </button>
+          {wordieQuotaExhausted ? (
+            <button
+              type="button"
+              disabled
+              className="min-h-[42px] px-5 py-2 rounded-[2px] bg-[#78716C] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 opacity-65 cursor-not-allowed"
+            >
+              <Lock className="w-4 h-4" />
+              <span>Kuota Habis (Reset 00:00 WIB)</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                if (onRequestNewSession) {
+                  onRequestNewSession();
+                } else {
+                  resetGame();
+                }
+              }}
+              className="min-h-[42px] px-5 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer touch-manipulation"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Main Lagi</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -658,7 +700,7 @@ function createShuffledDeck(pairsCount: number): MemoryCardSlot[] {
 export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
   isDark,
   muted,
-  isPractice,
+  remainingQuota,
   difficulty = 'normal',
   locked: externalLocked = false,
   onRequestNewSession,
@@ -680,12 +722,10 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
   const pairStreakRef = useRef<number>(0);
   const recordedRef = useRef(false);
   const timeLeftRef = useRef<number>(memCfg.durationSec ?? 0);
+  const initialDurationRef = useRef<number>(memCfg.durationSec ?? 0);
+  const endTimeMsRef = useRef<number>(0);
   const matchedPairsRef = useRef<number>(0);
   const movesRef = useRef<number>(0);
-
-  useEffect(() => {
-    timeLeftRef.current = timeLeft;
-  }, [timeLeft]);
 
   useEffect(() => {
     return () => {
@@ -709,6 +749,8 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
     setLocked(false);
     setPhase('playing');
     const initialDuration = memCfg.durationSec ?? 0;
+    initialDurationRef.current = initialDuration;
+    endTimeMsRef.current = 0;
     setTimeLeft(initialDuration);
     timeLeftRef.current = initialDuration;
     setRewardOutcome(null);
@@ -721,16 +763,23 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
     }
   }, [difficulty, externalLocked, resetDeck]);
 
-  // Countdown timer for timed difficulties (Normal: 75s, Hard: 55s)
+  // Timestamp-delta countdown timer for timed difficulties (Normal: 75s, Hard: 55s)
   useEffect(() => {
     if (memCfg.durationSec === null || externalLocked || phase !== 'playing') return;
+    const roundSec = memCfg.durationSec;
+    initialDurationRef.current = roundSec;
+    endTimeMsRef.current = Date.now() + roundSec * 1000;
+    timeLeftRef.current = roundSec;
+    setTimeLeft(roundSec);
+
     const interval = window.setInterval(() => {
-      setTimeLeft((prev) => {
-        const next = prev <= 1 ? 0 : prev - 1;
-        timeLeftRef.current = next;
-        return next;
-      });
-    }, 1000);
+      const remainingMs = Math.max(0, endTimeMsRef.current - Date.now());
+      const nextSec = Math.ceil(remainingMs / 1000);
+      if (nextSec !== timeLeftRef.current) {
+        timeLeftRef.current = nextSec;
+        setTimeLeft(nextSec);
+      }
+    }, 250);
     return () => window.clearInterval(interval);
   }, [externalLocked, memCfg.durationSec, phase]);
 
@@ -880,50 +929,75 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
   };
 
   const matchedPairs = cards.filter((c) => c.matched).length / 2;
+  const memTimePct =
+    memCfg.durationSec !== null
+      ? computeTimeProgressPct(timeLeft, initialDurationRef.current || memCfg.durationSec)
+      : 100;
+  const memQuotaExhausted =
+    rewardOutcome !== null
+      ? rewardOutcome.remainingQuota <= 0
+      : remainingQuota !== undefined && remainingQuota <= 0;
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold tabular-nums">
-        <span
-          className={`px-2.5 py-1 rounded-[2px] border ${
-            isDark ? 'border-[#262626] bg-[#141414]' : 'border-[#D9CEBF] bg-[#FAF7F2]'
-          }`}
-        >
-          Pasangan: {matchedPairs}/{memCfg.pairs}
-        </span>
-
-        {memCfg.durationSec !== null ? (
-          <span
-            className={`px-2.5 py-1 rounded-[2px] border inline-flex items-center gap-1 ${
-              timeLeft <= 15
-                ? isDark
-                  ? 'border-rose-800/80 bg-rose-950/40 text-rose-400'
-                  : 'border-rose-300 bg-rose-50 text-rose-600'
-                : isDark
-                ? 'border-[#262626] bg-[#141414]'
-                : 'border-[#D9CEBF] bg-[#FAF7F2]'
-            }`}
-          >
-            <Timer className="w-3.5 h-3.5 shrink-0" />
-            <span>{timeLeft}d</span>
-          </span>
-        ) : (
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold tabular-nums">
           <span
             className={`px-2.5 py-1 rounded-[2px] border ${
-              isDark ? 'border-[#262626] bg-[#141414] text-[#A8A8A8]' : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#6F645A]'
+              isDark ? 'border-[#262626] bg-[#141414]' : 'border-[#D9CEBF] bg-[#FAF7F2]'
             }`}
           >
-            Tanpa Timer
+            Pasangan: {matchedPairs}/{memCfg.pairs}
           </span>
-        )}
 
-        <span
-          className={`px-2.5 py-1 rounded-[2px] border ${
-            isDark ? 'border-[#262626] bg-[#141414]' : 'border-[#D9CEBF] bg-[#FAF7F2]'
-          }`}
-        >
-          Langkah: {moves}
-        </span>
+          {memCfg.durationSec !== null ? (
+            <span
+              className={`px-2.5 py-1 rounded-[2px] border inline-flex items-center gap-1 ${
+                timeLeft <= 15
+                  ? isDark
+                    ? 'border-rose-800/80 bg-rose-950/40 text-rose-400'
+                    : 'border-rose-300 bg-rose-50 text-rose-600'
+                  : isDark
+                  ? 'border-[#262626] bg-[#141414]'
+                  : 'border-[#D9CEBF] bg-[#FAF7F2]'
+              }`}
+            >
+              <Timer className="w-3.5 h-3.5 shrink-0" />
+              <span>{timeLeft}d</span>
+            </span>
+          ) : (
+            <span
+              className={`px-2.5 py-1 rounded-[2px] border ${
+                isDark ? 'border-[#262626] bg-[#141414] text-[#A8A8A8]' : 'border-[#D9CEBF] bg-[#FAF7F2] text-[#6F645A]'
+              }`}
+            >
+              Tanpa Timer
+            </span>
+          )}
+
+          <span
+            className={`px-2.5 py-1 rounded-[2px] border ${
+              isDark ? 'border-[#262626] bg-[#141414]' : 'border-[#D9CEBF] bg-[#FAF7F2]'
+            }`}
+          >
+            Langkah: {moves}
+          </span>
+        </div>
+
+        {memCfg.durationSec !== null && (
+          <div
+            className={`h-1.5 w-full rounded-[2px] overflow-hidden ${
+              isDark ? 'bg-[#262626]' : 'bg-[#EAE2D8]'
+            }`}
+          >
+            <div
+              style={{ width: `${memTimePct}%` }}
+              className={`h-full transition-[width] duration-300 ease-linear ${
+                timeLeft <= 15 ? 'bg-rose-500' : 'bg-[#C85A32]'
+              }`}
+            />
+          </div>
+        )}
       </div>
 
       {/* 4-Column Grid (3x4 = 12 cards, 4x4 = 16 cards, 4x5 = 20 cards) */}
@@ -989,22 +1063,33 @@ export const MemoryCardArena: React.FC<NotoplayArenaProps> = ({
             </span>
           </div>
           <p className="text-xs font-semibold tabular-nums leading-relaxed">
-            {renderRewardSummaryText(rewardOutcome, isPractice, phase === 'won')}
+            {renderRewardSummaryText(rewardOutcome, phase === 'won')}
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              if (onRequestNewSession) {
-                onRequestNewSession();
-              } else {
-                resetDeck();
-              }
-            }}
-            className="min-h-[42px] px-5 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer touch-manipulation"
-          >
-            <RotateCcw className="w-4 h-4" />
-            <span>Main Lagi</span>
-          </button>
+          {memQuotaExhausted ? (
+            <button
+              type="button"
+              disabled
+              className="min-h-[42px] px-5 py-2 rounded-[2px] bg-[#78716C] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 opacity-65 cursor-not-allowed"
+            >
+              <Lock className="w-4 h-4" />
+              <span>Kuota Habis (Reset 00:00 WIB)</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                if (onRequestNewSession) {
+                  onRequestNewSession();
+                } else {
+                  resetDeck();
+                }
+              }}
+              className="min-h-[42px] px-5 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer touch-manipulation"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Main Lagi</span>
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -1106,7 +1191,7 @@ function generateMathProblem(difficulty: NotoplayDifficulty): MathProblem {
 export const FastMathArena: React.FC<NotoplayArenaProps> = ({
   isDark,
   muted,
-  isPractice,
+  remainingQuota,
   difficulty = 'normal',
   locked = false,
   autoStart = false,
@@ -1134,6 +1219,9 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
   const scoreRef = useRef(0);
   const wrongCountRef = useRef(0);
   const recordedRef = useRef(false);
+  const timeLeftRef = useRef(mathCfg.durationSec);
+  const initialDurationRef = useRef(mathCfg.durationSec);
+  const endTimeMsRef = useRef(0);
   const countdownIntervalRef = useRef<number | null>(null);
   const cooldownTimerRef = useRef<number | null>(null);
   const feedbackTimerRef = useRef<number | null>(null);
@@ -1154,6 +1242,9 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
     if (countdownIntervalRef.current) window.clearInterval(countdownIntervalRef.current);
     if (cooldownTimerRef.current) window.clearTimeout(cooldownTimerRef.current);
     if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current);
+    initialDurationRef.current = mathCfg.durationSec;
+    timeLeftRef.current = mathCfg.durationSec;
+    endTimeMsRef.current = Date.now() + mathCfg.durationSec * 1000;
     setTimeLeft(mathCfg.durationSec);
     setProblem(generateMathProblem(difficulty));
     setScore(0);
@@ -1176,6 +1267,9 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
       if (countdownIntervalRef.current) window.clearInterval(countdownIntervalRef.current);
       if (cooldownTimerRef.current) window.clearTimeout(cooldownTimerRef.current);
       if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current);
+      initialDurationRef.current = mathCfg.durationSec;
+      timeLeftRef.current = mathCfg.durationSec;
+      endTimeMsRef.current = 0;
       setTimeLeft(mathCfg.durationSec);
       setProblem(generateMathProblem(difficulty));
       setScore(0);
@@ -1200,18 +1294,30 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
     }
   }, [autoStart, locked, phase, startSession]);
 
+  // Timestamp-delta countdown timer decoupled from answer/problem state
   useEffect(() => {
     if (phase !== 'playing' || locked) return;
+    const roundSec = mathCfg.durationSec;
+    initialDurationRef.current = roundSec;
+    endTimeMsRef.current = Date.now() + roundSec * 1000;
+    timeLeftRef.current = roundSec;
+    setTimeLeft(roundSec);
+
     countdownIntervalRef.current = window.setInterval(() => {
-      setTimeLeft((prev) => (prev <= 1 ? 0 : prev - 1));
-    }, 1000);
+      const remainingMs = Math.max(0, endTimeMsRef.current - Date.now());
+      const nextSec = Math.ceil(remainingMs / 1000);
+      if (nextSec !== timeLeftRef.current) {
+        timeLeftRef.current = nextSec;
+        setTimeLeft(nextSec);
+      }
+    }, 250);
     return () => {
       if (countdownIntervalRef.current) {
         window.clearInterval(countdownIntervalRef.current);
         countdownIntervalRef.current = null;
       }
     };
-  }, [locked, phase]);
+  }, [locked, mathCfg.durationSec, phase]);
 
   // Handle round completion when countdown reaches 0 outside pure state updater
   useEffect(() => {
@@ -1409,6 +1515,11 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
     );
   }
 
+  const mathQuotaExhausted =
+    rewardOutcome !== null
+      ? rewardOutcome.remainingQuota <= 0
+      : remainingQuota !== undefined && remainingQuota <= 0;
+
   if (phase === 'finished') {
     return (
       <div
@@ -1436,27 +1547,41 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
           </p>
         </div>
         <p className="text-xs font-semibold tabular-nums leading-relaxed">
-          {renderRewardSummaryText(rewardOutcome, isPractice, didWin, 'Menyimpan skor...')}
+          {renderRewardSummaryText(rewardOutcome, didWin, 'Menyimpan skor...')}
         </p>
-        <button
-          type="button"
-          onClick={() => {
-            if (onRequestNewSession) {
-              onRequestNewSession();
-            } else {
-              startSession();
-            }
-          }}
-          className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer touch-manipulation"
-        >
-          <RotateCcw className="w-4 h-4" />
-          <span>Main Lagi</span>
-        </button>
+        {mathQuotaExhausted ? (
+          <button
+            type="button"
+            disabled
+            className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#78716C] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 opacity-65 cursor-not-allowed"
+          >
+            <Lock className="w-4 h-4" />
+            <span>Kuota Habis (Reset 00:00 WIB)</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              if (onRequestNewSession) {
+                onRequestNewSession();
+              } else {
+                startSession();
+              }
+            }}
+            className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer touch-manipulation"
+          >
+            <RotateCcw className="w-4 h-4" />
+            <span>Main Lagi</span>
+          </button>
+        )}
       </div>
     );
   }
 
-  const timePct = Math.max(0, Math.round((timeLeft / mathCfg.durationSec) * 100));
+  const timePct = computeTimeProgressPct(
+    timeLeft,
+    initialDurationRef.current || mathCfg.durationSec
+  );
 
   return (
     <div className="space-y-4">
@@ -1489,7 +1614,7 @@ export const FastMathArena: React.FC<NotoplayArenaProps> = ({
         >
           <div
             style={{ width: `${timePct}%` }}
-            className={`h-full transition-all duration-300 ${
+            className={`h-full transition-[width] duration-300 ease-linear ${
               timeLeft <= 10 ? 'bg-rose-500' : 'bg-[#C85A32]'
             }`}
           />
@@ -1625,7 +1750,8 @@ function buildPuzzleDerivedMaps(puzzle: CrosswordPuzzle) {
 export const CrosswordArena: React.FC<NotoplayArenaProps> = ({
   isDark,
   muted,
-  isPractice,
+  currentUserId,
+  remainingQuota,
   difficulty = 'normal',
   locked = false,
   onRequestNewSession,
@@ -1634,7 +1760,15 @@ export const CrosswordArena: React.FC<NotoplayArenaProps> = ({
   const diffMeta = NOTOPLAY_DIFFICULTY_META[difficulty];
   const cwCfg = diffMeta.crossword;
 
-  const [puzzle, setPuzzle] = useState<CrosswordPuzzle>(() => pickRandomCrosswordPuzzle(difficulty));
+  const lastPlayedPuzzleIdRef = useRef<string | undefined>(undefined);
+  const [puzzle, setPuzzle] = useState<CrosswordPuzzle>(() => {
+    if (locked) {
+      return peekCrosswordPuzzleFromBag(difficulty, currentUserId);
+    }
+    const chosen = pickNextCrosswordPuzzleShuffleBag(difficulty, currentUserId);
+    lastPlayedPuzzleIdRef.current = chosen.id;
+    return chosen;
+  });
   const derived = React.useMemo(() => buildPuzzleDerivedMaps(puzzle), [puzzle]);
 
   const [userGrid, setUserGrid] = useState<Record<string, string>>({});
@@ -1656,17 +1790,15 @@ export const CrosswordArena: React.FC<NotoplayArenaProps> = ({
 
   const recordedRef = useRef(false);
   const timeLeftRef = useRef(cwCfg.durationSec);
+  const initialDurationRef = useRef(cwCfg.durationSec);
+  const endTimeMsRef = useRef(0);
+  const wasLockedRef = useRef<boolean>(locked);
   const solvedWordsRef = useRef<Set<string>>(new Set());
   const lastFullErrorSigRef = useRef<string>('');
 
-  useEffect(() => {
-    timeLeftRef.current = timeLeft;
-  }, [timeLeft]);
-
-  const resetGame = useCallback(
-    (nextDifficulty: NotoplayDifficulty = difficulty) => {
+  const applyPuzzleState = useCallback(
+    (nextPuzzle: CrosswordPuzzle, nextDifficulty: NotoplayDifficulty) => {
       const nextCfg = NOTOPLAY_DIFFICULTY_META[nextDifficulty].crossword;
-      const nextPuzzle = pickRandomCrosswordPuzzle(nextDifficulty, puzzle.id);
       const nextDerived = buildPuzzleDerivedMaps(nextPuzzle);
       setPuzzle(nextPuzzle);
       setUserGrid({});
@@ -1676,8 +1808,10 @@ export const CrosswordArena: React.FC<NotoplayArenaProps> = ({
       });
       setDirection(nextDerived.firstEntry.direction);
       setClueTab(nextDerived.firstEntry.direction);
-      setTimeLeft(nextCfg.durationSec);
+      initialDurationRef.current = nextCfg.durationSec;
       timeLeftRef.current = nextCfg.durationSec;
+      endTimeMsRef.current = 0;
+      setTimeLeft(nextCfg.durationSec);
       setTimedOut(false);
       setPhase('playing');
       setHintsUsed(0);
@@ -1690,15 +1824,44 @@ export const CrosswordArena: React.FC<NotoplayArenaProps> = ({
       solvedWordsRef.current = new Set();
       lastFullErrorSigRef.current = '';
     },
-    [difficulty, puzzle.id]
+    []
+  );
+
+  const resetGame = useCallback(
+    (nextDifficulty: NotoplayDifficulty = difficulty, consumeBag = true) => {
+      const nextPuzzle = consumeBag
+        ? pickNextCrosswordPuzzleShuffleBag(
+            nextDifficulty,
+            currentUserId,
+            lastPlayedPuzzleIdRef.current ?? puzzle.id
+          )
+        : peekCrosswordPuzzleFromBag(nextDifficulty, currentUserId);
+      if (consumeBag) {
+        lastPlayedPuzzleIdRef.current = nextPuzzle.id;
+      }
+      applyPuzzleState(nextPuzzle, nextDifficulty);
+    },
+    [applyPuzzleState, currentUserId, difficulty, puzzle.id]
   );
 
   useEffect(() => {
     if (locked) {
-      resetGame(difficulty);
+      wasLockedRef.current = true;
+      applyPuzzleState(peekCrosswordPuzzleFromBag(difficulty, currentUserId), difficulty);
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [difficulty, locked]);
+
+    if (wasLockedRef.current) {
+      wasLockedRef.current = false;
+      const nextPuzzle = pickNextCrosswordPuzzleShuffleBag(
+        difficulty,
+        currentUserId,
+        lastPlayedPuzzleIdRef.current
+      );
+      lastPlayedPuzzleIdRef.current = nextPuzzle.id;
+      applyPuzzleState(nextPuzzle, difficulty);
+    }
+  }, [applyPuzzleState, currentUserId, difficulty, locked]);
 
   const lockedHintSet = React.useMemo(() => new Set(lockedHintKeys), [lockedHintKeys]);
 
@@ -1721,18 +1884,25 @@ export const CrosswordArena: React.FC<NotoplayArenaProps> = ({
     ).length;
   }, [puzzle.entries, userGrid]);
 
-  // Countdown timer
+  // Timestamp-delta countdown timer decoupled from typing/clue/hint state
   useEffect(() => {
     if (locked || phase !== 'playing') return;
+    const roundSec = cwCfg.durationSec;
+    initialDurationRef.current = roundSec;
+    endTimeMsRef.current = Date.now() + roundSec * 1000;
+    timeLeftRef.current = roundSec;
+    setTimeLeft(roundSec);
+
     const interval = window.setInterval(() => {
-      setTimeLeft((prev) => {
-        const next = prev <= 1 ? 0 : prev - 1;
-        timeLeftRef.current = next;
-        return next;
-      });
-    }, 1000);
+      const remainingMs = Math.max(0, endTimeMsRef.current - Date.now());
+      const nextSec = Math.ceil(remainingMs / 1000);
+      if (nextSec !== timeLeftRef.current) {
+        timeLeftRef.current = nextSec;
+        setTimeLeft(nextSec);
+      }
+    }, 250);
     return () => window.clearInterval(interval);
-  }, [locked, phase]);
+  }, [cwCfg.durationSec, locked, phase]);
 
   // Timeout -> transition to lost
   useEffect(() => {
@@ -2207,11 +2377,18 @@ export const CrosswordArena: React.FC<NotoplayArenaProps> = ({
     selectedCell.row,
   ]);
 
-  const timePct = Math.max(0, Math.round((timeLeft / cwCfg.durationSec) * 100));
+  const timePct = computeTimeProgressPct(
+    timeLeft,
+    initialDurationRef.current || cwCfg.durationSec
+  );
   const timerMins = Math.floor(timeLeft / 60);
   const timerSecs = timeLeft % 60;
   const timerFormatted = `${String(timerMins).padStart(2, '0')}:${String(timerSecs).padStart(2, '0')}`;
   const elapsedOnFinish = Math.max(1, cwCfg.durationSec - timeLeft);
+  const cwQuotaExhausted =
+    rewardOutcome !== null
+      ? rewardOutcome.remainingQuota <= 0
+      : remainingQuota !== undefined && remainingQuota <= 0;
 
   const visibleClues = clueTab === 'across' ? derived.acrossEntries : derived.downEntries;
 
@@ -2241,7 +2418,7 @@ export const CrosswordArena: React.FC<NotoplayArenaProps> = ({
         >
           <div
             style={{ width: `${timePct}%` }}
-            className={`h-full transition-all duration-300 ${
+            className={`h-full transition-[width] duration-300 ease-linear ${
               timeLeft <= 15 ? 'bg-rose-500' : 'bg-[#0F766E]'
             }`}
           />
@@ -2407,22 +2584,33 @@ export const CrosswordArena: React.FC<NotoplayArenaProps> = ({
             )}
           </p>
           <p className="text-xs font-semibold tabular-nums leading-relaxed">
-            {renderRewardSummaryText(rewardOutcome, isPractice, phase === 'won')}
+            {renderRewardSummaryText(rewardOutcome, phase === 'won')}
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              if (onRequestNewSession) {
-                onRequestNewSession();
-              } else {
-                resetGame(difficulty);
-              }
-            }}
-            className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer touch-manipulation"
-          >
-            <RotateCcw className="w-4 h-4" />
-            <span>Main Lagi</span>
-          </button>
+          {cwQuotaExhausted ? (
+            <button
+              type="button"
+              disabled
+              className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#78716C] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 opacity-65 cursor-not-allowed"
+            >
+              <Lock className="w-4 h-4" />
+              <span>Kuota Habis (Reset 00:00 WIB)</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                if (onRequestNewSession) {
+                  onRequestNewSession();
+                } else {
+                  resetGame(difficulty);
+                }
+              }}
+              className="min-h-[44px] px-5 py-2 rounded-[2px] bg-[#C85A32] hover:bg-[#B24E29] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer touch-manipulation"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Main Lagi</span>
+            </button>
+          )}
         </div>
       ) : (
         <div className="space-y-3">
